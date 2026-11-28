@@ -124,15 +124,35 @@ pointer here. When every rule earns its place, the owner raises the limit.
   come back with `orca terminal send`. Without Orca, run it directly (for example
   `codex exec -s read-only "<brief>" > <file>` in the background) and read its output file.
 
-## Parallel work (owner, 2026-11-20)
+## Who writes, and where (owner, 2026-11-29)
 
 - The main session is the orchestrator: it plans, asks the owner the decisions, writes the briefs,
   starts the agents, re-checks their changes, runs the reviews and resolves them, keeps
-  `knowledge/` and reports to the owner. It writes code itself only for small changes: a few
-  lines, a fix a review already spells out, docs and strings.
-- A large or independent task (a feature, a new screen family, anything with its own tests)
-  goes to an agent in its own worktree and branch (`orca worktree create --agent`), so its diff
-  stays apart and it can be committed on its own. Small tasks may run in the main working tree.
+  `knowledge/` and reports to the owner.
+- The main session writes the code itself when the change is small (a few lines, a fix a review
+  already spells out, docs, strings), or when all of these hold: it has already read the code
+  involved and the decisions were made in this conversation; the change is one focused piece
+  (about five files, a few hundred lines); it is not in the "very complex" row of the model
+  table; and the Codex review is available. A subagent would re-read the same code and get the
+  decisions second-hand from a brief; the independent check is the Codex review either way.
+- A subagent writes when any of these holds: the work fits a cheaper model in the table (Sonnet
+  or Haiku: mechanical work, screenshot tests, emulator checks, reading); the task is large
+  (several pieces, long build-and-fix cycles whose logs would fill the main context); it is in
+  the "very complex" row; the main session has other work meanwhile; or Codex is out of limits
+  for a non-trivial change, so that the main session's re-check is still an independent one.
+- Reading whose answer is all the main session needs (where code is, a reference app, long logs)
+  goes to a Haiku or Sonnet reader; a short look at a known file the main session does itself.
+- A separate worktree (`orca worktree create --agent`) only when work runs side by side or may
+  be thrown away: another agent or session works in the same tree (check `git status` and
+  `git log` for changes that are not this task's; ask the owner when unsure), two tasks run at
+  once, an experiment may be dropped whole, or the tree holds someone else's uncommitted
+  changes. Otherwise work in the main tree: a worktree's first build compiles everything again
+  (minutes), needs its own `local.properties` and ends with a merge.
+- The sizes above are a first guess: when a choice turns out wrong (a brief lost a decision, the
+  main context overflowed), record it in `knowledge/log.md` and adjust this section.
+
+## Parallel work (owner, 2026-11-20)
+
 - Never two builds or heavy jobs at once (owner, 2026-11-27): every Gradle command, emulator run
   and other heavy job takes one machine-wide lock, so the second one waits instead of starting:
   `flock -w 1800 ~/.cache/tatrak-heavy.lock ./gradlew ...` (the same for emulator scripts). Every
@@ -156,7 +176,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 | Work | Who | Effort |
 |---|---|---|
 | Main session: plans, designs, resolving reviews, re-checking others' changes | Claude Opus 5.5 | xhigh |
-| A feature or fix with a written plan that changes state or logic (Compose state, storage, services) | Claude Opus 5.5 subagent | high |
+| A feature or fix with a written plan that changes state or logic (Compose state, storage, services) | Claude Opus 5.5 subagent, or the main session ("Who writes, and where") | high |
 | A feature or fix with a written plan and no state or logic change (layout, resources, screenshot tests, plain Kotlin); a trial from 2026-11-27, judged by Codex findings against Opus | Claude Sonnet 5.5 subagent | high |
 | Mechanical work: strings and translations, screenshot tests, throwaway probes, emulator checks | Claude Sonnet 5.5 | medium |
 | Search and reading for the main session (where code is, who calls it, reference clones, long logs); never code | Claude Haiku 5.5; Claude Sonnet 5.5 when the reading must judge (how another app built a feature, its fix history) | medium |
