@@ -294,6 +294,24 @@ The owner's decision (2026-11-21) is an app-wide filter instead of Telegram's ac
   "Add contact"), the Calls list (`callChats`, and in its query before the 300-call limit), the Profile tab and the settings home header
   (`settingsAccount`), and the share picker (`ShareCompose`). The share picker's + passes its
   scope to the contact chooser, including the account options. Notifications ignore the filter.
+- **Which account a chat belongs to** (owner, 2026-11-28, not yet verified on a device). Under
+  "All accounts" with more than one account `ChatListSnapshot.build` sets `ChatListItem.account`
+  (`ChatAccount`: uuid, name from `accountLabel`, the account's avatar bitmap, read once per
+  snapshot and shared with the switcher's `AccountChoice`); a filtered list or a single account
+  leaves it null. `accountLabel` is the account's name, or its bare address when another account
+  has the same name (`me@a.org` and `me@b.org` would both read "me"). The row shows it as Appearance's `tatrak_account_mark` setting says
+  (`AccountMark`: `badge`, the default; `name`; `both`; `off`; persisted values): a 22 dp
+  account avatar with a 2 dp surface ring on the chat avatar's bottom-left corner (the online dot
+  and the selection check sit bottom-right) and/or the account name in grey, at most 96 dp, before
+  the time. TalkBack hears "Account: X" under every value but `off`: from the name text, or with
+  the badge alone from the time text (the avatar's semantics are cleared, and Compose leaves a
+  node with an empty area out of Android's accessibility tree, so an empty carrier would be
+  silent; a test checks the describing node has an area).
+  `ChatListFragment` reads the setting once and provides it as `LocalAccountMark`, not one
+  preference listener per row. Inside the chat the top bar's subtitle starts with the account
+  (`ChatHeader.account`, muted, then " · " and the status) whenever more than one account exists,
+  whatever the setting and the filter. Seen elsewhere: monocles draws an account colour bar on the
+  row, Cheogram tints the chat with a per-account colour, Telegram has no shared list.
 - **A disabled account as the filter** (owner's option A, 2026-11-24). Viewing follows it: its
   chats, archive, search, both Contacts screens (the tab and the drawer's contacts-only
   `StartConversationActivity`; `ContactFlows.filterContacts` takes the filter from its caller and

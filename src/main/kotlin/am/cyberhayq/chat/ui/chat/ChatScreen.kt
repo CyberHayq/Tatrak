@@ -674,14 +674,32 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (header.subtitle != null) {
-                        Text(
-                            header.subtitle,
-                            fontSize = if (pill) 13.5.sp else 14.sp,
-                            color = if (header.subtitleActive) MaterialTheme.colorScheme.primary else bar.onTopBarMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    if (header.subtitle != null || header.account != null) {
+                        val size = if (pill) 13.5.sp else 14.sp
+                        // "tester · online": each part ellipsized on its own, so a long account name never hides the status
+                        Row {
+                            header.account?.let {
+                                Text(
+                                    it,
+                                    fontSize = size,
+                                    color = bar.onTopBarMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.widthIn(max = 120.dp),
+                                )
+                                if (header.subtitle != null) Text(" · ", fontSize = size, color = bar.onTopBarMuted, maxLines = 1)
+                            }
+                            header.subtitle?.let {
+                                Text(
+                                    it,
+                                    fontSize = size,
+                                    color = if (header.subtitleActive) MaterialTheme.colorScheme.primary else bar.onTopBarMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+                        }
                     }
                 }
             }

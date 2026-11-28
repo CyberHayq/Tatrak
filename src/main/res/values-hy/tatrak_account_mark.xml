@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_account_mark">Հաշիվը զրույցների ցանկում</string>
+    <string name="tatrak_account_mark_note">Ցուցադրվում է, երբ ընտրված է «Բոլոր հաշիվները», և մեկից ավելի հաշիվ կա</string>
+    <string name="tatrak_account_mark_badge">Հաշվի ավատարը զրույցի ավատարի վրա</string>
+    <string name="tatrak_account_mark_name">Հաշվի անունը</string>
+    <string name="tatrak_account_mark_both">Ավատարը և անունը</string>
+    <string name="tatrak_account_mark_off">Չցուցադրել</string>
+    <string name="tatrak_chat_account">Հաշիվ՝ %s</string>
+</resources>

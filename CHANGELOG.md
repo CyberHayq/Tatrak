@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- With several accounts, "All accounts" shows which account each chat belongs to: a small account
+  avatar on the corner of the chat avatar, the account name in grey, both, or nothing
+  (Settings → Appearance → "Account in the chat list", the avatar by default). TalkBack reads the
+  account. Inside a chat the top bar names the account ("Work · online") whenever more than one
+  account exists.
+
 ## 0.6.0-beta.3 (pre-release)
 
 ### Interface

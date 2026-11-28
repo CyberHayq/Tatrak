@@ -15,6 +15,7 @@ import eu.siacs.conversations.utils.IrregularUnicodeDetector
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.R
 import am.cyberhayq.chat.ui.accounts.AccountFilter
+import am.cyberhayq.chat.ui.accounts.ChatAccount
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Conversational
@@ -71,6 +72,8 @@ data class ChatListItem(
     val mentionsOnly: Boolean = false,
     /** [title] with look-alike characters marked, when the title is a stranger's address. */
     val styledTitle: AnnotatedString? = null,
+    /** Whose chat this is; null while the list shows one account's chats. */
+    val account: ChatAccount? = null,
 )
 
 @Immutable
@@ -107,6 +110,9 @@ fun ChatListState.keepAvatars(previous: ChatListState): ChatListState {
     fun ChatListItem.keep(before: ChatListItem?): ChatListItem {
         var item = this
         if (avatar == null && before?.avatar != null) item = item.copy(avatar = before.avatar)
+        if (account != null && account.avatar == null && before?.account?.uuid == account.uuid && before.account.avatar != null) {
+            item = item.copy(account = account.copy(avatar = before.account.avatar))
+        }
         if (previewMediaKey != null && previewThumbnail == null && before?.previewMediaKey == previewMediaKey) {
             item = item.copy(previewThumbnail = before.previewThumbnail)
         }
@@ -136,6 +142,14 @@ object ChatListSnapshot {
         service.populateWithOrderedConversations(all)
         val only = AccountFilter.selected(service)
         val conversations = all.filter { AccountFilter.shows(only, it.account) }
+        // one bitmap per account, shared by the switcher and every row's badge
+        val accountAvatars = service.accounts.associate { it.uuid to service.avatarService.get(it, avatarSize, avatarsCachedOnly) }
+        val chatAccounts =
+            if (only == null && service.accounts.size > 1) {
+                service.accounts.associate { it.uuid to ChatAccount(it.uuid, accountLabel(it, service.accounts), accountAvatars[it.uuid]) }
+            } else {
+                emptyMap()
+            }
         var loaded = 0
         val (archived, chats) =
             conversations
@@ -144,7 +158,7 @@ object ChatListSnapshot {
                         avatarsCachedOnly ||
                             (it.tatrakArchivedAt == null && loaded++ >= loadAvatarsFor) ||
                             (it.tatrakArchivedAt != null && loadAvatarsFor != Int.MAX_VALUE)
-                    toItem(context, service, it, avatarSize, cachedOnly, thumbnailSize)
+                    toItem(context, service, it, avatarSize, cachedOnly, thumbnailSize).copy(account = chatAccounts[it.account.uuid])
                 }
                 .partition { it.isArchived }
         val account =
@@ -170,7 +184,7 @@ object ChatListSnapshot {
                     AccountChoice(
                         uuid = a.uuid,
                         name = accountName(a),
-                        avatar = service.avatarService.get(a, avatarSize, avatarsCachedOnly),
+                        avatar = accountAvatars[a.uuid],
                         // the folder tabs' count: unmuted chats outside the archive
                         unread = all.count { it.account === a && it.tatrakArchivedAt == null && !it.isMuted && it.unreadCount() > 0 },
                         disabled = !a.isEnabled,
@@ -180,7 +194,13 @@ object ChatListSnapshot {
         )
     }
 
-    private fun accountName(account: Account): String = account.displayName ?: account.jid.local ?: account.jid.toString()
+    internal fun accountName(account: Account): String = account.displayName ?: account.jid.local ?: account.jid.toString()
+
+    /** [accountName], or the bare address when another account has the same name (`me@a.org`, `me@b.org`). */
+    internal fun accountLabel(account: Account, accounts: List<Account>): String {
+        val name = accountName(account)
+        return if (accounts.any { it !== account && accountName(it) == name }) account.jid.asBareJid().toString() else name
+    }
 
     private fun toItem(
         context: Context,

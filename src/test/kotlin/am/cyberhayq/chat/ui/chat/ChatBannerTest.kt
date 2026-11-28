@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import org.robolectric.util.ReflectionHelpers
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.text.font.FontWeight
@@ -124,7 +125,9 @@ class ChatBannerTest {
         val (conversation, options) = group()
         val anya = user(options, "Anya")
         val boris = user(options, "Boris")
-        fun header() = ChatSnapshot.header(context, XmppConnectionService(), conversation, 48, true, false)
+        // a service that never ran onCreate has no account list; the header asks how many accounts there are
+        val service = XmppConnectionService().also { ReflectionHelpers.setField(it, "accounts", emptyList<Any>()) }
+        fun header() = ChatSnapshot.header(context, service, conversation, 48, true, false)
         assertEquals("2 Participants", header().subtitle)
         assertFalse(header().subtitleActive)
         anya.setChatState(Paused::class.java)
@@ -135,6 +138,20 @@ class ChatBannerTest {
         boris.setChatState(Composing::class.java)
         // in MucOptions' user order
         assertTrue(header().subtitle in setOf("Anya, Boris are typing…", "Boris, Anya are typing…"))
+    }
+
+    /** The top bar names the chat's account with more than one account, by address when two share a name. */
+    @Test
+    fun headerNamesTheAccountOnlyWithSeveral() {
+        val (conversation, _) = group()
+        val accounts = arrayListOf(conversation.account)
+        val service = XmppConnectionService().also { ReflectionHelpers.setField(it, "accounts", accounts) }
+        fun account() = ChatSnapshot.header(context, service, conversation, 48, true, false).account
+        assertNull(account())
+        accounts += Account(Jid.of("work@example.org"), "secret")
+        assertEquals("tester", account())
+        accounts += Account(Jid.of("tester@example.org"), "secret")
+        assertEquals("tester@example.com", account())
     }
 
     /** A one-to-one chat with someone not in the roster. */

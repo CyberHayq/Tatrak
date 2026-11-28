@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui.fragment.settings
 
+import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.chat.Wallpapers
 import am.cyberhayq.chat.ui.settings.AppearanceScreen
 import am.cyberhayq.chat.ui.settings.appLanguageContext
@@ -98,6 +99,8 @@ class AppearanceFragment : Fragment() {
                         floatingBars = FloatingBars.remember(style),
                         onFloatingBars = { FloatingBars.set(requireContext(), it) },
                         barBlur = BarBlur.remember(),
+                        accountMark = AccountMark.remember(),
+                        onAccountMark = { AccountMark.set(requireContext(), it) },
                         onBarBlur = { BarBlur.set(requireContext(), it) },
                     )
                 }

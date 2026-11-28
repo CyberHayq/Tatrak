@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.settings
 
+import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.theme.contentOn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -80,6 +81,8 @@ fun AppearanceScreen(
     onFloatingBars: (Boolean) -> Unit = {},
     barBlur: BarBlur = BarBlur.FROSTED,
     onBarBlur: (BarBlur) -> Unit = {},
+    accountMark: AccountMark = AccountMark.BADGE,
+    onAccountMark: (AccountMark) -> Unit = {},
 ) {
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -131,6 +134,20 @@ fun AppearanceScreen(
             for ((option, label) in listOf(AvatarShape.ROUND to R.string.tatrak_avatar_shape_round, AvatarShape.SQUARE to R.string.tatrak_avatar_shape_square)) {
                 RadioRow(stringResource(label), option == avatarShape) { onAvatarShape(option) }
             }
+            Section(R.string.tatrak_account_mark)
+            Text(
+                stringResource(R.string.tatrak_account_mark_note),
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            for ((option, label) in
+                listOf(
+                    AccountMark.BADGE to R.string.tatrak_account_mark_badge,
+                    AccountMark.NAME to R.string.tatrak_account_mark_name,
+                    AccountMark.BOTH to R.string.tatrak_account_mark_both,
+                    AccountMark.OFF to R.string.tatrak_account_mark_off,
+                )) RadioRow(stringResource(label), option == accountMark) { onAccountMark(option) }
             Section(R.string.tatrak_appearance_accent)
             AccentRow(accent, dynamicColors, onAccent)
             Section(R.string.tatrak_wallpaper)

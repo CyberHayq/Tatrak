@@ -1,5 +1,7 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.ui.accounts.AccountMark
+import am.cyberhayq.chat.ui.accounts.LocalAccountMark
 import am.cyberhayq.chat.ui.chat.ChatPreview
 import am.cyberhayq.chat.ui.chat.ScrollAnchor
 import am.cyberhayq.chat.ui.chat.ChatViewModel
@@ -197,7 +199,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val chatShown by VoiceSession.chatShown.collectAsStateWithLifecycle()
                     val voiceBar = if (chatShown != null && ConversationsActivity.isTabletView(requireActivity())) NoVoiceBar else VoiceSession.bar
                     val voiceBarActions = remember { VoiceSession.barActions(requireActivity()) }
-                    CompositionLocalProvider(LocalAccountSwitcher provides { switcher = it }) {
+                    CompositionLocalProvider(LocalAccountSwitcher provides { switcher = it }, LocalAccountMark provides AccountMark.remember()) {
                         PreviewCovered(previewing != null) {
                             // blur(0) would still add a clipping layer
                             Box(Modifier.fillMaxSize().then(if (blur > 0.dp) Modifier.blur(blur) else Modifier)) {

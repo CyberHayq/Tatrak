@@ -329,6 +329,8 @@ data class ChatHeader(
     val subtitle: String? = null,
     /** Typing / online: subtitle drawn in the accent color. */
     val subtitleActive: Boolean = false,
+    /** The chat's account, shown before the subtitle while more than one account exists, so a reply goes from the right one. */
+    val account: String? = null,
     val avatar: Bitmap? = null,
     val isGroup: Boolean = false,
     val isMuted: Boolean = false,
@@ -559,6 +561,7 @@ object ChatSnapshot {
             styledTitle = styledChatTitle(context, conversation, name),
             subtitle = subtitle,
             subtitleActive = active,
+            account = if (service.accounts.size > 1) ChatListSnapshot.accountLabel(conversation.account, service.accounts) else null,
             avatar =
                 service.avatarService.get(conversation, avatarSize, cachedOnly),
             isGroup = isGroup,

@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,6 +116,32 @@ class AccountFilterTest {
         val all = snapshot(service)
         assertEquals(listOf("a1", "b1", "b2"), all.chats.map { it.uuid })
         assertNull(all.selectedAccount)
+    }
+
+    /** Rows name their account only under "All accounts" with several accounts, disabled ones and the archive included. */
+    @Test
+    fun rowsCarryTheirAccountOnlyUnderAllAccounts() {
+        b.setOption(Account.OPTION_DISABLED, true)
+        val all = snapshot(Service())
+        assertEquals(listOf(a.uuid, b.uuid, b.uuid), all.chats.map { it.account?.uuid })
+        assertEquals(listOf("alice", "bob", "bob"), all.chats.map { it.account?.name })
+        assertEquals(listOf(a.uuid), all.archived.map { it.account?.uuid })
+
+        AccountFilter.select(context, a.uuid)
+        val filtered = snapshot(Service())
+        assertTrue((filtered.chats + filtered.archived).all { it.account == null })
+
+        AccountFilter.select(context, null)
+        val single = snapshot(Service(listOf(a)))
+        assertTrue((single.chats + single.archived).all { it.account == null })
+    }
+
+    @Test
+    fun aSharedAccountNameFallsBackToTheAddress() {
+        val other = TestAccount("alice@example.org")
+        assertEquals("alice", ChatListSnapshot.accountLabel(a, listOf(a, b)))
+        assertEquals("alice@example.com", ChatListSnapshot.accountLabel(a, listOf(a, b, other)))
+        assertEquals("bob", ChatListSnapshot.accountLabel(b, listOf(a, b, other)))
     }
 
     @Test

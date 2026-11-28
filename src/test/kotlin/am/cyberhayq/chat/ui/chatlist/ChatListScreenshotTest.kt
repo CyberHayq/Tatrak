@@ -1,5 +1,8 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.accounts.AccountMark
+import am.cyberhayq.chat.ui.accounts.ChatAccount
+import am.cyberhayq.chat.ui.accounts.LocalAccountMark
 import am.cyberhayq.chat.ui.search.SearchResult
 import am.cyberhayq.chat.ui.search.SearchState
 import am.cyberhayq.chat.ui.theme.Accent
@@ -16,6 +19,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import eu.siacs.conversations.R
 import org.robolectric.RuntimeEnvironment
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.graphics.toArgb
@@ -945,6 +950,71 @@ class ChatListScreenshotTest {
             TatrakTheme(darkTheme = darkTheme, style = style, accent = accent, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test
+    fun chatListAccountBadge() = captureAccounts(AccountMark.BADGE, false, "chat_list_account_badge")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun chatListAccountBothDark() = captureAccounts(AccountMark.BOTH, true, "chat_list_account_both_dark")
+
+    @Test
+    fun chatListAccountBothSquare() = captureAccounts(AccountMark.BOTH, false, "chat_list_account_both_square", TatrakStyle.SLATE_SEA)
+
+    private fun captureAccounts(mark: AccountMark, darkTheme: Boolean, name: String, style: TatrakStyle = TatrakStyle.TELEGRAM) {
+        compose.setContent {
+            TatrakTheme(darkTheme = darkTheme, style = style, barBlur = BarBlur.OFF) {
+                CompositionLocalProvider(LocalAccountMark provides mark) { ChatListScreen(accountsState(), NoListActions) }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    /** The badge is a picture only, so TalkBack hears the account from the row; "Don't show" hides it from both. */
+    @Test
+    fun theRowNamesItsAccountForTalkBack() {
+        var mark by mutableStateOf(AccountMark.BADGE)
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalAccountMark provides mark) { ChatListScreen(accountsState(), NoListActions) }
+            }
+        }
+        compose.onNode(hasText("Ani") and hasContentDescription("Account: Work", substring = true)).assertExists()
+        compose.onNode(hasText("Dev team") and hasContentDescription("Account: Home", substring = true)).assertExists()
+        compose.onNodeWithText("Work").assertDoesNotExist()
+        assertHasArea("Account: Work")
+        mark = AccountMark.NAME
+        compose.onNode(hasText("Ani") and hasText("Work")).assertExists()
+        assertHasArea("Account: Work")
+        mark = AccountMark.OFF
+        compose.onAllNodes(hasContentDescription("Account: Work")).assertCountEquals(0)
+        compose.onNodeWithText("Work").assertDoesNotExist()
+    }
+
+    /** Compose leaves a node with an empty area out of Android's accessibility tree, so TalkBack would never hear it. */
+    private fun assertHasArea(description: String) {
+        val nodes = compose.onAllNodes(hasContentDescription(description, substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(nodes.isNotEmpty())
+        nodes.forEach { assertTrue("$description has no area", it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f) }
+    }
+
+    @Test
+    fun unknownAccountMarkIsTheBadge() {
+        assertEquals(AccountMark.BADGE, AccountMark.of(null))
+        assertEquals(AccountMark.BADGE, AccountMark.of("color"))
+        assertEquals(AccountMark.BOTH, AccountMark.of("both"))
+    }
+
+    /** [sampleState] under "All accounts" with two accounts: the even chats are Home's, the odd ones Work's. */
+    private fun accountsState(): ChatListState {
+        val home = ChatAccount("a-home", "Home", letterAvatar("H", 0xFF7BC862.toInt()))
+        val work = ChatAccount("a-work", "Work", letterAvatar("W", 0xFFEE7AAE.toInt()))
+        val state = sampleState()
+        return state.copy(
+            account = state.account?.copy(all = true),
+            chats = state.chats.mapIndexed { i, chat -> chat.copy(account = if (i % 2 == 0) home else work) },
+        )
     }
 
     /** "Delete chat" names the chat and says what happens; a group's leaves it; Cancel deletes nothing. */

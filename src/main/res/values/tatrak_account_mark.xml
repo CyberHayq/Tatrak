@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_account_mark">Account in the chat list</string>
+    <string name="tatrak_account_mark_note">Shown under “All accounts” when there is more than one account</string>
+    <string name="tatrak_account_mark_badge">Account avatar on the chat avatar</string>
+    <string name="tatrak_account_mark_name">Account name</string>
+    <string name="tatrak_account_mark_both">Avatar and name</string>
+    <string name="tatrak_account_mark_off">Don’t show</string>
+    <string name="tatrak_chat_account">Account: %s</string>
+</resources>

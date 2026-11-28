@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.accounts.AccountMark
+import am.cyberhayq.chat.ui.accounts.LocalAccountMark
 import am.cyberhayq.chat.ui.state.ReportComposition
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.LocalAvatarDotOffset
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
@@ -54,6 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -88,6 +92,7 @@ fun ChatRow(
     onAvatarLongClick: (() -> Unit)? = null,
 ) {
     ReportComposition(chat.uuid)
+    val mark = LocalAccountMark.current
     val colors = MaterialTheme.colorScheme
     val chatColors = TatrakTheme.chatColors
     RowFrame(
@@ -97,7 +102,10 @@ fun ChatRow(
         modifier = modifier,
         onAvatarLongClick = onAvatarLongClick,
         avatar = {
-            ChatAvatar(chat.avatar, chat.isOnline && !selected && !chat.isSavedMessages, AvatarSize, selected, chat.isSavedMessages)
+            Box {
+                ChatAvatar(chat.avatar, chat.isOnline && !selected && !chat.isSavedMessages, AvatarSize, selected, chat.isSavedMessages)
+                if (chat.account != null && mark.showsBadge) AccountBadge(chat.account.avatar, Modifier.align(Alignment.BottomStart))
+            }
         },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,8 +137,29 @@ fun ChatRow(
                 }
             }
             Spacer(Modifier.width(8.dp))
+            // the badge is a picture only (the avatar's semantics are cleared): TalkBack hears the account from text
+            val account = chat.account?.takeIf { mark != AccountMark.OFF }
+            val accountLabel = account?.let { stringResource(R.string.tatrak_chat_account, it.name) }
+            if (account != null && accountLabel != null && mark.showsName) {
+                Text(
+                    account.name,
+                    fontSize = 13.sp,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 96.dp).padding(end = 6.dp).semantics { contentDescription = accountLabel },
+                )
+            }
             chat.outgoingStatus?.let { OutgoingStatusIcon(it) }
-            Text(time, fontSize = 13.sp, color = colors.onSurfaceVariant)
+            Text(
+                time,
+                fontSize = 13.sp,
+                color = colors.onSurfaceVariant,
+                // badge only: an empty-sized node never reaches Android's accessibility tree, so the time carries the account
+                modifier =
+                    if (accountLabel != null && !mark.showsName) Modifier.semantics { contentDescription = "$time, $accountLabel" }
+                    else Modifier,
+            )
         }
         Spacer(Modifier.height(3.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -379,6 +408,20 @@ fun UnreadBadge(count: Int, color: Color, modifier: Modifier = Modifier.padding(
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+/** The account's avatar on the chat avatar's bottom-left corner; the bottom right holds the online dot and the selection check. */
+@Composable
+private fun AccountBadge(avatar: Bitmap?, modifier: Modifier) {
+    val shape = LocalAvatarShape.current
+    val dot = LocalAvatarDotOffset.current
+    val ring = modifier.offset(-dot, dot).size(22.dp).border(2.dp, MaterialTheme.colorScheme.surface, shape).padding(2.dp)
+    if (avatar != null) {
+        val image = remember(avatar) { avatar.asImageBitmap() }
+        Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = ring.clip(shape))
+    } else {
+        Box(ring.background(MaterialTheme.colorScheme.surfaceVariant, shape))
     }
 }
 

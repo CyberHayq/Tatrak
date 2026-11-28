@@ -1270,6 +1270,21 @@ class ChatScreenshotTest {
             )
         }
 
+    /** More than one account: the account before the status, muted while the status is in the accent. */
+    @Test
+    fun chatAccountInSubtitle() =
+        capture("chat_account_subtitle", darkTheme = false) {
+            privateChat(it).copy(header = ChatHeader("Ani", "online", subtitleActive = true, avatar = letterAvatar("Ani", 0xFFE17076.toInt()), isOnline = true, account = "Work"))
+        }
+
+    /** A long account name is cut short and leaves the status its room. */
+    @Test
+    fun chatLongAccountKeepsTheStatus() =
+        capture("chat_account_subtitle_long", darkTheme = false) {
+            val account = "Engineering Operations and Incident Response"
+            privateChat(it).copy(header = ChatHeader("Ani", "typing…", subtitleActive = true, avatar = letterAvatar("Ani", 0xFFE17076.toInt()), isOnline = true, account = account))
+        }
+
     @Test
     fun chatAddBackBanner() =
         capture("chat_banner_add_back", darkTheme = false) { privateChat(it).copy(banner = ChatBanner.ADD_BACK) }

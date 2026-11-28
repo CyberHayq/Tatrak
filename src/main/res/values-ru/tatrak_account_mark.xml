@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_account_mark">Аккаунт в списке чатов</string>
+    <string name="tatrak_account_mark_note">Показывается в «Всех аккаунтах», когда аккаунтов больше одного</string>
+    <string name="tatrak_account_mark_badge">Аватар аккаунта на аватаре чата</string>
+    <string name="tatrak_account_mark_name">Имя аккаунта</string>
+    <string name="tatrak_account_mark_both">Аватар и имя</string>
+    <string name="tatrak_account_mark_off">Не показывать</string>
+    <string name="tatrak_chat_account">Аккаунт: %s</string>
+</resources>
