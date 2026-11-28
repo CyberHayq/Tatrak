@@ -74,7 +74,13 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 - Outgoing checks use Conversations' existing status: one check for sent, two normal checks
   for a delivery receipt and two coloured checks for a displayed marker: dark blue on a light
   bubble, white on a dark one (owner, 2026-11-28; it was light cyan), light cyan over media, where
-  every other status is already white. The icons have accessible descriptions. Group echoes and self-chat reflections
+  every other status is already white. The chat list keeps its blue read check (owner,
+  2026-11-28). Telegram (DrKLO/Telegram `ThemeColors.java` at `55356b2` and the bundled
+  `*.attheme` files): in the bubble Day `0xF5FFFFFF`, Arctic `0xC7FFFFFF`, Night `0xE1C9F0FF`,
+  Dark Blue `0xFF87C7FF`, Classic green `0xFF5DB050`; in the list Day `0xFF1A9CEF`, Night
+  `0xFF46ADF3`, Dark Blue `0xFF64B5EF` (Tatrak's dark list value), Classic `0xFF46AA36`. Telegram
+  has no delivered state: its read check has the sent check's colour (`chat_outSentCheckRead`
+  falls back to `chat_outSentCheck`). The icons have accessible descriptions. Group echoes and self-chat reflections
   show as sent, not proof of delivery to another participant. Receipts and markers depend on
   the other client and its privacy settings.
 - The drawer's Contacts screen reuses the new-chat roster and search but shows contacts only.
