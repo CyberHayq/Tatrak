@@ -242,6 +242,8 @@ data class MessageItem(
     val encryptionKey: KeyInfo? = null,
     /** Tatrak, private groups: who has read this own message or a later one (their read markers). */
     val readBy: List<String> = emptyList(),
+    /** Tatrak, [ReadMarks.MENU]: avatars of the first three of [readBy] for the menu line; empty in the other modes. */
+    val readByAvatars: List<Bitmap?> = emptyList(),
 ) : ChatItem {
     override val contentType: Int
         get() = kind.ordinal * 2 + if (isOutgoing) 1 else 0
@@ -311,6 +313,25 @@ data class ServiceItem(
 
     override val contentType: Int
         get() = 102
+}
+
+/** A reader on an avatar row or in the menu line; [avatar] is null until the full pass (cached avatars only). */
+@Immutable
+data class Reader(val name: String, val avatar: Bitmap?)
+
+/**
+ * Tatrak, [ReadMarks.AVATARS]: the read row as avatars, the same readers as the text row would name;
+ * [description] is that row's sentence, for TalkBack.
+ */
+@Immutable
+data class ReadersItem(
+    override val key: String,
+    override val day: String,
+    val readers: List<Reader>,
+    val description: String,
+) : ChatItem {
+    override val contentType: Int
+        get() = 104
 }
 
 /** The classic "Load more messages" row: asks the server archive again (after Clear history, or an empty chat). */
@@ -439,6 +460,7 @@ data class SnapshotParams(
     /** The chat-list preview: nothing is asked of the contact or their server (entity time, last activity). */
     val preview: Boolean = false,
     val replyUuid: String? = null,
+    val readMarks: ReadMarks = ReadMarks.AVATARS,
 )
 
 /** Formatted bodies keyed by message uuid, body and colors; formatting is the costly part. */
@@ -476,7 +498,29 @@ object ChatSnapshot {
         conversation: Conversation,
         params: SnapshotParams,
         messages: List<Message>,
-    ): List<ChatItem> = Builder(context, service, conversation, params, FormattedTextCache()).items(messages)
+    ): List<ChatItem> {
+        val carried = carriedMarkers(messages)
+        return Builder(context, service, conversation, params, FormattedTextCache()).items(messages.filter { it.type != Message.TYPE_HIDDEN }, carried)
+    }
+
+    /**
+     * Tatrak: a hidden ("delete for me") message's read markers, by the uuid of the visible message before it: its
+     * readers have read that one too, and the walk never sees the hidden one.
+     */
+    internal fun carriedMarkers(messages: List<Message>): Map<String, Set<ReadByMarker>> {
+        val carried = HashMap<String, Set<ReadByMarker>>()
+        var pending: HashSet<ReadByMarker>? = null
+        for (i in messages.indices.reversed()) {
+            val message = messages[i]
+            if (message.type == Message.TYPE_HIDDEN) {
+                if (message.readByMarkers.isNotEmpty()) (pending ?: HashSet<ReadByMarker>().also { pending = it }) += message.readByMarkers
+            } else if (pending != null) {
+                carried[message.uuid] = pending
+                pending = null
+            }
+        }
+        return carried
+    }
 
     fun build(
         context: Context,
@@ -487,6 +531,7 @@ object ChatSnapshot {
     ): ChatState {
         val messages = ArrayList<Message>()
         conversation.populateWithMessages(messages)
+        val carried = carriedMarkers(messages)
         messages.removeAll { it.type == Message.TYPE_HIDDEN }
         textCache.prepare(messages.size)
         val builder = Builder(context, service, conversation, params, textCache)
@@ -497,7 +542,7 @@ object ChatSnapshot {
             generation = params.generation,
             header =
                 header(context, service, conversation, params.avatarSize, params.avatarsCachedOnly, params.showLastSeen, query = !params.preview),
-            items = withStatusRows(context, conversation, builder.items(messages), query = !params.preview),
+            items = withStatusRows(context, conversation, builder.items(messages, carried), query = !params.preview),
             unreadCount = conversation.unreadCount(),
             banner = banner,
             blockMenu = if (banner == ChatBanner.STRANGER || banner == ChatBanner.ADD_BACK || banner == ChatBanner.ALLOW_SUBSCRIPTION) blockMenu(conversation) else null,
@@ -793,13 +838,19 @@ object ChatSnapshot {
         /** Set by [items] before any reply is resolved. */
         private var index = MessageIndex(emptyList())
 
-        /** Set by [items]: "… have read up to this point" rows by message index, readers of own messages by uuid. */
-        private var readRows: Map<Int, Pair<String, Bitmap?>> = emptyMap()
+        /**
+         * Set by [items]: "… have read up to this point" rows (text and readers) by message index, readers of own
+         * messages by uuid, and in [ReadMarks.MENU] the first three readers' avatars by uuid.
+         */
+        private var readRows: Map<Int, Pair<String, List<MucOptions.User>>> = emptyMap()
         private var readers: Map<String, List<String>> = emptyMap()
+        private var readerAvatars: Map<String, List<Bitmap?>> = emptyMap()
+        /** Own messages some member's marker covers, resolved to a current user or not (a reader who left read it too). */
+        private var readByAnyone: Set<String> = emptySet()
 
-        fun items(messages: List<Message>): List<ChatItem> {
+        fun items(messages: List<Message>, carried: Map<String, Set<ReadByMarker>> = emptyMap()): List<ChatItem> {
             index = MessageIndex(messages)
-            readMarks(messages)
+            readMarks(messages, carried)
             val items = ArrayList<ChatItem>(messages.size + 8)
             val anchor = params.unreadAnchorUuid
             val anchorIndex = if (anchor == null) -1 else messages.indexOfFirst { it.uuid == anchor }
@@ -839,7 +890,7 @@ object ChatSnapshot {
                         else -> GroupPosition.SINGLE
                     }
                 items += toItem(message, day, position, validInSession[i])
-                readRows[i]?.let { (text, avatar) -> items += ServiceItem("read-${message.uuid}", day, AnnotatedString(text), avatar = avatar) }
+                readRows[i]?.let { (text, shown) -> items += readRow("read-${message.uuid}", day, text, shown) }
             }
             items.reverse()
             return items
@@ -851,15 +902,22 @@ object ChatSnapshot {
          * later are left out, as there), and for every own message all members whose marker is on
          * it or a later one.
          */
-        private fun readMarks(messages: List<Message>) {
+        private fun readMarks(messages: List<Message>, carried: Map<String, Set<ReadByMarker>>) {
             readRows = emptyMap()
             readers = emptyMap()
+            readerAvatars = emptyMap()
+            readByAnyone = emptySet()
             if (!isGroup) return
             val mucOptions = conversation.mucOptions
             if (!mucOptions.isPrivateAndNonAnonymous) return
             val allUsers = mucOptions.users
-            val rows = HashMap<Int, Pair<String, Bitmap?>>()
+            // Telegram's way: no rows, the menu line shows the readers
+            val menu = params.readMarks == ReadMarks.MENU
+            val rows = HashMap<Int, Pair<String, List<MucOptions.User>>>()
             val byUuid = HashMap<String, List<String>>()
+            val avatarsByUuid = HashMap<String, List<Bitmap?>>()
+            val read = HashSet<String>()
+            var avatarsSoFar = emptyList<Bitmap?>()
             val added = HashSet<ReadByMarker>() // markers in a row below and senders below
             val seen = HashSet<ReadByMarker>() // markers only
             val names = ArrayList<String>()
@@ -867,11 +925,14 @@ object ChatSnapshot {
             var everyone = false
             for (i in messages.indices.reversed()) {
                 val message = messages[i]
-                val markers = message.readByMarkers
+                val markers = carried[message.uuid]?.let { message.readByMarkers + it } ?: message.readByMarkers
                 for (marker in markers) {
                     if (!ReadByMarker.contains(marker, seen)) {
                         seen += marker
-                        mucOptions.getUser(marker)?.let { names += it.displayName }
+                        mucOptions.getUser(marker)?.let {
+                            names += it.displayName
+                            if (menu && avatarsSoFar.size < MaxReaderAvatars) avatarsSoFar = avatarsSoFar + userAvatar(it)
+                        }
                     }
                 }
                 if (readersSoFar.size != names.size) readersSoFar = names.toList()
@@ -881,10 +942,13 @@ object ChatSnapshot {
                     message.status == Message.STATUS_SEND ||
                         message.status == Message.STATUS_SEND_RECEIVED ||
                         message.status == Message.STATUS_SEND_DISPLAYED
-                if (sent && message.type != Message.TYPE_STATUS && !message.isPrivateMessage && readersSoFar.isNotEmpty()) {
+                val own = sent && message.type != Message.TYPE_STATUS && !message.isPrivateMessage
+                if (own && seen.isNotEmpty()) read += message.uuid
+                if (own && readersSoFar.isNotEmpty()) {
                     byUuid[message.uuid] = readersSoFar
+                    if (menu) avatarsByUuid[message.uuid] = avatarsSoFar
                 }
-                if (everyone) continue
+                if (everyone || menu) continue
                 val shown = ArrayList<MucOptions.User>()
                 for (marker in markers) {
                     if (!ReadByMarker.contains(marker, added)) {
@@ -902,17 +966,35 @@ object ChatSnapshot {
                     size > 4 ->
                         context.getString(R.string.contacts_and_n_more_have_read_up_to_this_point, UIHelper.concatNames(shown, 3), size - 3)
                     else -> null
-                }?.let { rows[i] = it to readAvatar(it, shown) }
+                }?.let { rows[i] = it to shown }
                 added += sender
                 everyone = ReadByMarker.allUsersRepresented(allUsers, added)
             }
             readRows = rows
             readers = byUuid
+            readerAvatars = avatarsByUuid
+            readByAnyone = read
         }
 
-        /** The avatar MessageAdapter draws for the classic read row, from the same status message. */
-        private fun readAvatar(body: String, shown: List<MucOptions.User>): Bitmap? {
-            val status = Message.createStatusMessage(conversation, body)
+        private fun readRow(key: String, day: String, text: String, shown: List<MucOptions.User>): ChatItem =
+            if (params.readMarks == ReadMarks.AVATARS) {
+                // resolved with every snapshot (a new avatar or name shows at once); past the stacked ones only
+                // what the cache holds, for the sheet: a long list does not decode avatars nobody sees in the row
+                ReadersItem(key, day, shown.mapIndexed { i, user -> Reader(user.displayName, userAvatar(user, cachedOnly = i >= MaxReaderAvatars)) }, text)
+            } else {
+                ServiceItem(key, day, AnnotatedString(text), avatar = readAvatar(shown))
+            }
+
+        /** One reader's own avatar: the user as resolved, so name and avatar are the same occupant. */
+        private fun userAvatar(user: MucOptions.User, cachedOnly: Boolean = false): Bitmap? =
+            service.avatarService.get(user, params.avatarSize, cachedOnly || params.avatarsCachedOnly)
+
+        /**
+         * The avatar MessageAdapter draws for the classic read row, from the same kind of status message
+         * (its body plays no part); for one user, that user's avatar.
+         */
+        private fun readAvatar(shown: List<MucOptions.User>): Bitmap? {
+            val status = Message.createStatusMessage(conversation, "")
             if (shown.size == 1) {
                 status.counterpart = shown[0].fullJid
                 status.trueCounterpart = shown[0].realJid
@@ -972,7 +1054,13 @@ object ChatSnapshot {
                     time =
                         timeFormat.format(Instant.ofEpochMilli(message.timeSent).atZone(zone)),
                     statusText = statusText(message),
-                    status = if (outgoing) deliveryStatus(message) else DeliveryStatus.NONE,
+                    status =
+                        when {
+                            // Tatrak, groups: read once any member has read it (Telegram, Signal); DisplayedManager waits for all
+                            message.uuid in readByAnyone -> DeliveryStatus.READ
+                            outgoing -> deliveryStatus(message)
+                            else -> DeliveryStatus.NONE
+                        },
                     security = security(message, trust),
                     edited = showsEdited(message),
                     senderName = if (showSender) name else null,
@@ -991,6 +1079,7 @@ object ChatSnapshot {
                     sentAt = if (receivedAt != null) message.timeSent else 0L,
                     encryptionKey = if (message.type == Message.TYPE_RTP_SESSION) null else keyInfo(message, trust),
                     readBy = readers[message.uuid].orEmpty(),
+                    readByAvatars = readerAvatars[message.uuid].orEmpty(),
                 )
             // Tatrak: after content(), so no attachment state (deleted, downloading, cancelled) hides it
             val caption = message.caption
@@ -1638,3 +1727,6 @@ internal fun contactStatusRow(
     }
 
 internal const val StickerMaxPx = 512
+
+/** Avatars an avatar read row or the menu line stacks before "+N". */
+internal const val MaxReaderAvatars = 3

@@ -36,6 +36,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assert
@@ -1269,6 +1270,103 @@ class ChatScreenshotTest {
                 items = items,
             )
         }
+
+    // --- read marks in groups: avatar rows, the menu line ---
+
+    private val readers =
+        listOf("Mom" to 0xFFC2185B.toInt(), "Aram" to 0xFF2E8B57.toInt(), "Narek" to 0xFF1565C0.toInt(), "Ani" to 0xFFE17076.toInt(), "Vika" to 0xFFA695E7.toInt())
+
+    private fun readersRow(key: String, count: Int, description: String) =
+        ReadersItem("read-$key", "Today", readers.take(count).map { (name, color) -> Reader(name, letterAvatar(name, color)) }, description)
+
+    /** Avatar rows under messages: one reader, three, five (three avatars and "+2"); the read check stays. */
+    private fun groupReadAvatars(s: Samples): ChatState {
+        val chat = groupChat(s)
+        val rows =
+            mapOf(
+                "g2" to readersRow("g2", 1, "Mom has read up to this point"),
+                "g3" to readersRow("g3", 3, "Mom, Aram, Narek have read up to this point"),
+                "g4" to readersRow("g4", 5, "Everyone has read up to this point"),
+            )
+        return chat.copy(items = chat.items.flatMap { item -> listOfNotNull(rows[item.key], item) })
+    }
+
+    @Test
+    fun chatGroupReadAvatars() {
+        capture("chat_group_read_avatars", darkTheme = false) { groupReadAvatars(it) }
+        // one element per row: its sentence, and a click; "+2" is not a node of its own
+        compose.onNodeWithContentDescription("Everyone has read up to this point").assertHasClickAction()
+        compose.onAllNodesWithText("+2").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun chatGroupReadAvatarsDark() = capture("chat_group_read_avatars_dark", darkTheme = true) { groupReadAvatars(it) }
+
+    /** A tap on an avatar row opens the sheet of that row's readers. */
+    @Test
+    fun readAvatarRowOpensTheReaders() {
+        capture("chat_group_read_avatars_tap", darkTheme = false, act = {
+            compose.onNodeWithContentDescription("Mom, Aram, Narek have read up to this point").performClick()
+        }) { groupReadAvatars(it) }
+        compose.onNodeWithText("Read by").assertExists()
+        // Narek: the sender of two messages, and the row's third reader in the sheet
+        compose.onAllNodesWithText("Narek").assertCountEquals(3)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xxhdpi")
+    fun readersSheet() {
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) { ReadersSheetContent(readersRow("g4", 5, "").readers) }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_group_readers_sheet.png")
+    }
+
+    /** "Only in the message menu": the menu's first line names how many have read it and shows three of them. */
+    private fun groupReadMenu(s: Samples): ChatState {
+        val chat = groupChat(s)
+        val names = readers.take(4)
+        return chat.copy(
+            items =
+                chat.items.map { item ->
+                    if (item.key == "g4") {
+                        (item as MessageItem).copy(readBy = names.map { it.first }, readByAvatars = names.take(3).map { (name, color) -> letterAvatar(name, color) })
+                    } else {
+                        item
+                    }
+                },
+        )
+    }
+
+    @Test
+    fun chatGroupReadMenu() {
+        capture("chat_group_read_menu", darkTheme = false, tap = "Count me in") { groupReadMenu(it) }
+        // a tap opens Message info, with all four readers
+        compose.onNodeWithText("Read by 4").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Message info").assertExists()
+        compose.onNodeWithText("Ani").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun chatGroupReadMenuDark() = capture("chat_group_read_menu_dark", darkTheme = true, tap = "Count me in") { groupReadMenu(it) }
+
+    /** One reader: the name instead of a count; a missing avatar falls back to the letter. */
+    @Test
+    fun readMenuLineWithOneReader() {
+        capture("chat_group_read_menu_one", darkTheme = false, tap = "Count me in") { s ->
+            groupReadMenu(s).let { chat ->
+                chat.copy(items = chat.items.map { if (it.key == "g4") (it as MessageItem).copy(readBy = listOf("Mom"), readByAvatars = listOf(null)) else it })
+            }
+        }
+        compose.onNodeWithText("Read by", substring = true).assertDoesNotExist()
+        // the sender of one message, and the menu line
+        compose.onAllNodesWithText("Mom").assertCountEquals(2)
+    }
 
     /** More than one account: the account before the status, muted while the status is in the accent. */
     @Test

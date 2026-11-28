@@ -274,8 +274,24 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   transparent, decorative). Members typing are not left out as
   in the classic screen: typing shows in the header, not as a row. `MessageItem.readBy` lists, for
   each own message, every member whose marker is on it or a later message (markers only, not later
-  senders); the info sheet shows them under "Read by" (`tatrak_chat_info_read_by`). Blue checks are
-  unchanged: in a group they still mean every member has read (`DisplayedManager`).
+  senders); the info sheet shows them under "Read by" (`tatrak_chat_info_read_by`).
+  Since 2026-11-29 Settings > Appearance > "Read marks in
+  groups" (`ReadMarks`, key `tatrak_read_marks`, read into `SnapshotParams.readMarks` at every
+  build) picks the form. `AVATARS` (default): the same rows become `ReadersItem`s (contentType 104),
+  right-aligned pills of up to three stacked avatars (`StackedAvatars` in `ReadersRow.kt`, a ring
+  cut with `BlendMode.Clear`) and "+N", one clickable node whose content description is the text
+  row's sentence; a tap opens `ReadersSheet` with that row's readers. Each reader's avatar is
+  resolved at build time (`AvatarService.get(user)`, the same occupant the name comes from), never
+  stored; past the three stacked ones only from the cache, so the sheet may show letters for them. `TEXT`: the
+  `ServiceItem` above. `MENU`: no rows (the bubble run is not split); own read messages carry
+  `MessageItem.readByAvatars` (first three readers), and the long-press menu's first line shows an
+  eye, "Read by N" or the one reader's name, and those avatars; a tap opens Message info.
+  `ChatViewModel.missingAvatar` asks for the full pass when one of the stacked avatars is missing.
+  In every mode an own group message shows the read check once any member's marker covers it,
+  resolved to a current user or not (a reader who left read it too), in the chat and the chat list
+  (`ChatListSnapshot.readByAnyMember`), as Telegram and Signal do; `DisplayedManager`, which waits
+  for every member, is not touched. Markers on a message hidden with "delete for me" count for the
+  visible message before it (`ChatSnapshot.carriedMarkers`).
 - Sent / received times (2026-11-15, owner; in the sheet since 2026-11-17): for a received message whose time received is known
   (`Message.getTimeReceived()`, column `tatrak_time_received`), the sheet shows "Sent <date, time>"
   (`getTimeSent`) and "Received <date, time>" rows. `MessageItem.receivedAt` / `sentAt` carry the raw

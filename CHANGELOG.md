@@ -9,6 +9,11 @@
   account. Inside a chat the top bar names the account ("Work · online") whenever more than one
   account exists.
 - On dark outgoing bubbles the "read" checks are white instead of light blue.
+- Private groups show who has read a message as small avatars under it (up to three, then "+N");
+  a tap lists the readers. Settings → Appearance → "Read marks in groups" also offers the old text
+  row, or nothing in the chat and "Read by N" with the avatars as the first line of an own
+  message's menu (as in Telegram). An own group message shows the read check as soon as one member
+  has read it.
 
 ## 0.6.0-beta.3 (pre-release)
 

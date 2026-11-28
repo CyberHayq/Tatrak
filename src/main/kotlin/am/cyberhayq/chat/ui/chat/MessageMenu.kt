@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,6 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
@@ -253,6 +256,11 @@ private fun MenuActions(item: MessageItem, actions: ChatActions, run: ((String) 
         // scrolls when a long list does not fit a small window
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
             val can = item.actions
+            // only filled in ReadMarks.MENU, on own sent messages someone has read
+            if (item.readByAvatars.isNotEmpty()) {
+                ReadByEntry(item, run(onInfo))
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
             if (can.canReply) MenuEntry(R.drawable.ic_reply_24dp, R.string.reply, run(actions::reply))
             if (can.canCopy) MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_to_clipboard, run(actions::copy))
             if (can.canEdit) MenuEntry(R.drawable.ic_edit_24dp, R.string.correct_message, run(actions::edit))
@@ -330,6 +338,38 @@ private fun ReactionStrip(item: MessageItem, actions: ChatActions, onMore: (Stri
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { for (emoji in frequent) Cell(emoji) }
             }
         }
+    }
+}
+
+/** [ReadMarks.MENU]: "Read by N" (or the one reader's name) and their avatars; opens Message info. */
+@Composable
+private fun ReadByEntry(item: MessageItem, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.fillMaxWidth()
+                .clickable(onClickLabel = stringResource(R.string.tatrak_read_marks_show), onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_visibility_24dp),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(18.dp))
+        Text(
+            item.readBy.singleOrNull() ?: stringResource(R.string.tatrak_read_marks_read_by_count, item.readBy.size),
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        val readers = remember(item.readBy, item.readByAvatars) { item.readByAvatars.mapIndexed { i, avatar -> Reader(item.readBy[i], avatar) } }
+        // decorative: a letter avatar's initial would join the spoken name
+        StackedAvatars(readers, 22.dp, Modifier.clearAndSetSemantics {})
     }
 }
 

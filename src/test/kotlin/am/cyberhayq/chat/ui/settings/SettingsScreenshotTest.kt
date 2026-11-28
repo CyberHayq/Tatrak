@@ -168,6 +168,17 @@ class SettingsScreenshotTest {
         compose.onNodeWithText("Blur under bars").assertDoesNotExist()
     }
 
+    /** "Read marks in groups": three options, avatars chosen by default. */
+    @Test
+    fun appearanceReadMarks() {
+        compose.setContent { Appearance(TatrakStyle.TELEGRAM, Accent.BLUE, dark = false, NightBackground.BLUE_GREY) }
+        compose.onNodeWithText("Only in the message menu").performScrollTo()
+        compose.onNodeWithText("Avatars under the message").assertIsSelected()
+        compose.onNodeWithText("Text under the message").assertIsNotSelected()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_read_marks.png")
+    }
+
     @Test
     fun appearanceGoldLight() {
         compose.setContent { Appearance(TatrakStyle.TELEGRAM, Accent.GOLD, dark = false, NightBackground.BLUE_GREY, "preset:sunrise") }

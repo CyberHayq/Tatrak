@@ -257,7 +257,10 @@ object ChatListSnapshot {
             isPinned = conversation.isPinnedOnTop,
             outgoingStatus =
                 if (draft == null && message.type != Message.TYPE_RTP_SESSION) {
-                    outgoingStatus(message.status)
+                    outgoingStatus(message.status)?.let { status ->
+                        val sent = status == OutgoingStatus.SENT || status == OutgoingStatus.DELIVERED
+                        if (sent && isGroup && readByAnyMember(conversation, message)) OutgoingStatus.READ else status
+                    }
                 } else {
                     null
                 },
@@ -342,6 +345,23 @@ object ChatListSnapshot {
     private fun previewWithDuration(context: Context, text: String, params: Message.FileParams?): String {
         val runtime = if (params == null || (params.width > 0 && params.height > 0)) 0 else params.runtime
         return if (runtime > 0) context.getString(R.string.tatrak_preview_with_duration, text, formatDuration(runtime)) else text
+    }
+
+    /**
+     * As the chat (ChatSnapshot.readMarks): a private group's own last message is read once any member's marker is
+     * on it or on a later hidden ("delete for me") message, whether or not that member is still in the room.
+     */
+    internal fun readByAnyMember(conversation: Conversation, message: Message): Boolean {
+        if (!conversation.mucOptions.isPrivateAndNonAnonymous || message.isPrivateMessage) return false
+        if (message.readByMarkers.isNotEmpty()) return true
+        if (conversation.latestMessage === message) return false
+        val messages = ArrayList<Message>()
+        conversation.populateWithMessages(messages)
+        for (i in messages.indices.reversed()) {
+            if (messages[i] === message) return false
+            if (messages[i].readByMarkers.isNotEmpty()) return true
+        }
+        return false
     }
 
     private fun outgoingStatus(status: Int): OutgoingStatus? =

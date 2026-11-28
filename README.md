@@ -72,7 +72,7 @@ chats are not end-to-end encrypted.
   server, and communicate with people on other servers.
 - 🔔 **UnifiedPush notifications.** Push notification support without a Google account.
 
-Replies, reactions, message editing, delete for everyone, sticker packs, conversation search,
+Replies, reactions, read marks in groups, message editing, delete for everyone, sticker packs, conversation search,
 audio and video calls, and backups are implemented with validation still in progress. See the
 [development status](#-development-status) below for details. Feature availability also depends
 on your XMPP server and the clients used by other participants.

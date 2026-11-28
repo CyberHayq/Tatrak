@@ -433,6 +433,8 @@ fun ChatScreen(
     var infoFor by rememberSaveable(state.conversationUuid) { mutableStateOf<String?>(null) }
     // message uuid and pressed emoji of the open "who reacted" sheet; dropped with the conversation
     var reactorsFor by rememberSaveable(state.conversationUuid) { mutableStateOf(emptyList<String>()) }
+    // key of the avatar read row whose readers sheet is open
+    var readersFor by rememberSaveable(state.conversationUuid) { mutableStateOf<String?>(null) }
     var wallpaperOpen by rememberSaveable { mutableStateOf(false) }
     var selection by rememberSaveable(state.conversationUuid) { mutableStateOf(emptyList<String>()) }
     // newest first like the list; messages that left the list drop out
@@ -501,6 +503,7 @@ fun ChatScreen(
                             onMenu = { item, bubble -> if (!selecting && !preview) menu.value = item.key to bounds(screen[0], bubble) },
                             // while selecting the chips have no long press: a press anywhere on a row toggles it
                             onReactors = if (preview || selecting) null else { item, emoji -> reactorsFor = listOf(item.key, emoji) },
+                            onReaders = if (preview || selecting) null else { item -> readersFor = item.key },
                             bars = bars,
                             blurred = backdrop != null,
                             preview = preview,
@@ -592,6 +595,15 @@ fun ChatScreen(
     infoFor?.let { key ->
         (state.items.firstOrNull { it.key == key } as? MessageItem)?.let { item ->
             MessageInfoSheet(item, onOpenKey = { actions.openMessageKey(key) }, onDismiss = { infoFor = null })
+        }
+    }
+    readersFor?.let { key ->
+        val item = state.items.firstOrNull { it.key == key } as? ReadersItem
+        if (item == null) {
+            // the row moved to a later message or the mode changed; not before the first load (a restored sheet)
+            if (state.loaded) LaunchedEffect(Unit) { readersFor = null }
+        } else {
+            ReadersSheet(item.readers, onDismiss = { readersFor = null })
         }
     }
     if (reactorsFor.isNotEmpty()) {
@@ -843,6 +855,8 @@ private fun MessageList(
     onMenu: (MessageItem, LayoutCoordinates?) -> Unit,
     /** Long press on a reaction chip; null (the preview): the chips have none. */
     onReactors: ((MessageItem, String) -> Unit)?,
+    /** Tap on an avatar read row; null (the preview, selecting): the row is not a button. */
+    onReaders: ((ReadersItem) -> Unit)? = null,
     /** Floating bars: their heights (the Scaffold's padding); the list runs under them, pads for them and fades into them. */
     bars: PaddingValues? = null,
     /** The bars blur the list under them: no fade at the bars, the messages stay visible beside and (blurred) under them. */
@@ -987,6 +1001,7 @@ private fun MessageList(
                         is DateItem -> DateChip(item.day, Modifier.animateItem().padding(vertical = 6.dp))
                         is UnreadItem -> UnreadDivider(Modifier.animateItem())
                         is ServiceItem -> ServiceMessage(item, Modifier.animateItem())
+                        is ReadersItem -> ReadersRow(item, onClick = onReaders?.let { { it(item) } }, Modifier.animateItem())
                         // the preview loads no history: a button there would do nothing
                         is LoadMoreItem -> if (!preview) LoadMoreRow(actions, Modifier.animateItem())
                     }

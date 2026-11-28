@@ -140,4 +140,13 @@
     <!-- long-press label of a reaction chip, and the "all reactions" tab of the sheet it opens -->
     <string name="tatrak_chat_who_reacted">Кто отреагировал</string>
     <string name="tatrak_reactors_all">Все %1$d</string>
+    <!-- Appearance: how a private group shows who has read a message -->
+    <string name="tatrak_read_marks">Отметки о прочтении в группах</string>
+    <string name="tatrak_read_marks_avatars">Аватары под сообщением</string>
+    <string name="tatrak_read_marks_text">Текст под сообщением</string>
+    <string name="tatrak_read_marks_menu">Только в меню сообщения</string>
+    <!-- first line of an own message's menu when more than one member has read it -->
+    <string name="tatrak_read_marks_read_by_count">Прочитали: %1$d</string>
+    <!-- TalkBack action of an avatar read row -->
+    <string name="tatrak_read_marks_show">Показать, кто прочитал</string>
 </resources>

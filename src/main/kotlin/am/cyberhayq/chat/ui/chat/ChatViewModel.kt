@@ -50,6 +50,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 synchronized(switchLock) { if (binding.generation == generation) publish(state) }
             }
             val replyUuid = reply?.uuid
+            val readMarks = ReadMarks.get(application) // read per build: back from Settings, onStart rebuilds
             fun params(cachedOnly: Boolean) =
                 SnapshotParams(
                     palette = palette,
@@ -61,6 +62,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     mentions = binding.mentions,
                     preview = preview,
                     replyUuid = replyUuid,
+                    readMarks = readMarks,
                 )
             val fast =
                 ChatSnapshot.build(appLanguageContext(application), service, binding.conversation, params(true), textCache)
@@ -157,5 +159,7 @@ internal fun missingAvatar(state: ChatState): Boolean =
         state.items.any {
             (it is MessageItem && it.showAvatar && it.avatar == null) ||
                 // a read row always has an avatar ("read-" rows from ChatSnapshot.readMarks)
-                (it is ServiceItem && it.key.startsWith("read-") && it.avatar == null)
+                (it is ServiceItem && it.key.startsWith("read-") && it.avatar == null) ||
+                (it is ReadersItem && it.readers.take(MaxReaderAvatars).any { reader -> reader.avatar == null }) ||
+                (it is MessageItem && it.readByAvatars.any { avatar -> avatar == null })
         }

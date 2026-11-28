@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.settings
 
 import am.cyberhayq.chat.ui.accounts.AccountMark
+import am.cyberhayq.chat.ui.chat.ReadMarks
 import am.cyberhayq.chat.ui.theme.contentOn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,6 +84,8 @@ fun AppearanceScreen(
     onBarBlur: (BarBlur) -> Unit = {},
     accountMark: AccountMark = AccountMark.BADGE,
     onAccountMark: (AccountMark) -> Unit = {},
+    readMarks: ReadMarks = ReadMarks.AVATARS,
+    onReadMarks: (ReadMarks) -> Unit = {},
 ) {
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -148,6 +151,13 @@ fun AppearanceScreen(
                     AccountMark.BOTH to R.string.tatrak_account_mark_both,
                     AccountMark.OFF to R.string.tatrak_account_mark_off,
                 )) RadioRow(stringResource(label), option == accountMark) { onAccountMark(option) }
+            Section(R.string.tatrak_read_marks)
+            for ((option, label) in
+                listOf(
+                    ReadMarks.AVATARS to R.string.tatrak_read_marks_avatars,
+                    ReadMarks.TEXT to R.string.tatrak_read_marks_text,
+                    ReadMarks.MENU to R.string.tatrak_read_marks_menu,
+                )) RadioRow(stringResource(label), option == readMarks) { onReadMarks(option) }
             Section(R.string.tatrak_appearance_accent)
             AccentRow(accent, dynamicColors, onAccent)
             Section(R.string.tatrak_wallpaper)
