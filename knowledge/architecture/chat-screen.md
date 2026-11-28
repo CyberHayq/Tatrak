@@ -72,8 +72,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   from the status, so a long account name never hides "typing…". See the chat list page's
   account switcher section.
 - Outgoing checks use Conversations' existing status: one check for sent, two normal checks
-  for a delivery receipt and two blue checks for a displayed marker. The icons have accessible
-  descriptions and the read colour applies on media. Group echoes and self-chat reflections
+  for a delivery receipt and two coloured checks for a displayed marker: dark blue on a light
+  bubble, white on a dark one (owner, 2026-11-28; it was light cyan), light cyan over media, where
+  every other status is already white. The icons have accessible descriptions. Group echoes and self-chat reflections
   show as sent, not proof of delivery to another participant. Receipts and markers depend on
   the other client and its privacy settings.
 - The drawer's Contacts screen reuses the new-chat roster and search but shows contacts only.

@@ -873,10 +873,10 @@ private fun StatusIcon(status: DeliveryStatus, color: Color) {
             DeliveryStatus.DELIVERED -> R.drawable.ic_done_all_24dp to color
             DeliveryStatus.READ ->
                 R.drawable.ic_done_all_24dp to
-                    if (color == Color.White || TatrakTheme.chatColors.bubbleOutgoing.luminance() < 0.4f) {
-                        Color(0xFF4DDCFF)
-                    } else {
-                        Color(0xFF1565C0)
+                    when {
+                        color == Color.White -> Color(0xFF4DDCFF) // over media every status is white already
+                        TatrakTheme.chatColors.bubbleOutgoing.luminance() < 0.4f -> Color.White // owner, 2026-11-28
+                        else -> Color(0xFF1565C0)
                     }
             DeliveryStatus.FAILED -> R.drawable.ic_error_24dp to ChatScreenTheme.colors.error
             DeliveryStatus.CANCELLED -> R.drawable.ic_cancel_24dp to ChatScreenTheme.colors.error

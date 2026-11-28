@@ -8,6 +8,7 @@
   (Settings → Appearance → "Account in the chat list", the avatar by default). TalkBack reads the
   account. Inside a chat the top bar names the account ("Work · online") whenever more than one
   account exists.
+- On dark outgoing bubbles the "read" checks are white instead of light blue.
 
 ## 0.6.0-beta.3 (pre-release)
 
