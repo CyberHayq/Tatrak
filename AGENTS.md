@@ -16,6 +16,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
   `knowledge/` bundle are in English.
 - Report results as they are: what was built, what was tested and how, what was not checked.
   Everything unchecked or risky also goes into `knowledge/project/risks.md`.
+- A report that mentions a screenshot (Roborazzi, emulator, a crop) gives the full path of each
+  file it names, so the owner can open it (owner, 2026-11-28).
 - A question is not an instruction: "what if we commit X?" gets an answer (can it be done, pros,
   cons, a recommendation) and a wait; nothing is moved, edited or staged until the owner says so.
 - A short approval approves only the action it names: "write" approves writing, not launching
