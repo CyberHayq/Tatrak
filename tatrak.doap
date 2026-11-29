@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns="http://usefulinc.com/ns/doap#"
+         xmlns:schema="https://schema.org/">
+  <Project>
+    <name>Tatrak</name>
+    <shortdesc xml:lang="en">Android XMPP messenger based on Conversations</shortdesc>
+    <homepage rdf:resource="https://github.com/CyberHayq/Tatrak"/>
+    <download-page rdf:resource="https://github.com/CyberHayq/Tatrak/releases"/>
+    <bug-database rdf:resource="https://github.com/CyberHayq/Tatrak/issues"/>
+    <license rdf:resource="https://github.com/CyberHayq/Tatrak/blob/main/LICENSE"/>
+    <schema:logo rdf:resource="https://raw.githubusercontent.com/CyberHayq/Tatrak/main/art/tatrak/tatrak_logo.svg"/>
+    <os>Android</os>
+    <category rdf:resource="https://linkmauve.fr/ns/xmpp-doap#category-client"/>
+  </Project>
+</rdf:RDF>
