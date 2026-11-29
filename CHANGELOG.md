@@ -8,6 +8,8 @@
   channels included).
 
 ### Fixes
+- The emoji list for a reaction ("+" in a message's reactions) scrolls again; the sheet no longer
+  takes the drag. It now closes by a tap outside it or Back, not by a swipe down (issue #12).
 - Commands: the buttons of a command step wrap to a second line when they do not fit, instead of
   squeezing the last one into a column of letters, and the hidden "Action" field of custom buttons
   (JMP) is no longer shown as a value (issue #8).

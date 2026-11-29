@@ -29,7 +29,8 @@ internal fun ReactionSheet(picker: EmojiPickerSlot, onPick: (String) -> Unit, on
     val scope = rememberCoroutineScope()
     // one reaction per opening, as the classic screen finishes on its first pick
     var picked by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // the sheet's own drag sees touches before the View-based picker and cancels its scroll (issue #12)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, sheetGesturesEnabled = false) {
         ReactionSheetContent(picker) { emoji ->
             if (!picked) {
                 picked = true
