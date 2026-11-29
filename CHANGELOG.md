@@ -16,6 +16,9 @@
   row, or nothing in the chat and "Read by N" with the avatars as the first line of an own
   message's menu (as in Telegram). An own group message shows the read check as soon as one member
   has read it.
+- Armenian translation uses native terms: «այլագիր» for "code", «սկզբնագիր» for "source code",
+  «արտոնագիր» for "licence", «ցուցադրիչ» for "screen", «բնագիր» for "text", «փոխադրման անվտանգություն» for
+  "transport security" and «շարժում» for the chat list's animations.
 
 ## 0.6.0-beta.3 (pre-release)
 

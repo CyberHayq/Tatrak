@@ -8,8 +8,8 @@
     <string name="magic_create_text_on_x">Դուք հրաւիրուել էք %1$s։ Մենք կուղեկցենք ձեզ հաշիւ ստեղծելու ընթացքում։\nԵթէ որպես մատակարար ընտրէք %1$s-ը, կկարողանաք կապուել այլ մատակարարների օգտատերերի հետ՝ տրամադրելով նրանց ձեր ամբողջական XMPP հասցէն։</string>
     <string name="magic_create_text_fixed">Դուք հրաւիրուել էք %1$s։ Ձեր օգտանունն արդէն ընտրուած է։ Մենք կուղեկցենք ձեզ հաշիւ ստեղծելու ընթացքում։\nԿկարողանաք կապուել այլ մատակարարների օգտատերերի հետ՝ տրամադրելով նրանց ձեր ամբողջական XMPP հասցէն։</string>
     <string name="your_server_invitation">Ձեր սպասարկչի հրաւէրը</string>
-    <string name="improperly_formatted_provisioning">Կարգաւորման կոդի ձեւաչափը սխալ է</string>
+    <string name="improperly_formatted_provisioning">Կարգաւորման այլագրի ձեւաչափը սխալ է</string>
     <string name="tap_share_button_send_invite">Սեղմէք կիսուելու կոճակը՝ ձեր կապի անձին %1$s-ի հրաւէրն ուղարկելու համար։</string>
-    <string name="if_contact_is_nearby_use_qr">Եթէ ձեր կապի անձը մոտակայքում է, նա կարող է նաեւ սկանաւորել ստորեւի կոդը՝ հրաւէրն ընդունելու համար։</string>
+    <string name="if_contact_is_nearby_use_qr">Եթէ ձեր կապի անձը մոտակայքում է, նա կարող է նաեւ սկանաւորել ստորեւի այլագիրը՝ հրաւէրն ընդունելու համար։</string>
     <string name="share_invite_with">Կիսուել հրաւէրով…</string>
 </resources>

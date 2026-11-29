@@ -17,7 +17,7 @@
     <string name="tatrak_backup_compatible_pq">Ներմուծուած հետքվանտային OMEMO2 պատմութիւնը հնարաւոր չէ արտահանել Conversations ձեւաչափով՝ առանց գաղտնագրման ծագման տուեալները կորցնելու։ Ամբողջական Tatrak պահուստաւորում պահելու համար ընտրէք այլ ձեւաչափ։</string>
     <string name="tatrak_backup_omit_table">Չաջակցուող աղիւսակ / %1$s</string>
     <string name="tatrak_backup_omit_field">Չաջակցուող դաշտ / %1$s.%2$s</string>
-    <string name="tatrak_backup_omit_pending_pq">Չուղարկուած ներմուծուած հետքվանտային հաղորդագրութիւնը պահուել է միայն որպես պատմութեան տեքստ</string>
+    <string name="tatrak_backup_omit_pending_pq">Չուղարկուած ներմուծուած հետքվանտային հաղորդագրութիւնը պահուել է միայն որպես պատմութեան բնագիր</string>
     <string name="tatrak_backup_omit_pq_sessions">Հետքվանտային աշխատաշրջանները չեն աջակցւում․ ընթեռնելի պատմութիւնը պահպանուել է</string>
     <string name="tatrak_backup_omit_encryption">Հաղորդագրութեան գաղտնագրման տեսակը չի աջակցւում</string>
     <string name="tatrak_backup_omit_outgoing">Ելքային գաղտնագրման չաջակցուող նախընտրութիւնը զրոյացուել է</string>

@@ -15,7 +15,7 @@
     <string name="tatrak_bar_blur">Մշուշ՝ վահանակների տակ</string>
     <string name="tatrak_bar_blur_off">Անջատուած</string>
     <string name="tatrak_bar_blur_frosted">Մշուշապատ</string>
-    <string name="tatrak_bar_blur_frosted_summary">Տեքստը մնում է ընթեռնելի ոճի գոյների վրա</string>
+    <string name="tatrak_bar_blur_frosted_summary">Բնագիրը մնում է ընթեռնելի ոճի գոյների վրա</string>
     <string name="tatrak_bar_blur_clear">Թափանցիկ, ինչպէս Telegram-ում</string>
     <string name="tatrak_all_accounts">Բոլոր հաշիւները</string>
     <string name="tatrak_switch_account">Փոխել հաշիւը</string>
