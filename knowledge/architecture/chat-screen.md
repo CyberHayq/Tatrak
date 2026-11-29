@@ -66,7 +66,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   `last_activity` setting. It can display an idle time reported by a present resource, but the
   existing API returns no interaction when there are no presences; offline last seen is not
   guaranteed. Typing takes precedence over the subtitle.
-- With more than one account the subtitle starts with the chat's account in the muted colour
+- With more than one account and "All accounts" chosen (as the chat list's rows; an account
+  picked in the switcher hides it, 2026-11-29) the subtitle starts with the chat's account in the muted colour
   ("Work · online"; the account alone when there is no status), so a reply does not go out from
   the wrong account (owner, 2026-11-28). The account is capped at 120 dp and ellipsized apart
   from the status, so a long account name never hides "typing…". See the chat list page's

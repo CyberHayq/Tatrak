@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.chatTitle
 import am.cyberhayq.chat.ui.chatlist.styledChatTitle
 import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
@@ -606,7 +607,8 @@ object ChatSnapshot {
             styledTitle = styledChatTitle(context, conversation, name),
             subtitle = subtitle,
             subtitleActive = active,
-            account = if (service.accounts.size > 1) ChatListSnapshot.accountLabel(conversation.account, service.accounts) else null,
+            // as the chat list's rows: only while it shows several accounts' chats ("All accounts")
+            account = if (service.accounts.size > 1 && AccountFilter.selected(service) == null) ChatListSnapshot.accountLabel(conversation.account, service.accounts) else null,
             avatar =
                 service.avatarService.get(conversation, avatarSize, cachedOnly),
             isGroup = isGroup,

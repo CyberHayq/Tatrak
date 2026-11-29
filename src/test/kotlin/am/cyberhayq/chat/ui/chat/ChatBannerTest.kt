@@ -145,7 +145,9 @@ class ChatBannerTest {
     fun headerNamesTheAccountOnlyWithSeveral() {
         val (conversation, _) = group()
         val accounts = arrayListOf(conversation.account)
-        val service = XmppConnectionService().also { ReflectionHelpers.setField(it, "accounts", accounts) }
+        // with a context: the header asks the account filter (the app's preferences)
+        val service = object : XmppConnectionService() { init { attachBaseContext(context) } }
+            .also { ReflectionHelpers.setField(it, "accounts", accounts) }
         fun account() = ChatSnapshot.header(context, service, conversation, 48, true, false).account
         assertNull(account())
         accounts += Account(Jid.of("work@example.org"), "secret")

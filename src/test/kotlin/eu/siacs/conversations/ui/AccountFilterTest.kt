@@ -2,6 +2,7 @@ package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
+import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import android.app.Application
@@ -134,6 +135,17 @@ class AccountFilterTest {
         AccountFilter.select(context, null)
         val single = snapshot(Service(listOf(a)))
         assertTrue((single.chats + single.archived).all { it.account == null })
+    }
+
+    /** The open chat's header names its account as the rows do: only under "All accounts" with several accounts. */
+    @Test
+    fun theChatHeaderNamesItsAccountOnlyUnderAllAccounts() {
+        fun header(service: XmppConnectionService) = ChatSnapshot.header(context, service, a1, 48, cachedOnly = true, showLastSeen = false, query = false)
+        assertEquals("alice", header(Service()).account)
+        AccountFilter.select(context, a.uuid)
+        assertNull(header(Service()).account)
+        AccountFilter.select(context, null)
+        assertNull(header(Service(listOf(a))).account)
     }
 
     @Test

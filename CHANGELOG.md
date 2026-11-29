@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- With one account chosen in the account switcher, the chat's top bar no longer names the
+  account; it does only under "All accounts", as the chat list does.
+
 ## 0.6.0-beta.4 (pre-release)
 
 ### Interface
