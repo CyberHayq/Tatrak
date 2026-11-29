@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.4 (pre-release)
 
 ### Interface
 - The call list's tabs (All, Incoming, Outgoing, Missed) switch by a sideways swipe too, as
@@ -17,8 +17,8 @@
   message's menu (as in Telegram). An own group message shows the read check as soon as one member
   has read it.
 - Armenian translation uses native terms: «այլագիր» for "code", «սկզբնագիր» for "source code",
-  «արտոնագիր» for "licence", «ցուցադրիչ» for "screen", «բնագիր» for "text", «փոխադրման անվտանգություն» for
-  "transport security" and «շարժում» for the chat list's animations.
+  «արտոնագիր» for "licence", «ցուցադրիչ» for "screen", «բնագիր» for "text", «փոխադրման անվտանգություն» for "transport
+  security" and «շարժում» for the chat list's animations.
 
 ## 0.6.0-beta.3 (pre-release)
 
