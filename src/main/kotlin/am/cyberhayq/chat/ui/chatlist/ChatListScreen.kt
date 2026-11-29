@@ -810,6 +810,8 @@ private const val SEARCH_DEBOUNCE_MS = 300L
 object NewChatFab {
     const val KEY = "tatrak_new_chat_fab"
 
+    fun isOn(context: Context): Boolean = PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, true)
+
     fun set(context: Context, on: Boolean) =
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
 
@@ -1098,7 +1100,7 @@ private fun MuteDialog(onPick: (Instant) -> Unit, onDismiss: () -> Unit) {
 private fun EmptyChatList(kind: EmptyKind, modifier: Modifier) {
     val (title, hint) =
         when (kind) {
-            EmptyKind.NO_CHATS -> R.string.tatrak_no_chats to R.string.tatrak_no_chats_hint
+            EmptyKind.NO_CHATS -> R.string.tatrak_no_chats to if (NewChatFab.remember()) R.string.tatrak_no_chats_hint else R.string.tatrak_no_chats_hint_menu
             EmptyKind.ARCHIVE -> R.string.tatrak_archive_empty to R.string.tatrak_archive_empty_hint
             EmptyKind.NOTHING_FOUND -> R.string.tatrak_nothing_found to null
         }

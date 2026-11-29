@@ -597,6 +597,18 @@ class ChatListScreenshotTest {
         }
     }
 
+    /** No chats and the button hidden: the hint points to the menu's Contacts, not to a pencil that is not there. */
+    @Test
+    fun emptyListHintFollowsTheNewChatButton() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        compose.setContent {
+            TatrakTheme(darkTheme = false) { ChatListScreen(sampleState().copy(chats = emptyList(), archived = emptyList()), NoListActions) }
+        }
+        compose.onNodeWithText("Tap the pencil button to start a new chat").assertIsDisplayed()
+        compose.runOnIdle { NewChatFab.set(app, false) }
+        compose.onNodeWithText("Open Contacts from the menu to start a new chat").assertIsDisplayed()
+    }
+
     // ---- account switcher ----
 
     @Test

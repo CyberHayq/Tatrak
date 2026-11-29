@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import am.cyberhayq.chat.ui.chatlist.ChatListActions
+import am.cyberhayq.chat.ui.chatlist.NewChatFab
 import am.cyberhayq.chat.ui.chatlist.MainTab
 import am.cyberhayq.chat.ui.chatlist.MainTabs
 import am.cyberhayq.chat.ui.chatlist.TabDock
@@ -472,7 +473,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     override fun newChat() = StartConversationActivity.launch(requireContext())
 
     override fun openContacts() {
-        startActivity(Intent(requireContext(), StartConversationActivity::class.java).putExtra(NewChatCompose.EXTRA_CONTACTS, true))
+        // with the new chat button hidden, the drawer's Contacts is the way to groups and channels: the full screen
+        val contactsOnly = NewChatFab.isOn(requireContext())
+        startActivity(Intent(requireContext(), StartConversationActivity::class.java).putExtra(NewChatCompose.EXTRA_CONTACTS, contactsOnly))
     }
 
     /** ConversationsOverviewFragment.selectAccountToStartEasyInvite. */

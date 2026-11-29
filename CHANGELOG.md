@@ -4,7 +4,8 @@
 
 ### Interface
 - Settings → Appearance → "New chat button" hides the round new-chat button on the chat list
-  (on by default); a new chat can still be started from Contacts.
+  (on by default); with it hidden, Contacts in the menu opens the full new chat screen (groups and
+  channels included).
 
 ### Fixes
 - With one account chosen in the account switcher, the chat's top bar no longer names the

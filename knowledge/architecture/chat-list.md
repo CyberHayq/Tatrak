@@ -104,8 +104,10 @@ while it is being swiped.
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in
   every layout: the FAB, the floating bars' FAB (and the list's room for it, `FabClearance`) and
-  Slate's round button beside the search pill, which then takes the whole row. New chat stays in
-  Contacts (drawer or tab).
+  Slate's round button beside the search pill, which then takes the whole row. With it off the
+  drawer's Contacts (`ChatListFragment.openContacts`) opens the full new chat screen instead of the
+  contacts-only one, so groups and channels stay reachable (the Contacts tab's `ContactsTab` model
+  has no group rows), and the empty list's hint names the menu (`tatrak_no_chats_hint_menu`).
 - Tapping a row calls `OnConversationSelected.onConversationSelected(conversation)` on the
   activity, so the existing navigation and two-pane logic open the chat.[^fragment]
 
