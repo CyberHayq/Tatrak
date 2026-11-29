@@ -235,9 +235,10 @@ See the [recorded results](tools/qa/RUN_RESULTS.md) for the tested APK and cover
 ## 💬 Support and contributions
 
 Report bugs and suggest improvements through the
-[issue tracker](https://github.com/CyberHayq/Tatrak/issues). For bug reports, include your Tatrak
-version, Android version, device model, steps to reproduce, and the expected and actual behaviour.
-Remove personal information from any logs or screenshots before sharing them.
+[issue tracker](https://github.com/CyberHayq/Tatrak/issues); its templates ask for what a report
+needs. Ask questions in [Discussions](https://github.com/CyberHayq/Tatrak/discussions), and report
+vulnerabilities privately as [`SECURITY.md`](SECURITY.md) describes. The rules for issues and pull
+requests are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Before starting a substantial contribution, open an issue to discuss the scope. Project design,
 architecture and development guidance live in [`knowledge/`](knowledge/), starting with the

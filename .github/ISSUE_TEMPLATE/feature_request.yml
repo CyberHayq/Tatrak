@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest something Tatrak should do, or do differently.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read the [contributing rules](https://github.com/CyberHayq/Tatrak/blob/main/CONTRIBUTING.md) first.
+  - type: checkboxes
+    attributes:
+      label: Before you suggest
+      options:
+        - label: I searched the open and closed issues and found no request for this.
+          required: true
+        - label: This is one feature; other ideas get their own issues.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The task or problem, not only the solution.
+      placeholder: I want to see who reacted to a message with which emoji.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How it could work
+      description: What you would tap and what you would see.
+    validations:
+      required: true
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: How other apps do it
+      description: Telegram, Conversations, Cheogram, monocles chat or others; screenshots help.

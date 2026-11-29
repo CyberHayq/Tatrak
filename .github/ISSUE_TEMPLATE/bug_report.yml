@@ -1,0 +1,81 @@
+name: Bug report
+description: Something in Tatrak does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please read the [contributing rules](https://github.com/CyberHayq/Tatrak/blob/main/CONTRIBUTING.md) first.
+        A security problem goes to a [private report](https://github.com/CyberHayq/Tatrak/security/advisories/new), not here.
+        Remove personal data (addresses, phone numbers, message text, keys) from logs and screenshots.
+  - type: checkboxes
+    attributes:
+      label: Before you report
+      options:
+        - label: I searched the open and closed issues and found no report of this problem.
+          required: true
+        - label: This is one problem; other problems get their own issues.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tatrak version
+      description: Shown in the side menu and in Settings → Updates.
+      placeholder: 0.6.0-beta.4
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where you got it
+      options:
+        - GitHub release APK
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 8, Android 16 (GrapheneOS)
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: XMPP server
+      description: Provider or server software, if the problem involves connecting, sending or receiving.
+      placeholder: conversations.im, or self-hosted Prosody 13
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a chat
+        2. Long-press a message and tap +
+        3. Try to scroll the emoji list
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Add screenshots or a screen recording if they help.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        Needed for crashes, connection and delivery problems. Start the capture, reproduce the problem, then stop it:
+        `adb logcat -v time | grep -i tatrak > logcat.txt`
+        Attach the file or paste the relevant part.
+      render: text
