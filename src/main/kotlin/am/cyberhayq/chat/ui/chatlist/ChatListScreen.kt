@@ -41,8 +41,10 @@ import am.cyberhayq.chat.ui.theme.contentOn
 import am.cyberhayq.chat.ui.theme.fabFill
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -82,6 +84,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
@@ -92,7 +95,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -119,7 +121,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -196,22 +200,12 @@ interface ChatListActions {
 
     /** Long press on a chat's avatar: Telegram's preview, which leaves the chat unread. */
     fun previewChat(uuid: String) {}
-}
 
-/** Built-in folders shown as tabs, like Telegram's default filters. */
-enum class ChatFolder(val label: Int) {
-    ALL(R.string.tatrak_tab_all),
-    PERSONAL(R.string.tatrak_tab_personal),
-    GROUPS(R.string.tatrak_tab_groups),
-    UNREAD(R.string.tatrak_tab_unread);
+    /** Stores the folder tabs as the screen changed them ([ChatFolders.write]). */
+    fun saveFolders(change: (FolderSetup) -> FolderSetup) {}
 
-    fun matches(chat: ChatListItem): Boolean =
-        when (this) {
-            ALL -> true
-            PERSONAL -> !chat.isGroup
-            GROUPS -> chat.isGroup
-            UNREAD -> chat.unreadCount > 0
-        }
+    /** The folder screens: [folder] opens its editor, [chats] a new folder with them picked, neither the folder list. */
+    fun editFolders(folder: String? = null, chats: List<String> = emptyList()) {}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -233,6 +227,8 @@ fun ChatListScreen(
     /** The voice mini bar under the top bar (the default shows none). */
     voiceBar: StateFlow<VoiceBarState?> = NoVoiceBar,
     voiceBarActions: VoiceBarActions = NoVoiceBarActions,
+    /** The folder tabs (issue #14); the stored ones by default. */
+    folders: FolderSetup = ChatFolders.remember(),
 ) {
     val drawer = rememberDrawerController()
     val scope = rememberCoroutineScope()
@@ -242,7 +238,34 @@ fun ChatListScreen(
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var muteDialog by remember { mutableStateOf<List<String>?>(null) }
     var deleteDialog by remember { mutableStateOf<List<String>?>(null) }
-    val pagerState = rememberPagerState { ChatFolder.entries.size }
+    var folderDelete by remember { mutableStateOf<ChatFolder?>(null) }
+    // the tab is kept by id, never by position: tabs come and go and move (Telegram's index bugs)
+    val folderTabs = folders.tabs
+    val tabIds = remember(folderTabs) { folderTabs.map { it.id } }
+    var selectedTab by rememberSaveable { mutableStateOf(ChatFolder.ALL) }
+    // the tabs the pager's pages stand for; behind tabIds until the pager has moved to the shown tab
+    var pagerTabs by remember { mutableStateOf(tabIds) }
+    // a deleted or hidden tab hands over to the one before it in this very frame
+    val shownTab = FolderSetup.selectAfter(pagerTabs, tabIds, selectedTab)
+    val shownIndex = tabIds.indexOf(shownTab).coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = shownIndex) { tabIds.size }
+    val currentTabIds by rememberUpdatedState(tabIds)
+    LaunchedEffect(tabIds) {
+        selectedTab = shownTab
+        try {
+            if (pagerState.currentPage != shownIndex) pagerState.scrollToPage(shownIndex)
+        } finally {
+            // also when a finger holding the pager refuses the jump: the page it lets go on is then the tab
+            if (tabIds == currentTabIds) pagerTabs = tabIds
+        }
+    }
+    // the page the pager comes to rest on is the tab (a swipe, a fling, a tap's animation), but only
+    // once its pages match the tabs: a page moved by the tabs changing is not a choice
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage to pagerTabs }.collect { (page, tabs) ->
+            if (tabs == currentTabIds) tabs.getOrNull(page)?.let { selectedTab = it }
+        }
+    }
     val chatColors = TatrakTheme.chatColors
     val context = LocalContext.current
     val slate = LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
@@ -358,6 +381,12 @@ fun ChatListScreen(
                                 clearSelection()
                             },
                             onDelete = { deleteDialog = selected },
+                            folders = folders.folders,
+                            onToggleFolder = { id -> actions.saveFolders { it.toggled(id, selected) } },
+                            onCreateFolder = {
+                                actions.editFolders(chats = selected)
+                                clearSelection()
+                            },
                         )
                     searching ->
                         SearchTopBar(
@@ -397,9 +426,18 @@ fun ChatListScreen(
                     {
                         Column {
                             FolderTabs(
+                                tabs = folderTabs,
                                 chats = state.chats,
-                                selectedIndex = pagerState.currentPage,
-                                onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+                                archived = state.archived,
+                                selectedIndex = shownIndex,
+                                onSelect = { index ->
+                                    selectedTab = tabIds[index]
+                                    scope.launch { pagerState.animateScrollToPage(index) }
+                                },
+                                onEdit = { actions.editFolders(folder = it.id) },
+                                onHide = { folder -> actions.saveFolders { it.hide(folder.id) } },
+                                onDelete = { folderDelete = it },
+                                onSettings = { actions.editFolders() },
                                 // floating: clear of the tab pill's round ends
                                 edgePadding = if (floating) 16.dp else 8.dp,
                                 floating = floating,
@@ -516,24 +554,31 @@ fun ChatListScreen(
                                 state = pagerState,
                                 // only the page on screen is composed; the neighbour doubled every list update
                                 beyondViewportPageCount = 0,
-                                key = { ChatFolder.entries[it] },
+                                key = { tabIds[it] },
                                 modifier = listModifier,
                             ) { page ->
-                                val folder = ChatFolder.entries[page]
-                                val chats = remember(state.chats, folder) { state.chats.filter(folder::matches) }
+                                val folder = folderTabs[page]
+                                val chats = remember(state.chats, state.archived, folder) { folder.chatsIn(state.chats, state.archived) }
                                 val archive =
-                                    state.archived.takeIf { folder == ChatFolder.ALL && it.isNotEmpty() }
-                                ChatList(
-                                    chats = chats,
-                                    archive = archive?.let { ArchiveEntry(it, archiveHidden, openArchive, toggleArchiveHidden) },
-                                    callbacks = rowCallbacks,
-                                    selected = selected,
-                                    modifier = Modifier.fillMaxSize(),
-                                    empty = EmptyKind.NO_CHATS,
-                                    scrollToTop = scrollToTop,
-                                    dock = if (slate) dockVisible(searching, inArchive, selectionMode) else null,
-                                    pad = pad,
-                                )
+                                    state.archived.takeIf { folder.id == ChatFolder.ALL && it.isNotEmpty() }
+                                if (chats.isEmpty() && !folder.builtIn && state.loaded) {
+                                    EmptyFolder(
+                                        { actions.editFolders(folder = folder.id) },
+                                        if (pad == null) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(pad),
+                                    )
+                                } else {
+                                    ChatList(
+                                        chats = chats,
+                                        archive = archive?.let { ArchiveEntry(it, archiveHidden, openArchive, toggleArchiveHidden) },
+                                        callbacks = rowCallbacks,
+                                        selected = selected,
+                                        modifier = Modifier.fillMaxSize(),
+                                        empty = EmptyKind.NO_CHATS,
+                                        scrollToTop = scrollToTop,
+                                        dock = if (slate) dockVisible(searching, inArchive, selectionMode) else null,
+                                        pad = pad,
+                                    )
+                                }
                             }
                     }
                 }
@@ -549,6 +594,24 @@ fun ChatListScreen(
                 clearSelection()
             },
             onDismiss = { muteDialog = null },
+        )
+    }
+    folderDelete?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderDelete = null },
+            title = { Text(stringResource(R.string.tatrak_folder_delete_title, folder.name)) },
+            text = { Text(stringResource(R.string.tatrak_folder_delete_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        actions.saveFolders { it.deleted(folder.id) }
+                        folderDelete = null
+                    }
+                ) {
+                    Text(stringResource(R.string.tatrak_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { folderDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     deleteDialog?.let { uuids ->
@@ -837,10 +900,25 @@ private fun NewChatButton(onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderTabs(chats: List<ChatListItem>, selectedIndex: Int, onSelect: (Int) -> Unit, edgePadding: Dp, floating: Boolean) {
+private fun FolderTabs(
+    tabs: List<ChatFolder>,
+    chats: List<ChatListItem>,
+    archived: List<ChatListItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onEdit: (ChatFolder) -> Unit,
+    onHide: (ChatFolder) -> Unit,
+    onDelete: (ChatFolder) -> Unit,
+    onSettings: () -> Unit,
+    edgePadding: Dp,
+    floating: Boolean,
+) {
     val chatColors = TatrakTheme.chatColors
     val accent = MaterialTheme.colorScheme.primary
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    val optionsLabel = stringResource(R.string.tatrak_folder_options)
     PrimaryScrollableTabRow(
         selectedTabIndex = selectedIndex,
         containerColor = chatColors.topBar,
@@ -855,31 +933,104 @@ private fun FolderTabs(chats: List<ChatListItem>, selectedIndex: Int, onSelect: 
             )
         },
     ) {
-        ChatFolder.entries.forEachIndexed { index, folder ->
-            val unread = remember(chats, folder) { chats.count { folder.matches(it) && it.unreadCount > 0 && !it.isMuted } }
+        tabs.forEachIndexed { index, folder ->
+            // the list's own filter, so the badge never disagrees with the list
+            val unread = remember(chats, archived, folder) { folder.chatsIn(chats, archived).count { it.unreadCount > 0 && !it.isMuted } }
             val active = index == selectedIndex
-            Tab(
-                selected = active,
-                onClick = { onSelect(index) },
-                selectedContentColor = accent,
-                unselectedContentColor = chatColors.onTopBarMuted,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    // floating: Telegram 13's 36 dp tab pill (FILTER_TABS_HEIGHT) with 14 sp titles, the 22 dp badge setting the height
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = if (floating) 3.dp else 12.dp),
+            // material's Tab has no long press: the same column, selectable, with one
+            Box(propagateMinConstraints = true) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .semantics { this.selected = active }
+                            .combinedClickable(
+                                role = Role.Tab,
+                                onLongClickLabel = optionsLabel,
+                                onClick = { onSelect(index) },
+                                onLongClick = { if (folder.id == ChatFolder.ALL) onSettings() else menuFor = folder.id },
+                            ),
                 ) {
-                    Text(stringResource(folder.label), fontSize = if (floating) 14.sp else 15.sp, fontWeight = FontWeight.Medium)
-                    if (unread > 0) {
-                        UnreadBadge(
-                            unread,
-                            if (active) accent else chatColors.unreadBadgeMuted,
-                            Modifier.padding(start = 6.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        // floating: Telegram 13's 36 dp tab pill (FILTER_TABS_HEIGHT) with 14 sp titles, the 22 dp badge setting the height
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = if (floating) 3.dp else 12.dp),
+                    ) {
+                        Text(
+                            folder.label(),
+                            color = if (active) accent else chatColors.onTopBarMuted,
+                            fontSize = if (floating) 14.sp else 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
                         )
+                        if (unread > 0) {
+                            UnreadBadge(
+                                unread,
+                                if (active) accent else chatColors.unreadBadgeMuted,
+                                Modifier.padding(start = 6.dp),
+                            )
+                        }
+                    }
+                }
+                DropdownMenu(expanded = menuFor == folder.id, onDismissRequest = { menuFor = null }) {
+                    fun close(action: () -> Unit): () -> Unit = {
+                        menuFor = null
+                        action()
+                    }
+                    if (folder.builtIn) {
+                        MenuItem(R.string.tatrak_folder_hide, R.drawable.ic_visibility_off, onClick = close { onHide(folder) })
+                    } else {
+                        MenuItem(R.string.edit, R.drawable.ic_edit_24dp, onClick = close { onEdit(folder) })
+                    }
+                    MenuItem(R.string.tatrak_folder_reorder, R.drawable.tatrak_ic_drag_handle_24dp, onClick = close(onSettings))
+                    if (!folder.builtIn) {
+                        MenuItem(R.string.tatrak_delete, R.drawable.ic_delete_24dp, danger = true, onClick = close { onDelete(folder) })
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MenuItem(label: Int, icon: Int, danger: Boolean = false, onClick: () -> Unit) =
+    MenuItem(stringResource(label), icon, danger, onClick = onClick)
+
+/** A menu line; [checked] adds the trailing check mark of a toggled entry. */
+@Composable
+private fun MenuItem(label: String, icon: Int, danger: Boolean = false, checked: Boolean? = null, onClick: () -> Unit) {
+    val error = MaterialTheme.colorScheme.error
+    DropdownMenuItem(
+        text = { Text(label, color = if (danger) error else Color.Unspecified, maxLines = 1) },
+        leadingIcon = { Icon(painterResource(icon), null, tint = if (danger) error else LocalContentColor.current) },
+        trailingIcon =
+            if (checked == true) {
+                { Icon(painterResource(R.drawable.ic_check_24dp), null, tint = MaterialTheme.colorScheme.primary) }
+            } else {
+                null
+            },
+        modifier = if (checked == null) Modifier else Modifier.semantics { this.selected = checked },
+        onClick = onClick,
+    )
+}
+
+/** An own folder with no chat (all left it, or deleted): Telegram's empty folder with its button. */
+@Composable
+private fun EmptyFolder(onAdd: () -> Unit, modifier: Modifier) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier.padding(32.dp),
+    ) {
+        Text(
+            stringResource(R.string.tatrak_folder_empty),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.Button(onClick = onAdd) { Text(stringResource(R.string.tatrak_folder_add_chats)) }
     }
 }
 
@@ -970,11 +1121,16 @@ private fun SelectionTopBar(
     onArchive: (Boolean) -> Unit,
     onMarkRead: () -> Unit,
     onDelete: () -> Unit,
+    folders: List<ChatFolder> = emptyList(),
+    onToggleFolder: (String) -> Unit = {},
+    onCreateFolder: () -> Unit = {},
 ) {
     val allPinned = selected.all { it.isPinned }
     val allMuted = selected.all { it.isMuted }
     val allArchived = selected.all { it.isArchived }
     var menu by remember { mutableStateOf(false) }
+    // "Add to folder" turns the menu into the folder list, as Telegram's submenu
+    var folderMenu by remember { mutableStateOf(false) }
     TatrakAppBar(
         colors = topBarColors(),
         navigationIcon = {
@@ -1015,29 +1171,37 @@ private fun SelectionTopBar(
                         contentDescription = stringResource(R.string.tatrak_more),
                     )
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.mark_as_read)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_mark_chat_read_24dp), null) },
-                        onClick = {
+                DropdownMenu(
+                    expanded = menu,
+                    onDismissRequest = {
+                        menu = false
+                        folderMenu = false
+                    },
+                ) {
+                    if (folderMenu) {
+                        val uuids = selected.map { it.uuid }
+                        // a tap adds the chats, or takes them out when the folder holds them all; the menu stays for the next folder
+                        folders.forEach { folder ->
+                            MenuItem(folder.name, R.drawable.ic_folder_open_24dp, checked = folder.chats.containsAll(uuids)) {
+                                onToggleFolder(folder.id)
+                            }
+                        }
+                        MenuItem(R.string.tatrak_folder_create, R.drawable.ic_add_24dp) {
+                            menu = false
+                            folderMenu = false
+                            onCreateFolder()
+                        }
+                    } else {
+                        MenuItem(R.string.mark_as_read, R.drawable.ic_mark_chat_read_24dp) {
                             menu = false
                             onMarkRead()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.tatrak_delete_chat), color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                painterResource(R.drawable.ic_delete_24dp),
-                                null,
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        onClick = {
+                        }
+                        MenuItem(R.string.tatrak_folder_add_to, R.drawable.ic_folder_open_24dp) { folderMenu = true }
+                        MenuItem(R.string.tatrak_delete_chat, R.drawable.ic_delete_24dp, danger = true) {
                             menu = false
                             onDelete()
-                        },
-                    )
+                        }
+                    }
                 }
             }
         },

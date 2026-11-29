@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.storage.media.TemporaryMedia
+import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import am.cyberhayq.chat.ui.chatlist.SavedMessages
 import am.cyberhayq.chat.ui.common.MenuEntry
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
@@ -2544,6 +2545,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     R.string.leave,
                 ) {
                     xmppConnectionService?.archiveConversation(c)
+                    ChatFolders.removeChats(activity, listOf(c.uuid))
                 }
             // enterPassword
             ChatBanner.PASSWORD_REQUIRED ->

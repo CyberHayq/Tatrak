@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_folders">Папки с чатами</string>
+    <string name="tatrak_folders_summary">Вкладки списка чатов</string>
+    <string name="tatrak_folders_mine">Мои папки</string>
+    <string name="tatrak_folders_hint">Нажмите на папку и удерживайте, чтобы перетащить её и поменять порядок вкладок.</string>
+    <string name="tatrak_folders_recommended">Рекомендуемые</string>
+    <string name="tatrak_folder_built_in">Встроенная</string>
+    <string name="tatrak_folder_all_chats">Все чаты, всегда первая вкладка</string>
+    <string name="tatrak_folder_personal_hint">Чаты с людьми</string>
+    <string name="tatrak_folder_groups_hint">Групповые чаты</string>
+    <string name="tatrak_folder_unread_hint">Чаты с непрочитанными сообщениями</string>
+    <string name="tatrak_folder_create">Создать папку</string>
+    <string name="tatrak_folder_new">Новая папка</string>
+    <string name="tatrak_folder_edit">Изменить папку</string>
+    <string name="tatrak_folder_name">Название папки</string>
+    <string name="tatrak_folder_chats">Чаты</string>
+    <string name="tatrak_folder_add_chats">Добавить чаты</string>
+    <string name="tatrak_folder_delete">Удалить папку</string>
+    <string name="tatrak_folder_hide">Скрыть</string>
+    <string name="tatrak_folder_reorder">Изменить порядок</string>
+    <string name="tatrak_folder_options">Действия с папкой</string>
+    <string name="tatrak_folder_delete_title">Удалить папку «%s»?</string>
+    <string name="tatrak_folder_delete_text">Вкладка папки исчезнет. Её чаты останутся во вкладке «Все».</string>
+    <string name="tatrak_folder_empty">В этой папке нет чатов</string>
+    <string name="tatrak_folder_add_to">Добавить в папку</string>
+    <string name="tatrak_folder_unsaved">Сохранить папку?</string>
+    <string name="tatrak_folder_unsaved_text">Есть несохранённые изменения.</string>
+    <string name="tatrak_folder_discard">Не сохранять</string>
+    <string name="tatrak_folder_archived">В архиве</string>
+    <plurals name="tatrak_folder_chat_count">
+        <item quantity="one">%d чат</item>
+        <item quantity="few">%d чата</item>
+        <item quantity="many">%d чатов</item>
+        <item quantity="other">%d чата</item>
+    </plurals>
+</resources>

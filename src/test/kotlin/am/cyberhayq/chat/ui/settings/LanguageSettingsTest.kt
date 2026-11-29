@@ -52,10 +52,10 @@ class LanguageSettingsTest {
     @Test
     fun rowFollowsInterface() {
         assertEquals(
-            listOf(R.string.tatrak_appearance, R.string.pref_title_interface, R.string.tatrak_language).map(context::getString),
+            listOf(R.string.tatrak_appearance, R.string.pref_title_interface, R.string.tatrak_folders, R.string.tatrak_language).map(context::getString),
             languageRow().map { it.title },
         )
-        assertEquals("System default", languageRow()[2].summary)
+        assertEquals("System default", languageRow()[3].summary)
     }
 
     @Test
@@ -82,11 +82,11 @@ class LanguageSettingsTest {
         compose.onNodeWithText("Deutsch").performScrollTo().performClick()
         compose.onNodeWithText("Deutsch").assertIsSelected()
         assertEquals("de", AppCompatDelegate.getApplicationLocales().toLanguageTags())
-        assertEquals("Deutsch", languageRow()[2].summary)
+        assertEquals("Deutsch", languageRow()[3].summary)
         compose.onNodeWithText("System default").performScrollTo().performClick()
         compose.onNodeWithText("System default").assertIsSelected()
         assertNull(appLocale())
-        assertEquals("System default", languageRow()[2].summary)
+        assertEquals("System default", languageRow()[3].summary)
     }
 
     /** Android 13+: AppCompat hands the choice to the system per-app language (needs a live AppCompat activity). */

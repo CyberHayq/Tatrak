@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import am.cyberhayq.chat.ui.chatlist.styledAddress
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.common.confirmAction
@@ -319,6 +320,7 @@ class ProfileActivity :
             val service = xmppConnectionService ?: return@confirmAction
             c.tatrakArchivedAt = null
             service.archiveConversation(c)
+            ChatFolders.removeChats(this, listOf(c.uuid))
             finish()
         }
     }

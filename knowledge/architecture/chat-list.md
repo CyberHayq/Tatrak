@@ -49,6 +49,18 @@ sources:
   - id: filtertest
     resource: ../../src/test/kotlin/eu/siacs/conversations/ui/AccountFilterTest.kt
     title: AccountFilterTest.kt
+  - id: folders
+    resource: ../../src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatFolders.kt
+    title: ChatFolders.kt (ChatFolder, FolderSetup, the stored preference)
+  - id: folderscreen
+    resource: ../../src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatFoldersScreen.kt
+    title: ChatFoldersScreen.kt and ChatFoldersActivity.kt (Settings → Chat folders, editor, picker)
+  - id: folderstest
+    resource: ../../src/test/kotlin/am/cyberhayq/chat/ui/chatlist/ChatFoldersTest.kt
+    title: ChatFoldersTest.kt
+  - id: foldersplan
+    resource: ../project/chat-folders-plan.md
+    title: Own chat folders, implementation plan (issue #14)
   - id: plan
     resource: ~/.claude/plans/ticklish-weaving-boole.md
     title: Approved implementation plan (local file, outside the repository)
@@ -126,8 +138,10 @@ while it is being swiped.
   snackbar; in the archive the same gesture unarchives. The swipe state is deliberately not
   saveable and is keyed by uuid and archive flag, so a row that changes side (also in search)
   starts settled.[^rows]
-- **Folder tabs.** `ChatFolder` All / Personal / Groups / Unread in a `PrimaryScrollableTabRow`
-  driving a `HorizontalPager`; each tab shows the number of unread, unmuted chats.[^screen]
+- **Folder tabs.** "All", then the built-ins Personal / Groups / Unread and the user's own
+  folders in the stored order, in a `PrimaryScrollableTabRow` driving a `HorizontalPager`; each
+  tab shows the number of unread, unmuted chats, counted with the same `ChatFolder.chatsIn` the
+  page lists (see "Own chat folders").[^screen]
 - **Multi-select.** Long press toggles selection (check mark on the avatar); the top bar
   offers pin/unpin, mute (durations from `R.array.mute_options_durations`, as in the classic
   screen) / unmute, archive/unarchive, and in the overflow menu mark read
@@ -201,6 +215,57 @@ while it is being swiped.
   it.[^preview]
 - **Colours** follow Telegram's default day theme (white header, `#229AF0` unread badges,
   `#46AA36` checks); night values are approximate.
+
+# Own chat folders (issue #14, 2026-11-29, not yet verified on a device)
+
+The owner's decisions and what was taken from Telegram are in the plan.[^foldersplan]
+
+- **Model.** `ChatFolder` is a tab: "all", a built-in id (`personal`, `groups`, `unread`) or an own
+  folder (random UUID id, a name of at most 12 characters as the user sees them, duplicates
+  allowed, conversation uuids picked by hand). `FolderSetup` holds the order of the tabs after
+  "All", the hidden built-ins and the own folders, and is kept as one JSON value in the default
+  preferences under `tatrak_chat_folders` (`{"order":[],"hidden":[],"folders":[{"id","name","chats"}]}`).
+  Key absent means the built-in tabs as before. Unknown fields are ignored on read, so later
+  builds can add folder rules; unknown ids are dropped and a built-in that is neither placed nor
+  hidden goes last. Not in Tatrak's own backup (the database export); Android's cloud backup and
+  device transfer carry every preference, this one too.[^folders]
+- **Chats.** A built-in filters the open chats; an own folder also shows its archived chats
+  (Telegram's `alwaysShow`), in the list's order. Uuids of chats that are gone are ignored on read
+  and dropped on every save (`ChatFolders.write` prunes against every account's conversations, and
+  skips pruning while the service has none loaded). Every write applies its change to the stored
+  setup, not to the one a screen drew, so two quick actions both land. Deleting a chat (list
+  multi-select, profile), closing it with "Clear history" and leaving a group from the chat's
+  banner remove it from every folder (`ChatFolders.removeChats`).[^folders]
+- **Selection.** The pager is keyed by folder id and the selected tab is kept by id
+  (`rememberSaveable`). When the tabs change, `FolderSetup.selectAfter` keeps the selected tab, or
+  takes the nearest earlier tab that is still there, else "All". The tab follows the page the
+  pager comes to rest on (`settledPage`), and only once the pager's pages match the current tabs,
+  so a page moved by the tabs changing is not taken as a choice. The drawer swipe still works on the first tab
+  only.[^screen]
+- **Tab menu.** A long press on a tab other than "All" opens Edit (own) or Hide (built-in),
+  Reorder (opens the folder settings) and Delete (own, confirmation saying the chats stay). A long
+  press on "All" opens the folder settings. An empty own folder shows "No chats in this folder"
+  with "Add chats", which opens its editor.[^screen]
+- **Add to folder.** The multi-select overflow menu lists the own folders with a check mark when
+  the folder holds every selected chat; a tap adds the selection, or removes it when checked, and
+  the menu stays open. "Create folder" opens the editor with the selection picked.[^screen]
+- **Settings → Chat folders** (`ChatFoldersActivity`, an `XmppActivity` hosting
+  `ChatFoldersScreen`, not exported): "All" fixed on top, the tabs in order (long press and drag;
+  the gesture sits on the column, the row follows the finger by `graphicsLayer`, a row is exactly
+  `FolderRowHeight` with its divider, a finger near the top or bottom scrolls the list, the order
+  is saved when the finger lifts and dropped when the drag is cancelled), a hide button on the built-ins, "Create folder", and a
+  "Recommended" section with the hidden built-ins and Add. The editor: name (12 characters, a
+  counter), the picked chats with Remove ("In the archive" under archived ones), "Add chats" (a
+  picker of every chat with check marks and search, refreshed when the screen starts; it does not
+  listen for conversation updates, which would silence incoming messages), Save in the top bar (disabled without a
+  name, without a chat, or for an existing folder without a change), Back with changes asks to
+  save or discard, Delete folder for an existing one. The chat list opens the activity straight
+  into an editor (`ChatFoldersActivity.launch(context, folder, chats)`); closing that editor
+  closes the activity.[^folderscreen]
+- **Tests.** `ChatFoldersTest` (parse, defaults, order, hide and restore, delete selecting the
+  previous tab, pruning, chat delete, name length); `ChatListScreenshotTest` `chat_folders_*`
+  screenshots light and dark (tabs, tab menu, empty folder, Add to folder, settings, editor,
+  picker) and behaviour tests for deleting the open folder and the Save button.[^folderstest]
 
 # Main tabs (2026-11-21, not yet verified on a device)
 
@@ -393,6 +458,10 @@ on an outside open, and the pause without the floating dock.[^filtertest] See
 [^filter]: AccountFilter.kt
 [^switcher]: AccountSwitcher.kt
 [^filtertest]: AccountFilterTest.kt
+[^folders]: ChatFolders.kt
+[^folderscreen]: ChatFoldersScreen.kt and ChatFoldersActivity.kt
+[^folderstest]: ChatFoldersTest.kt
+[^foldersplan]: Own chat folders, implementation plan (issue #14)
 
 # Saved messages always reachable (2026-11-27, public issue #6, not yet verified on a device)
 

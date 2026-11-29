@@ -10,6 +10,12 @@
   calls through the Phone app". Not yet tested with a real gateway.
 
 ### Interface
+- Own chat folders (issue #14): Settings → Chat folders creates folders of hand-picked chats
+  (archived ones included) that show as tabs after "All". The built-in Personal, Groups and Unread
+  can be hidden and brought back ("Recommended"), and every tab after "All" can be reordered by a
+  long press and drag. A long press on a tab edits, hides or deletes it; selected chats can be
+  added to folders from the "⋮" menu ("Add to folder"). Deleting a chat, closing it or leaving
+  the group removes it from its folders.
 - Settings → Appearance → "New chat button" hides the round new-chat button on the chat list
   (on by default); with it hidden, Contacts in the menu opens the full new chat screen (groups and
   channels included).

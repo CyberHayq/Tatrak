@@ -40,8 +40,12 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
@@ -1088,6 +1092,194 @@ class ChatListScreenshotTest {
         assertEquals(listOf("chat-4"), deleted.last())
     }
 
+    // ---- chat folders (issue #14) ----
+
+    /** Own folders between the built-ins; Unread hidden; Trips is empty. "Work" holds the archived "Old project". */
+    private val folders =
+        FolderSetup(
+            order = listOf(ChatFolder.PERSONAL, "work", "home", ChatFolder.GROUPS, "trips"),
+            hidden = listOf(ChatFolder.UNREAD),
+            folders =
+                listOf(
+                    ChatFolder("work", "Work", listOf("chat-4", "chat-8", "chat-0")),
+                    ChatFolder("home", "Home", listOf("chat-6", "chat-10")),
+                    ChatFolder("trips", "Trips"),
+                ),
+        )
+
+    private fun folderList(dark: Boolean, folders: FolderSetup = this.folders, selection: List<String> = emptyList()) =
+        compose.setContent {
+            TatrakTheme(darkTheme = dark) { ChatListScreen(sampleState(), NoListActions, initialSelection = selection, folders = folders) }
+        }
+
+    private fun folderTabs(dark: Boolean, name: String) {
+        folderList(dark)
+        compose.onNodeWithText("Work").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Work").assertIsSelected()
+        compose.onNodeWithText("Old project").assertExists()
+        compose.onNodeWithText("Ani").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun folderTabsLight() = folderTabs(false, "chat_folders_tabs_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderTabsDark() = folderTabs(true, "chat_folders_tabs_dark")
+
+    private fun folderTabMenu(dark: Boolean, name: String) {
+        folderList(dark)
+        compose.onNodeWithText("Work").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Edit").assertExists()
+        compose.onNodeWithText("Reorder").assertExists()
+        compose.onNodeWithText("Delete").assertExists()
+        compose.onNodeWithText("Hide").assertDoesNotExist()
+        captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun folderTabMenuLight() = folderTabMenu(false, "chat_folders_tab_menu_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderTabMenuDark() = folderTabMenu(true, "chat_folders_tab_menu_dark")
+
+    @Test
+    fun builtInTabMenuHidesInsteadOfEditing() {
+        folderList(false)
+        compose.onNodeWithText("Personal").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Hide").assertExists()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNodeWithText("Delete").assertDoesNotExist()
+    }
+
+    private fun emptyFolder(dark: Boolean, name: String) {
+        folderList(dark)
+        compose.onNodeWithText("Trips").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("No chats in this folder").assertExists()
+        compose.onNodeWithText("Add chats").assertHasClickAction()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun emptyFolderLight() = emptyFolder(false, "chat_folders_empty_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun emptyFolderDark() = emptyFolder(true, "chat_folders_empty_dark")
+
+    /** Deleting the open folder shows the tab before it, not whatever slid into its place. */
+    @Test
+    fun deletingTheOpenFolderSelectsTheTabBeforeIt() {
+        var setup by mutableStateOf(folders)
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = setup) } }
+        compose.onNodeWithText("Home").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { setup = setup.deleted("home") }
+        compose.waitForIdle()
+        compose.onNodeWithText("Work").assertIsSelected()
+        compose.onNodeWithText("Old project").assertExists()
+        // reordering keeps the open tab
+        compose.runOnIdle { setup = setup.moved(1, 0) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Work").assertIsSelected()
+    }
+
+    /** A swipe selects the tab the pager comes to rest on. */
+    @Test
+    fun swipingSelectsTheNextTab() {
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = folders) } }
+        compose.onNodeWithText("Work").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Old project").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Home").assertIsSelected()
+        compose.onNodeWithText("Work").assertIsNotSelected()
+    }
+
+    private fun addToFolder(dark: Boolean, name: String) {
+        folderList(dark, selection = listOf("chat-4", "chat-8"))
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Add to folder").performClick()
+        compose.waitForIdle()
+        // [0] is the tab, [1] the menu's row
+        compose.onAllNodesWithText("Work")[1].assertIsSelected()
+        compose.onAllNodesWithText("Home")[1].assertIsNotSelected()
+        compose.onNodeWithText("Create folder").assertExists()
+        captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun addToFolderLight() = addToFolder(false, "chat_folders_add_to_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun addToFolderDark() = addToFolder(true, "chat_folders_add_to_dark")
+
+    private fun allChats() = sampleState().let { it.chats + it.archived }
+
+    private fun folderScreen(dark: Boolean, name: String, folder: String? = null, chats: List<String>? = null, picker: Boolean = false) {
+        compose.setContent {
+            TatrakTheme(darkTheme = dark) { ChatFoldersScreen(folders, allChats(), NoFolderActions, folder, chats, picker) }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun folderSettingsLight() = folderScreen(false, "chat_folders_settings_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderSettingsDark() = folderScreen(true, "chat_folders_settings_dark")
+
+    @Test fun folderEditorLight() = folderScreen(false, "chat_folders_editor_light", folder = "work")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderEditorDark() = folderScreen(true, "chat_folders_editor_dark", folder = "work")
+
+    @Test fun folderPickerLight() = folderScreen(false, "chat_folders_picker_light", folder = "work", picker = true)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderPickerDark() = folderScreen(true, "chat_folders_picker_dark", folder = "work", picker = true)
+
+    /** Save waits for a change to an existing folder, and for a name and a chat in a new one. */
+    @Test
+    fun folderSaveIsEnabledOnlyWhenItCanSave() {
+        val saved = mutableListOf<FolderSetup>()
+        val actions =
+            object : ChatFoldersActions {
+                override fun save(change: (FolderSetup) -> FolderSetup) {
+                    saved += change(folders)
+                }
+
+                override fun close() = Unit
+            }
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatFoldersScreen(folders, allChats(), actions, startFolder = "work") } }
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("Work").performTextReplacement("Office")
+        compose.onNodeWithText("Save").assertIsEnabled()
+        compose.onNodeWithText("Office").performTextReplacement("A name too long")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("A name too long").performTextReplacement("Office")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals("Office", saved.single().folder("work")!!.name)
+        assertEquals(folders.order, saved.single().order)
+    }
+
+    @Test
+    fun newFolderNeedsANameAndAChat() {
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatFoldersScreen(folders, allChats(), NoFolderActions, startChats = listOf("chat-3")) } }
+        compose.onNodeWithText("New folder").assertExists()
+        compose.onNodeWithText("Ani").assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("Folder name").performTextReplacement("Friends")
+        compose.onNodeWithText("Save").assertIsEnabled()
+        compose.onNodeWithContentDescription("Remove").performClick()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
     private fun sampleState(): ChatListState {
         val now = System.currentTimeMillis()
         val minute = 60_000L
@@ -1199,6 +1391,12 @@ class ChatListScreenshotTest {
         canvas.drawText(name.take(1).uppercase(), size / 2f, y, paint)
         return bitmap
     }
+}
+
+private object NoFolderActions : ChatFoldersActions {
+    override fun save(change: (FolderSetup) -> FolderSetup) = Unit
+
+    override fun close() = Unit
 }
 
 internal object NoListActions : ChatListActions {

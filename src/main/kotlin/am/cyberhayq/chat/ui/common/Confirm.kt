@@ -2,6 +2,7 @@
 
 package am.cyberhayq.chat.ui.common
 
+import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -62,7 +63,11 @@ fun confirmClearHistory(
             if (!stillShown()) return@setPositiveButton
             val s = service() ?: return@setPositiveButton
             s.clearConversationHistory(c)
-            if (close.isChecked) s.archiveConversation(c)
+            if (close.isChecked) {
+                s.archiveConversation(c)
+                // closed like the list's Delete: it leaves its folders (issue #14)
+                ChatFolders.removeChats(activity, listOf(c.uuid))
+            }
             onDone(close.isChecked)
         }
         .show()

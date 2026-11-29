@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui.fragment.settings
 
 import am.cyberhayq.chat.ui.accounts.AccountFilter
+import am.cyberhayq.chat.ui.chatlist.ChatFoldersActivity
 import am.cyberhayq.chat.ui.settings.AccountHeader
 import am.cyberhayq.chat.ui.settings.LanguageFragment
 import am.cyberhayq.chat.ui.settings.SettingsHomeScreen
@@ -133,6 +134,9 @@ internal fun settingsSections(context: Context, open: (Int) -> Unit): List<List<
         listOf(
             row(R.drawable.ic_palette_24dp, R.string.tatrak_appearance, R.string.tatrak_appearance_summary, 0xFF3E88F7),
             row(R.drawable.ic_touch_app_24dp, R.string.pref_title_interface, R.string.pref_summary_appearance, 0xFF4AA6E0),
+            SettingsRow(R.drawable.ic_folder_open_24dp, context.getString(R.string.tatrak_folders), context.getString(R.string.tatrak_folders_summary), Color(0xFF5AC8FA)) {
+                ChatFoldersActivity.launch(context)
+            },
             SettingsRow(R.drawable.ic_public_24dp, context.getString(R.string.tatrak_language), appLanguageSummary(context), Color(0xFFA36CD9)) {
                 open(R.string.tatrak_language)
             },

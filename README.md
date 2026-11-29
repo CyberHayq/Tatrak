@@ -62,8 +62,8 @@ chats are not end-to-end encrypted.
 - 🔒 **Encrypted local storage.** Message history is stored in a SQLCipher database. Attachments,
   voice messages, camera captures, avatars, wallpapers and sticker packs are stored encrypted.
 - 🛡️ **End-to-end encryption.** OMEMO and OpenPGP.
-- 💬 **Organised conversations.** Built-in All, Personal, Groups and Unread folders, with archive,
-  pin, mute and actions for several chats at once.
+- 💬 **Organised conversations.** Built-in All, Personal, Groups and Unread folders and your own
+  folders of chosen chats, with archive, pin, mute and actions for several chats at once.
 - 🎙️ **Voice and media.** Hold-to-record voice messages, an attachment sheet and an emoji panel.
   On Android 10 and newer, voice messages are encrypted during recording without being written
   to disk in plaintext.
@@ -167,6 +167,7 @@ is still pending. Planned features have no committed release dates.
 | Encrypted storage for attachments, voice messages, avatars, wallpapers and sticker packs | ✅ Verified |
 | Voice messages encrypted while you record, never written to disk in the clear (Android 10+) | ✅ Verified |
 | Chat folders (All, Personal, Groups, Unread), archive, pin, mute, select several chats | ✅ Verified |
+| Own chat folders: tabs of chosen chats, built-in folders hidden or reordered | 🧪 In testing |
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
 | Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |
 | Replies, reactions, editing, delete for everyone, sticker packs, search across conversations | 🧪 In testing |

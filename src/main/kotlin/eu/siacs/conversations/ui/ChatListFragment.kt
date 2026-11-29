@@ -29,6 +29,9 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import am.cyberhayq.chat.ui.chatlist.ChatListActions
+import am.cyberhayq.chat.ui.chatlist.ChatFolders
+import am.cyberhayq.chat.ui.chatlist.ChatFoldersActivity
+import am.cyberhayq.chat.ui.chatlist.FolderSetup
 import am.cyberhayq.chat.ui.chatlist.NewChatFab
 import am.cyberhayq.chat.ui.chatlist.MainTab
 import am.cyberhayq.chat.ui.chatlist.MainTabs
@@ -533,12 +536,17 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     override fun delete(uuids: List<String>) {
         val service = xmppConnectionService ?: return
         conversations(uuids).forEach {
-            // a chat started again later must not come back into the archive
+            // a chat started again later must not come back into the archive, nor into its folders
             it.tatrakArchivedAt = null
             service.archiveConversation(it)
             (activity as? OnConversationArchived)?.onConversationArchived(it)
         }
+        ChatFolders.removeChats(requireContext(), uuids)
     }
+
+    override fun saveFolders(change: (FolderSetup) -> FolderSetup) = ChatFolders.write(requireContext(), change, xmppConnectionService)
+
+    override fun editFolders(folder: String?, chats: List<String>) = ChatFoldersActivity.launch(requireContext(), folder, chats)
 
     companion object {
         const val ARCHIVE_FROM_CHAT = "tatrak_archive_from_chat"
