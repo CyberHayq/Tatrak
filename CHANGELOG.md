@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.5 (pre-release)
 
 ### Calls
 - Beta: calls to phone numbers through a phone gateway such as JMP from the system Phone app
