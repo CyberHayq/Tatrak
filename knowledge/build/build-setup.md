@@ -69,7 +69,11 @@ A stable release's notes list only what changed since its last pre-release (as `
 does): the update dialog also shows the notes of every skipped release, pre-releases included,
 also to users with Beta versions off. Exception: the first stable release after the skipped notes ship
 (0.6.0) also lists the betas' changes in its own notes, since users updating from 0.5.x still run
-the old updater, which shows only the offered release's notes.
+the old updater, which shows only the offered release's notes. 0.5.2 (2026-11-29, `release-0.5`
+branch: 0.5.1 plus only the two notes fixes, `versionCode` 50011) ships the new dialog to 0.5.x
+users; those still on 0.5.1 when 0.6.0 comes keep the old one. A fix release on an older line takes
+the next unused `versionCode` (above every beta), and is exported to the public repository on the
+same-named branch, from the public tag it starts at.
 
 A published release (GitHub and F-Droid's reproducible build) is built from the public
 repository's tag (`~/workspace/tatrak-public`, see public export), not from

@@ -115,6 +115,18 @@
 - Deleting an account also deletes the files of its closed chats; before, only the files of the
   chats still in the list went.
 
+## 0.5.2
+
+Built from the `release-0.5` branch: 0.5.1 plus only the update dialog's notes fixes of
+0.6.0-beta.2 and beta.3.
+
+### Fixes
+- The update dialog shows the notes of every release you skipped, newest first, each under its
+  version, not only the newest one; with Beta versions off this includes the betas before the
+  offered release, whose notes the release itself does not repeat.
+- The update dialog shows the release notes formatted (headings, bullets, code) instead of the
+  raw Markdown text with lines broken mid-sentence.
+
 ## 0.5.1
 
 ### Fixes
