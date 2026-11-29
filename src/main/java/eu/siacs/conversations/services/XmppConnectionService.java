@@ -234,6 +234,10 @@ public class XmppConnectionService extends Service {
     private final AtomicBoolean mOngoingVideoTranscoding = new AtomicBoolean(false);
     private final AtomicBoolean mForceDuringOnCreate = new AtomicBoolean(false);
     private final AtomicReference<OngoingCall> ongoingCall = new AtomicReference<>();
+    // Tatrak: the RTP listeners of PSTN gateway calls in the phone app (issue #9), apart from the
+    // UI listeners so a call does not switch the accounts to the foreground; one per running call
+    private final Set<OnJingleRtpConnectionUpdate> phoneAppCalls =
+            new java.util.concurrent.CopyOnWriteArraySet<>();
     private final MessageGenerator mMessageGenerator = new MessageGenerator(this);
     public OnContactStatusChanged onContactStatusChanged =
             (contact, online) -> {
@@ -1327,18 +1331,41 @@ public class XmppConnectionService extends Service {
         toggleForegroundService(false);
     }
 
+    // Tatrak: a call through a PSTN gateway runs in the phone app, which shows it (issue #9)
+    public void addPhoneAppCall(final OnJingleRtpConnectionUpdate call) {
+        phoneAppCalls.add(call);
+        toggleForegroundService(false);
+    }
+
+    public void removePhoneAppCall(final OnJingleRtpConnectionUpdate call) {
+        if (phoneAppCalls.remove(call)) {
+            toggleForegroundService(false);
+        }
+    }
+
     private void toggleForegroundService(final boolean force) {
         final boolean status;
         final OngoingCall ongoing = ongoingCall.get();
+        final boolean phoneAppCall = !this.phoneAppCalls.isEmpty();
         final boolean ongoingVideoTranscoding = mOngoingVideoTranscoding.get();
         final int id;
         if (force
                 || mForceDuringOnCreate.get()
                 || ongoingVideoTranscoding
+                || phoneAppCall
                 || ongoing != null
                 || (appSettings.isKeepForegroundService() && hasEnabledAccounts())) {
             final Notification notification;
-            if (ongoing != null) {
+            if (phoneAppCall
+                    && (ongoing == null
+                            || am.cyberhayq.chat.dialer.GatewayPhoneAccounts.isPhoneAppSession(
+                                    ongoing.id))) {
+                // Tatrak: the microphone type without an ongoing-call notification of our own, unless
+                // the ongoing call is one that Tatrak's own call screen shows
+                notification = this.mNotificationService.createForegroundNotification();
+                id = NotificationService.FOREGROUND_NOTIFICATION_ID;
+                startForegroundOrCatch(id, notification, true);
+            } else if (ongoing != null) {
                 notification = this.mNotificationService.getOngoingCallNotification(ongoing);
                 id = NotificationService.ONGOING_CALL_NOTIFICATION_ID;
                 startForegroundOrCatch(id, notification, true);
@@ -2588,6 +2615,8 @@ public class XmppConnectionService extends Service {
             this.accounts.remove(account);
             if (CallIntegration.hasSystemFeature(this)) {
                 CallIntegrationConnectionService.unregisterPhoneAccount(this, account);
+                // Tatrak: and the phone accounts of its PSTN gateways (issue #9)
+                am.cyberhayq.chat.dialer.GatewayPhoneAccounts.unregisterAll(this, account);
             }
             updateAccountUi();
             mNotificationService.updateErrorNotification();
@@ -3497,6 +3526,10 @@ public class XmppConnectionService extends Service {
                 threadSafeList(this.onJingleRtpConnectionUpdate)) {
             listener.onJingleRtpConnectionUpdate(account, with, sessionId, state);
         }
+        // Tatrak: PSTN gateway calls in the phone app (issue #9)
+        for (final OnJingleRtpConnectionUpdate call : this.phoneAppCalls) {
+            call.onJingleRtpConnectionUpdate(account, with, sessionId, state);
+        }
     }
 
     public void notifyJingleRtpConnectionUpdate(
@@ -3506,18 +3539,26 @@ public class XmppConnectionService extends Service {
                 threadSafeList(this.onJingleRtpConnectionUpdate)) {
             listener.onAudioDeviceChanged(selectedAudioDevice, availableAudioDevices);
         }
+        // Tatrak: PSTN gateway calls in the phone app (issue #9)
+        for (final OnJingleRtpConnectionUpdate call : this.phoneAppCalls) {
+            call.onAudioDeviceChanged(selectedAudioDevice, availableAudioDevices);
+        }
     }
 
     public void updateAccountUi() {
         for (final OnAccountUpdate listener : threadSafeList(this.mOnAccountUpdates)) {
             listener.onAccountUpdate();
         }
+        // Tatrak: an account came online or changed: check its PSTN gateways (issue #9)
+        am.cyberhayq.chat.dialer.GatewayPhoneAccounts.refreshSoon(this);
     }
 
     public void updateRosterUi() {
         for (OnRosterUpdate listener : threadSafeList(this.mOnRosterUpdates)) {
             listener.onRosterUpdate();
         }
+        // Tatrak: a gateway may have joined or left the roster (issue #9)
+        am.cyberhayq.chat.dialer.GatewayPhoneAccounts.refreshSoon(this);
     }
 
     public boolean displayCaptchaRequest(

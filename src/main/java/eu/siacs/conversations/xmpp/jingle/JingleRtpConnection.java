@@ -1748,6 +1748,8 @@ public class JingleRtpConnection extends AbstractJingleConnection
         if (CallIntegration.selfManaged(xmppConnectionService)) {
             return;
         }
+        // Tatrak: a PSTN gateway call rings in the phone app instead (issue #9)
+        if (am.cyberhayq.chat.dialer.GatewayPhoneAccounts.ownsIncoming(xmppConnectionService, id)) return;
         xmppConnectionService.getNotificationService().startRinging(id, getMedia());
     }
 
@@ -2780,6 +2782,11 @@ public class JingleRtpConnection extends AbstractJingleConnection
 
     public boolean setMicrophoneEnabled(final boolean enabled) {
         return webRTCWrapper.setMicrophoneEnabledOrThrow(enabled);
+    }
+
+    // Tatrak: DTMF for calls through a PSTN gateway placed from the phone app (issue #9)
+    public boolean applyDtmfTone(final String tone) {
+        return webRTCWrapper.applyDtmfTone(tone);
     }
 
     public boolean isVideoEnabled() {

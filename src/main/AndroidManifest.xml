@@ -158,6 +158,15 @@
                 <action android:name="android.telecom.ConnectionService" />
             </intent-filter>
         </service>
+        <!-- Tatrak: the phone app's calls through a PSTN gateway (issue #9) -->
+        <service
+            android:name="am.cyberhayq.chat.dialer.GatewayConnectionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".receiver.SystemEventReceiver"

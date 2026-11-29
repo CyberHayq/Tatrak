@@ -121,4 +121,14 @@
     <string name="tatrak_command_blocked_title">Command not available</string>
     <string name="tatrak_command_blocked_text">This command would send what you enter to %1$s, a domain other than this chat\'s. Only a misconfigured or fake service lists commands like that, so Tatrak does not run it.</string>
     <string name="tatrak_command_blocked_why">explain why it is not available</string>
+    <!-- Calls through a PSTN gateway (such as JMP) from Android's Phone app (issue #9) -->
+    <string name="tatrak_dialer_title">Calls from the Phone app (beta)</string>
+    <!-- One-time dialog on the chat list for a newly found gateway: %1$s the gateway, %2$s the account -->
+    <string name="tatrak_dialer_offer_text">%1$s is a phone gateway of %2$s. Set it up, and the Phone app offers it next to your SIM card when you call a number, and rings its incoming calls.</string>
+    <string name="tatrak_dialer_offer_set_up">Set up</string>
+    <string name="tatrak_dialer_offer_later">Not now</string>
+    <string name="tatrak_dialer_setup_summary">Turn on the gateway accounts, and the Phone app offers them next to the SIM card</string>
+    <string name="tatrak_dialer_incoming">Incoming calls through the Phone app</string>
+    <string name="tatrak_dialer_incoming_summary">Calls from gateway numbers ring in the Phone app</string>
+    <string name="tatrak_dialer_no_settings">This phone has no screen for calling accounts</string>
 </resources>

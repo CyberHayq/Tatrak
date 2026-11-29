@@ -153,6 +153,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         super.onCreate(savedInstanceState)
         val activity = requireXmppActivity()
         val calls = RtpCallStarter(activity, this)
+        // Tatrak: the gateway setup's permission answer reaches a recreated activity (issue #9)
+        am.cyberhayq.chat.dialer.DialerSetup.prepare(activity)
         callList = CallList(activity, calls, lifecycleScope) { selectTab(MainTab.CHATS) }
         contactsTab = ContactsTab(activity, calls)
         savedInstanceState?.getString(STATE_TAB)?.let { tab = MainTab.valueOf(it) }
@@ -325,6 +327,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         // a chat closed meanwhile (e.g. a bookmark changed on another client) closes its preview, as ChatFragment.refresh does
         previewing?.let { if (service.isConversationStillOpen(it)) previewModel.invalidate(service) else previewing = null }
         refreshTab()
+        // a PSTN gateway found since the last time: offer the phone app's calls once (issue #9)
+        am.cyberhayq.chat.dialer.DialerSetup.offerIfNew(this)
     }
 
     /** The shown tab's data, as its own screen refreshed it (roster, block list and conversation updates). */

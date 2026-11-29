@@ -465,7 +465,9 @@ public class WebRTCWrapper {
         final VideoSourceWrapper videoSourceWrapper = this.videoSourceWrapper;
         final EglBase eglBase = this.eglBase;
         if (peerConnection != null) {
-            this.peerConnection = null;
+            synchronized (dtmfLock) { // Tatrak: no DTMF tone on a peer being disposed (issue #9)
+                this.peerConnection = null;
+            }
             dispose(peerConnection);
         }
         this.localVideoTrack = null;
@@ -563,6 +565,29 @@ public class WebRTCWrapper {
                 TrackWrapper.get(peerConnection, this.localAudioTrack);
         if (audioTrack.isPresent()) {
             setEnabled(audioTrack.get(), enabled);
+        }
+    }
+
+    // Tatrak: DTMF for calls through a PSTN gateway placed from the phone app (issue #9); one tone
+    // at a time, queued by the caller. Its own lock, not the monitor that close() holds while it
+    // disposes: close() clears the peer under it, so no tone reaches a sender being disposed
+    private final Object dtmfLock = new Object();
+
+    boolean applyDtmfTone(final String tone) {
+        synchronized (dtmfLock) {
+            final PeerConnection peerConnection = this.peerConnection;
+            final TrackWrapper<AudioTrack> audioTrack = this.localAudioTrack;
+            if (peerConnection == null || audioTrack == null) {
+                return false;
+            }
+            try {
+                // the cached sender: listing the transceivers would dispose the wrappers others hold
+                final var dtmf = audioTrack.rtpSender.dtmf();
+                return dtmf != null && dtmf.canInsertDtmf() && dtmf.insertDtmf(tone, 200, 100);
+            } catch (final IllegalStateException e) {
+                // the sender has been disposed: the call has ended
+                return false;
+            }
         }
     }
 

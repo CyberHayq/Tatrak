@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Calls
+- Beta: calls to phone numbers through a phone gateway such as JMP from the system Phone app
+  (issue #9). With a gateway in the contacts, Tatrak offers once to set it up; the Phone app then
+  offers it next to the SIM card, rings the gateway's incoming calls and sends the dial pad's
+  tones (DTMF). Settings → Notifications → "Calls from the Phone app (beta)" and "Incoming
+  calls through the Phone app". Not yet tested with a real gateway.
+
 ### Interface
 - Settings → Appearance → "New chat button" hides the round new-chat button on the chat list
   (on by default); with it hidden, Contacts in the menu opens the full new chat screen (groups and

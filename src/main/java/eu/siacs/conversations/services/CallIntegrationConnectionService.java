@@ -382,6 +382,17 @@ public class CallIntegrationConnectionService extends ConnectionService {
 
     public static boolean addNewIncomingCall(
             final Context context, final AbstractJingleConnection.Id id) {
+        // Tatrak: a call from a PSTN gateway number rings in the phone app when set up (issue #9)
+        if (am.cyberhayq.chat.dialer.GatewayPhoneAccounts.addNewIncomingCall(context, id)) {
+            return true;
+        }
+        return addNewIncomingCallDefault(context, id);
+    }
+
+    // Tatrak: the upstream addNewIncomingCall, also the fallback when the phone app refuses a
+    // gateway call
+    public static boolean addNewIncomingCallDefault(
+            final Context context, final AbstractJingleConnection.Id id) {
         if (CallIntegration.notSelfManaged(context)) {
             Log.d(
                     Config.LOGTAG,

@@ -82,4 +82,12 @@
     <string name="tatrak_attachment_saved_as">Պահուեց որպես %1$s</string>
     <string name="tatrak_blocklist_empty">Արգելափակուած հասցէներ չկան</string>
     <string name="tatrak_avatar_back_to_default">Վերականգնել նախնական նկարը</string>
+    <string name="tatrak_dialer_title">Զանգեր «Հեռախոս» յաւելուածից (բետա)</string>
+    <string name="tatrak_dialer_offer_text">%1$s-ը %2$s հաշուի հեռախոսային դարպասն է։ Կարգաւորէք այն, եւ «Հեռախոս» յաւելուածը համարին զանգելիս այն կառաջարկի SIM քարտի կողքին եւ կընդունի դրա մուտքային զանգերը։</string>
+    <string name="tatrak_dialer_offer_set_up">Կարգաւորել</string>
+    <string name="tatrak_dialer_offer_later">Ոչ հիմա</string>
+    <string name="tatrak_dialer_setup_summary">Միացրէք դարպասների հաշիւները, եւ «Հեռախոս» յաւելուածը դրանք կառաջարկի SIM քարտի կողքին</string>
+    <string name="tatrak_dialer_incoming">Մուտքային զանգեր «Հեռախոս» յաւելուածով</string>
+    <string name="tatrak_dialer_incoming_summary">Դարպասի համարներից զանգերը կընդունի «Հեռախոս» յաւելուածը</string>
+    <string name="tatrak_dialer_no_settings">Այս հեռախոսում զանգերի հաշիւների էկրան չկայ</string>
 </resources>

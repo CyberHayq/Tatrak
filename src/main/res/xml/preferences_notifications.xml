@@ -55,6 +55,19 @@
         android:key="call_integration"
         android:summary="@string/pref_call_integration_summary"
         android:title="@string/pref_call_integration" />
+    <!-- Tatrak: calls through a PSTN gateway from the phone app, shown when a gateway exists (issue #9) -->
+    <am.cyberhayq.chat.dialer.PhoneAppCallsPreference
+        android:icon="@drawable/ic_phone_in_talk_24dp"
+        android:key="tatrak_dialer_setup"
+        android:persistent="false"
+        android:summary="@string/tatrak_dialer_setup_summary"
+        android:title="@string/tatrak_dialer_title" />
+    <am.cyberhayq.chat.dialer.PhoneAppIncomingPreference
+        android:defaultValue="true"
+        android:icon="@drawable/ic_call_received_24dp"
+        android:key="tatrak_dialer_incoming"
+        android:summary="@string/tatrak_dialer_incoming_summary"
+        android:title="@string/tatrak_dialer_incoming" />
     <ListPreference
         android:defaultValue="@integer/grace_period"
         android:entries="@array/grace_periods"

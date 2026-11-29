@@ -118,4 +118,12 @@
     <string name="tatrak_command_blocked_title">Команда недоступна</string>
     <string name="tatrak_command_blocked_text">Эта команда отправит введённые данные на %1$s, то есть на другой домен, а не собеседнику. Так делает только неправильно настроенный или поддельный сервис, поэтому Tatrak её не запускает.</string>
     <string name="tatrak_command_blocked_why">узнать, почему недоступна</string>
+    <string name="tatrak_dialer_title">Звонки из приложения «Телефон» (бета)</string>
+    <string name="tatrak_dialer_offer_text">%1$s — телефонный шлюз аккаунта %2$s. Если его настроить, приложение «Телефон» предложит его рядом с SIM-картой при звонке на номер и будет принимать его входящие звонки.</string>
+    <string name="tatrak_dialer_offer_set_up">Настроить</string>
+    <string name="tatrak_dialer_offer_later">Не сейчас</string>
+    <string name="tatrak_dialer_setup_summary">Включите аккаунты шлюзов, и приложение «Телефон» предложит их рядом с SIM-картой</string>
+    <string name="tatrak_dialer_incoming">Входящие через приложение «Телефон»</string>
+    <string name="tatrak_dialer_incoming_summary">Звонки с номеров шлюза принимает приложение «Телефон»</string>
+    <string name="tatrak_dialer_no_settings">На этом телефоне нет экрана аккаунтов для звонков</string>
 </resources>

@@ -562,6 +562,8 @@ public class CallIntegration extends Connection {
             configureInitialAudioDevice(devices);
             return;
         }
+        // Tatrak: Telecom routes the audio of a PSTN gateway call in the phone app (issue #9)
+        if (am.cyberhayq.chat.dialer.GatewayPhoneAccounts.ownsAudio(this)) return;
         final var audioManager = requireAppRtcAudioManager();
         audioManager.executeOnMain(() -> {
             audioManager.start();
