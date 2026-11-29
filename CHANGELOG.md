@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2
+
+### Fixes
+- The update dialog shows the notes of every release you skipped, newest first, each under its
+  version, not only the newest one; with Beta versions off this includes the betas before the
+  offered release, whose notes the release itself does not repeat.
+- The update dialog shows the release notes formatted (headings, bullets, code) instead of the
+  raw Markdown text with lines broken mid-sentence.
+
 ## 0.5.1
 
 ### Fixes
