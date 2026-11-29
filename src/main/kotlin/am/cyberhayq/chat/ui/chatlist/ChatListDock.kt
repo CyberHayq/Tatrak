@@ -86,7 +86,7 @@ internal fun dockVisible(searching: Boolean, showArchive: Boolean, selectionMode
 
 /**
  * Slate and Sea bottom bar: the main tabs ([MainTabs]: a tap on the current one scrolls it to the top), and on Chats
- * ([onSearch] set) a floating search pill and compose button above them. The dock itself extends under the navigation bar.
+ * ([onSearch] set) a floating search pill and, with [onNewChat], the compose button above them. The dock itself extends under the navigation bar.
  */
 @Composable
 internal fun ChatListBottomBar(
@@ -94,7 +94,7 @@ internal fun ChatListBottomBar(
     selected: MainTab,
     onTab: (MainTab) -> Unit,
     onSearch: (() -> Unit)? = null,
-    onNewChat: () -> Unit = {},
+    onNewChat: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -132,7 +132,7 @@ internal fun ChatListBottomBar(
                         )
                     }
                 }
-                Surface(
+                if (onNewChat != null) Surface(
                     onClick = onNewChat,
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,

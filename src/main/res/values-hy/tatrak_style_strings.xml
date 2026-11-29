@@ -11,6 +11,8 @@
     <string name="tatrak_style_tinted_summary">Շեշտադրման գույնով երանգավորված մակերեսներ</string>
     <string name="tatrak_floating_bars">Լողացող վահանակներ</string>
     <string name="tatrak_floating_bars_summary">Վահանակները լողում են զրույցների ցանկի վրա, որը դրանց տակ խամրում է։</string>
+    <string name="tatrak_new_chat_fab">Նոր զրույցի կոճակ</string>
+    <string name="tatrak_new_chat_fab_summary">Կլոր կոճակ զրույցների ցանկում․ նոր զրույց կարելի է սկսել նաև «Կապեր»-ից</string>
     <string name="tatrak_tab_profile">Պրոֆիլ</string>
     <string name="tatrak_bar_blur">Մշուշ՝ վահանակների տակ</string>
     <string name="tatrak_bar_blur_off">Անջատված</string>

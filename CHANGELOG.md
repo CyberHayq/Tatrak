@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Interface
+- Settings → Appearance → "New chat button" hides the round new-chat button on the chat list
+  (on by default); a new chat can still be started from Contacts.
+
 ### Fixes
 - With one account chosen in the account switcher, the chat's top bar no longer names the
   account; it does only under "All accounts", as the chat list does.

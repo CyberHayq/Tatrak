@@ -575,6 +575,28 @@ class ChatListScreenshotTest {
         }
     }
 
+    /** "New chat button" off in Appearance: no compose button in the Telegram, Slate and Sea or floating bars layout. */
+    @Test
+    fun newChatButtonCanBeHidden() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        var style by mutableStateOf(TatrakStyle.TELEGRAM)
+        var floating by mutableStateOf(false)
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = style, accent = Accent.BLUE, dynamicColors = false, floatingBars = floating, barBlur = BarBlur.OFF) {
+                ChatListScreen(sampleState(), NoListActions)
+            }
+        }
+        for ((option, float) in listOf(TatrakStyle.TELEGRAM to false, TatrakStyle.SLATE_SEA to false, TatrakStyle.GLASS to true)) {
+            compose.runOnIdle { style = option; floating = float; NewChatFab.set(app, true) }
+            compose.waitForIdle()
+            compose.onAllNodesWithContentDescription("New chat").assertCountEquals(1)
+            compose.runOnIdle { NewChatFab.set(app, false) }
+            compose.waitForIdle()
+            compose.onAllNodesWithContentDescription("New chat").assertCountEquals(0)
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_no_fab_${option.key}.png")
+        }
+    }
+
     // ---- account switcher ----
 
     @Test

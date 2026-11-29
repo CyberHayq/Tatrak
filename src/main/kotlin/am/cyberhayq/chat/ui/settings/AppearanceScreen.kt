@@ -80,6 +80,8 @@ fun AppearanceScreen(
     onAvatarShape: (AvatarShape) -> Unit = {},
     floatingBars: Boolean = FloatingBars.effective(style, null),
     onFloatingBars: (Boolean) -> Unit = {},
+    newChatFab: Boolean = true,
+    onNewChatFab: (Boolean) -> Unit = {},
     barBlur: BarBlur = BarBlur.FROSTED,
     onBarBlur: (BarBlur) -> Unit = {},
     accountMark: AccountMark = AccountMark.BADGE,
@@ -118,6 +120,7 @@ fun AppearanceScreen(
                         Triple(BarBlur.CLEAR, R.string.tatrak_bar_blur_clear, null),
                     )) RadioRow(stringResource(label), option == barBlur, summary?.let { stringResource(it) }) { onBarBlur(option) }
             }
+            SwitchRow(R.string.tatrak_new_chat_fab, R.string.tatrak_new_chat_fab_summary, newChatFab, onNewChatFab)
             Section(R.string.tatrak_appearance_theme)
             for ((value, label) in themes) RadioRow(label, value == theme) { onTheme(value) }
             if (dynamicColorsAvailable) {

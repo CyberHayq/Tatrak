@@ -14,6 +14,8 @@
     <!-- floating bars (Appearance switch; the chat list's bottom tab bar) -->
     <string name="tatrak_floating_bars">Floating bars</string>
     <string name="tatrak_floating_bars_summary">Bars float over the chat list, which fades out under them</string>
+    <string name="tatrak_new_chat_fab">New chat button</string>
+    <string name="tatrak_new_chat_fab_summary">Round button on the chat list; a new chat can also be started from Contacts</string>
     <string name="tatrak_tab_profile">Profile</string>
     <string name="tatrak_bar_blur">Blur under bars</string>
     <string name="tatrak_bar_blur_off">Off</string>

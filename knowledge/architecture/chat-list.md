@@ -101,7 +101,11 @@ while it is being swiped.
   retains previous results while a new term is pending; the no-results text appears only when
   completed search terms match the current query, including across the input debounce.
 - `LazyColumn` with `key = uuid` and a fixed `contentType`, pencil FAB for a new chat,
-  empty state ("No chats yet" / "Nothing found").
+  empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
+  (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in
+  every layout: the FAB, the floating bars' FAB (and the list's room for it, `FabClearance`) and
+  Slate's round button beside the search pill, which then takes the whole row. New chat stays in
+  Contacts (drawer or tab).
 - Tapping a row calls `OnConversationSelected.onConversationSelected(conversation)` on the
   activity, so the existing navigation and two-pane logic open the chat.[^fragment]
 

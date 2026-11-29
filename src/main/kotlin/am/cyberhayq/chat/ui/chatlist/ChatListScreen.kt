@@ -31,6 +31,7 @@ import am.cyberhayq.chat.ui.theme.LocalBarBlur
 import am.cyberhayq.chat.ui.common.BarSearchField
 import am.cyberhayq.chat.ui.common.TopBarSearch
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.rememberPreference
 import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.fadeUnderBars
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
@@ -247,6 +248,7 @@ fun ChatListScreen(
     val slate = LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
     // floating bars replace the Telegram and Slate bars (Slate's dock included) when on, in any style
     val floating = LocalFloatingBars.current
+    val fab = NewChatFab.remember()
     var scrollToTop by remember { mutableIntStateOf(0) }
 
     StatusBarIcons(dark = chatColors.topBar.luminance() > 0.5f)
@@ -425,7 +427,7 @@ fun ChatListScreen(
                             selected = MainTab.CHATS,
                             onTab = tab,
                             onSearch = { searching = true },
-                            onNewChat = actions::newChat,
+                            onNewChat = if (fab) actions::newChat else null,
                         )
                     }
                 },
@@ -446,7 +448,7 @@ fun ChatListScreen(
                     }
                 },
                 floatingActionButton = {
-                    if (floating) {
+                    if (floating && fab) {
                         // above the bottom bar, following it in and out
                         AnimatedVisibility(dock, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
                             // clear of a side navigation bar or cutout, as the bottom pill is; Telegram 13's 48 dp button, 20 dp from the side
@@ -457,7 +459,7 @@ fun ChatListScreen(
                                     .size(48.dp),
                             )
                         }
-                    } else if (!slate && !searching && !inArchive && !selectionMode) {
+                    } else if (fab && !slate && !searching && !inArchive && !selectionMode) {
                         NewChatButton(actions::newChat, Modifier.navigationBarsPadding())
                     }
                 },
@@ -468,7 +470,7 @@ fun ChatListScreen(
                     if (!floating) null
                     else PaddingValues(
                         top = padding.calculateTopPadding(),
-                        bottom = maxOf(padding.calculateBottomPadding(), nav) + if (dock) FabClearance else 0.dp,
+                        bottom = maxOf(padding.calculateBottomPadding(), nav) + if (dock && fab) FabClearance else 0.dp,
                     )
                 val listModifier = if (floating) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)
                 Box(
@@ -803,6 +805,16 @@ private fun SearchResults(
 }
 
 private const val SEARCH_DEBOUNCE_MS = 300L
+
+/** "New chat button" in Appearance: the chat list's compose button (Slate and Sea's beside the search), on by default. */
+object NewChatFab {
+    const val KEY = "tatrak_new_chat_fab"
+
+    fun set(context: Context, on: Boolean) =
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
+
+    @Composable fun remember(): Boolean = rememberPreference(KEY) { it.getBoolean(KEY, true) }
+}
 
 /** Floating bars: room under the last row for the FAB above the bottom bar (48 dp and the Scaffold's 16 dp spacing). */
 private val FabClearance = 64.dp
