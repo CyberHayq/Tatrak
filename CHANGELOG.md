@@ -8,6 +8,9 @@
   channels included).
 
 ### Fixes
+- Commands: the buttons of a command step wrap to a second line when they do not fit, instead of
+  squeezing the last one into a column of letters, and the hidden "Action" field of custom buttons
+  (JMP) is no longer shown as a value (issue #8).
 - With one account chosen in the account switcher, the chat's top bar no longer names the
   account; it does only under "All accounts", as the chat list does.
 

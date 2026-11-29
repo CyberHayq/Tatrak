@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.commands
 
+import am.cyberhayq.chat.commands.ACTIONS_FIELD
 import am.cyberhayq.chat.commands.CommandActions
 import am.cyberhayq.chat.commands.CommandError
 import am.cyberhayq.chat.commands.CommandSession
@@ -16,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -195,7 +197,7 @@ private fun LazyListScope.stageItems(stage: CommandStage, generation: Int, loadi
     val grid = stage.grid
     // keys unique by position: a form may repeat a var; edits of one stage keep their composables (Cheogram 2cc5d3b2);
     // a new stage gets new rows, so a shown password is not shown on the next stage
-    itemsIndexed(stage.fields.filter { it.type != "hidden" && it.key != grid?.key }, key = { i, f -> "f$generation:$i:${f.key}" }) { _, field ->
+    itemsIndexed(stage.fields.filter { it.type != "hidden" && it.key != grid?.key && it.variable != ACTIONS_FIELD }, key = { i, f -> "f$generation:$i:${f.key}" }) { _, field ->
         if (stage.form && field.fillable) Field(field, field.key in missing, actions) else ReadOnlyField(field, actions)
     }
     if (grid != null) item("grid") { Grid(grid, !loading, actions) }
@@ -470,15 +472,18 @@ private fun actionLabel(stage: CommandStage, id: String): String =
         else -> stage.actions.firstOrNull { it.id == id }?.label ?: id
     }
 
-/** Cancel and Back on the left as text buttons; the main action (`<actions execute>`, else the last) filled. */
+/**
+ * Cancel and Back on the left as text buttons; the main action (`<actions execute>`, else the last) filled.
+ * Buttons that do not fit wrap to the next line (issue #8: JMP sends long custom labels).
+ */
 @Composable
 private fun ActionBar(stage: CommandStage, loading: Boolean, actions: CommandScreenActions) {
     val ids = stage.actions.map { it.id }
     val main = stage.defaultAction?.takeIf { it in ids && !stage.customActions } ?: ids.lastOrNull { it != CommandActions.CANCEL && it != CommandActions.PREV }
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
+            itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             for (id in ids.filter { it == CommandActions.CANCEL || it == CommandActions.PREV }) {

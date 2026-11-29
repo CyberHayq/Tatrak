@@ -121,6 +121,27 @@ class CommandsScreenshotTest {
             ),
         )
 
+    /** As JMP's "(e)SIM Details" (issue #8): custom buttons with long labels, their field never shown. */
+    private val customActions =
+        CommandStage.parse(
+            result(
+                cmd(
+                    EXECUTING,
+                    """<x xmlns="jabber:x:data" type="form"><title>(e)SIM Details</title><instructions>You have no (e)SIMs.</instructions>
+<field var="http://jabber.org/protocol/commands#actions" type="list-single" label="Action"><value>complete</value>
+<option label="Complete"><value>complete</value></option><option label="Order new Physical SIM"><value>order-sim</value></option>
+<option label="Order new eSIM"><value>order-esim</value></option></field></x>""",
+                ),
+            ),
+        )
+
+    @Test
+    fun customActionsWrapAndHideTheirField() {
+        shot("commands_custom_actions", dark = true) { CommandContent("(e)SIM Details", customActions, false, false, emptySet(), Shown) }
+        compose.onNodeWithText("Action").assertDoesNotExist()
+        compose.onNodeWithText("Order new eSIM").assertIsDisplayed()
+    }
+
     @Test
     fun button() = shot("commands_button", dark = false) { Buttons() }
 
