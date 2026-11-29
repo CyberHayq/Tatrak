@@ -1,6 +1,8 @@
 package am.cyberhayq.chat.ui.calls
 
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import am.cyberhayq.chat.ui.theme.TatrakStyle
@@ -83,6 +85,19 @@ class CallsScreenshotTest {
         compose.setContent { TatrakTheme(darkTheme = false) { CallsScreen(state, NoActions) } }
         compose.onNodeWithText("Исходящие").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/calls_outgoing_ru.png")
+    }
+
+    @Test
+    fun swipeSwitchesTabs() {
+        compose.setContent { TatrakTheme(darkTheme = false) { CallsScreen(state, NoActions) } }
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        // Incoming: the answered call from Ani only, Davit's outgoing one is gone
+        compose.onNodeWithText("5 min", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("42 s", substring = true).assertExists()
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        compose.onNodeWithText("5 min", substring = true).assertExists()
     }
 
     @Test

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- The call list's tabs (All, Incoming, Outgoing, Missed) switch by a sideways swipe too, as
+  the chat folders do; each tab keeps its own scroll position.
 - With several accounts, "All accounts" shows which account each chat belongs to: a small account
   avatar on the corner of the chat avatar, the account name in grey, both, or nothing
   (Settings → Appearance → "Account in the chat list", the avatar by default). TalkBack reads the

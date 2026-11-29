@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +54,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +75,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** One row of the call list, ready to draw. */
 @Immutable
@@ -126,10 +129,8 @@ fun CallsScreen(
     voiceBar: StateFlow<VoiceBarState?> = NoVoiceBar,
     voiceBarActions: VoiceBarActions = NoVoiceBarActions,
 ) {
-    var tab by rememberSaveable { mutableStateOf(CallsTab.ALL) }
-    val list = rememberLazyListState()
-    ScrollToTopOn(scrollToTop, list)
-    val shown = remember(state.entries, tab) { if (tab == CallsTab.ALL) state.entries else state.entries.filter(tab.keep) }
+    val pager = rememberPagerState { CallsTab.entries.size }
+    val scope = rememberCoroutineScope()
     val time = rememberCallTimeFormatter()
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         // floating: the tabs sit in their own pill, which draws the fill
@@ -141,11 +142,11 @@ fun CallsScreen(
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
                 // scrollable: four Russian labels do not fit equal widths
-                PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, containerColor = tabFill, edgePadding = 0.dp) {
+                PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, containerColor = tabFill, edgePadding = 0.dp) {
                     CallsTab.entries.forEach { t ->
                         Tab(
-                            selected = t == tab,
-                            onClick = { tab = t },
+                            selected = t.ordinal == pager.currentPage,
+                            onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } },
                             text = { Text(stringResource(t.label), maxLines = 1) },
                             selectedContentColor = MaterialTheme.colorScheme.primary,
                             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -154,11 +155,18 @@ fun CallsScreen(
                 }
             },
         ) { top ->
-            if (state.loaded && shown.isEmpty()) {
-                EmptyText(stringResource(tab.empty), Modifier.padding(top = top))
-            } else {
-                LazyColumn(Modifier.fillMaxSize().listBottom(), state = list, contentPadding = listPadding(top)) {
-                    items(shown, key = { it.key }) { CallRow(it, time, actions) }
+            // swipes between the tabs as the chat list's folder pager; each tab keeps its own scroll
+            HorizontalPager(state = pager, beyondViewportPageCount = 0, key = { CallsTab.entries[it] }) { page ->
+                val tab = CallsTab.entries[page]
+                val list = rememberLazyListState()
+                ScrollToTopOn(scrollToTop, list)
+                val shown = remember(state.entries, tab) { if (tab == CallsTab.ALL) state.entries else state.entries.filter(tab.keep) }
+                if (state.loaded && shown.isEmpty()) {
+                    EmptyText(stringResource(tab.empty), Modifier.fillMaxSize().padding(top = top))
+                } else {
+                    LazyColumn(Modifier.fillMaxSize().listBottom(), state = list, contentPadding = listPadding(top)) {
+                        items(shown, key = { it.key }) { CallRow(it, time, actions) }
+                    }
                 }
             }
         }
