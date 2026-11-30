@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui.fragment.settings
 
 import am.cyberhayq.chat.ui.accounts.AccountMark
+import am.cyberhayq.chat.ui.chat.CallButtons
 import am.cyberhayq.chat.ui.chat.ReadMarks
 import am.cyberhayq.chat.ui.chat.Wallpapers
 import am.cyberhayq.chat.ui.settings.AppearanceScreen
@@ -107,6 +108,8 @@ class AppearanceFragment : Fragment() {
                         onAccountMark = { AccountMark.set(requireContext(), it) },
                         readMarks = ReadMarks.remember(),
                         onReadMarks = { ReadMarks.set(requireContext(), it) },
+                        callButtons = CallButtons.remember(),
+                        onCallButtons = { CallButtons.set(requireContext(), it) },
                         onBarBlur = { BarBlur.set(requireContext(), it) },
                     )
                 }

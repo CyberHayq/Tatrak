@@ -172,6 +172,28 @@ class ChatScreenshotTest {
     @Config(qualifiers = "+night")
     fun chatDark() = capture("chat_dark", darkTheme = true) { privateChat(it) }
 
+    @Test fun callButtonsAudio() = callButtons(CallButtons.AUDIO, bar = listOf("Audio call"), menu = "Video call")
+
+    @Test fun callButtonsVideo() = callButtons(CallButtons.VIDEO, bar = listOf("Video call"), menu = "Audio call")
+
+    @Test fun callButtonsBoth() = callButtons(CallButtons.BOTH, bar = listOf("Video call", "Audio call"), menu = null)
+
+    /** The bar shows [bar]'s calls; the three-dot menu offers [menu], the call left off the bar. */
+    private fun callButtons(buttons: CallButtons, bar: List<String>, menu: String?) {
+        CallButtons.set(androidx.test.core.app.ApplicationProvider.getApplicationContext(), buttons)
+        capture("chat_call_buttons_${buttons.key}", darkTheme = false) {
+            privateChat(it).let { c -> c.copy(header = c.header.copy(canCall = true, canVideo = true)) }
+        }
+        for (call in listOf("Audio call", "Video call")) {
+            if (call in bar) compose.onNodeWithContentDescription(call).assertExists()
+            else compose.onNodeWithContentDescription(call).assertDoesNotExist()
+        }
+        compose.onNodeWithContentDescription("More options").performClick()
+        for (call in listOf("Audio call", "Video call")) {
+            if (call == menu) compose.onNodeWithText(call).assertExists() else compose.onNodeWithText(call).assertDoesNotExist()
+        }
+    }
+
     @Test fun chatGroup() {
         capture("chat_group", darkTheme = false) { groupChat(it) }
         compose.onNodeWithContentDescription("Online").assertDoesNotExist()

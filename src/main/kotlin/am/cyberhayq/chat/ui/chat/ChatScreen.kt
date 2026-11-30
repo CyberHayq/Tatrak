@@ -546,11 +546,11 @@ fun ChatScreen(
                     ) { bars ->
                         Box(Modifier.fillMaxSize()) {
                             // one call site for the messages with blur on or off: switching it keeps the list's scroll
-                            // with blur, the messages are hidden round the header's pieces and the banner (the pills show
+                            // with blur, the messages are hidden round the header's pieces and the banner and dimmed under the composer (the pills show
                             // them blurred): the mask sits outside the recording, as in the chat list
                             Box(
                                 Modifier.fillMaxSize()
-                                    .then(if (backdrop != null) Modifier.fadeUnderBars(remember(bars) { TopPadding(bars) }) else Modifier)
+                                    .then(if (backdrop != null) Modifier.fadeUnderBars(bars) else Modifier)
                                     .backdropSource(backdrop)
                             ) {
                                 if (backdrop != null) ChatWallpaper(wallpaper, dark, Modifier.fillMaxSize())
@@ -622,6 +622,7 @@ fun ChatScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatActions, preview: Boolean, onWallpaper: () -> Unit) {
+    val callButtons = CallButtons.remember()
     // same header as the chat list (Telegram's default day theme: white bar, dark text)
     val bar = TatrakTheme.chatColors
     val onBar = bar.onTopBar
@@ -718,12 +719,15 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
         },
         actions = {
             if (preview) return@TatrakAppBar
-            if (header.canCall && header.canVideo && !header.ongoingCall) {
+            // the call left off the bar goes to the menu; an ongoing call always shows its return button
+            val video = header.canCall && header.canVideo && !header.ongoingCall
+            val buttons = if (video) callButtons else CallButtons.AUDIO
+            if (video && buttons != CallButtons.AUDIO) {
                 IconButton(onClick = { actions.call(true) }) {
                     Icon(painterResource(R.drawable.ic_videocam_24dp), contentDescription = stringResource(R.string.video_call))
                 }
             }
-            if (header.canCall) {
+            if (header.canCall && buttons != CallButtons.VIDEO) {
                 IconButton(onClick = { if (header.ongoingCall) actions.returnToCall() else actions.call(false) }) {
                     Icon(
                         painterResource(if (header.ongoingCall) R.drawable.ic_phone_in_talk_24dp else R.drawable.ic_call_24dp),
@@ -771,7 +775,12 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
                             }
                         return@DropdownMenu
                     }
-                    (listOf(
+                    (listOfNotNull(
+                            when (buttons) {
+                                CallButtons.AUDIO -> if (video) Triple(R.string.video_call, R.drawable.ic_videocam_24dp, { actions.call(true) }) else null
+                                CallButtons.VIDEO -> Triple(R.string.audio_call, R.drawable.ic_call_24dp, { actions.call(false) })
+                                CallButtons.BOTH -> null
+                            },
                             Triple(R.string.search_messages, R.drawable.ic_search_24dp, actions::openSearch),
                             if (header.isMuted) {
                                 Triple(R.string.tatrak_unmute, R.drawable.ic_notifications_24dp, actions::toggleMute)
@@ -1072,17 +1081,6 @@ private fun LazyListLayoutInfo.shownItems(padded: Boolean): List<LazyListItemInf
     if (!padded) visibleItemsInfo else visibleItemsInfo.filter { it.offset + it.size > 0 && it.offset < shownHeight(true) }
 
 /** [bars] plus [gap] at the top and bottom, read when the list is laid out: the keyboard growing the composer only re-lays it out. */
-/** Only the top of [bars] (read while drawing): the chat's mask round the header with blur leaves the composer alone. */
-private class TopPadding(private val bars: PaddingValues) : PaddingValues {
-    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
-
-    override fun calculateTopPadding() = bars.calculateTopPadding()
-
-    override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
-
-    override fun calculateBottomPadding() = 0.dp
-}
-
 private class BarsPadding(private val bars: PaddingValues, private val gap: Dp) : PaddingValues {
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
 

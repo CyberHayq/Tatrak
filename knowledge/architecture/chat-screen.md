@@ -231,12 +231,15 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   (encryption stays inside the service).
 - Gallery, file and camera picks wait in a preview strip that replaces the text field until Send
   (classic `MediaPreviewAdapter` behaviour, no caption); each has a remove button.
-- Header: a call button for one-to-one chats (`RtpCallStarter`) and a menu with search, mute, pin,
+- Header: call buttons for one-to-one chats (`RtpCallStarter`) and a menu with search, mute, pin,
   wallpaper, archive, clear history, block / unblock and the classic view. Long-press menu extras
   (edit history, error text, open with, delete file, copy link / URL, Forward) copy the classic
   `populateContextMenu` rules into `ChatSnapshot.actions`. Hardware keyboard: Enter sends when
   "Enter is send" is on, Ctrl+Enter always, Shift+Enter is a new line, Ctrl+Up edits the last own
   message.
+- Call buttons (owner, 2026-11-30): Appearance → "Call buttons in a chat" (`CallButtons`, preference
+  `tatrak_call_buttons`): audio (default, as in Telegram), video, or both on the bar. The call left
+  off the bar is the first item of the three-dot menu; an ongoing call shows only its return button.
 - Tap and long press (2026-11-17, owner, Telegram model; plan):
   a tap on a text bubble (not on a link) or on the row beside any bubble opens the message menu;
   media bubbles keep their tap (`primaryAction`); a long press selects the message and the same

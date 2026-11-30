@@ -117,4 +117,9 @@
         <item quantity="one">%1$d ֆայլ չի ջնջուել․ այն Tatrak-ի պահոցից դուրս է։ Եթէ այն այլեւս պէտք չէ, ջնջէք ինքներդ․\n%2$s</item>
         <item quantity="other">%1$d ֆայլ չի ջնջուել․ դրանք Tatrak-ի պահոցից դուրս են։ Եթէ այլեւս պէտք չեն, ջնջէք ինքներդ․\n%2$s</item>
     </plurals>
+    <!-- Appearance: which call buttons the chat's top bar shows; the other call is in the three-dot menu -->
+    <string name="tatrak_call_buttons">Զանգի կոճակները զրոյցում</string>
+    <string name="tatrak_call_buttons_audio">Աուդիոզանգ</string>
+    <string name="tatrak_call_buttons_video">Տեսազանգ</string>
+    <string name="tatrak_call_buttons_both">Երկուսն էլ</string>
 </resources>

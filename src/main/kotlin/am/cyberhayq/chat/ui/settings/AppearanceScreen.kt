@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.settings
 
 import am.cyberhayq.chat.ui.accounts.AccountMark
+import am.cyberhayq.chat.ui.chat.CallButtons
 import am.cyberhayq.chat.ui.chat.ReadMarks
 import am.cyberhayq.chat.ui.theme.contentOn
 import androidx.compose.material3.LocalContentColor
@@ -88,6 +89,8 @@ fun AppearanceScreen(
     onAccountMark: (AccountMark) -> Unit = {},
     readMarks: ReadMarks = ReadMarks.AVATARS,
     onReadMarks: (ReadMarks) -> Unit = {},
+    callButtons: CallButtons = CallButtons.AUDIO,
+    onCallButtons: (CallButtons) -> Unit = {},
 ) {
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -161,6 +164,13 @@ fun AppearanceScreen(
                     ReadMarks.TEXT to R.string.tatrak_read_marks_text,
                     ReadMarks.MENU to R.string.tatrak_read_marks_menu,
                 )) RadioRow(stringResource(label), option == readMarks) { onReadMarks(option) }
+            Section(R.string.tatrak_call_buttons)
+            for ((option, label) in
+                listOf(
+                    CallButtons.AUDIO to R.string.tatrak_call_buttons_audio,
+                    CallButtons.VIDEO to R.string.tatrak_call_buttons_video,
+                    CallButtons.BOTH to R.string.tatrak_call_buttons_both,
+                )) RadioRow(stringResource(label), option == callButtons) { onCallButtons(option) }
             Section(R.string.tatrak_appearance_accent)
             AccentRow(accent, dynamicColors, onAccent)
             Section(R.string.tatrak_wallpaper)

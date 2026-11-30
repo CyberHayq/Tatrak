@@ -144,4 +144,9 @@
     <string name="tatrak_read_marks_read_by_count">Read by %1$d</string>
     <!-- TalkBack action of an avatar read row -->
     <string name="tatrak_read_marks_show">Show who has read it</string>
+    <!-- Appearance: which call buttons the chat's top bar shows; the other call is in the three-dot menu -->
+    <string name="tatrak_call_buttons">Call buttons in a chat</string>
+    <string name="tatrak_call_buttons_audio">Audio call</string>
+    <string name="tatrak_call_buttons_video">Video call</string>
+    <string name="tatrak_call_buttons_both">Both</string>
 </resources>

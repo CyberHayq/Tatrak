@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- Chat: the video call button moved from the top bar to the "⋮" menu, as in Telegram. Settings →
+  Appearance → "Call buttons in a chat" puts the audio call (default), the video call or both on
+  the bar; the other call stays in the menu.
+- Chat with blur under the floating bars: the messages dim under the composer, as in the chat
+  list and in a chat without blur.
+
 ## 0.6.0-beta.6 (pre-release)
 
 ### Fixes
