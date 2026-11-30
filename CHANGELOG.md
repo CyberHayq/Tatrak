@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.6 (pre-release)
 
 ### Fixes
 - Chat folders: creating a folder while the chat list was open could crash the app.
