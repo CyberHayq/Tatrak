@@ -141,7 +141,9 @@ while it is being swiped.
 - **Folder tabs.** "All", then the built-ins Personal / Groups / Unread and the user's own
   folders in the stored order, in a `PrimaryScrollableTabRow` driving a `HorizontalPager`; each
   tab shows the number of unread, unmuted chats, counted with the same `ChatFolder.chatsIn` the
-  page lists (see "Own chat folders").[^screen]
+  page lists (see "Own chat folders"). With "All" the only tab the tab row is not shown. The
+  indicator and the active title follow the pager's position while the finger moves (Telegram's
+  tabs do the same); the selected tab still changes only on the settled page.[^screen]
 - **Multi-select.** Long press toggles selection (check mark on the avatar); the top bar
   offers pin/unpin, mute (durations from `R.array.mute_options_durations`, as in the classic
   screen) / unmute, archive/unarchive, and in the overflow menu mark read
@@ -240,7 +242,10 @@ The owner's decisions and what was taken from Telegram are in the plan.[^folders
   (`rememberSaveable`). When the tabs change, `FolderSetup.selectAfter` keeps the selected tab, or
   takes the nearest earlier tab that is still there, else "All". The tab follows the page the
   pager comes to rest on (`settledPage`), and only once the pager's pages match the current tabs,
-  so a page moved by the tabs changing is not taken as a choice. The drawer swipe still works on the first tab
+  so a page moved by the tabs changing is not taken as a choice. The pager's `key` and page
+  content read the tabs through `rememberUpdatedState` in the screen's own composition, like its
+  page count: the `Scaffold` content is a subcomposition applied later, and a key reading its own
+  captured list ran past the old tabs when a folder was added (crash in 0.6.0-beta.5). The drawer swipe still works on the first tab
   only.[^screen]
 - **Tab menu.** A long press on a tab other than "All" opens Edit (own) or Hide (built-in),
   Reorder (opens the folder settings) and Delete (own, confirmation saying the chats stay). A long

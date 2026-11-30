@@ -28,11 +28,7 @@ import eu.siacs.conversations.R
 @Composable
 fun UpdateNotice() {
     val context = LocalContext.current
-    // read as state so a finished check or "Later" shows or hides it at once
-    val stored = rememberStringPreference(Updater.RELEASE)
-    val dismissed = rememberStringPreference(Updater.DISMISSED)
-    val betas = rememberPreference(Updater.PRERELEASE) { it.getBoolean(Updater.PRERELEASE, false) }
-    val release = remember(stored, dismissed, betas) { Updater.pending(context) } ?: return
+    val release = rememberPendingRelease() ?: return
     UpdateNoticeRow(
         release.version,
         onUpdate = { context.startActivity(Intent(context, UpdateActivity::class.java)) },
@@ -59,4 +55,14 @@ fun UpdateNoticeRow(version: String, onUpdate: () -> Unit, onLater: () -> Unit) 
         TextButton(onLater) { Text(stringResource(R.string.tatrak_update_later)) }
         TextButton(onUpdate) { Text(stringResource(R.string.tatrak_update_action)) }
     }
+}
+
+/** [Updater.pending], read as state so a finished check or "Later" shows or hides the notice at once. */
+@Composable
+fun rememberPendingRelease(): Release? {
+    val context = LocalContext.current
+    val stored = rememberStringPreference(Updater.RELEASE)
+    val dismissed = rememberStringPreference(Updater.DISMISSED)
+    val betas = rememberPreference(Updater.PRERELEASE) { it.getBoolean(Updater.PRERELEASE, false) }
+    return remember(stored, dismissed, betas) { Updater.pending(context) }
 }

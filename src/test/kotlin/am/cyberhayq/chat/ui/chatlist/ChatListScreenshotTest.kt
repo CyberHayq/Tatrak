@@ -44,6 +44,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.semantics.Role
@@ -1185,6 +1186,47 @@ class ChatListScreenshotTest {
         compose.runOnIdle { setup = setup.moved(1, 0) }
         compose.waitForIdle()
         compose.onNodeWithText("Work").assertIsSelected()
+    }
+
+    /** A folder created while the list is shown adds a tab (the pager's key once read past the old tabs and crashed). */
+    @Test
+    fun creatingAFolderAddsATab() {
+        var setup by mutableStateOf(folders)
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = setup) } }
+        compose.waitForIdle()
+        compose.runOnIdle { setup = setup.saved(ChatFolder("trips2", "Weekend", listOf("chat-4"))) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Weekend").performScrollTo().assertExists()
+    }
+
+    /** The indicator lies under the selected tab, edge to edge, after a tap and after a swipe. */
+    @Test
+    fun indicatorSitsUnderTheSelectedTab() {
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = folders) } }
+        fun check(tab: String) {
+            compose.waitForIdle()
+            val under = compose.onNodeWithText(tab).getUnclippedBoundsInRoot()
+            val line = compose.onNodeWithTag(FOLDER_TAB_INDICATOR_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertEquals(under.left.value, line.left.value, 1f)
+            assertEquals(under.right.value, line.right.value, 1f)
+        }
+        compose.onNodeWithText("Work").performClick()
+        check("Work")
+        compose.onNodeWithText("Old project").performTouchInput { swipeLeft() }
+        check("Home")
+    }
+
+    /** "All" alone gets no tab bar; a second tab brings it back. */
+    @Test
+    fun aLoneAllTabHidesTheTabBar() {
+        val alone = ChatFolder.BUILT_INS.fold(FolderSetup.parse(null)) { s, id -> s.hide(id) }
+        var setup by mutableStateOf(alone)
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = setup) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("All").assertDoesNotExist()
+        compose.runOnIdle { setup = setup.restore(ChatFolder.UNREAD) }
+        compose.waitForIdle()
+        compose.onNodeWithText("All").assertExists()
     }
 
     /** A swipe selects the tab the pager comes to rest on. */

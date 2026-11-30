@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- Chat folders: creating a folder while the chat list was open could crash the app.
+- Chat folders: the tab indicator follows the finger while swiping between folders instead of
+  jumping when the swipe ends; with "All" the only tab left, the tab bar is hidden.
+
 ## 0.6.0-beta.5 (pre-release)
 
 ### Calls

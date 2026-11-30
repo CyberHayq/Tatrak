@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.update.UpdateNotice
+import am.cyberhayq.chat.update.rememberPendingRelease
 import am.cyberhayq.chat.ui.chat.NoVoiceBar
 import am.cyberhayq.chat.ui.chat.NoVoiceBarActions
 import am.cyberhayq.chat.ui.chat.VoiceBar
@@ -16,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import am.cyberhayq.chat.ui.common.SectionTitle
@@ -73,6 +75,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -141,7 +144,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.preference.PreferenceManager
 import eu.siacs.conversations.R
 import eu.siacs.conversations.utils.FtsUtils
@@ -250,6 +255,9 @@ fun ChatListScreen(
     val shownIndex = tabIds.indexOf(shownTab).coerceAtLeast(0)
     val pagerState = rememberPagerState(initialPage = shownIndex) { tabIds.size }
     val currentTabIds by rememberUpdatedState(tabIds)
+    // the pager's key and pages read the tabs from here: the Scaffold content is a subcomposition,
+    // so its own captured list lags the page count by a frame (Index 1 out of bounds on a new folder)
+    val currentTabs by rememberUpdatedState(folderTabs)
     LaunchedEffect(tabIds) {
         selectedTab = shownTab
         try {
@@ -420,16 +428,19 @@ fun ChatListScreen(
                         )
                 }
             }
+            // "All" alone is no choice: no tab bar until there is a second tab, and no empty floating pill
+            val oneTab = folderTabs.size < 2
             val tabs: (@Composable () -> Unit)? =
-                if (searching || inArchive) null
+                if (searching || inArchive || (oneTab && rememberPendingRelease() == null)) null
                 else {
                     {
                         Column {
-                            FolderTabs(
+                            if (!oneTab) FolderTabs(
                                 tabs = folderTabs,
                                 chats = state.chats,
                                 archived = state.archived,
                                 selectedIndex = shownIndex,
+                                pagerState = pagerState,
                                 onSelect = { index ->
                                     selectedTab = tabIds[index]
                                     scope.launch { pagerState.animateScrollToPage(index) }
@@ -554,10 +565,10 @@ fun ChatListScreen(
                                 state = pagerState,
                                 // only the page on screen is composed; the neighbour doubled every list update
                                 beyondViewportPageCount = 0,
-                                key = { tabIds[it] },
+                                key = { currentTabs[it].id },
                                 modifier = listModifier,
                             ) { page ->
-                                val folder = folderTabs[page]
+                                val folder = currentTabs[page]
                                 val chats = remember(state.chats, state.archived, folder) { folder.chatsIn(state.chats, state.archived) }
                                 val archive =
                                     state.archived.takeIf { folder.id == ChatFolder.ALL && it.isNotEmpty() }
@@ -900,6 +911,9 @@ private fun NewChatButton(onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
+/** The folder tab row's indicator line, for tests. */
+internal const val FOLDER_TAB_INDICATOR_TAG = "tatrak_folder_tab_indicator"
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderTabs(
@@ -907,6 +921,7 @@ private fun FolderTabs(
     chats: List<ChatListItem>,
     archived: List<ChatListItem>,
     selectedIndex: Int,
+    pagerState: PagerState,
     onSelect: (Int) -> Unit,
     onEdit: (ChatFolder) -> Unit,
     onHide: (ChatFolder) -> Unit,
@@ -919,6 +934,9 @@ private fun FolderTabs(
     val accent = MaterialTheme.colorScheme.primary
     var menuFor by remember { mutableStateOf<String?>(null) }
     val optionsLabel = stringResource(R.string.tatrak_folder_options)
+    // the indicator and the active title follow the finger, like Telegram's tabs, not the settled page
+    val position = { (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, (tabs.size - 1).toFloat()) }
+    val activeIndex by remember(pagerState, tabs.size) { derivedStateOf { position().roundToInt() } }
     PrimaryScrollableTabRow(
         selectedTabIndex = selectedIndex,
         containerColor = chatColors.topBar,
@@ -927,7 +945,23 @@ private fun FolderTabs(
         divider = {},
         indicator = {
             Box(
-                Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false)
+                Modifier.tabIndicatorLayout { measurable, constraints, positions ->
+                    if (positions.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
+                    val at = position().coerceAtMost((positions.size - 1).toFloat())
+                    val from = positions[at.toInt()]
+                    val to = positions.getOrElse(at.toInt() + 1) { from }
+                    val fraction = at - at.toInt()
+                    val width = lerp(from.width, to.width, fraction).roundToPx()
+                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    // Material3 1.4 sizes this box to the selected tab's content and places it at
+                    // max(0, (that tab's width - box width) / 2): take that offset back out
+                    val selected = positions[selectedIndex.coerceIn(positions.indices)]
+                    val rowX = maxOf(0, (selected.width.roundToPx() - constraints.maxWidth) / 2)
+                    layout(constraints.maxWidth, placeable.height) {
+                        placeable.placeRelative(lerp(from.left, to.left, fraction).roundToPx() - rowX, 0)
+                    }
+                }
+                    .testTag(FOLDER_TAB_INDICATOR_TAG)
                     .height(3.dp)
                     .background(accent, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
             )
@@ -936,7 +970,7 @@ private fun FolderTabs(
         tabs.forEachIndexed { index, folder ->
             // the list's own filter, so the badge never disagrees with the list
             val unread = remember(chats, archived, folder) { folder.chatsIn(chats, archived).count { it.unreadCount > 0 && !it.isMuted } }
-            val active = index == selectedIndex
+            val active = index == activeIndex
             // material's Tab has no long press: the same column, selectable, with one
             Box(propagateMinConstraints = true) {
                 Column(
@@ -944,7 +978,7 @@ private fun FolderTabs(
                     verticalArrangement = Arrangement.Center,
                     modifier =
                         Modifier.fillMaxWidth()
-                            .semantics { this.selected = active }
+                            .semantics { this.selected = index == selectedIndex }
                             .combinedClickable(
                                 role = Role.Tab,
                                 onLongClickLabel = optionsLabel,
