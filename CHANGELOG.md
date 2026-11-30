@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.7 (pre-release)
 
 ### Interface
 - Chat: the video call button moved from the top bar to the "⋮" menu, as in Telegram. Settings →
