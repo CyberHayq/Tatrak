@@ -120,7 +120,7 @@ class GenerationFoldersTest {
 
     @Test fun addedStickersAndWallpapersAreEncryptedInTheActiveGenerationsFolder() = runBlocking {
         activate()
-        assertEquals(1, StickerStore.addPack(context, "Dogs", listOf(png(0xff00ff00.toInt()))))
+        assertEquals(1, StickerStore.addPack(context, "Dogs", sequenceOf(png(0xff00ff00.toInt()))))
         val pack = StickerStore.stickers.value[1]
         assertEquals("Dogs", pack.name)
         assertEquals(stickers(g1), pack.files.single().parentFile?.parentFile)
@@ -161,7 +161,7 @@ class GenerationFoldersTest {
             override fun generation() = g1
             override fun read() = MediaKeyTable.Keys(g1, mapOf(g1 to keys.getValue(g1)))
         }))
-        assertEquals(1, StickerStore.addPack(app, "Dogs", listOf(png(0xff00ff00.toInt()))))
+        assertEquals(1, StickerStore.addPack(app, "Dogs", sequenceOf(png(0xff00ff00.toInt()))))
         assertEquals(1, StickerStore.stickers.value.drop(1).single().files.size)
         StickerStore.deletePack(app, StickerStore.stickers.value[1])
         StickerStore.load(app)

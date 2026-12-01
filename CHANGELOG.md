@@ -8,6 +8,13 @@
   built-in microphone. The recording waits for the headset microphone ("Connecting headset…"),
   at most 4 seconds, then falls back to the built-in one; letting go before then records
   nothing. Not yet tested with a real headset.
+- A voice message that could not start in encrypted form no longer switches the device to
+  unencrypted recording for good: every recording tries the encrypted way first, and the
+  unencrypted fallback is used only when it fails again and the warning was accepted.
+
+### Fixes
+- Sticker packs from a link: only HTTPS links and images are accepted (no redirect to plain HTTP),
+  and the stickers are downloaded one at a time, so a large pack no longer fills the memory.
 
 ## 0.6.0-beta.7 (pre-release)
 

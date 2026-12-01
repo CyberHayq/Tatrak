@@ -66,7 +66,9 @@ the points where they disagreed and every finding below against the code.
   the file (a logic change the owner allowed in `xmpp/jingle/`).
 - **Temporary plaintext** (voice revised 2026-11-09): voice stays OGG/Opus into a pipe on API
   29+; on API 26-28, and after a failed pipe start, MPEG-4 into a short-lived file as today, with a
-  one-time warning dialog and an open-lock mark during every such recording. The hold that opens
+  one-time warning dialog and an open-lock mark during every such recording. Since 2026-12-01
+  every recording tries the pipe first: the file is used only when the pipe fails again after an
+  earlier failure and the warning was accepted, and a pipe that starts again clears the failure. The hold that opens
   the dialog records nothing; the user holds again, as after the microphone permission request
   (owner, 2026-11-09). Camera photos and transcoded videos keep a short-lived plain file
   (`cache/Camera`, `cache/tatrak_transcode/`), encrypted and deleted right after, leftovers deleted

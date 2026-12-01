@@ -2023,7 +2023,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                         val added =
                             withContext(Dispatchers.IO) {
                                 val images =
-                                    urls.mapNotNull { it.toHttpUrlOrNull() }.mapNotNull {
+                                    urls.asSequence().mapNotNull { it.toHttpUrlOrNull() }.mapNotNull {
                                         download(service, account, it, StickerStore.MAX_STICKER_BYTES, "image/")
                                     }
                                 StickerStore.addPack(context, name.ifEmpty { url.host }, images)
@@ -2050,6 +2050,9 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     ): ByteArray? =
         try {
             service.httpConnectionManager.buildHttpClient(url, account, 30, false)
+                .newBuilder()
+                .followSslRedirects(false) // pack links are HTTPS only: no redirect down to plain HTTP
+                .build()
                 .newCall(Request.Builder().url(url).build())
                 .execute()
                 .use { response ->

@@ -25,8 +25,8 @@ class StickerPackTest {
     }
 
     @Test
-    fun onlyHttpUrlsAreKept() {
-        val json = """[{"pack":"../../x","name":"../evil","url":"file:///data/x"},{"pack":"P","url":"https://h/1.png"}]"""
+    fun onlyHttpsUrlsAreKept() {
+        val json = """[{"pack":"../../x","name":"../evil","url":"file:///data/x"},{"url":"http://192.168.1.1/a.png"},{"pack":"P","url":"https://h/1.png"}]"""
         // the traversal-looking name is only a label; paths never come from the JSON
         assertEquals("P" to listOf("https://h/1.png"), StickerStore.parsePack(json))
         assertNull(StickerStore.parsePack("""[{"url":"javascript:1"}]"""))
@@ -38,6 +38,7 @@ class StickerPackTest {
         assertTrue(isStickerPack("https://up.example/x/y/tatrak-stickers.json".toHttpUrl()))
         assertTrue(isStickerPack("https://stickers.cheogram.com/index.json".toHttpUrl()))
         assertFalse(isStickerPack("https://up.example/x/report.json".toHttpUrl()))
+        assertFalse(isStickerPack("http://192.168.1.1/x/tatrak-stickers.json".toHttpUrl()))
     }
 
     @Test

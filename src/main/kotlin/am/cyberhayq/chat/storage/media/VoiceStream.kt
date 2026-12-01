@@ -19,28 +19,47 @@ import kotlin.concurrent.thread
 
 /**
  * The voice recorder of both recording screens. A recording goes into the media store while it is
- * recorded: AAC in ADTS into a pipe that an encrypting writer reads, so no plain file exists. On a
- * device whose pipe start failed once it goes, as before, as MPEG-4 into a plain file in
- * `cache/Recordings`, encrypted right after the recording and then deleted; the screens warn then.
+ * recorded: AAC in ADTS into a pipe that an encrypting writer reads, so no plain file exists. Every
+ * recording tries the pipe first. Only when it fails again after an earlier failed pipe start does
+ * the recording go, as before, as MPEG-4 into a plain file in `cache/Recordings`, encrypted right
+ * after the recording and then deleted; the screens warn then. A pipe that starts again clears the
+ * failure, so a one-off failure (a busy microphone) does not leave the device on the plain file.
  */
 object VoiceStream {
     private const val PIPE_FAILED = "tatrak_voice_pipe_failed"
+    /** Set by the plain-file warning's "Record"; the file is never used without it. */
+    const val PLAIN_ACCEPTED = "tatrak_voice_warning_accepted"
     private const val CLOSE_WAIT_SECONDS = 8L // stop() can return before a recorded file is complete
     private const val AWAIT_SECONDS = 20L // that wait plus the encryption of the file
 
-    /** True when this device records through a plain file: its pipe start failed once (kept for good). */
+    /** True when the last pipe start failed: a recording whose pipe fails again goes through a plain file. */
     @JvmStatic fun usesFile(context: Context): Boolean = prefs(context).getBoolean(PIPE_FAILED, false)
 
-    /** Starts a recording; null when the recorder did not start. A failed pipe start also switches [usesFile] on. */
+    /**
+     * Starts a recording; null when the recorder did not start. The pipe first: a failed pipe start
+     * switches [usesFile] on, a working one switches it off; the plain file only when [usesFile] was on
+     * and the user accepted the warning (checked here: a headset wait can outlast the screen's check).
+     */
     @JvmStatic fun start(context: Context): Session? = start(context, MediaRecorder::start)
 
     @VisibleForTesting
-    internal fun start(context: Context, begin: (MediaRecorder) -> Unit): Session? =
-        if (usesFile(context)) startFile(context, begin) else startPipe(context, begin)
+    internal fun start(context: Context, begin: (MediaRecorder) -> Unit): Session? {
+        val failedBefore = usesFile(context)
+        startPipe(context, begin)?.let {
+            if (failedBefore) prefs(context).edit().remove(PIPE_FAILED).apply()
+            return it
+        }
+        return if (failedBefore && prefs(context).getBoolean(PLAIN_ACCEPTED, false)) startFile(context, begin) else null
+    }
+
+    private fun pipeFailed(context: Context) = prefs(context).edit().putBoolean(PIPE_FAILED, true).apply()
 
     private fun startPipe(context: Context, begin: (MediaRecorder) -> Unit): Session? {
         // HE-AAC in ADTS writes implicit SBR under an AAC-LC header: every parser then shows half the duration
-        val recorder = recorder(context, MediaRecorder.OutputFormat.AAC_ADTS, MediaRecorder.AudioEncoder.AAC) ?: return null
+        // a device may refuse ADTS in its setup or prepare() as well as in start(): each counts as a pipe failure
+        val recorder =
+            recorder(context, MediaRecorder.OutputFormat.AAC_ADTS, MediaRecorder.AudioEncoder.AAC)
+                ?: return null.also { pipeFailed(context) }
         val writer: MediaWriter
         try {
             val store = EncryptedMediaStore.get(context)
@@ -67,17 +86,18 @@ object VoiceStream {
             recorder.release()
             pipe.forEach { runCatching { it.close() } }
             writer.abort()
+            pipeFailed(context)
             return null
         }
         try {
             begin(recorder)
         } catch (e: Exception) {
             // MPEG-4 fails here because it needs a seekable file; some devices may do so for ADTS
-            Log.e(Config.LOGTAG, "voice: recording into a pipe did not start, this device records into a file from now on", e)
+            Log.e(Config.LOGTAG, "voice: recording into a pipe did not start; if it fails again, the recording goes into a file", e)
             recorder.release()
             pipe.forEach { runCatching { it.close() } }
             writer.abort()
-            prefs(context).edit().putBoolean(PIPE_FAILED, true).apply()
+            pipeFailed(context)
             return null
         }
         pipe[1].close() // our copy: the stream ends only when every copy of the write end is closed

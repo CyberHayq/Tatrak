@@ -17,7 +17,7 @@ import eu.siacs.conversations.R
 /** The one-time warnings about plain copies of media, one dialog for the Compose and the classic screens. */
 object MediaPrompts {
     private const val SAVE_ACCEPTED = "tatrak_save_warning_accepted"
-    private const val VOICE_ACCEPTED = "tatrak_voice_warning_accepted"
+    private const val VOICE_ACCEPTED = VoiceStream.PLAIN_ACCEPTED
     private const val REQUEST_SAVE_PERMISSION = 0x7a71 // no host activity handles it: the user taps "Save" again
 
     /** "Save" copies a file out of the store: the first time the user is told; "Cancel" asks again next time. */
@@ -52,7 +52,7 @@ object MediaPrompts {
         ActivityCompat.requestPermissions(activity, arrayOf(permission), REQUEST_SAVE_PERMISSION)
     }
 
-    /** True when the next recording goes through a plain file and the user was not told yet. */
+    /** True when the next recording may go through a plain file (its pipe failed last time) and the user was not told yet. */
     @JvmStatic
     fun voiceWarningDue(context: Context): Boolean =
         VoiceStream.usesFile(context) &&

@@ -15,6 +15,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,10 +53,11 @@ object StickerStore {
     private fun folders(context: Context) =
         EncryptedMediaStore.get(context).readableGenerations().map { File(directory(context), it) }.filter(::real)
 
-    /** Our shared sets end in [PACK_FILE]; Cheogram serves its packs as JSON. */
+    /** Our shared sets end in [PACK_FILE]; Cheogram serves its packs as JSON. HTTPS only: a plain link stays a link. */
     fun isPack(url: HttpUrl): Boolean =
-        url.pathSegments.lastOrNull() == PACK_FILE ||
-            (url.host == "stickers.cheogram.com" && url.encodedPath.endsWith(".json"))
+        url.isHttps &&
+            (url.pathSegments.lastOrNull() == PACK_FILE ||
+                (url.host == "stickers.cheogram.com" && url.encodedPath.endsWith(".json")))
 
     /** A message that is nothing but a pack link; shown as a card instead of the raw URL. */
     fun packLink(body: String?): HttpUrl? {
@@ -105,11 +107,16 @@ object StickerStore {
             stored
         }
 
-    /** Re-encodes downloaded images into a new pack folder named after [name]. */
-    suspend fun addPack(context: Context, name: String, images: List<ByteArray>): Int =
+    /**
+     * Re-encodes downloaded images into a new pack folder named after [name]. [images] is lazy: each
+     * download is encoded and dropped before the next, so a pack never holds all originals at once.
+     */
+    suspend fun addPack(context: Context, name: String, images: Sequence<ByteArray>): Int =
         withContext(Dispatchers.IO) {
-            val bytes = images.mapNotNull { image -> encode { image.inputStream() } }
+            // the downloads block: a screen closed meanwhile (cancelled) stops them and publishes nothing
+            val bytes = images.mapNotNull { image -> ensureActive(); encode { image.inputStream() } }.toList()
             if (bytes.isEmpty()) return@withContext 0
+            ensureActive()
             // the folder name never comes from the pack, only a hash of its content
             val digest = MessageDigest.getInstance("SHA-256").apply { bytes.forEach(::update) }.digest()
             val folder = "pack-" + hex(digest) + "/"
@@ -176,7 +183,7 @@ object StickerStore {
             )
             .toString()
 
-    /** Image URLs and the pack name from a pack JSON; null when it isn't one. */
+    /** HTTPS image URLs and the pack name from a pack JSON; null when it isn't one. */
     fun parsePack(json: String): Pair<String, List<String>>? =
         try {
             val array = JSONArray(json)
@@ -185,7 +192,7 @@ object StickerStore {
             for (i in 0 until minOf(array.length(), MAX_PACK_SIZE)) {
                 val entry = array.optJSONObject(i) ?: continue
                 val url = entry.optString("url")
-                if (!url.startsWith("https://") && !url.startsWith("http://")) continue
+                if (!url.startsWith("https://")) continue
                 if (name.isEmpty()) name = entry.optString("pack").filter { !it.isISOControl() }.trim()
                 urls += url
             }

@@ -165,7 +165,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   (`tatrak-stickers.json`, the Cheogram / monocles format) over HTTP upload and puts the link into
   the composer; tapping such a link (or a `stickers.cheogram.com/*.json` one) asks and then adds
   the pack as its own section. Paths never come from the JSON (content hashes), at most 120
-  stickers of 1 MiB, http(s) image URLs only, every image re-encoded. A message whose whole
+  stickers of 1 MiB, HTTPS only (the pack link and every image; no redirect down to HTTP; a plain
+  `http:` link stays an ordinary link), each image downloaded and re-encoded before the next. A message whose whole
   body is such a link renders as a pack card (`MessageKind.STICKER_PACK`, "View and add").
 - Emoji panel: the composer's emoji button swaps the keyboard for `emoji2`'s
   `EmojiPickerView`, sized to the last keyboard height; picks insert at the cursor.

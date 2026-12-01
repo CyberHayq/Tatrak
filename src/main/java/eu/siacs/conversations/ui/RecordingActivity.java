@@ -181,14 +181,14 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
             return false;
         }
         stopwatch = Stopwatch.createStarted();
-        if (mRecorder.getPlainFile()) {
-            this.binding.timer.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    R.drawable.ic_lock_open_outline_24dp, 0, 0, 0);
-            TextViewCompat.setCompoundDrawableTintList(
-                    this.binding.timer, this.binding.timer.getTextColors());
-            ViewCompat.setStateDescription(
-                    this.binding.timer, getString(R.string.tatrak_voice_plain_mark));
-        }
+        // set on every start: a resumed screen may follow a plain recording with an encrypted one
+        final boolean plain = mRecorder.getPlainFile();
+        this.binding.timer.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                plain ? R.drawable.ic_lock_open_outline_24dp : 0, 0, 0, 0);
+        TextViewCompat.setCompoundDrawableTintList(
+                this.binding.timer, this.binding.timer.getTextColors());
+        ViewCompat.setStateDescription(
+                this.binding.timer, plain ? getString(R.string.tatrak_voice_plain_mark) : null);
         mHandler.postDelayed(mTickExecutor, 100);
         return true;
     }

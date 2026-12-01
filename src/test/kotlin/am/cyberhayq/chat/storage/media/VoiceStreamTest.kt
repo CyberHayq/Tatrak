@@ -47,6 +47,9 @@ class VoiceStreamTest {
 
     private fun voice(size: Int) = ByteArray(size) { (it * 7).toByte() }
 
+    private fun accept() =
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(VoiceStream.PLAIN_ACCEPTED, true).apply()
+
     private fun writer() = store.createAttachment(store.attachmentFile("voice.aac"))
 
     @Test
@@ -107,7 +110,7 @@ class VoiceStreamTest {
     }
 
     @Test
-    fun aFailedPipeStartRecordsNothingAndSwitchesTheDeviceToTheFile() {
+    fun aFailedPipeStartRecordsNothingAndOnlyTheNextFailureUsesTheFile() {
         assertFalse(VoiceStream.usesFile(app))
         assertNull(VoiceStream.start(app) { throw RuntimeException("start failed.") })
         assertTrue(VoiceStream.usesFile(app))
@@ -115,8 +118,41 @@ class VoiceStreamTest {
         assertEquals(emptyList<String>(), attachments)
         assertEquals(emptyList<String>(), temporaries)
 
-        // the file path then: a failed start leaves no plain file either
-        assertNull(VoiceStream.start(app) { throw RuntimeException("start failed.") })
+        // without the accepted warning only the pipe is tried again
+        var starts = 0
+        assertNull(VoiceStream.start(app) { starts++; throw RuntimeException("start failed.") })
+        assertEquals(1, starts)
+
+        // accepted: the pipe, then the file; a failed start of both leaves no plain file either
+        accept()
+        starts = 0
+        assertNull(VoiceStream.start(app) { starts++; throw RuntimeException("start failed.") })
+        assertEquals(2, starts)
         assertEquals(emptyList<String>(), File(app.cacheDir, "Recordings").list().orEmpty().toList())
+        assertTrue(VoiceStream.usesFile(app))
+    }
+
+    @Test
+    fun aPipeFailingAgainRecordsIntoTheFile() {
+        assertNull(VoiceStream.start(app) { throw RuntimeException("start failed.") })
+        accept()
+        var starts = 0
+        val session = VoiceStream.start(app) { if (starts++ == 0) throw RuntimeException("start failed.") }!!
+        assertTrue(session.plainFile)
+        session.stop(keep = false)
+        assertNull(session.await())
+        assertEquals(emptyList<String>(), File(app.cacheDir, "Recordings").list().orEmpty().toList())
+    }
+
+    @Test
+    fun aPipeThatStartsAgainClearsTheFailure() {
+        assertNull(VoiceStream.start(app) { throw RuntimeException("start failed.") })
+        assertTrue(VoiceStream.usesFile(app))
+        val session = VoiceStream.start(app) {}!!
+        assertFalse(session.plainFile)
+        assertFalse(VoiceStream.usesFile(app))
+        session.stop(keep = false)
+        assertNull(session.await())
+        assertEquals(emptyList<String>(), attachments)
     }
 }
