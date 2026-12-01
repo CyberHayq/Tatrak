@@ -937,15 +937,21 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         VoiceSession.pause()
         val context = requireContext()
-        if (!MediaPrompts.voiceWarningDue(context) && voiceRecorder.start()) {
+        if (!MediaPrompts.voiceWarningDue(context) && voiceRecorder.start(::recordingFailed)) {
             view?.keepScreenOn = true
             return true
         }
+        recordingFailed()
+        return false
+    }
+
+    private fun recordingFailed() {
+        view?.keepScreenOn = false
+        val context = context ?: return
         // a plain-file recording is announced first (also right after a failed pipe start); the
         // hold records nothing and the user holds again, as after the permission request
         if (MediaPrompts.voiceWarningDue(context)) voiceWarning = MediaPrompts.warnPlainVoice(context, {}, {})
         else Toast.makeText(context, R.string.unable_to_start_recording, Toast.LENGTH_SHORT).show()
-        return false
     }
 
     /** The RecordingActivity result path: the file goes through [commitAttachments]. */

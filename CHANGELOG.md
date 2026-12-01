@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Voice messages
+- Settings → Attachments → "Microphone for voice messages" (issue #11): "Headset (if connected)"
+  records voice messages through a Bluetooth headset's microphone, as in Telegram. Default is the
+  built-in microphone. The recording waits for the headset microphone ("Connecting headset…"),
+  at most 4 seconds, then falls back to the built-in one; letting go before then records
+  nothing. Not yet tested with a real headset.
+
 ## 0.6.0-beta.7 (pre-release)
 
 ### Interface

@@ -10,4 +10,16 @@
     <string name="tatrak_voice_bar_open">Open the message</string>
     <string name="tatrak_voice_close">Close</string>
     <string name="tatrak_voice_channel">Voice messages</string>
+    <string name="tatrak_voice_headset_connecting">Connecting headset…</string>
+    <string name="tatrak_voice_microphone">Microphone for voice messages</string>
+    <string name="tatrak_voice_microphone_summary">%1$s. A headset microphone may reduce background noise but lowers sound quality</string>
+    <string-array name="tatrak_voice_microphone_entries">
+        <item>Built-in</item>
+        <item>Headset (if connected)</item>
+    </string-array>
+    <!-- persisted values of HeadsetMic.PREFERENCE -->
+    <string-array name="tatrak_voice_microphone_values" translatable="false">
+        <item>builtin</item>
+        <item>headset</item>
+    </string-array>
 </resources>

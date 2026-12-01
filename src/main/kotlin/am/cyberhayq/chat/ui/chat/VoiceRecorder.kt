@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.storage.media.HeadsetMic
 import am.cyberhayq.chat.storage.media.VoiceStream
 import android.content.Context
 import android.os.SystemClock
@@ -13,10 +14,16 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * [startedAt] is [SystemClock.elapsedRealtime] when recording began; [plainFile]: the recording
- * goes through a plain file, the timer shows the open-lock mark.
+ * goes through a plain file, the timer shows the open-lock mark; [connecting]: the headset
+ * microphone is being switched on and nothing is recorded yet.
  */
 @Immutable
-data class VoiceRecording(val active: Boolean = false, val startedAt: Long = 0L, val plainFile: Boolean = false)
+data class VoiceRecording(
+    val active: Boolean = false,
+    val startedAt: Long = 0L,
+    val plainFile: Boolean = false,
+    val connecting: Boolean = false,
+)
 
 /** [VoiceStream], the recorder RecordingActivity uses too, driven by the composer's hold-to-record gesture. */
 class VoiceRecorder(private val context: Context) {
@@ -25,9 +32,27 @@ class VoiceRecorder(private val context: Context) {
     val state: StateFlow<VoiceRecording> = mutableState.asStateFlow()
 
     private var session: VoiceStream.Session? = null
+    private var headset: HeadsetMic.Route? = null
 
-    fun start(): Boolean {
-        if (session != null) return true
+    /**
+     * False when the recorder did not start. While the headset microphone is switched on it is
+     * [VoiceRecording.connecting]; a recorder that then fails to start calls [onFailed] instead.
+     */
+    fun start(onFailed: () -> Unit): Boolean {
+        if (session != null || headset != null) return true
+        val route =
+            HeadsetMic.connect(context) {
+                if (!record()) {
+                    stop(keep = false)
+                    onFailed()
+                }
+            } ?: return record()
+        headset = route
+        mutableState.value = VoiceRecording(active = true, connecting = true)
+        return true
+    }
+
+    private fun record(): Boolean {
         val next = VoiceStream.start(context) ?: return false
         session = next
         mutableState.value = VoiceRecording(true, SystemClock.elapsedRealtime(), next.plainFile)
@@ -39,11 +64,19 @@ class VoiceRecorder(private val context: Context) {
      * thread, or null when the recording was lost; otherwise it is dropped.
      */
     fun stop(keep: Boolean, onFile: (File?) -> Unit = {}) {
-        val current = session ?: return
+        val current = session
+        val route = headset
+        if (current == null && route == null) return
         session = null
+        headset = null
         mutableState.value = VoiceRecording()
-        current.stop(keep)
-        if (!keep) return
+        try {
+            current?.stop(keep)
+        } finally {
+            route?.release()
+        }
+        // stopped while the headset was connecting: nothing was recorded
+        if (current == null || !keep) return
         // a thread, not the screen's scope: a note sent just before the screen closes still arrives
         thread(name = "tatrak-voice-wait") {
             val file = current.await()

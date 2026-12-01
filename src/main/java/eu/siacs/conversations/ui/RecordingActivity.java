@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.storage.media.HeadsetMic;
 import am.cyberhayq.chat.storage.media.VoiceStream;
 import am.cyberhayq.chat.ui.storage.MediaPrompts;
 import android.app.Activity;
@@ -34,6 +35,10 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
 
     // Tatrak: VoiceStream records into the media store (a plain file only where a pipe failed)
     private VoiceStream.Session mRecorder;
+    // Tatrak: the headset microphone, switched on before the recorder starts
+    private HeadsetMic.Route headset;
+    // Tatrak: "Attach" was pressed
+    private boolean sharing;
     private AlertDialog voiceWarning;
     private Stopwatch stopwatch;
 
@@ -99,7 +104,9 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
     @Override
     public void onStart() {
         super.onStart();
-        record();
+        if (!sharing) { // Tatrak: the attached recording is still being saved
+            record();
+        }
     }
 
     // Tatrak: a recording through a plain file is announced once, also right after a failed pipe
@@ -108,6 +115,10 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
         if (!MediaPrompts.voiceWarningDue(this) && startRecording()) {
             return;
         }
+        recordingFailed();
+    }
+
+    private void recordingFailed() {
         if (MediaPrompts.voiceWarningDue(this)) {
             voiceWarning =
                     MediaPrompts.warnPlainVoice(
@@ -118,20 +129,25 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
                                 finish();
                             });
         } else {
-            this.binding.shareButton.setEnabled(false);
-            this.binding.timer.setTextAppearance(
-                    com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-            // TODO reset font family. make red?
-            this.binding.timer.setText(R.string.unable_to_start_recording);
+            showUnableToStart();
         }
+    }
+
+    private void showUnableToStart() {
+        this.binding.shareButton.setEnabled(false);
+        this.binding.timer.setTextAppearance(
+                com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        // TODO reset font family. make red?
+        this.binding.timer.setText(R.string.unable_to_start_recording);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        if (mRecorder != null) {
-            mHandler.removeCallbacks(mTickExecutor);
-            stopRecording(false);
+        // Tatrak: pending messages go with the screen; after "Attach" the recording is kept
+        mHandler.removeCallbacksAndMessages(null);
+        if (mRecorder != null || headset != null) {
+            stopRecording(sharing);
         }
         if (voiceWarning != null) {
             voiceWarning.dismiss(); // asked again by onStart
@@ -139,7 +155,27 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
         }
     }
 
+    // Tatrak: with the headset microphone chosen, the recorder starts once it is on
     private boolean startRecording() {
+        headset =
+                HeadsetMic.connect(
+                        this,
+                        ready -> {
+                            binding.shareButton.setEnabled(true);
+                            if (!begin()) {
+                                stopRecording(false);
+                                recordingFailed();
+                            }
+                        });
+        if (headset == null) {
+            return begin();
+        }
+        binding.shareButton.setEnabled(false);
+        binding.timer.setText(R.string.tatrak_voice_headset_connecting);
+        return true;
+    }
+
+    private boolean begin() {
         mRecorder = VoiceStream.start(this);
         if (mRecorder == null) {
             return false;
@@ -159,14 +195,25 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
 
     protected void stopRecording(final boolean saveFile) {
         final var recorder = mRecorder;
+        final var route = headset;
         mRecorder = null;
+        headset = null;
         if (recorder == null) {
+            if (route != null) {
+                route.release();
+            }
             return;
         }
         if (stopwatch.isRunning()) {
             stopwatch.stop();
         }
-        recorder.stop(saveFile);
+        try {
+            recorder.stop(saveFile);
+        } finally {
+            if (route != null) {
+                route.release();
+            }
+        }
         if (saveFile) {
             new Thread(new Finisher(recorder, autoSendRecording, this)).start();
         }
@@ -229,6 +276,7 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
             this.binding.timer.setOnClickListener(null);
             this.binding.shareButton.setEnabled(false);
             this.binding.shareButton.setText(R.string.please_wait);
+            this.sharing = true;
             mHandler.removeCallbacks(mTickExecutor);
             mHandler.postDelayed(() -> stopRecording(true), 500);
         }

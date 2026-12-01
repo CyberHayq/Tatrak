@@ -434,6 +434,18 @@ class ChatScreenshotTest {
     }
 
     @Test
+    fun chatRecordingHeadsetConnecting() {
+        // the headset microphone is being switched on: no timer yet
+        compose.mainClock.autoAdvance = false
+        capture(
+            "chat_recording_headset_connecting",
+            darkTheme = false,
+            recording = VoiceRecording(active = true, connecting = true),
+            act = { compose.mainClock.advanceTimeBy(400) },
+        ) { privateChat(it) }
+    }
+
+    @Test
     fun chatEditing() =
         capture("chat_editing", darkTheme = false, input = TextFieldValue("Fixed the typo")) {
             privateChat(it).copy(

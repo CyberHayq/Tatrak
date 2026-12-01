@@ -634,7 +634,7 @@ private fun InputRow(
                     )
                 }
             } else if (!textOnly || recording.active) {
-                MicButton(recording.active, actions, onSlide = { slide = it }) { locked = true }
+                MicButton(recording, actions, onSlide = { slide = it }) { locked = true }
             } else {
                 // a private message: the classic Send button shows Cancel here, which is the bar's X
                 IconButton(onClick = {}, enabled = false) {
@@ -690,7 +690,9 @@ private fun LockHint(lift: Float, lockPx: Float) {
 
 /** Telegram's hold-to-record: release sends, slide left cancels, slide up locks. */
 @Composable
-private fun MicButton(active: Boolean, actions: ChatActions, onSlide: (Float) -> Unit, onLock: () -> Unit) {
+private fun MicButton(recording: VoiceRecording, actions: ChatActions, onSlide: (Float) -> Unit, onLock: () -> Unit) {
+    val active = recording.active
+    val currentRecording by rememberUpdatedState(recording)
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -734,8 +736,12 @@ private fun MicButton(active: Boolean, actions: ChatActions, onSlide: (Float) ->
                             while (!done) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
                                 if (change == null || !change.pressed) {
-                                    // under a second is a slip of the finger, not a message
-                                    val long = SystemClock.elapsedRealtime() - startedAt >= MinRecordingMillis
+                                    // under a second is a slip of the finger, not a message; counted from
+                                    // when the recorder started, after a headset connected
+                                    val shown = currentRecording
+                                    val long =
+                                        shown.active && !shown.connecting &&
+                                            SystemClock.elapsedRealtime() - maxOf(startedAt, shown.startedAt) >= MinRecordingMillis
                                     currentActions.stopRecording(send = long)
                                     if (!long) Toast.makeText(context, hint, Toast.LENGTH_SHORT).show()
                                     done = true
@@ -827,7 +833,10 @@ private fun RecordingIndicator(
     val enterShift = with(LocalDensity.current) { 32.dp.toPx() }
     val slideShift = with(LocalDensity.current) { 64.dp.toPx() }
     val mark = stringResource(R.string.tatrak_voice_plain_mark)
-    val description = stringResource(R.string.tatrak_voice_recording).let { if (recording.plainFile) "$it, $mark" else it }
+    val connecting = stringResource(R.string.tatrak_voice_headset_connecting)
+    val description =
+        if (recording.connecting) connecting
+        else stringResource(R.string.tatrak_voice_recording).let { if (recording.plainFile) "$it, $mark" else it }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -855,7 +864,8 @@ private fun RecordingIndicator(
             Spacer(Modifier.width(10.dp))
         }
         val seconds = elapsed / 1000
-        Text("%d:%02d".format(seconds / 60, seconds % 60), fontSize = 16.sp, color = colors.onSurface)
+        if (recording.connecting) Text(connecting, fontSize = 16.sp, color = colors.onSurfaceVariant, maxLines = 1)
+        else Text("%d:%02d".format(seconds / 60, seconds % 60), fontSize = 16.sp, color = colors.onSurface)
         if (recording.plainFile) {
             Spacer(Modifier.width(6.dp))
             Icon(

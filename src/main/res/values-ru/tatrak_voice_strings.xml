@@ -7,4 +7,11 @@
     <string name="tatrak_voice_bar_open">Открыть сообщение</string>
     <string name="tatrak_voice_close">Закрыть</string>
     <string name="tatrak_voice_channel">Голосовые сообщения</string>
+    <string name="tatrak_voice_headset_connecting">Подключение гарнитуры…</string>
+    <string name="tatrak_voice_microphone">Микрофон для голосовых</string>
+    <string name="tatrak_voice_microphone_summary">%1$s. Микрофон гарнитуры может убрать фоновый шум, но звук будет хуже</string>
+    <string-array name="tatrak_voice_microphone_entries">
+        <item>Встроенный</item>
+        <item>Гарнитура (если подключена)</item>
+    </string-array>
 </resources>

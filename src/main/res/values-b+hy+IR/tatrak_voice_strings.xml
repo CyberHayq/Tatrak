@@ -7,4 +7,11 @@
     <string name="tatrak_voice_bar_open">Բացել հաղորդագրութիւնը</string>
     <string name="tatrak_voice_close">Փակել</string>
     <string name="tatrak_voice_channel">Ձայնային հաղորդագրութիւններ</string>
+    <string name="tatrak_voice_headset_connecting">Ականջակալը միանում է…</string>
+    <string name="tatrak_voice_microphone">Խոսափող ձայնային հաղորդագրութիւնների համար</string>
+    <string name="tatrak_voice_microphone_summary">%1$s։ Ականջակալի խոսափողը կարող է նուազեցնել ֆոնային աղմուկը, բայց ձայնի որակը կը նուազի</string>
+    <string-array name="tatrak_voice_microphone_entries">
+        <item>Ներկառուցուած</item>
+        <item>Ականջակալ (եթէ միացուած է)</item>
+    </string-array>
 </resources>
