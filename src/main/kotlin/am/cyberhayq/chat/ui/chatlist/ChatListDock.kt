@@ -222,7 +222,7 @@ internal val PieceInset = 1.dp
 /**
  * The top bar of the list and chat screens: an M3 [TopAppBar] (unchanged outside floating bars) or, inside
  * [FloatingTopBar], Telegram 13's glass header: the [navigationIcon] in a circle, the [title] in a capsule filling the
- * room between (or, [centerTitle], as wide as its content and centred there, as Telegram's chat header) and the
+ * room between, and the
  * [actions] in a capsule; a piece with nothing in it (no actions) is left out with its gap.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -233,7 +233,8 @@ internal fun TatrakAppBar(
     colors: TopAppBarColors,
     actions: @Composable RowScope.() -> Unit = {},
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
-    centerTitle: Boolean = false,
+    /** The title pads itself (the chat's avatar row) instead of the 18 dp inset. */
+    ownTitlePadding: Boolean = false,
 ) {
     val pills = LocalHeaderPills.current
     if (pills == null) {
@@ -242,7 +243,7 @@ internal fun TatrakAppBar(
     }
     val gap = 6.dp - PieceInset * 2
     // Telegram: the title 18 dp in from its glass; the chat's avatar row pads itself
-    val titlePad = if (centerTitle) 0.dp else 18.dp
+    val titlePad = if (ownTitlePadding) 0.dp else 18.dp
     CompositionLocalProvider(
         LocalContentColor provides TatrakTheme.chatColors.onTopBar,
         // 22 sp lines: Telegram's chat subtitle starts 22 dp under its title, and both fit the 46 dp glass
@@ -267,11 +268,11 @@ internal fun TatrakAppBar(
             val left = if (back.width > 0) back.width + gap.roundToPx() else 0
             val right = if (menu.width > 0) menu.width + gap.roundToPx() else 0
             val room = (constraints.maxWidth - left - right).coerceAtLeast(0)
-            val head = middle.first().measure(if (centerTitle) loose.copy(maxWidth = room) else loose.copy(minWidth = room, maxWidth = room))
+            val head = middle.first().measure(loose.copy(minWidth = room, maxWidth = room))
             val height = maxOf(back.height, head.height, menu.height)
             layout(constraints.maxWidth, height) {
                 back.placeRelative(0, (height - back.height) / 2)
-                head.placeRelative(left + (room - head.width) / 2, (height - head.height) / 2)
+                head.placeRelative(left, (height - head.height) / 2)
                 menu.placeRelative(constraints.maxWidth - menu.width, (height - menu.height) / 2)
             }
         }

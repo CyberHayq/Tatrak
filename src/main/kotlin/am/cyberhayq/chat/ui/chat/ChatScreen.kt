@@ -630,10 +630,10 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
     if (!preview) StatusBarIcons(dark = bar.topBar.luminance() > 0.5f)
     var menuOpen by remember { mutableStateOf(false) }
     var encryptionOpen by remember { mutableStateOf(false) }
-    // floating header: Telegram 13's chat title pill, as wide as avatar and name, centred; 17.5 / 13.5 sp
+    // floating header: the chat title pill fills the room between the back button and the actions (owner, 2026-12-02); 17.5 / 13.5 sp
     val pill = LocalHeaderPills.current != null
     TatrakAppBar(
-        centerTitle = true,
+        ownTitlePadding = true,
         // landscape: keep the actions clear of a side navigation bar or cutout
         windowInsets = if (preview) WindowInsets(0) else WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         colors =
@@ -655,7 +655,7 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 // Telegram: the 40 dp avatar 3 dp in from the glass, 17 dp after the text
-                modifier = (if (preview) Modifier else Modifier.clickable(onClick = actions::openDetails)).then(if (pill) Modifier.padding(start = 3.dp, end = 17.dp) else Modifier),
+                modifier = Modifier.fillMaxWidth().then(if (preview) Modifier else Modifier.clickable(onClick = actions::openDetails)).then(if (pill) Modifier.padding(start = 3.dp, end = 17.dp) else Modifier),
             ) {
                 Box(Modifier.size(40.dp)) {
                     LetterAvatar(

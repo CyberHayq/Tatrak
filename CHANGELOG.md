@@ -21,6 +21,10 @@
 ### Shared media
 - The media browser's tabs (Media, Files, Audio) change with a horizontal swipe, as in Telegram.
 
+### Chat
+- Glass style: the chat header's pill with the avatar and name fills the width between the back
+  button and the buttons on the right, so long names are cut later; the whole pill opens the profile.
+
 ### Developer tooling
 - The Appium/pytest QA suite (`tools/qa/`) is no longer published in this repository; it stays
   in the development repository.
