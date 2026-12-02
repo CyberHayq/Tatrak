@@ -2,6 +2,9 @@ package am.cyberhayq.chat.ui.media
 
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performTouchInput
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBlur
@@ -61,6 +64,16 @@ class MediaBrowserScreenshotTest {
     fun grid() {
         compose.setContent { TatrakTheme(darkTheme = false) { MediaBrowserScreen(state, NoActions) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/media.png")
+    }
+
+    /** A swipe left moves from the media grid to the file list. */
+    @Test
+    fun swipeToFiles() {
+        compose.setContent { TatrakTheme(darkTheme = false) { MediaBrowserScreen(state, NoActions) } }
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithText("report.pdf").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/media_swiped_files.png")
     }
 
     @Test

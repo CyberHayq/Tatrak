@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Telegram's shared-media tabs; the legacy filter types map onto them. */
 enum class MediaTab(@StringRes val label: Int) {
@@ -113,12 +117,13 @@ interface MediaActions {
 /** Shared media of a chat: photo / video grid, file list and audio list, with multi-select. */
 @Composable
 fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modifier = Modifier) {
-    var tab by rememberSaveable { mutableStateOf(MediaTab.MEDIA) }
+    val pager = rememberPagerState { MediaTab.entries.size }
+    val scope = rememberCoroutineScope()
     var selection by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // drop keys of deleted files
     val present = remember(state.items) { state.items.mapTo(HashSet()) { it.key } }
     LaunchedEffect(present) { if (!present.containsAll(selection)) selection = selection.intersect(present) }
-    val shown = remember(state.items, tab) { state.items.filter { it.tab == tab } }
+    val byTab = remember(state.items) { state.items.groupBy { it.tab } }
     val toggle: (String) -> Unit = { key -> selection = if (key in selection) selection - key else selection + key }
     val open: (String) -> Unit = { key -> if (selection.isEmpty()) actions.open(key) else toggle(key) }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -129,16 +134,16 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
                 if (selection.isEmpty()) {
                     TatrakTopBar(title = stringResource(R.string.media_browser), onBack = actions::back)
                 } else {
-                    SelectionBar(selection, shown, actions) { selection = it }
+                    SelectionBar(selection, byTab[MediaTab.entries[pager.currentPage]].orEmpty(), actions) { selection = it }
                 }
             },
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
-                PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = tabFill) {
+                PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = tabFill) {
                     MediaTab.entries.forEach { t ->
                         Tab(
-                            selected = t == tab,
-                            onClick = { tab = t },
+                            selected = t.ordinal == pager.currentPage,
+                            onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } },
                             text = { Text(stringResource(t.label)) },
                             selectedContentColor = MaterialTheme.colorScheme.primary,
                             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -147,24 +152,29 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
                 }
             },
         ) { top ->
-            if (state.loaded && shown.isEmpty()) {
-                EmptyText(stringResource(R.string.tatrak_media_empty), Modifier.padding(top = top))
-            } else if (tab == MediaTab.MEDIA) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(GRID_COLUMNS),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                    contentPadding = PaddingValues(top = top),
-                ) {
-                    items(shown, key = { it.key }) { item ->
-                        GridCell(item, item.key in selection, actions, { open(item.key) }, { toggle(item.key) })
+            // swipes between the tabs as the Calls screen's pager
+            HorizontalPager(state = pager, beyondViewportPageCount = 0, key = { MediaTab.entries[it] }) { page ->
+                val tab = MediaTab.entries[page]
+                val shown = byTab[tab].orEmpty()
+                if (state.loaded && shown.isEmpty()) {
+                    EmptyText(stringResource(R.string.tatrak_media_empty), Modifier.fillMaxSize().padding(top = top))
+                } else if (tab == MediaTab.MEDIA) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(GRID_COLUMNS),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+                        contentPadding = PaddingValues(top = top),
+                    ) {
+                        items(shown, key = { it.key }) { item ->
+                            GridCell(item, item.key in selection, actions, { open(item.key) }, { toggle(item.key) })
+                        }
                     }
-                }
-            } else {
-                LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(top = top)) {
-                    items(shown, key = { it.key }) { item ->
-                        FileRow(item, item.key in selection, { open(item.key) }, { toggle(item.key) })
+                } else {
+                    LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(top = top)) {
+                        items(shown, key = { it.key }) { item ->
+                            FileRow(item, item.key in selection, { open(item.key) }, { toggle(item.key) })
+                        }
                     }
                 }
             }

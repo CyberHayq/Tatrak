@@ -18,6 +18,9 @@
   contact's app supports adding video to a call.
 - The round call buttons no longer have a shadow showing through their translucent fill.
 
+### Shared media
+- The media browser's tabs (Media, Files, Audio) change with a horizontal swipe, as in Telegram.
+
 ### Developer tooling
 - The Appium/pytest QA suite (`tools/qa/`) is no longer published in this repository; it stays
   in the development repository.

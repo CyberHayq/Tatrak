@@ -449,6 +449,10 @@ leave (like the chat list's delete). Above the media row a strip shows the 12 ne
 videos (`getAttachments`, loaded once per opening; tap opens the file with `ViewUtil.view`). Keys, contact editing and room configuration are links to
 the unchanged `ContactDetailsActivity` / `ConferenceDetailsActivity`.
 
+The media browser (`ui/media/MediaBrowserScreen.kt`) shows its Media / Files / Audio tabs in a
+`HorizontalPager`, as the Calls screen: a horizontal swipe changes the tab, a tab tap scrolls the
+pager. "Select all" selects the current tab's items; the selection itself spans tabs.
+
 ## Swipe-back (stage 6e)
 
 `ChatFragment` wraps its view in `SwipeBackLayout` (`ui/chat/SwipeBack.kt`). A rightward drag
