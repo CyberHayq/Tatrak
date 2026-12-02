@@ -198,7 +198,7 @@ is still pending. Planned features have no committed release dates.
 | Password mode for local encryption | 🗓️ Planned |
 | Camera button during a voice call | 🗓️ Planned |
 | OMEMO 2 | 🗓️ Planned |
-| Group calls | ❓ Under assessment |
+| Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |
 | Post-quantum OMEMO | ❓ Under assessment |
 
 For implementation notes and planned work, see the [roadmap](knowledge/project/roadmap.md).
