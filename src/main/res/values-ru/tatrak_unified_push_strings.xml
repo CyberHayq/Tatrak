@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_up_apps">Зарегистрированные приложения</string>
+    <string name="tatrak_up_apps_none">Пока ни одно приложение не зарегистрировалось.</string>
+    <string name="tatrak_up_app_connected">подключено</string>
+    <string name="tatrak_up_app_pending">ожидает адрес</string>
+    <string name="tatrak_up_app_not_installed">приложение не установлено</string>
+    <plurals name="tatrak_up_app_messages">
+        <item quantity="one">%d уведомление</item>
+        <item quantity="few">%d уведомления</item>
+        <item quantity="many">%d уведомлений</item>
+        <item quantity="other">%d уведомления</item>
+    </plurals>
+    <string name="tatrak_up_app_unregister_title">Отключить %s от UnifiedPush?</string>
+    <string name="tatrak_up_app_unregister_text">Приложение перестанет получать push-уведомления через Tatrak, пока не зарегистрируется заново.</string>
+    <string name="tatrak_up_app_unregister">Отключить</string>
+</resources>

@@ -32,6 +32,7 @@ import androidx.preference.PreferenceScreen
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
+import eu.siacs.conversations.persistance.UnifiedPushDatabase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,11 +59,12 @@ class PreferenceListTest {
 
     /** What `setPreferenceScreen()` and `bindPreferences()` do for the fragment: attach the tree (dependencies) and build the classic adapter. */
     @SuppressLint("RestrictedApi")
-    private fun show(xml: Int, dark: Boolean = false) {
+    private fun show(xml: Int, dark: Boolean = false, edit: (PreferenceScreen) -> Unit = {}) {
         val manager = PreferenceManager(context)
         val screen = manager.inflateFromResource(context, xml, null)
         manager.setPreferences(screen)
         screen.onAttached()
+        edit(screen)
         val adapter = PreferenceGroupAdapter(screen)
         // setContent runs once per test; later pages swap the state
         if (page == null) compose.setContent { TatrakTheme(darkTheme = dark) { page?.let { (s, a) -> PreferenceList(s, a) } } }
@@ -91,6 +93,25 @@ class PreferenceListTest {
             show(xml)
             capture(name)
         }
+    }
+
+    /** Issue #15: an installed app keeps its own colours, a removed one shows its package; a tap asks before unregistering. */
+    @Test
+    fun unifiedPushApps() {
+        val apps =
+            listOf(
+                UnifiedPushDatabase.Registration(context.packageName, "i1", true, 128),
+                UnifiedPushDatabase.Registration(context.packageName, "i2", false, 1),
+                UnifiedPushDatabase.Registration("org.example.removed", "i3", true, 12),
+            )
+        show(R.xml.preferences_up) { addUnifiedPushApps(it, apps) {} }
+        compose.onNodeWithText(context.getString(R.string.tatrak_up_apps)).assertExists()
+        compose.onNodeWithText("org.example.removed").assertHasClickAction()
+        capture("up_apps")
+        show(R.xml.preferences_up) { addUnifiedPushApps(it, emptyList()) {} }
+        compose.onNodeWithText(context.getString(R.string.tatrak_up_apps_none)).assertHasNoClickAction()
+        show(R.xml.preferences_up) { addUnifiedPushApps(it, null) {} }
+        compose.onNodeWithText(context.getString(R.string.tatrak_up_apps)).assertDoesNotExist()
     }
 
     @Test

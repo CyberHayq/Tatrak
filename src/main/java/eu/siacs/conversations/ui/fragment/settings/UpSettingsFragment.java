@@ -47,6 +47,8 @@ public class UpSettingsFragment extends XmppPreferenceFragment {
             }
         });
         reconfigureUpAccountPreference(upAccounts);
+        // Tatrak: the registered apps (issue #15)
+        am.cyberhayq.chat.ui.settings.UnifiedPushApps.showUnifiedPushApps(this, requireService());
     }
 
     private static boolean isJidInvalid(final String input) {
@@ -95,6 +97,7 @@ public class UpSettingsFragment extends XmppPreferenceFragment {
             if (service.reconfigurePushDistributor()) {
                 service.renewUnifiedPushEndpoints();
             }
+            am.cyberhayq.chat.ui.settings.UnifiedPushApps.showUnifiedPushApps(this, service);
         }
     }
 

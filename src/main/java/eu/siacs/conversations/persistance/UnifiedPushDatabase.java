@@ -8,6 +8,7 @@ import net.zetetic.database.sqlcipher.SQLiteDatabase;
 import net.zetetic.database.sqlcipher.SQLiteOpenHelper;
 import android.util.Log;
 import androidx.annotation.Nullable;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 import com.google.common.base.Optional;
 import com.google.common.collect.ImmutableList;
 import eu.siacs.conversations.Config;
@@ -46,12 +47,74 @@ public class UnifiedPushDatabase extends SQLiteOpenHelper {
 
     @Override public void onConfigure(SQLiteDatabase db) { db.execSQL("PRAGMA temp_store=MEMORY"); }
 
+    static final String CREATE_PUSH_TABLE =
+            "CREATE TABLE push (account TEXT, transport TEXT, application TEXT NOT NULL,"
+                    + " instance TEXT NOT NULL UNIQUE, endpoint TEXT, expiration NUMBER DEFAULT"
+                    + " 0)";
+
     @Override
     public void onCreate(final SQLiteDatabase sqLiteDatabase) {
-        sqLiteDatabase.execSQL(
-                "CREATE TABLE push (account TEXT, transport TEXT, application TEXT NOT NULL,"
-                        + " instance TEXT NOT NULL UNIQUE, endpoint TEXT, expiration NUMBER DEFAULT"
-                        + " 0)");
+        sqLiteDatabase.execSQL(CREATE_PUSH_TABLE);
+    }
+
+    @Override
+    public void onOpen(final SQLiteDatabase sqLiteDatabase) {
+        addMessageCount(sqLiteDatabase);
+    }
+
+    // Tatrak: messages delivered per registration, for the settings list. Added on open instead of
+    // a version bump: DatabaseStorage accepts only version 1 of this database.
+    static void addMessageCount(final SupportSQLiteDatabase db) {
+        try (final Cursor cursor =
+                db.query("SELECT 1 FROM pragma_table_info('push') WHERE name = 'msg_count'")) {
+            if (cursor.moveToFirst()) {
+                return;
+            }
+        }
+        db.execSQL("ALTER TABLE push ADD COLUMN msg_count INTEGER NOT NULL DEFAULT 0");
+    }
+
+    static void countMessage(final SupportSQLiteDatabase db, final String instance) {
+        db.execSQL(
+                "UPDATE push SET msg_count = msg_count + 1 WHERE instance = ?",
+                new Object[] {instance});
+    }
+
+    public void countMessage(final String instance) {
+        countMessage(getWritableDatabase(), instance);
+    }
+
+    // connected: an endpoint from the current account and push server that has not expired
+    static List<Registration> registrations(
+            final SupportSQLiteDatabase db,
+            final String account,
+            final String transport,
+            final long now) {
+        final ImmutableList.Builder<Registration> builder = ImmutableList.builder();
+        try (final Cursor cursor =
+                db.query(
+                        "SELECT application, instance, endpoint IS NOT NULL AND account = ? AND"
+                            + " transport = ? AND expiration > ?, msg_count FROM push ORDER BY"
+                            + " application, instance",
+                        new Object[] {account, transport, now})) {
+            while (cursor.moveToNext()) {
+                builder.add(
+                        new Registration(
+                                cursor.getString(0),
+                                cursor.getString(1),
+                                cursor.getInt(2) != 0,
+                                cursor.getInt(3)));
+            }
+        }
+        return builder.build();
+    }
+
+    public List<Registration> getRegistrations(final UnifiedPushBroker.Transport transport) {
+        return registrations(
+                getReadableDatabase(),
+                transport.account.getUuid(),
+                transport.transport.toString(),
+                System.currentTimeMillis());
     }
 
     public boolean register(final String application, final String instance) {
@@ -139,28 +202,29 @@ public class UnifiedPushDatabase extends SQLiteOpenHelper {
     }
 
     public List<PushTarget> deletePushTargets() {
-        final SQLiteDatabase sqLiteDatabase = getReadableDatabase();
+        return deletePushTargets(getWritableDatabase());
+    }
+
+    // Tatrak: every target, not only the first, must hear UNREGISTERED; one transaction, so a
+    // registration made meanwhile is either listed and deleted or kept, and a failed read deletes
+    // nothing and lists nothing
+    static List<PushTarget> deletePushTargets(final SupportSQLiteDatabase db) {
         final ImmutableList.Builder<PushTarget> builder = new ImmutableList.Builder<>();
-        try (final Cursor cursor =
-                sqLiteDatabase.query(
-                        "push",
-                        new String[] {"application", "instance"},
-                        null,
-                        null,
-                        null,
-                        null,
-                        null)) {
-            if (cursor.moveToFirst()) {
-                builder.add(
-                        new PushTarget(
-                                cursor.getString(cursor.getColumnIndexOrThrow("application")),
-                                cursor.getString(cursor.getColumnIndexOrThrow("instance"))));
+        db.beginTransaction();
+        try {
+            try (final Cursor cursor = db.query("SELECT application, instance FROM push")) {
+                while (cursor.moveToNext()) {
+                    builder.add(new PushTarget(cursor.getString(0), cursor.getString(1)));
+                }
             }
+            db.execSQL("DELETE FROM push");
+            db.setTransactionSuccessful();
         } catch (final Exception e) {
-            Log.d(Config.LOGTAG, "unable to retrieve push targets", e);
-            return builder.build();
+            Log.d(Config.LOGTAG, "unable to delete push targets", e);
+            return ImmutableList.of();
+        } finally {
+            db.endTransaction();
         }
-        sqLiteDatabase.delete("push", null, null);
         return builder.build();
     }
 
@@ -213,10 +277,13 @@ public class UnifiedPushDatabase extends SQLiteOpenHelper {
         contentValues.put("transport", transport);
         contentValues.put("endpoint", endpoint);
         contentValues.put("expiration", expiration);
-        sqLiteDatabase.update("push", contentValues, "instance=?", new String[] {instance});
+        final int rows =
+                sqLiteDatabase.update(
+                        "push", contentValues, "instance=?", new String[] {instance});
         sqLiteDatabase.setTransactionSuccessful();
         sqLiteDatabase.endTransaction();
-        return !endpoint.equals(existingEndpoint);
+        // Tatrak: a registration deleted while its renewal ran gets no NEW_ENDPOINT
+        return rows > 0 && !endpoint.equals(existingEndpoint);
     }
 
     public List<PushTarget> getPushTargets(final String account, final String transport) {
@@ -256,4 +323,7 @@ public class UnifiedPushDatabase extends SQLiteOpenHelper {
     public record ApplicationEndpoint(String application, String endpoint) {}
 
     public record PushTarget(String application, String instance) {}
+
+    public record Registration(
+            String application, String instance, boolean connected, int messages) {}
 }

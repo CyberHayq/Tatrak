@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_up_apps">Registered apps</string>
+    <string name="tatrak_up_apps_none">No apps have registered yet.</string>
+    <string name="tatrak_up_app_connected">connected</string>
+    <string name="tatrak_up_app_pending">waiting for an endpoint</string>
+    <string name="tatrak_up_app_not_installed">app not installed</string>
+    <plurals name="tatrak_up_app_messages">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
+    <string name="tatrak_up_app_unregister_title">Disconnect %s from UnifiedPush?</string>
+    <string name="tatrak_up_app_unregister_text">The app stops getting push notifications through Tatrak until it registers again.</string>
+    <string name="tatrak_up_app_unregister">Disconnect</string>
+</resources>

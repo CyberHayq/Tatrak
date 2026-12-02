@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_up_apps">Գրանցուած հաւելուածներ</string>
+    <string name="tatrak_up_apps_none">Դեռ ոչ մի հաւելուած չի գրանցուել։</string>
+    <string name="tatrak_up_app_connected">միացուած է</string>
+    <string name="tatrak_up_app_pending">սպասում է հասցէին</string>
+    <string name="tatrak_up_app_not_installed">հաւելուածը տեղադրուած չէ</string>
+    <plurals name="tatrak_up_app_messages">
+        <item quantity="one">%d ծանուցում</item>
+        <item quantity="other">%d ծանուցում</item>
+    </plurals>
+    <string name="tatrak_up_app_unregister_title">Անջատե՞լ %s-ը UnifiedPush-ից։</string>
+    <string name="tatrak_up_app_unregister_text">Հաւելուածն այլեւս push ծանուցումներ չի ստանայ Tatrak-ի միջոցով, մինչեւ նորից չգրանցուի։</string>
+    <string name="tatrak_up_app_unregister">Անջատել</string>
+</resources>

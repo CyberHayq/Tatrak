@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### UnifiedPush
+- Settings → UnifiedPush lists the apps registered with Tatrak as a UnifiedPush distributor
+  (issue #15): app icon and name, package, whether the app has its endpoint ("connected" or
+  "waiting for an endpoint", "app not installed" for a registration left behind) and how many
+  notifications Tatrak passed to it. A tap asks, then disconnects the app, which is told it was
+  unregistered.
+- Turning the distributor off now tells every registered app it was unregistered, not only the
+  first one, and no longer deletes a registration made at that moment without telling the app.
+- An app that unregisters while its endpoint is being renewed no longer gets the new endpoint.
+
 ### Developer tooling
 - The Appium/pytest QA suite (`tools/qa/`) is no longer published in this repository; it stays
   in the development repository.

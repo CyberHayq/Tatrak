@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -85,6 +86,7 @@ private data class PreferenceRow(
     val title: String,
     val summary: String?,
     val icon: Drawable?,
+    val tinted: Boolean,
     val checked: Boolean?,
     val enabled: Boolean,
 )
@@ -151,6 +153,7 @@ private fun row(preference: Preference) =
         preference.title?.toString().orEmpty(),
         preference.summary?.toString()?.takeIf { it.isNotEmpty() },
         preference.icon,
+        preference !is AppIconPreference,
         (preference as? TwoStatePreference)?.isChecked,
         preference.isEnabled,
     )
@@ -187,7 +190,7 @@ private fun PreferenceRowItem(row: PreferenceRow, iconSpace: Boolean, divider: B
             if (row.icon != null) {
                 val px = with(LocalDensity.current) { 24.dp.roundToPx() }
                 val bitmap = remember(row.icon, px) { row.icon.toBitmap(px, px).asImageBitmap() }
-                Icon(bitmap, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                Icon(bitmap, contentDescription = null, tint = if (row.tinted) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, modifier = Modifier.size(24.dp))
             } else if (iconSpace) {
                 Spacer(Modifier.size(24.dp))
             }

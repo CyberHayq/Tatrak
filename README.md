@@ -70,7 +70,8 @@ chats are not end-to-end encrypted.
 - 🎨 **Personalisation.** Light and dark themes, accent colours and chat wallpapers.
 - 🌐 **Multiple accounts and group chats.** Connect to a standard XMPP provider or host your own
   server, and communicate with people on other servers.
-- 🔔 **UnifiedPush notifications.** Push notification support without a Google account.
+- 🔔 **UnifiedPush notifications.** Push notification support without a Google account; Tatrak
+  can also wake other apps as a UnifiedPush distributor and lists the apps registered with it.
 
 Replies, reactions, read marks in groups, message editing, delete for everyone, sticker packs, conversation search,
 audio and video calls, and backups are implemented with validation still in progress. See the

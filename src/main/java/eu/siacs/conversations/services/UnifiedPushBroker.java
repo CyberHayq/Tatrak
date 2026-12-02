@@ -286,6 +286,13 @@ public class UnifiedPushBroker {
                 () -> UnifiedPushDatabase.getInstance(service).deletePushTargets(), SCHEDULER);
     }
 
+    // Tatrak: the user removed the registration in the UnifiedPush settings
+    public void unregister(final UnifiedPushDatabase.PushTarget pushTarget) {
+        if (UnifiedPushDatabase.getInstance(service).deleteInstance(pushTarget.instance())) {
+            broadcastUnregistered(pushTarget);
+        }
+    }
+
     private void broadcastUnregistered(final List<UnifiedPushDatabase.PushTarget> pushTargets) {
         for (final UnifiedPushDatabase.PushTarget pushTarget : pushTargets) {
             Log.d(Config.LOGTAG, "sending unregistered to " + pushTarget);
@@ -329,6 +336,13 @@ public class UnifiedPushBroker {
                             + " bytes push message to "
                             + target.application());
             broadcastPushMessage(target, payload);
+            // Tatrak: the count shown in the UnifiedPush settings; a failed write must not fail
+            // the delivery the server is waiting for
+            try {
+                UnifiedPushDatabase.getInstance(service).countMessage(target.instance());
+            } catch (final RuntimeException e) {
+                Log.d(Config.LOGTAG, "could not count UnifiedPush message", e);
+            }
             return true;
         } else {
             Log.d(Config.LOGTAG, "could not find application for push");
