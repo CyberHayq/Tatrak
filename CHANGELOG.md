@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0-beta.8 (pre-release)
 
 ### Voice messages
 - Settings → Attachments → "Microphone for voice messages" (issue #11): "Headset (if connected)"
