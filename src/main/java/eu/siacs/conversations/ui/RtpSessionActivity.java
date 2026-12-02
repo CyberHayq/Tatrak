@@ -206,7 +206,8 @@ public class RtpSessionActivity extends XmppActivity
         final MenuItem switchToVideo = menu.findItem(R.id.action_switch_to_video);
         help.setVisible(Config.HELP != null && isHelpButtonVisible());
         gotoChat.setVisible(isSwitchToConversationVisible());
-        switchToVideo.setVisible(isSwitchToVideoVisible());
+        // Tatrak: the button next to the microphone replaces this item
+        switchToVideo.setVisible(false);
         return super.onCreateOptionsMenu(menu);
     }
 
@@ -1148,6 +1149,14 @@ public class RtpSessionActivity extends XmppActivity
                         callIntegration.getAudioDevices().size());
                 this.binding.inCallActionFarRight.setVisibility(View.GONE);
             }
+            // Tatrak: switch to video next to the microphone instead of the overflow menu
+            if (isSwitchToVideoVisible()) {
+                this.binding.inCallActionFarLeft.setOnClickListener(
+                        v -> requestPermissionAndSwitchToVideo());
+                setVisibleAndShow(this.binding.inCallActionFarLeft);
+            } else {
+                this.binding.inCallActionFarLeft.setVisibility(View.GONE);
+            }
             if (media.contains(Media.AUDIO)) {
                 updateInCallButtonConfigurationMicrophone(
                         requireRtpConnection().isMicrophoneEnabled());
@@ -1168,7 +1177,9 @@ public class RtpSessionActivity extends XmppActivity
                     callIntegration.getSelectedAudioDevice(),
                     callIntegration.getAudioDevices().size());
             this.binding.inCallActionFarRight.setVisibility(View.GONE);
+            this.binding.inCallActionFarLeft.setVisibility(View.GONE);
         } else {
+            this.binding.inCallActionFarLeft.setVisibility(View.GONE);
             this.binding.inCallActionLeft.setVisibility(View.GONE);
             this.binding.inCallActionRight.setVisibility(View.GONE);
             this.binding.inCallActionFarRight.setVisibility(View.GONE);
@@ -1349,6 +1360,7 @@ public class RtpSessionActivity extends XmppActivity
     }
 
     private void hideInCallButtons() {
+        binding.inCallActionFarLeft.hide(); // Tatrak
         binding.inCallActionLeft.hide();
         binding.endCall.hide();
         binding.inCallActionRight.hide();

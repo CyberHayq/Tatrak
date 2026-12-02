@@ -6,6 +6,7 @@ import android.view.View
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import eu.siacs.conversations.databinding.ActivityRtpSessionBinding
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -57,6 +58,24 @@ class CallScreenScreenshotTest {
         b.inCallActionLeft.visibility = View.VISIBLE
         b.inCallActionRight.setImageResource(R.drawable.ic_volume_off_24dp)
         b.inCallActionRight.visibility = View.VISIBLE
+        b.inCallActionFarLeft.visibility = View.VISIBLE // switch to video, next to the microphone
         b.root.captureRoboImage("build/outputs/roborazzi/call_connected.png")
+    }
+
+    /** The narrowest common phone: the camera button keeps its size beside the microphone. */
+    @Test
+    @Config(qualifiers = "w360dp-h780dp-xxhdpi")
+    fun connectedNarrow() {
+        val b = screen()
+        b.tatrakCallState.setText(R.string.rtp_state_connected)
+        b.withJid.visibility = View.GONE
+        b.inCallActionFarLeft.visibility = View.VISIBLE
+        b.inCallActionLeft.setImageResource(R.drawable.ic_mic_24dp)
+        b.inCallActionLeft.visibility = View.VISIBLE
+        b.inCallActionRight.setImageResource(R.drawable.ic_volume_off_24dp)
+        b.inCallActionRight.visibility = View.VISIBLE
+        b.root.captureRoboImage("build/outputs/roborazzi/call_connected_narrow.png")
+        // a squeezed FloatingActionButton would be narrower than its 56dp size
+        assertEquals(b.inCallActionLeft.width, b.inCallActionFarLeft.width)
     }
 }

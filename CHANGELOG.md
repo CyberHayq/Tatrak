@@ -12,6 +12,12 @@
   first one, and no longer deletes a registration made at that moment without telling the app.
 - An app that unregisters while its endpoint is being renewed no longer gets the new endpoint.
 
+### Calls
+- A voice call shows a camera button left of the microphone, as in Telegram: it turns the video
+  on (the other side accepts or declines), in place of the item in the menu. It appears when the
+  contact's app supports adding video to a call.
+- The round call buttons no longer have a shadow showing through their translucent fill.
+
 ### Developer tooling
 - The Appium/pytest QA suite (`tools/qa/`) is no longer published in this repository; it stays
   in the development repository.

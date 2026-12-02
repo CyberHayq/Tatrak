@@ -15,6 +15,8 @@
         <item name="fabCustomSize">56dp</item>
         <item name="maxImageSize">26dp</item>
         <item name="elevation">0dp</item>
+        <!-- the M3 animator raises the FAB to 6dp; its shadow shows through the translucent fill -->
+        <item name="android:stateListAnimator">@null</item>
         <item name="pressedTranslationZ">0dp</item>
         <item name="hoveredFocusedTranslationZ">0dp</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Circular</item>
@@ -27,6 +29,8 @@
         <item name="fabCustomSize">72dp</item>
         <item name="maxImageSize">34dp</item>
         <item name="elevation">0dp</item>
+        <!-- the M3 animator raises the FAB to 6dp; its shadow shows through the translucent fill -->
+        <item name="android:stateListAnimator">@null</item>
         <item name="pressedTranslationZ">0dp</item>
         <item name="hoveredFocusedTranslationZ">0dp</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Circular</item>

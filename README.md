@@ -173,6 +173,7 @@ is still pending. Planned features have no committed release dates.
 | Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |
 | Replies, reactions, editing, delete for everyone, sticker packs, search across conversations | 🧪 In testing |
 | Encrypted audio and video calls, call list | 🧪 In testing |
+| Camera button next to the microphone during a voice call | 🧪 In testing |
 | Backups, including import of monocles chat backups | ✅ Verified |
 | Select several messages in a chat; chat preview on a long press of its avatar that opens into the chat as in Telegram | 🧪 In testing |
 | Account switcher: show the whole app for one account, disabled accounts included | 🧪 In testing |
@@ -197,7 +198,6 @@ is still pending. Planned features have no committed release dates.
 | A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
 | App lock (PIN or biometric) | 🗓️ Planned |
 | Password mode for local encryption | 🗓️ Planned |
-| Camera button during a voice call | 🗓️ Planned |
 | OMEMO 2 | 🗓️ Planned |
 | Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |
 | Post-quantum OMEMO | ❓ Under assessment |

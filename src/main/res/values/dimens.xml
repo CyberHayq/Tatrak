@@ -1,7 +1,8 @@
 <resources>
     <!-- Default screen margins, per the Android Design guidelines. -->
-    <dimen name="in_call_fab_margin">8dp</dimen>
-    <dimen name="in_call_fab_margin_center">12dp</dimen>
+    <!-- Tatrak: two 56dp buttons beside the centred 72dp one fit in 360dp, 8dp apart -->
+    <dimen name="in_call_fab_margin">4dp</dimen>
+    <dimen name="in_call_fab_margin_center">4dp</dimen>
     <dimen name="activity_horizontal_margin">8dp</dimen>
     <dimen name="activity_vertical_margin">8dp</dimen>
     <dimen name="card_padding_regular">16dp</dimen>

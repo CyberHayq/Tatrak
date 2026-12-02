@@ -236,6 +236,19 @@
 
             </RelativeLayout>
 
+            <!-- Tatrak: switch an audio call to video, next to the microphone -->
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/in_call_action_far_left"
+                style="@style/Widget.Tatrak.CallAction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerVertical="true"
+                android:layout_margin="@dimen/in_call_fab_margin"
+                android:layout_toStartOf="@+id/in_call_action_left"
+                android:contentDescription="@string/switch_to_video"
+                android:src="@drawable/ic_videocam_off_24dp"
+                android:visibility="gone" />
+
             <com.google.android.material.floatingactionbutton.FloatingActionButton
                 android:id="@+id/in_call_action_left"
                 style="@style/Widget.Tatrak.CallAction"
