@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Developer tooling
+- The Appium/pytest QA suite (`tools/qa/`) is no longer published in this repository; it stays
+  in the development repository.
+
 ## 0.6.0-beta.8 (pre-release)
 
 ### Voice messages
