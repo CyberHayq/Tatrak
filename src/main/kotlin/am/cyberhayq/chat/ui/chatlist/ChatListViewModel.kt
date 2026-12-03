@@ -25,14 +25,14 @@ class ChatListViewModel(application: Application) : AndroidViewModel(application
             val previous = state.value
             // this model outlives the recreation after a language choice
             val context = appLanguageContext(application)
-            val fast = ChatListSnapshot.build(context, service, avatarSize, true, thumbnailSize = thumbnailSize)
+            val fast = ChatListSnapshot.build(context, service, avatarSize, true, thumbnailSize = thumbnailSize, previousConnections = state.value.connections)
             publish(fast.keepAvatars(previous))
             if (fast.missingBitmaps()) {
                 // the rows on screen first, then the rest
-                val top = ChatListSnapshot.build(context, service, avatarSize, false, TOP_ROWS, thumbnailSize)
+                val top = ChatListSnapshot.build(context, service, avatarSize, false, TOP_ROWS, thumbnailSize, state.value.connections)
                 publish(top.keepAvatars(previous))
                 if (top.missingBitmaps()) {
-                    publish(ChatListSnapshot.build(context, service, avatarSize, false, thumbnailSize = thumbnailSize))
+                    publish(ChatListSnapshot.build(context, service, avatarSize, false, thumbnailSize = thumbnailSize, previousConnections = state.value.connections))
                 }
             }
         }
