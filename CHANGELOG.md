@@ -3,8 +3,10 @@
 ## Unreleased
 
 ### Interface
-- The chat list shows each affected account's actual connection status and opens that account
-  when tapped. Disabled accounts and accounts outside the selected filter do not contribute.
+- The chat list names each account with a connection problem (a wrong password, a server not
+  found) and opens that account when tapped; ordinary reconnecting only changes the title to
+  "Connecting…", so the list does not move. Disabled accounts and accounts outside the selected
+  filter do not contribute.
 - Failed outgoing messages offer an inline Send again action using the existing retry rules;
   cancelled messages and messages still sending do not show the shortcut.
 - Global message search identifies the account when searching across multiple accounts, including

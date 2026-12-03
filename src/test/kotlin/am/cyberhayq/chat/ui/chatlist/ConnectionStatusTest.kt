@@ -33,11 +33,21 @@ class ConnectionStatusTest {
         assertTrue(ChatListSnapshot.connectionStatuses(listOf(disabled, loggedOut), null).isEmpty())
     }
 
-    @Test fun actualStatesRemainDistinctAndTransientStatesAreNotErrors() {
+    @Test fun actualStatesRemainDistinct() {
         val states = listOf(Account.State.NO_INTERNET, Account.State.CONNECTING, Account.State.UNAUTHORIZED, Account.State.SERVER_NOT_FOUND)
         val accounts = states.mapIndexed { i, state -> account("user$i@example.com", state) }
         assertEquals(states, ChatListSnapshot.connectionStatuses(accounts, null).map { it.state })
-        assertFalse(Account.State.CONNECTING.isError)
-        assertFalse(Account.State.NO_INTERNET.isError)
+    }
+
+    @Test fun onlyStatesThatPassByThemselvesStayInTheTitle() {
+        assertEquals(
+            setOf(Account.State.OFFLINE, Account.State.CONNECTING, Account.State.ONLINE, Account.State.NO_INTERNET,
+                Account.State.AIRPLANE_MODE, Account.State.REGISTRATION_SUCCESSFUL),
+            // never reported for a connection-enabled account
+            Account.State.entries.filter { it.isTransient }.toSet(),
+        )
+        // no error for the account screen, but nothing changes until the user grants it
+        assertFalse(Account.State.MISSING_INTERNET_PERMISSION.isTransient)
+        assertFalse(Account.State.MISSING_LOCAL_NETWORK_PERMISSION.isTransient)
     }
 }

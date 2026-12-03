@@ -22,6 +22,22 @@ import eu.siacs.conversations.entities.Account
 @Immutable
 data class AccountConnection(val uuid: String, val label: String, val state: Account.State)
 
+/**
+ * Ordinary reconnecting: shown in the title only, so the chat list does not move. Not `!isError`:
+ * the missing-permission states are no errors there, but wait for the user.
+ */
+internal val Account.State.isTransient: Boolean
+    get() =
+        when (this) {
+            Account.State.OFFLINE,
+            Account.State.CONNECTING,
+            Account.State.ONLINE,
+            Account.State.NO_INTERNET,
+            Account.State.AIRPLANE_MODE,
+            Account.State.REGISTRATION_SUCCESSFUL -> true
+            else -> false
+        }
+
 /** State messages come from Account, as in the existing account screen; no inferred cause. */
 @Composable
 internal fun AccountConnections(connections: List<AccountConnection>, onAccount: (String) -> Unit) {

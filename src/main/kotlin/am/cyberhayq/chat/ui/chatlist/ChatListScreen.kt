@@ -417,7 +417,10 @@ fun ChatListScreen(
                         )
                     else ->
                         PlainTopBar(
-                            title = stringResource(R.string.app_name),
+                            title =
+                                stringResource(
+                                    if (state.connecting) R.string.tatrak_connecting else R.string.app_name
+                                ),
                             navigationIcon = R.drawable.tatrak_ic_menu_24dp,
                             navigationLabel = stringResource(R.string.tatrak_open_menu),
                             onNavigation = { drawer.open() },
