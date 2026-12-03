@@ -56,6 +56,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -1277,6 +1278,25 @@ class ChatListScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("Home").assertIsSelected()
         compose.onNodeWithText("Work").assertIsNotSelected()
+    }
+
+    /** On All, a right swipe on the scrolled tab row scrolls it back; only at the row's start does it open the menu (Telegram). */
+    @Test
+    fun swipeRightOnTheScrolledTabRowScrollsItBack() {
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = folders) } }
+        fun allLeft() = compose.onNodeWithText("All").getUnclippedBoundsInRoot().left.value
+        val start = allLeft()
+        val y = compose.onNodeWithText("All").fetchSemanticsNode().boundsInRoot.center.y
+        compose.onRoot().performTouchInput { swipe(Offset(right - 20f, y), Offset(20f, y)) }
+        compose.waitForIdle()
+        assertTrue("the row scrolls to its end", allLeft() < start)
+        compose.onRoot().performTouchInput { swipe(Offset(20f, y), Offset(right - 20f, y)) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
+        assertEquals(start, allLeft(), 1f)
+        compose.onRoot().performTouchInput { swipe(Offset(20f, y), Offset(right - 20f, y)) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Settings").assertExists()
     }
 
     private fun addToFolder(dark: Boolean, name: String) {

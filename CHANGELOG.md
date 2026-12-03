@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- On the first folder, a swipe back along a scrolled folder row scrolls the row instead of opening
+  the side menu; the menu opens once the row is at its start.
 - Profile in the floating bar (Settings in the classic bar) opens the same settings screen as the
   side menu, sliding up from the bottom, instead of a settings tab of its own; the Saved
   messages row of that tab is gone (the side menu keeps it).

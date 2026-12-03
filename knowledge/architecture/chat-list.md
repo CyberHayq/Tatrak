@@ -120,6 +120,10 @@ while it is being swiped.
   opens `EasyOnboardingInviteActivity` as the classic overview menu did), Settings (new chat is the pencil FAB only). The day / night toggle in the header recreates
   the activity; the open state is saved (`rememberDrawerController`), so the menu stays open. The
   drawer width is 80% of the window width, capped at 320 dp.[^screen]
+- A left-to-right drag opens the menu only on the first folder. A drag that starts on the folder
+  row while the row can still scroll back scrolls the row instead (2026-12-03; Telegram's
+  `ActionBarLayout.findScrollingChild`): the row marks a finger held on it in the Initial pass and
+  `canOpenByDrag` checks the row's `ScrollState.canScrollBackward`.
 - Top bar with menu and search; search filters the list and is closed by Back. Message search
   retains previous results while a new term is pending; the no-results text appears only when
   completed search terms match the current query, including across the input debounce.

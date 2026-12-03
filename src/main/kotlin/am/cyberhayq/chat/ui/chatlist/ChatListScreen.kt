@@ -46,6 +46,12 @@ import am.cyberhayq.chat.ui.theme.fabFill
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -244,6 +250,9 @@ fun ChatListScreen(
     folders: FolderSetup = ChatFolders.remember(),
 ) {
     val drawer = rememberDrawerController()
+    // Telegram's findScrollingChild: a drag that starts on the tab row scrolls the row back before it may open the menu
+    val tabScroll = rememberScrollState()
+    val onTabs = remember { booleanArrayOf(false) }
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(initialQuery != null) }
     var query by rememberSaveable { mutableStateOf(initialQuery.orEmpty()) }
@@ -354,7 +363,10 @@ fun ChatListScreen(
     // left-to-right on the All tab opens the menu; other tabs keep it for the pager (previous tab)
     DrawerHost(
         controller = drawer,
-        canOpenByDrag = { state.loaded && !searching && !showArchive && !selectionMode && pagerState.currentPage == 0 },
+        canOpenByDrag = {
+            state.loaded && !searching && !showArchive && !selectionMode && pagerState.currentPage == 0 &&
+                !(onTabs[0] && tabScroll.canScrollBackward)
+        },
         drawerContent = {
             ChatListDrawer(
                 state.account,
@@ -460,6 +472,8 @@ fun ChatListScreen(
                                 // floating: clear of the tab pill's round ends
                                 edgePadding = if (floating) 16.dp else 8.dp,
                                 floating = floating,
+                                scrollState = tabScroll,
+                                touched = onTabs,
                             )
                             UpdateNotice()
                         }
@@ -940,6 +954,9 @@ private fun FolderTabs(
     onSettings: () -> Unit,
     edgePadding: Dp,
     floating: Boolean,
+    scrollState: ScrollState,
+    /** [0] is true while a finger that went down on the row is held. */
+    touched: BooleanArray,
 ) {
     val chatColors = TatrakTheme.chatColors
     val accent = MaterialTheme.colorScheme.primary
@@ -975,6 +992,7 @@ private fun FolderTabs(
     fun Tabs(extra: Int) =
         PrimaryScrollableTabRow(
             selectedTabIndex = selectedIndex,
+            scrollState = scrollState,
             containerColor = chatColors.topBar,
             contentColor = accent,
             edgePadding = edgePadding,
@@ -1050,7 +1068,22 @@ private fun FolderTabs(
         }
 
     // Telegram's FilterTabsView: tabs that fit share the leftover width equally, so few folders fill the row; too many scroll
-    SubcomposeLayout { constraints ->
+    SubcomposeLayout(
+        // seen in the Initial pass on the way down, before the menu's drag decides (it reads [touched])
+        Modifier.pointerInput(touched) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                touched[0] = true
+                try {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                    } while (event.changes.any { it.pressed })
+                } finally {
+                    touched[0] = false
+                }
+            }
+        }
+    ) { constraints ->
         val natural = subcompose("natural") { tabs.indices.forEach { Label(it, active = false, Modifier.clearAndSetSemantics {}) } }.sumOf { it.maxIntrinsicWidth(constraints.maxHeight) }
         val free = if (constraints.hasBoundedWidth) constraints.maxWidth - 2 * edgePadding.roundToPx() - natural else 0
         val extra = (free / tabs.size).coerceAtLeast(0)
