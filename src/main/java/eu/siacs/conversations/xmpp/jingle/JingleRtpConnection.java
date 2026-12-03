@@ -2417,7 +2417,14 @@ public class JingleRtpConnection extends AbstractJingleConnection
         this.webRTCWrapper.initializePeerConnection(
                 media, iceServers, trickle, appSettings.isUseRelays());
         // this.webRTCWrapper.setMicrophoneEnabledOrThrow(callIntegration.isMicrophoneEnabled());
-        this.webRTCWrapper.setMicrophoneEnabledOrThrow(true);
+        // Tatrak: the choice made before the tracks existed (Telegram keeps a mute flag the same way)
+        synchronized (callIntegration.localMediaLock) {
+            this.webRTCWrapper.setMicrophoneEnabledOrThrow(callIntegration.getMicrophoneChoice());
+            if (media.contains(Media.VIDEO) && !callIntegration.getVideoChoice()) {
+                this.webRTCWrapper.setVideoEnabled(false);
+            }
+            localTracksCreated = true;
+        }
     }
 
     private void acceptCallFromProposed() {
@@ -2776,12 +2783,27 @@ public class JingleRtpConnection extends AbstractJingleConnection
         return this.callIntegration;
     }
 
+    // Tatrak: microphone and camera can be switched before the call connects; the choice waits in
+    // the call integration until setupWebRTC applies it to the new tracks. Guarded by
+    // callIntegration.localMediaLock; stays set after the call ends, so the wrapper answers then.
+    private boolean localTracksCreated = false;
+
     public boolean isMicrophoneEnabled() {
-        return webRTCWrapper.isMicrophoneEnabled();
+        synchronized (callIntegration.localMediaLock) {
+            return localTracksCreated
+                    ? webRTCWrapper.isMicrophoneEnabled()
+                    : callIntegration.getMicrophoneChoice();
+        }
     }
 
     public boolean setMicrophoneEnabled(final boolean enabled) {
-        return webRTCWrapper.setMicrophoneEnabledOrThrow(enabled);
+        synchronized (callIntegration.localMediaLock) {
+            if (localTracksCreated && !webRTCWrapper.setMicrophoneEnabledOrThrow(enabled)) {
+                return false;
+            }
+            callIntegration.setMicrophoneChoice(enabled);
+            return true;
+        }
     }
 
     // Tatrak: DTMF for calls through a PSTN gateway placed from the phone app (issue #9)
@@ -2790,11 +2812,20 @@ public class JingleRtpConnection extends AbstractJingleConnection
     }
 
     public boolean isVideoEnabled() {
-        return webRTCWrapper.isVideoEnabled();
+        synchronized (callIntegration.localMediaLock) {
+            return localTracksCreated
+                    ? webRTCWrapper.isVideoEnabled()
+                    : callIntegration.getVideoChoice();
+        }
     }
 
     public void setVideoEnabled(final boolean enabled) {
-        webRTCWrapper.setVideoEnabled(enabled);
+        synchronized (callIntegration.localMediaLock) {
+            if (localTracksCreated) {
+                webRTCWrapper.setVideoEnabled(enabled);
+            }
+            callIntegration.setVideoChoice(enabled);
+        }
     }
 
     public boolean isCameraSwitchable() {

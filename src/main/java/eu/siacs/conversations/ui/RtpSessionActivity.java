@@ -1136,14 +1136,27 @@ public class RtpSessionActivity extends XmppActivity
     private void updateInCallButtonConfiguration(
             final RtpEndUserState state, final Set<Media> media) {
         final var showButtons = !isPictureInPicture() && !buttonsHiddenAfterTimeout;
-        if (STATES_CONSIDERED_CONNECTED.contains(state) && showButtons) {
-            Preconditions.checkArgument(!media.isEmpty(), "Media must not be empty");
+        // Tatrak: microphone and camera from the first ring on, not only once connected (the
+        // choice waits until the call's tracks exist, see setLocalMediaEnabled)
+        // (a state restored before the media is known comes with none)
+        if (STATES_SHOWING_SPEAKER_CONFIGURATION.contains(state)
+                && showButtons
+                && !media.isEmpty()) {
+            final JingleRtpConnection rtpConnection = currentRtpConnection();
+            final CallIntegration callIntegration;
+            try {
+                callIntegration = requireCallIntegration();
+            } catch (final IllegalStateException e) {
+                Log.e(Config.LOGTAG, "can not update InCallButtonConfiguration in state " + state);
+                return;
+            }
             if (media.contains(Media.VIDEO)) {
-                final JingleRtpConnection rtpConnection = requireRtpConnection();
                 updateInCallButtonConfigurationVideo(
-                        rtpConnection.isVideoEnabled(), rtpConnection.isCameraSwitchable());
+                        rtpConnection != null
+                                ? rtpConnection.isVideoEnabled()
+                                : callIntegration.getVideoChoice(),
+                        rtpConnection != null && rtpConnection.isCameraSwitchable());
             } else {
-                final CallIntegration callIntegration = requireRtpConnection().getCallIntegration();
                 updateInCallButtonConfigurationSpeaker(
                         callIntegration.getSelectedAudioDevice(),
                         callIntegration.getAudioDevices().size());
@@ -1164,25 +1177,12 @@ public class RtpSessionActivity extends XmppActivity
             }
             if (media.contains(Media.AUDIO)) {
                 updateInCallButtonConfigurationMicrophone(
-                        requireRtpConnection().isMicrophoneEnabled());
+                        rtpConnection != null
+                                ? rtpConnection.isMicrophoneEnabled()
+                                : callIntegration.getMicrophoneChoice());
             } else {
                 this.binding.inCallActionLeft.setVisibility(View.GONE);
             }
-        } else if (STATES_SHOWING_SPEAKER_CONFIGURATION.contains(state)
-                && showButtons
-                && Media.audioOnly(media)) {
-            final CallIntegration callIntegration;
-            try {
-                callIntegration = requireCallIntegration();
-            } catch (final IllegalStateException e) {
-                Log.e(Config.LOGTAG, "can not update InCallButtonConfiguration in state " + state);
-                return;
-            }
-            updateInCallButtonConfigurationSpeaker(
-                    callIntegration.getSelectedAudioDevice(),
-                    callIntegration.getAudioDevices().size());
-            this.binding.inCallActionFarRight.setVisibility(View.GONE);
-            this.binding.inCallActionFarLeft.setVisibility(View.GONE);
         } else {
             this.binding.inCallActionFarLeft.setVisibility(View.GONE);
             this.binding.inCallActionLeft.setVisibility(View.GONE);
@@ -1299,29 +1299,62 @@ public class RtpSessionActivity extends XmppActivity
     private void enableVideo(final View view) {
         resetVisibilityToggleExecutor();
         try {
-            requireRtpConnection().setVideoEnabled(true);
+            setLocalMediaEnabled(Media.VIDEO, true);
         } catch (final IllegalStateException e) {
             Toast.makeText(this, R.string.unable_to_enable_video, Toast.LENGTH_SHORT).show();
             return;
         }
-        updateInCallButtonConfigurationVideo(true, requireRtpConnection().isCameraSwitchable());
+        updateInCallButtonConfigurationVideo(true, isCameraSwitchable());
     }
 
     private void disableVideo(final View view) {
         resetVisibilityToggleExecutor();
-        final JingleRtpConnection rtpConnection = requireRtpConnection();
-        final ContentAddition pending = rtpConnection.getPendingContentAddition();
+        final JingleRtpConnection rtpConnection = currentRtpConnection();
+        final ContentAddition pending =
+                rtpConnection == null ? null : rtpConnection.getPendingContentAddition();
         if (pending != null && pending.direction == ContentAddition.Direction.OUTGOING) {
             rtpConnection.retractContentAdd();
             return;
         }
         try {
-            requireRtpConnection().setVideoEnabled(false);
+            setLocalMediaEnabled(Media.VIDEO, false);
         } catch (final IllegalStateException e) {
             Toast.makeText(this, R.string.could_not_disable_video, Toast.LENGTH_SHORT).show();
             return;
         }
-        updateInCallButtonConfigurationVideo(false, requireRtpConnection().isCameraSwitchable());
+        updateInCallButtonConfigurationVideo(false, isCameraSwitchable());
+    }
+
+    // Tatrak: the call's connection; null while an outgoing call is still a proposal (ringing)
+    private @Nullable JingleRtpConnection currentRtpConnection() {
+        return this.rtpConnectionReference != null ? this.rtpConnectionReference.get() : null;
+    }
+
+    private boolean isCameraSwitchable() {
+        final JingleRtpConnection rtpConnection = currentRtpConnection();
+        return rtpConnection != null && rtpConnection.isCameraSwitchable();
+    }
+
+    // Tatrak: before the call exists the choice waits in the call integration, which the call
+    // takes over and applies to its tracks; false when the call's track refused it.
+    // shortcut: a tap in the moment between the answer and this screen seeing the call is lost
+    // (the button then shows the call's real state); hand the choice over if that ever shows up
+    private boolean setLocalMediaEnabled(final Media kind, final boolean enabled) {
+        final JingleRtpConnection rtpConnection = currentRtpConnection();
+        if (rtpConnection == null) {
+            final CallIntegration callIntegration = requireCallIntegration();
+            if (kind == Media.VIDEO) {
+                callIntegration.setVideoChoice(enabled);
+            } else {
+                callIntegration.setMicrophoneChoice(enabled);
+            }
+            return true;
+        }
+        if (kind == Media.VIDEO) {
+            rtpConnection.setVideoEnabled(enabled);
+            return true;
+        }
+        return rtpConnection.setMicrophoneEnabled(enabled);
     }
 
     @SuppressLint("RestrictedApi")
@@ -1500,9 +1533,12 @@ public class RtpSessionActivity extends XmppActivity
     private void setMicrophoneEnabled(final boolean enabled) {
         resetVisibilityExecutorShowButtons();
         try {
-            final JingleRtpConnection rtpConnection = requireRtpConnection();
-            if (rtpConnection.setMicrophoneEnabled(enabled)) {
-                updateInCallButtonConfiguration();
+            if (setLocalMediaEnabled(Media.AUDIO, enabled)) {
+                if (currentRtpConnection() == null) {
+                    updateInCallButtonConfigurationMicrophone(enabled);
+                } else {
+                    updateInCallButtonConfiguration();
+                }
             }
         } catch (final IllegalStateException e) {
             Toast.makeText(this, R.string.could_not_modify_call, Toast.LENGTH_SHORT).show();

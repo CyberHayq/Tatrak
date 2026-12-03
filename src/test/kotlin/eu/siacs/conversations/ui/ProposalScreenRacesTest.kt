@@ -258,4 +258,30 @@ class ProposalScreenRacesTest {
 
         assertFalse(keptOn(screen))
     }
+
+    @Test
+    fun theMicrophoneOfARingingCallCanBeMutedAndTheCallTakesTheChoice() {
+        val callIntegration = CallIntegration(service)
+        val proposal = JingleManager.RtpSessionProposal.of(Jid.of("friend@example.com"), setOf(Media.AUDIO), callIntegration)
+        ReflectionHelpers.getField<HashMap<JingleManager.RtpSessionProposal, JingleManager.DeviceDiscoveryState>>(
+            jingleManager,
+            "rtpSessionProposals",
+        )[proposal] = JingleManager.DeviceDiscoveryState.DISCOVERED
+        val screen = screen(proposal.sessionId)
+        screen.onJingleRtpConnectionUpdate(account, Jid.of("friend@example.com"), proposal.sessionId, RtpEndUserState.RINGING)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val microphone = screen.findViewById<android.view.View>(eu.siacs.conversations.R.id.in_call_action_left)
+        assertEquals(android.view.View.VISIBLE, microphone.visibility)
+
+        microphone.performClick()
+
+        assertFalse(callIntegration.microphoneChoice)
+        // proceed hands the proposal's call integration to the call, which has no tracks yet
+        val call = JingleRtpConnection(service, AbstractJingleConnection.Id.of(account, Jid.of("friend@example.com/phone"), proposal.sessionId), account.jid, callIntegration)
+        assertFalse(call.isMicrophoneEnabled)
+        call.setVideoEnabled(false)
+        assertFalse(call.isVideoEnabled)
+        assertTrue(call.setMicrophoneEnabled(true))
+        assertTrue(callIntegration.microphoneChoice)
+    }
 }

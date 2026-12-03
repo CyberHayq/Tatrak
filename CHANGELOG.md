@@ -24,6 +24,8 @@
 ### Calls
 - In a video call the camera button stays left of the microphone, where it was in the voice
   call, and the camera flip takes the speaker's place, so no button jumps sides when video starts.
+- The microphone, and in a video call the camera, can be switched off while the call is still
+  ringing or connecting; the call starts with that choice.
 
 ## 0.6.0
 

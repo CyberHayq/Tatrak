@@ -72,6 +72,37 @@ public class CallIntegration extends Connection {
     private List<CallEndpoint> availableEndpoints = Collections.emptyList();
     private boolean isMicrophoneEnabled = true;
 
+    // Tatrak: the user's microphone and camera choice, kept from the proposal on (the proposal and
+    // its call share this object), so a choice made before the WebRTC tracks exist reaches them in
+    // JingleRtpConnection.setupWebRTC, which holds the lock while it applies the choice
+    public final Object localMediaLock = new Object();
+    private boolean microphoneChoice = true;
+    private boolean videoChoice = true;
+
+    public boolean getMicrophoneChoice() {
+        synchronized (localMediaLock) {
+            return microphoneChoice;
+        }
+    }
+
+    public void setMicrophoneChoice(final boolean enabled) {
+        synchronized (localMediaLock) {
+            microphoneChoice = enabled;
+        }
+    }
+
+    public boolean getVideoChoice() {
+        synchronized (localMediaLock) {
+            return videoChoice;
+        }
+    }
+
+    public void setVideoChoice(final boolean enabled) {
+        synchronized (localMediaLock) {
+            videoChoice = enabled;
+        }
+    }
+
     private Callback callback = null;
 
     public CallIntegration(final Context context) {

@@ -100,3 +100,10 @@ Addition (owner, 2026-11-09, Stage 9 of the design review): `xmpp/manager/HttpUp
 joins the I/O-only list. Only the file length (`:79`, `:118`) and the request body (`:129`) come
 from the encrypted store; slot requests, authorisation and upload logic stay as they are. It
 uploads stickers and the own avatar straight from their files.
+
+## Owner-authorized call media choice (2026-12-03)
+
+The owner allowed (one question, answered "yes") a logic change in `xmpp/jingle/JingleRtpConnection.java`
+so the microphone and camera can be switched before the call's WebRTC tracks exist: the choice is
+kept in `services/CallIntegration` (shared by a proposal and its call) and `setupWebRTC` applies it
+to the new tracks. No signalling, SDP, DTLS/SRTP or stanza handling changes.
