@@ -39,6 +39,21 @@ class ConnectionStatusTest {
         assertEquals(states, ChatListSnapshot.connectionStatuses(accounts, null).map { it.state })
     }
 
+    @Test fun aProblemStaysThroughTheNextAttemptOnly() {
+        fun at(state: Account.State) = listOf(AccountConnection("a", "me", state))
+        val failed = at(Account.State.SERVER_NOT_FOUND)
+        assertEquals(failed, connectionProblems(failed, emptyList()))
+        for (attempt in listOf(Account.State.CONNECTING, Account.State.OFFLINE)) {
+            assertEquals(failed, connectionProblems(at(attempt), failed))
+            assertTrue(connectionProblems(at(attempt), emptyList()).isEmpty())
+        }
+        assertEquals(at(Account.State.UNAUTHORIZED), connectionProblems(at(Account.State.UNAUTHORIZED), failed))
+        // another reason by now, or connected (no status at all)
+        assertTrue(connectionProblems(at(Account.State.NO_INTERNET), failed).isEmpty())
+        assertTrue(connectionProblems(at(Account.State.AIRPLANE_MODE), failed).isEmpty())
+        assertTrue(connectionProblems(emptyList(), failed).isEmpty())
+    }
+
     @Test fun onlyStatesThatPassByThemselvesStayInTheTitle() {
         assertEquals(
             setOf(Account.State.OFFLINE, Account.State.CONNECTING, Account.State.ONLINE, Account.State.NO_INTERNET,

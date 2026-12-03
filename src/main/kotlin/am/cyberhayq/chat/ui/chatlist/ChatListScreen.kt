@@ -486,7 +486,8 @@ fun ChatListScreen(
                     if (floating) {
                         Column {
                             FloatingTopBar(backdrop, tabs, bars)
-                            AccountConnections(state.connections, actions::openAccount)
+                            // over the list here; the fixed bar below brings its own background
+                            AccountConnections(state.connections, actions::openAccount, Modifier.background(MaterialTheme.colorScheme.surface))
                             // kept in search, selection and the archive, as Telegram's player bar
                             VoiceBar(voiceBar, voiceBarActions, backdrop)
                         }

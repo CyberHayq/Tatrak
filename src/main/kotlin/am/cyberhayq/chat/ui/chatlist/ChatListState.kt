@@ -93,7 +93,7 @@ data class ChatListState(
     val account: AccountHeader? = null,
     /** True while an enabled account in the current filter is only between connections; the title then reads "Connecting…". */
     val connecting: Boolean = false,
-    /** Enabled accounts in the current filter whose state does not pass by itself ([isTransient]). */
+    /** Enabled accounts in the current filter with a problem that does not pass by itself ([connectionProblems]). */
     val connections: List<AccountConnection> = emptyList(),
     /** Every enabled account, whatever the filter. */
     val accounts: List<AccountChoice> = emptyList(),
@@ -139,6 +139,8 @@ object ChatListSnapshot {
         /** Avatars and thumbnails not in the cache are loaded for this many chats from the top only. */
         loadAvatarsFor: Int = Int.MAX_VALUE,
         thumbnailSize: Int,
+        /** The connection rows on screen, see [connectionProblems]. */
+        previousConnections: List<AccountConnection> = emptyList(),
     ): ChatListState {
         val all = ArrayList<Conversation>()
         service.populateWithOrderedConversations(all)
@@ -173,14 +175,14 @@ object ChatListSnapshot {
                     all = only == null && service.accounts.size > 1,
                 )
             }
-        val (connecting, problems) = connectionStatuses(service.accounts, only).partition { it.state.isTransient }
+        val statuses = connectionStatuses(service.accounts, only)
         return ChatListState(
             loaded = true,
             chats = chats,
             archived = archived,
             account = account,
-            connecting = connecting.isNotEmpty(),
-            connections = problems,
+            connecting = statuses.any { it.state.isTransient },
+            connections = connectionProblems(statuses, previousConnections),
             // every account, a disabled one too: it can still be the filter
             accounts =
                 service.accounts.map { a ->

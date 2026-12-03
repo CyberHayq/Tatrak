@@ -27,6 +27,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -98,7 +99,7 @@ class ChatListScreenshotTest {
         ))
         compose.setContent { TatrakTheme(darkTheme = false, style = style) { ChatListScreen(state, actions) } }
         compose.onNodeWithText("Connecting…").assertIsDisplayed()
-        compose.onNodeWithText("me@two.example: Unauthorized").assertHasClickAction().performClick()
+        compose.onNodeWithText("me@two.example: Unauthorized").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals("second", opened)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$image.png")
     }

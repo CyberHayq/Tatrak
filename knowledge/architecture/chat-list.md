@@ -96,7 +96,9 @@ Why the fragment lives in `eu.siacs.conversations.ui`: see the
 `connecting` (title shows "Connecting…" while a connection-enabled account within the selected
 account filter is in a state that passes by itself, `Account.State.isTransient`: connecting, no
 internet, airplane mode) and `connections` (the actual `Account.State` of each such account in any
-other state). Ordinary reconnecting stays in the title so that the list does not move. `AccountConnections` renders the existing localized state
+other state). Ordinary reconnecting stays in the title so that the list does not move. A row stays
+through the next attempt (`connectionProblems`: connecting or offline after an error) until the
+account connects, fails otherwise, or the network goes away; it is held in the previous snapshot only. `AccountConnections` renders the existing localized state
 message beside the account label below the top bar in every style. A tap opens that account
 through `XmppActivity.switchToAccount`; errors use the error colour, missing permissions neutral
 text. Multiple statuses scroll within a bounded area. Disabled and logged-out accounts are
