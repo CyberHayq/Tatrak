@@ -55,6 +55,8 @@ data class SearchResult(
     val timestamp: Long,
     val avatar: Bitmap? = null,
     val menu: List<SearchMenu> = SearchMenu.entries,
+    /** Disambiguates global results across accounts; omitted in a single-account scope. */
+    val accountLabel: String? = null,
 )
 
 @Immutable
@@ -148,7 +150,12 @@ fun SearchResultRow(
 ) {
     val highlight = MaterialTheme.colorScheme.primary
     val labels = result.menu.map { stringResource(it.label) }
-    val subtitle = remember(result, terms, highlight) { highlighted(result.prefix, result.text, terms, highlight) }
+    val subtitle = remember(result, terms, highlight) {
+        buildAnnotatedString {
+            result.accountLabel?.let { append(it); append('\n') }
+            append(highlighted(result.prefix, result.text, terms, highlight))
+        }
+    }
     AvatarRow(
         name = result.title,
         subtitle = subtitle,
@@ -161,7 +168,7 @@ fun SearchResultRow(
             } else {
                 result.menu.mapIndexed { i, item -> MenuEntry(labels[i]) { onMenu(result.key, item) } }
             },
-        subtitleLines = 2,
+        subtitleLines = if (result.accountLabel == null) 2 else 3,
         topEnd = time,
     )
 }

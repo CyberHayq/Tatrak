@@ -45,6 +45,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -377,6 +379,7 @@ fun MessageRow(
                 voice = voice,
                 onReactors = onReactors,
                 selecting = selecting,
+                showInlineRetry = true,
                 modifier =
                     Modifier.maxWidthFraction(if (isGroup && !item.isOutgoing) 0.82f else 0.86f)
                         .onPlaced { placed[0] = it }
@@ -498,9 +501,11 @@ fun Bubble(
     onReactors: ((MessageItem, String) -> Unit)? = null,
     /** Messages are being selected: the chips have no actions of their own, the bubble's (select) takes them. */
     selecting: Boolean = false,
+    /** Only the actual row offers retry; the menu's copy of the bubble stays inert. */
+    showInlineRetry: Boolean = false,
 ) {
     if (item.trustWarning == null && !item.retractUnverified && item.reactions.isEmpty() && item.reply == null &&
-        item.caption == null) {
+        item.caption == null && !(showInlineRetry && item.hasInlineRetry)) {
         when (item.kind) {
             MessageKind.EMOJI -> return EmojiMessage(item, modifier)
             MessageKind.STICKER -> return StickerMessage(item, actions, modifier)
@@ -560,6 +565,16 @@ fun Bubble(
             }
             item.reply?.let { ReplyQuote(it, item.isOutgoing, actions, headerPadding) }
             BubbleContent(item, actions, voice)
+            if (showInlineRetry && item.hasInlineRetry) {
+                // Keep the row's height stable during drag selection; its own tap selects it.
+                TextButton(
+                    onClick = { actions.retry(item.key) },
+                    enabled = !selecting,
+                    modifier = if (selecting) Modifier.clearAndSetSemantics {} else Modifier,
+                ) {
+                    Text(stringResource(R.string.send_again))
+                }
+            }
             if (item.reactions.isNotEmpty()) {
                 Reactions(
                     item,
@@ -580,6 +595,10 @@ fun Bubble(
         }
     }
 }
+
+/** The menu remains authoritative; only a failed outgoing message gets the inline shortcut. */
+internal val MessageItem.hasInlineRetry: Boolean
+    get() = isOutgoing && status == DeliveryStatus.FAILED && actions.canRetry
 
 /** A bubble's gesture as its reaction chips see it; one per bubble, written on the main thread by its pointer handlers. */
 private class ChipPress {

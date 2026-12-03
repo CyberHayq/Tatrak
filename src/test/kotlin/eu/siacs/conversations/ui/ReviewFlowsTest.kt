@@ -1313,6 +1313,12 @@ class ReviewFlowsTest {
         switchTo(chat, first)
         chooserAfterRetry().onPresenceSelected()
         assertEquals(listOf(failed), service.resent)
+        // The real resend method marks WAITING synchronously; stale UI taps and chooser
+        // callbacks must not enqueue the same message again before the next snapshot.
+        failed.status = Message.STATUS_WAITING
+        chat.retry(failed.uuid)
+        chooser.onPresenceSelected()
+        assertEquals(listOf(failed), service.resent)
     }
 
     /**

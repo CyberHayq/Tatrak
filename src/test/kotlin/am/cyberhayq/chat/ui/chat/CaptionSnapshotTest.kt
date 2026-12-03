@@ -30,8 +30,8 @@ class CaptionSnapshotTest {
         override fun getNextEncryption() = Message.ENCRYPTION_NONE
     }.apply { account = eu.siacs.conversations.entities.Account(eu.siacs.conversations.xmpp.Jid.of("tester@example.com"), "secret") }
 
-    private fun attachment(uuid: String, caption: String? = "look at this"): Message =
-        Message(conversation, "https://up.example.com/$uuid.jpg|1000|640|480", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+    private fun attachment(uuid: String, caption: String? = "look at this", status: Int = Message.STATUS_RECEIVED): Message =
+        Message(conversation, "https://up.example.com/$uuid.jpg|1000|640|480", Message.ENCRYPTION_NONE, status).apply {
             this.uuid = uuid
             type = Message.TYPE_IMAGE
             this.caption = caption
@@ -76,5 +76,30 @@ class CaptionSnapshotTest {
     fun anErasedAttachmentShowsNoCaption() {
         val retracted = attachment("retracted").apply { eraseContent() }
         assertNull(items(retracted).getValue("retracted").caption)
+    }
+
+    @Test
+    fun inlineRetryUsesSnapshotEligibilityAndOnlySafeFailureText() {
+        val failed = Message(conversation, "hello", Message.ENCRYPTION_NONE, Message.STATUS_SEND_FAILED).apply {
+            uuid = "failed"
+            errorMessage = "private-server-detail"
+        }
+        val cancelled = attachment("cancelled", status = Message.STATUS_SEND_FAILED).apply {
+            errorMessage = Message.ERROR_MESSAGE_CANCELLED
+        }
+        val pending = attachment("pending", status = Message.STATUS_WAITING)
+        val incoming = attachment("incoming")
+        val unsupported = attachment("unsupported", status = Message.STATUS_SEND_FAILED).apply { eraseContent() }
+        val tooLarge = attachment("large", status = Message.STATUS_SEND_FAILED).apply {
+            errorMessage = "file-too-large\u001fprivate-server-detail"
+        }
+        val result = items(failed, cancelled, pending, incoming, unsupported, tooLarge)
+        org.junit.Assert.assertTrue(result.getValue("failed").hasInlineRetry)
+        assertNull(result.getValue("failed").statusText)
+        for (key in listOf("cancelled", "pending", "incoming", "unsupported")) {
+            org.junit.Assert.assertFalse(key, result.getValue(key).hasInlineRetry)
+        }
+        assertEquals(ApplicationProvider.getApplicationContext<Application>().getString(eu.siacs.conversations.R.string.file_too_large),
+            result.getValue("large").statusText)
     }
 }

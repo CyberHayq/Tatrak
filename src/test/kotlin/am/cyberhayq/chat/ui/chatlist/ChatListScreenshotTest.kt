@@ -84,6 +84,26 @@ class ChatListScreenshotTest {
 
     @get:Rule val compose = createComposeRule()
 
+    @Test fun accountFailureOpensAffectedAccountTelegram() = connectionStatus(TatrakStyle.TELEGRAM, "connection_telegram")
+    @Test fun accountFailureOpensAffectedAccountGlass() = connectionStatus(TatrakStyle.GLASS, "connection_glass")
+    @Test fun accountFailureOpensAffectedAccountSlate() = connectionStatus(TatrakStyle.SLATE_SEA, "connection_slate")
+
+    private fun connectionStatus(style: TatrakStyle, image: String) {
+        var opened: String? = null
+        val actions = object : ChatListActions by NoListActions {
+            override fun openAccount(uuid: String) { opened = uuid }
+        }
+        val state = ChatListState(loaded = true, connections = listOf(
+            AccountConnection("first", "me@one.example", eu.siacs.conversations.entities.Account.State.NO_INTERNET),
+            AccountConnection("second", "me@two.example", eu.siacs.conversations.entities.Account.State.UNAUTHORIZED),
+        ))
+        compose.setContent { TatrakTheme(darkTheme = false, style = style) { ChatListScreen(state, actions) } }
+        compose.onNodeWithText("me@one.example: No internet").assertIsDisplayed()
+        compose.onNodeWithText("me@two.example: Unauthorized").assertHasClickAction().performClick()
+        assertEquals("second", opened)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$image.png")
+    }
+
     @Test
     fun chatListLight() = capture(darkTheme = false, "chat_list_light")
 

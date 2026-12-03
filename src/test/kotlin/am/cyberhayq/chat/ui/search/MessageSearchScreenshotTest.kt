@@ -8,6 +8,10 @@ import am.cyberhayq.chat.ui.theme.BarBlur
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +28,28 @@ import org.robolectric.annotation.GraphicsMode
 class MessageSearchScreenshotTest {
 
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun duplicateChatNamesAnnounceAccountAndOpenTheRightMessage() {
+        var opened: String? = null
+        val actions = object : SearchActions {
+            override fun back() {}
+            override fun search(text: String) {}
+            override fun open(key: String) { opened = key }
+            override fun menu(key: String, item: SearchMenu) {}
+        }
+        val results = listOf(
+            SearchResult("first", "Same chat", "", "hello one", 0, accountLabel = "me@one.example"),
+            SearchResult("second", "Same chat", "", "hello two", 0, accountLabel = "me@two.example"),
+        )
+        compose.setContent { TatrakTheme(darkTheme = false) {
+            MessageSearchScreen(SearchState(results = results, searched = true), actions, initialText = "hello")
+        } }
+        compose.onNodeWithText("me@one.example", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("me@two.example", substring = true).assertIsDisplayed().performClick()
+        assertEquals("second", opened)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/search_accounts.png")
+    }
 
     private object NoActions : SearchActions {
         override fun back() {}

@@ -1826,6 +1826,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     /** ConversationFragment.resendMessage(message, false). */
     override fun retry(uuid: String) {
         val message = message(uuid) ?: return
+        // A second tap can arrive before Compose receives the new sending snapshot.
+        if (message.status != Message.STATUS_SEND_FAILED) return
         val service = xmppConnectionService ?: return
         if (message.isFileOrImage) {
             val c = message.conversation as? Conversation ?: return
@@ -1843,6 +1845,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     // the chooser may be answered after another chat opened, as in commitAttachments
                     requireXmppActivity().selectPresence(c) {
                         if (!stillShowing(c.uuid)) return@selectPresence
+                        if (message.status != Message.STATUS_SEND_FAILED) return@selectPresence
                         message.counterpart = c.nextCounterpart
                         service.resendFailedMessages(message, false)
                     }
