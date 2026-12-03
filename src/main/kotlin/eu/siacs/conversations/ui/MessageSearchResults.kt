@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.ui.accounts.AccountFilter
+import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
 import am.cyberhayq.chat.ui.common.AVATAR_SIZE
 import am.cyberhayq.chat.ui.search.SearchMenu
 import am.cyberhayq.chat.ui.search.SearchResult
@@ -48,6 +49,8 @@ internal class MessageSearchResults(
     fun publish(terms: List<String>, results: List<Message>) {
         val byKey = LinkedHashMap<String, Message>()
         val only = if (global) service()?.let(AccountFilter::selected) else null
+        val accounts = (service()?.accounts.orEmpty() + results.map { it.conversation.account }).distinctBy { it.uuid }
+        val showAccount = global && only == null && accounts.size > 1
         val entries =
             results.asReversed().filter { AccountFilter.shows(only, it.conversation.account) }.map { message ->
                 byKey[message.uuid] = message
@@ -64,6 +67,7 @@ internal class MessageSearchResults(
                         },
                     text = UIHelper.getMessagePreview(context, message).first.toString(),
                     timestamp = message.timeSent,
+                    accountLabel = if (showAccount) ChatListSnapshot.accountLabel(conversation.account, accounts) else null,
                     // the classic menu hides copy and quote for locations
                     menu =
                         if (message.isGeoUri) listOf(SearchMenu.OPEN, SearchMenu.SHARE) else SearchMenu.entries,

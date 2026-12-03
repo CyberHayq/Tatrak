@@ -255,7 +255,16 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   a quote plus composer previews; one message still goes through `ShareUtil.forward`), Delete (one dialog, then the legacy `deleteLocal` /
   `retract` per message, oldest first; the selection stays until the dialog confirms).
 - The menu (opened by a tap since 2026-11-17): reactions (existing `sendReactions` and restrictions) and a menu with
-  reply, copy, edit (existing correction flow), retry, save/share. The menu (`MessageMenu`)
+  reply, copy, edit (existing correction flow), retry, save/share. Failed outgoing rows also
+  expose an inline Send again button, gated by `MessageActions.canRetry` and `DeliveryStatus.FAILED`;
+  cancelled, incoming and pending messages do not get it, nor do messages without retry rights.
+  It calls `ChatActions.retry` with the existing UUID. The bridge rejects stale taps once the
+  message leaves its failed state and retains the legacy file checks and resend flow. Known
+  safe failure text (currently File too large) stays in the message metadata; raw server details
+  are not added. Selection mode and the menu's bubble copy offer no inline retry action.
+  JVM/Compose tests cover the rendered button, snapshot eligibility and stale retry requests;
+  live server failures and attachment retries on a device remain to be checked.
+  The menu (`MessageMenu`)
   draws the bubble exactly where it was in the list and hides the original (`LocalMenuMessage`,
   read in a graphics layer, so no row recomposes); the reactions and actions go around it where
   there is room (`MenuPlacement`: reactions above and actions below, both below, both above, or

@@ -492,6 +492,11 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     override fun manageAccounts() = AccountUtils.launchManageAccounts(requireActivity())
 
+    override fun openAccount(uuid: String) {
+        val account = xmppConnectionService?.accounts?.firstOrNull { it.uuid == uuid } ?: return
+        requireXmppActivity().switchToAccount(account)
+    }
+
     override fun scanQrCode() {
         (activity as? QrCodeScanningActivity)?.requestPermissionAndScanQrCode()
     }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- The chat list shows each affected account's actual connection status and opens that account
+  when tapped. Disabled accounts and accounts outside the selected filter do not contribute.
+- Failed outgoing messages offer an inline Send again action using the existing retry rules;
+  cancelled messages and messages still sending do not show the shortcut.
+- Global message search identifies the account when searching across multiple accounts, including
+  chats with identical names. Search within one chat remains compact.
+
 ## 0.6.0
 
 ### UnifiedPush

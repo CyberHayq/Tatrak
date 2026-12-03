@@ -93,7 +93,14 @@ Why the fragment lives in `eu.siacs.conversations.ui`: see the
 `isServicePreview` (status/call messages, italic), `isTyping`, `timestamp`, `unreadCount`,
 `styledTitle` (2026-11-19: `IrregularUnicodeDetector` marks when the name is the bare address; the chat header, profile, share picker and new-chat addresses use the same `styledAddress`), `isMuted`, `ongoingCall`, `mentionsOnly` (one icon after the title, `ConversationAdapter`'s order: call, muted, mentions only), `isPinned`, `outgoingStatus` (sending / sent / delivered / read / failed),
 `isOnline`, `avatar`.[^state] `ChatListState` adds `loaded`, `account` (drawer header) and
-`connecting` (title shows "Connecting…" while an enabled account is offline).
+`connections` (the actual `Account.State` of each disconnected, connection-enabled account
+within the selected account filter). `AccountConnections` renders the existing localized state
+message beside the account label below the top bar in every style. A tap opens that account
+through `XmppActivity.switchToAccount`; transient states use neutral text, errors use the error
+colour. Multiple statuses scroll within a bounded area. Disabled and logged-out accounts are
+excluded; a healthy selected account does not inherit another account's failure.
+The connection rows and search account labels have JVM/Compose coverage; device checks of live
+network transitions, large-font layouts and TalkBack remain pending.
 
 Avatars come in passes (`ChatListViewModel`): first only cached ones, with a missing avatar kept
 from the previous snapshot (`keepAvatars`) so a row never flashes grey; then avatars are loaded
@@ -112,6 +119,10 @@ while it is being swiped.
 - Top bar with menu and search; search filters the list and is closed by Back. Message search
   retains previous results while a new term is pending; the no-results text appears only when
   completed search terms match the current query, including across the input debounce.
+  Global message results across multiple accounts include a separate account-label line, using
+  the chat list's account naming convention (bare JID for duplicate or blank names). The label
+  participates in the accessible row text; message UUIDs still drive opening and menu actions.
+  One-account scopes and in-chat search omit the account line.
 - `LazyColumn` with `key = uuid` and a fixed `contentType`, pencil FAB for a new chat,
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in

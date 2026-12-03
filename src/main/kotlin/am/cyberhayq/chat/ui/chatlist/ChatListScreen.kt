@@ -166,6 +166,8 @@ interface ChatListActions {
 
     fun manageAccounts()
 
+    fun openAccount(uuid: String) = manageAccounts()
+
     fun scanQrCode()
 
     /** The classic QR menu's "Invite to server" (shown when [ChatListScreen]'s canInvite is set). */
@@ -415,10 +417,7 @@ fun ChatListScreen(
                         )
                     else ->
                         PlainTopBar(
-                            title =
-                                stringResource(
-                                    if (state.connecting) R.string.tatrak_connecting else R.string.app_name
-                                ),
+                            title = stringResource(R.string.app_name),
                             navigationIcon = R.drawable.tatrak_ic_menu_24dp,
                             navigationLabel = stringResource(R.string.tatrak_open_menu),
                             onNavigation = { drawer.open() },
@@ -484,12 +483,14 @@ fun ChatListScreen(
                     if (floating) {
                         Column {
                             FloatingTopBar(backdrop, tabs, bars)
+                            AccountConnections(state.connections, actions::openAccount)
                             // kept in search, selection and the archive, as Telegram's player bar
                             VoiceBar(voiceBar, voiceBarActions, backdrop)
                         }
                     } else {
                         Column(Modifier.background(chatColors.topBar)) {
                             bars()
+                            AccountConnections(state.connections, actions::openAccount)
                             tabs?.invoke()
                             VoiceBar(voiceBar, voiceBarActions)
                             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)

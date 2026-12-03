@@ -91,8 +91,8 @@ data class ChatListState(
     /** Telegram-style archive; these chats are still active. */
     val archived: List<ChatListItem> = emptyList(),
     val account: AccountHeader? = null,
-    /** True while an enabled account is not connected; the title then reads "Connecting…". */
-    val connecting: Boolean = false,
+    /** Actual states of disconnected, enabled accounts in the current filter. */
+    val connections: List<AccountConnection> = emptyList(),
     /** Every enabled account, whatever the filter. */
     val accounts: List<AccountChoice> = emptyList(),
     /** The account the app is filtered to ([AccountFilter]); null: all. */
@@ -171,13 +171,12 @@ object ChatListSnapshot {
                     all = only == null && service.accounts.size > 1,
                 )
             }
-        val connecting = service.accounts.any { AccountFilter.shows(only, it) && it.isConnectionEnabled && !it.isOnlineAndConnected }
         return ChatListState(
             loaded = true,
             chats = chats,
             archived = archived,
             account = account,
-            connecting = connecting,
+            connections = connectionStatuses(service.accounts, only),
             // every account, a disabled one too: it can still be the filter
             accounts =
                 service.accounts.map { a ->
@@ -196,10 +195,14 @@ object ChatListSnapshot {
 
     internal fun accountName(account: Account): String = account.displayName ?: account.jid.local ?: account.jid.toString()
 
+    internal fun connectionStatuses(accounts: List<Account>, only: Account?): List<AccountConnection> =
+        accounts.filter { AccountFilter.shows(only, it) && it.isConnectionEnabled && !it.isOnlineAndConnected }
+            .map { AccountConnection(it.uuid, accountLabel(it, accounts), it.status) }
+
     /** [accountName], or the bare address when another account has the same name (`me@a.org`, `me@b.org`). */
     internal fun accountLabel(account: Account, accounts: List<Account>): String {
         val name = accountName(account)
-        return if (accounts.any { it !== account && accountName(it) == name }) account.jid.asBareJid().toString() else name
+        return if (name.isBlank() || accounts.any { it.uuid != account.uuid && accountName(it) == name }) account.jid.asBareJid().toString() else name
     }
 
     private fun toItem(
