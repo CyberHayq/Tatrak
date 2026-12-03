@@ -159,6 +159,11 @@ while it is being swiped.
   page lists (see "Own chat folders"). With "All" the only tab the tab row is not shown. The
   indicator and the active title follow the pager's position while the finger moves (Telegram's
   tabs do the same); the selected tab still changes only on the settled page.[^screen]
+  When the tabs fit, each gets an equal share of the leftover width, as in Telegram's
+  `FilterTabsView.onMeasure` (`additionalTabWidth`), so a few folders fill the row; when they do
+  not fit, the row scrolls. A `SubcomposeLayout` measures the labels' natural widths first (that
+  pass is hidden from semantics); the indicator stays under the label, without the extra width.
+  Tabs are the label plus 12 dp a side (Telegram's `TAB_PADDING_WIDTH` 24), with no minimum width.
 - **Multi-select.** Long press toggles selection (check mark on the avatar); the top bar
   offers pin/unpin, mute (durations from `R.array.mute_options_durations`, as in the classic
   screen) / unmute, archive/unarchive, and in the overflow menu mark read

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- A few chat folders share the width of the folder row instead of crowding on the left, as in
+  Telegram; many folders still scroll.
 - Side menu → Media shows the photos, videos, files and audio of all chats in one place, newest
   first; each file names its chat, and the viewer swipes through the media of every chat.
 - The chat list names each account with a connection problem (a wrong password, a server not

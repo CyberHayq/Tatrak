@@ -1143,6 +1143,24 @@ class ChatListScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
+    /** Few folders share the row's width, as in Telegram, instead of hugging the left edge. */
+    private fun fewFolderTabs(style: TatrakStyle, name: String) {
+        val few = FolderSetup(order = listOf("work"), hidden = listOf(ChatFolder.UNREAD, ChatFolder.PERSONAL, ChatFolder.GROUPS), folders = folders.folders.take(1))
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = style) { ChatListScreen(sampleState(), NoListActions, folders = few) }
+        }
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val left = compose.onNodeWithText("All").fetchSemanticsNode().boundsInRoot.left - root.left
+        val right = root.right - compose.onNodeWithText("Work").fetchSemanticsNode().boundsInRoot.right
+        // the same margin on both sides, give or take a rounding pixel per tab: the tabs fill the row
+        assertTrue("left $left px, right $right px", kotlin.math.abs(left - right) <= 3)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun fewFolderTabs() = fewFolderTabs(TatrakStyle.TELEGRAM, "chat_folders_tabs_few")
+
+    @Test fun fewFolderTabsFloating() = fewFolderTabs(TatrakStyle.GLASS, "chat_folders_tabs_few_floating")
+
     @Test fun folderTabsLight() = folderTabs(false, "chat_folders_tabs_light")
 
     @Test
