@@ -278,7 +278,7 @@ class ProfileActivity :
         val attachment = media.firstOrNull { it.first.key == key }?.second ?: return
         val c = conversation
         if (c == null) ViewUtil.view(this, attachment)
-        else ViewUtil.view(this, attachment, c.account.uuid, c.address.asBareJid().toString())
+        else ViewUtil.view(this, attachment, c.account.uuid, c.address.asBareJid().toString(), false)
     }
 
     /** The former ChatFragment.openDetails (ConversationFragment.openConversationDetails). */

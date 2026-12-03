@@ -1,0 +1,34 @@
+package am.cyberhayq.chat.ui.media
+
+import eu.siacs.conversations.persistance.FileBackend
+import eu.siacs.conversations.services.XmppConnectionService
+import eu.siacs.conversations.ui.util.Attachment
+import eu.siacs.conversations.utils.MimeUtils
+import java.io.File
+import java.util.UUID
+
+/** A file of the all-chats media browser and the uuid of the chat it was sent in. */
+class ChatAttachment(val attachment: Attachment, val chat: String)
+
+/**
+ * DatabaseBackend.getRelativeFilePaths without its one-chat filter, plus each file's chat.
+ * "+deleted" keeps the planner off the deleted index: deleted=0 matches nearly every message, so
+ * without the chat filter that index would walk the whole table (monocles hit this).
+ */
+internal const val ALL_CHATS_FILES_SQL =
+    "select uuid,relativeFilePath,conversationUuid from messages where type in (1,2,5) and +deleted=0" +
+        " and relativeFilePath is not null GROUP BY relativeFilePath ORDER BY timeSent desc"
+
+/** Every file of every chat, newest first. Blocking: call it off the main thread. */
+fun allChatsAttachments(service: XmppConnectionService): List<ChatAttachment> =
+    service.databaseBackend.readableDatabase.rawQuery(ALL_CHATS_FILES_SQL, emptyArray<String>()).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) {
+                val path = cursor.getString(1)
+                // the path-to-file step of FileBackend.convertToAttachments, which takes only its own FilePath
+                val mime = MimeUtils.guessMimeTypeFromExtension(MimeUtils.extractRelevantExtension(path))
+                val file = if (path.startsWith('/')) File(path) else FileBackend.getLegacyFileForFilename(service, path, mime)
+                add(ChatAttachment(Attachment.of(UUID.fromString(cursor.getString(0)), file, mime), cursor.getString(2)))
+            }
+        }
+    }

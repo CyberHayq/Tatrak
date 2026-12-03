@@ -181,6 +181,9 @@ interface ChatListActions {
     /** The call list ([eu.siacs.conversations.ui.CallsActivity]). */
     fun openCalls() {}
 
+    /** Media of all chats ([eu.siacs.conversations.ui.MediaBrowserActivity] without a chat). */
+    fun openMedia() {}
+
     /** The self-chat of the filtered account, created if needed (issue #6). */
     fun openSavedMessages() {}
 
@@ -1381,6 +1384,10 @@ internal fun ChatListDrawer(
         DrawerItem(R.drawable.ic_call_24dp, stringResource(R.string.tatrak_calls)) {
             close()
             actions.openCalls()
+        }
+        DrawerItem(R.drawable.ic_image_24dp, stringResource(R.string.tatrak_media_tab_media)) {
+            close()
+            actions.openMedia()
         }
         DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {
             close()

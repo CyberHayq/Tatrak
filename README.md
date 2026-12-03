@@ -187,12 +187,14 @@ is still pending. Planned features have no committed release dates.
 | Ad-hoc commands (XEP-0050): a Commands button in chats that offer them, with a form screen | 🧪 In testing |
 | Calls to phone numbers through a gateway (JMP) from the system Phone app, incoming calls and dial pad tones included (beta) | 🧪 In testing |
 | Voice messages through a Bluetooth headset microphone, chosen in the attachment settings | 🧪 In testing |
+| Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
 
 ### 🗺️ Roadmap
 
 | Feature | Status |
 |---|---|
 | Simple sign-up: a provider suggested for you, no jargon on the way | 🗓️ Planned |
+| Media, Files and Audio filters in the chat list search, as in Telegram | 🗓️ Planned |
 | "Invite a friend" where people look for it: contacts and profile, not only the side menu | 🗓️ Planned |
 | Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
 | A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |

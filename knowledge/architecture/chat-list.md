@@ -115,7 +115,7 @@ while it is being swiped.
 
 # UI (stage 1, implemented)
 
-- Side menu (`DrawerHost`) with account header and items: Contacts, Archive, Calls, Saved messages, Accounts, Scan QR
+- Side menu (`DrawerHost`) with account header and items: Contacts, Archive, Calls, Media (files of all chats, 2026-12-03), Saved messages, Accounts, Scan QR
   code, Invite to server (2026-11-19; shown when `AccountPickerDialog.EasyInvite.hasAnyAccounts()`,
   opens `EasyOnboardingInviteActivity` as the classic overview menu did), Settings (new chat is the pencil FAB only). The day / night toggle in the header recreates
   the activity; the open state is saved (`rememberDrawerController`), so the menu stays open. The

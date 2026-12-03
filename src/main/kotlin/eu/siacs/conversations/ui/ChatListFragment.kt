@@ -514,6 +514,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     override fun openCalls() = startActivity(Intent(requireContext(), CallsActivity::class.java))
 
+    override fun openMedia() = startActivity(Intent(requireContext(), MediaBrowserActivity::class.java))
+
     /** ConversationsOverviewFragment's "Note to self", with the account filter first. */
     override fun openSavedMessages() {
         val service = xmppConnectionService ?: return

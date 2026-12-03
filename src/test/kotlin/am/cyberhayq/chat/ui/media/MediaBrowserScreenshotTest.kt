@@ -76,6 +76,22 @@ class MediaBrowserScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/media_swiped_files.png")
     }
 
+    /** The drawer's browser of all chats: its own title, each file row names its chat. */
+    @Test
+    fun allChatsFiles() {
+        val all =
+            MediaState(
+                items = listOf(MediaItem("f1", MediaTab.FILES, "report.pdf", "1.2 MB · 30.10.26 · Work", R.drawable.ic_description_48dp)),
+                loaded = true,
+                allChats = true,
+            )
+        compose.setContent { TatrakTheme(darkTheme = false) { MediaBrowserScreen(all, NoActions) } }
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithText("1.2 MB · 30.10.26 · Work").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/media_all_chats_files.png")
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun emptyDark() {

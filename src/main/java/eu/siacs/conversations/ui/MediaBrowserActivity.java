@@ -493,6 +493,11 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
             return;
         }
         final var gallery = gallery(getIntent());
+        // Tatrak: no chat in the intent is the media browser of all chats (chat list drawer)
+        if (gallery == null) {
+            compose.loadAllChats(service);
+            return;
+        }
         service.getAttachments(gallery.account, gallery.contact, 0, this);
     }
 
@@ -501,6 +506,8 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
         String jid = intent == null ? null : intent.getStringExtra("jid");
         if (account != null && jid != null) {
             return new Gallery(account, Jid.of(jid));
+        } else if (account == null && jid == null) {
+            return null;
         } else {
             throw new IllegalStateException("Activity started with incomplete extras");
         }

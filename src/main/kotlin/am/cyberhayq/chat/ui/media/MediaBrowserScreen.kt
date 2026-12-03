@@ -94,7 +94,12 @@ data class MediaItem(
 )
 
 @Immutable
-data class MediaState(val items: List<MediaItem> = emptyList(), val loaded: Boolean = false)
+data class MediaState(
+    val items: List<MediaItem> = emptyList(),
+    val loaded: Boolean = false,
+    /** The files of every chat, not of one. */
+    val allChats: Boolean = false,
+)
 
 interface MediaActions {
     fun back()
@@ -132,7 +137,7 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
         TatrakScaffold(
             topBar = {
                 if (selection.isEmpty()) {
-                    TatrakTopBar(title = stringResource(R.string.media_browser), onBack = actions::back)
+                    TatrakTopBar(title = stringResource(if (state.allChats) R.string.tatrak_media_tab_media else R.string.media_browser), onBack = actions::back)
                 } else {
                     SelectionBar(selection, byTab[MediaTab.entries[pager.currentPage]].orEmpty(), actions) { selection = it }
                 }

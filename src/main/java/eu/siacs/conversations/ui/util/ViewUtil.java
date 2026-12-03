@@ -18,18 +18,20 @@ public class ViewUtil {
     public static final String WILDCARD = "*/*";
 
     public static void view(final Context context, final Attachment attachment) {
-        view(context, attachment, null, null);
+        view(context, attachment, null, null, false);
     }
 
     /**
      * Tatrak: with the chat's account uuid and address the in-app viewer swipes through that chat's
-     * media even when the message is not loaded (media browser).
+     * media even when the message is not loaded (media browser); with allChats it swipes through
+     * the media of all chats.
      */
     public static void view(
             final Context context,
             final Attachment attachment,
             final String account,
-            final String jid) {
+            final String jid,
+            final boolean allChats) {
         File file = new File(Objects.requireNonNull(attachment.getUri().getPath()));
         if (!file.exists()) {
             Toast.makeText(context, R.string.file_deleted, Toast.LENGTH_SHORT).show();
@@ -39,7 +41,13 @@ public class ViewUtil {
         if (MediaViewerActivity.canShow(mime)) {
             context.startActivity(
                     MediaViewerActivity.intent(
-                            context, file, attachment.getUuid().toString(), mime, account, jid));
+                            context,
+                            file,
+                            attachment.getUuid().toString(),
+                            mime,
+                            account,
+                            jid,
+                            allChats));
             return;
         }
         view(context, file, attachment.getUuid().toString(), mime);

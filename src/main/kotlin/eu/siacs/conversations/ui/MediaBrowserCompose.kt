@@ -5,12 +5,14 @@ import am.cyberhayq.chat.ui.media.MediaBrowserScreen
 import am.cyberhayq.chat.ui.media.MediaItem
 import am.cyberhayq.chat.ui.media.MediaState
 import am.cyberhayq.chat.ui.media.MediaTab
+import am.cyberhayq.chat.ui.media.allChatsAttachments
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
 import android.graphics.Bitmap
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.adapter.MediaAdapter
 import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.ui.util.ViewUtil
@@ -33,10 +35,16 @@ import kotlinx.coroutines.withContext
  */
 internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) : MediaActions {
 
-    private val state = MutableStateFlow(MediaState())
+    // no chat in the intent: the files of all chats (MediaBrowserActivity.gallery)
+    private val allChats = activity.intent.getStringExtra("account") == null
+
+    private val state = MutableStateFlow(MediaState(allChats = allChats))
 
     // replaced on the main thread with each publish
     private var attachments: Map<String, Attachment> = emptyMap()
+
+    // attachment uuid -> chat uuid, all chats only; written before onMediaLoaded posts publish
+    @Volatile private var chats: Map<String, String> = emptyMap()
     private var building: Job? = null
 
     fun attach(classic: View) {
@@ -46,19 +54,32 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
         }
     }
 
+    /** The all-chats counterpart of XmppConnectionService.getAttachments, on its own thread too. */
+    fun loadAllChats(service: XmppConnectionService) {
+        Thread {
+            val all = allChatsAttachments(service)
+            chats = all.associate { it.attachment.uuid.toString() to it.chat }
+            activity.onMediaLoaded(all.map { it.attachment })
+        }.start()
+    }
+
     /** Called on the main thread with every attachment of the chat, newest first. */
     fun publish(all: List<Attachment>) {
         attachments = all.associateBy { it.uuid.toString() }
         building?.cancel()
+        // read on the main thread: the service's chat list is not safe to walk elsewhere
+        val names =
+            if (allChats) activity.xmppConnectionService?.conversations.orEmpty().associate { it.uuid to it.name.toString() }
+            else emptyMap()
         // file sizes and dates touch the disk
         building =
             activity.lifecycleScope.launch {
-                val items = withContext(Dispatchers.IO) { all.map(::item) }
+                val items = withContext(Dispatchers.IO) { all.map { item(it, names) } }
                 state.value = state.value.copy(items = items, loaded = true)
             }
     }
 
-    private fun item(attachment: Attachment): MediaItem {
+    private fun item(attachment: Attachment, chatNames: Map<String, String>): MediaItem {
         val type = MediaBrowserActivity.typeOf(attachment)
         val tab =
             when (type) {
@@ -75,11 +96,12 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
             } else {
                 attachment.mime.orEmpty()
             }
+        val chat = chats[attachment.uuid.toString()]?.let(chatNames::get)
         return MediaItem(
             key = attachment.uuid.toString(),
             tab = tab,
             name = uri.lastPathSegment ?: attachment.mime.orEmpty(),
-            details = details,
+            details = if (chat == null) details else "$details · $chat",
             icon = MediaAdapter.getImageDrawable(attachment),
             video = type == MediaBrowserActivity.FilterType.VIDEOS,
             thumbnail = attachment.renderThumbnail(),
@@ -93,8 +115,8 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
     override fun back() = activity.finish()
 
     override fun open(key: String) {
-        // the gallery's chat, so the viewer swipes through all of it
-        ViewUtil.view(activity, attachments[key] ?: return, activity.intent.getStringExtra("account"), activity.intent.getStringExtra("jid"))
+        // the gallery's chat (or all chats), so the viewer swipes through all of it
+        ViewUtil.view(activity, attachments[key] ?: return, activity.intent.getStringExtra("account"), activity.intent.getStringExtra("jid"), allChats)
     }
 
     override fun share(keys: Set<String>) = activity.shareAttachments(selected(keys))

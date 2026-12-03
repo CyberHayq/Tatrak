@@ -4,6 +4,7 @@ import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.media.SaveResult
+import am.cyberhayq.chat.ui.media.allChatsAttachments
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
 import am.cyberhayq.chat.ui.storage.MediaPrompts
 import am.cyberhayq.chat.ui.viewer.MediaViewerScreen
@@ -39,6 +40,7 @@ import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.Jid
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -57,6 +59,11 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
     private val state = MutableStateFlow(ViewerState())
     private val entries = HashMap<String, Entry>()
     private var conversation: Conversation? = null
+
+    // attachment uuid -> chat uuid when swiping through all chats; info() waits for it, so the
+    // first page, shown before the load, still gets its chat
+    private val chats = CompletableDeferred<Map<String, String>>()
+    private val allChats get() = intent.getBooleanExtra(EXTRA_ALL_CHATS, false)
     private var loadStarted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +95,16 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
         val service = xmppConnectionService ?: return
         val uuid = intent.getStringExtra(EXTRA_UUID) ?: return
         loadStarted = true
+        if (allChats) {
+            Thread {
+                val all = allChatsAttachments(service)
+                runOnUiThread {
+                    chats.complete(all.associate { it.attachment.uuid.toString() to it.chat })
+                    publish(uuid, all.map { it.attachment })
+                }
+            }.start()
+            return
+        }
         val account = intent.getStringExtra(EXTRA_ACCOUNT)
         val jid = intent.getStringExtra(EXTRA_JID)?.let(Jid::ofOrInvalid)
         conversation =
@@ -178,14 +195,19 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
 
     override suspend fun info(key: String): ViewerInfo? {
         val entry = entries[key] ?: return null
-        val chat = conversation
         val service = xmppConnectionService
+        val all = if (allChats) chats.await() else null
+        val chat = if (all == null) conversation else all[key]?.let { service?.findConversationByUuid(it) }
         return withContext(Dispatchers.IO) {
             val message =
                 if (chat == null) null
                 else chat.findMessageWithUuid(key) ?: runCatching { service?.databaseBackend?.getMessageWithUuidOrRemoteId(chat, key) }.getOrNull()
             if (message != null) {
-                ViewerInfo(UIHelper.getMessageDisplayName(message), dateTime(message.timeSent))
+                val sender = UIHelper.getMessageDisplayName(message)
+                val date = dateTime(message.timeSent)
+                // all chats: name the chat unless the sender already does (a 1:1 chat's peer)
+                val name = chat?.name?.toString()
+                ViewerInfo(sender, if (all != null && name != null && name != sender) "$name · $date" else date)
             } else {
                 ViewerInfo(entry.file.name, if (entry.file.exists()) dateTime(entry.file.lastModified()) else "")
             }
@@ -214,6 +236,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
         private const val EXTRA_MIME = "mime"
         private const val EXTRA_ACCOUNT = "account"
         private const val EXTRA_JID = "jid"
+        private const val EXTRA_ALL_CHATS = "all_chats"
 
         private fun isVideo(mime: String?) = mime?.startsWith("video/") == true
 
@@ -224,17 +247,27 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
 
         /**
          * @param account with [jid], the chat whose media to swipe through; without them the chat
-         *   is found by the message [uuid] among the loaded ones.
+         *   is found by the message [uuid] among the loaded ones; [allChats] swipes through the media of
+         *   every chat instead.
          */
         @JvmStatic
         @JvmOverloads
-        fun intent(context: Context, file: File, uuid: String, mime: String?, account: String? = null, jid: String? = null): Intent =
+        fun intent(
+            context: Context,
+            file: File,
+            uuid: String,
+            mime: String?,
+            account: String? = null,
+            jid: String? = null,
+            allChats: Boolean = false,
+        ): Intent =
             Intent(context, MediaViewerActivity::class.java)
                 .putExtra(EXTRA_FILE, file.absolutePath)
                 .putExtra(EXTRA_UUID, uuid)
                 .putExtra(EXTRA_MIME, mime)
                 .putExtra(EXTRA_ACCOUNT, account)
                 .putExtra(EXTRA_JID, jid)
+                .putExtra(EXTRA_ALL_CHATS, allChats)
     }
 }
 

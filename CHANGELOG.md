@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- Side menu → Media shows the photos, videos, files and audio of all chats in one place, newest
+  first; each file names its chat, and the viewer swipes through the media of every chat.
 - The chat list names each account with a connection problem (a wrong password, a server not
   found) and opens that account when tapped; ordinary reconnecting only changes the title to
   "Connecting…", so the list does not move. Disabled accounts and accounts outside the selected

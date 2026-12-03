@@ -461,6 +461,13 @@ the unchanged `ContactDetailsActivity` / `ConferenceDetailsActivity`.
 The media browser (`ui/media/MediaBrowserScreen.kt`) shows its Media / Files / Audio tabs in a
 `HorizontalPager`, as the Calls screen: a horizontal swipe changes the tab, a tab tap scrolls the
 pager. "Select all" selects the current tab's items; the selection itself spans tabs.
+Started without `account` / `jid` (the chat list drawer's Media) it shows the files of all chats:
+`allChatsAttachments` (`ui/media/AllChatsMedia.kt`) is `getRelativeFilePaths` without the chat
+filter, plus each file's chat uuid, run on its own thread like `getAttachments`. Its `+deleted`
+keeps SQLite off the deleted index, which would walk every message without the chat filter (the
+cause of monocles' "slow first load of the global media gallery"). File rows end with the chat's
+name; `ViewUtil.view(…, allChats = true)` makes `MediaViewerActivity` load the same list, and its
+top bar names the chat after the date when it differs from the sender's name.
 
 ## Swipe-back (stage 6e)
 
