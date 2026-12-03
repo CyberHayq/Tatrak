@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- Appearance has "Search at the top" for floating bars: the chat list's search button moves to
+  the top bar, as without floating bars, and the tab pill takes the bottom bar's whole width.
 - On the first folder, a swipe back along a scrolled folder row scrolls the row instead of opening
   the side menu; the menu opens once the row is at its start.
 - Profile in the floating bar (Settings in the classic bar) opens the same settings screen as the

@@ -81,6 +81,8 @@ fun AppearanceScreen(
     onAvatarShape: (AvatarShape) -> Unit = {},
     floatingBars: Boolean = FloatingBars.effective(style, null),
     onFloatingBars: (Boolean) -> Unit = {},
+    searchOnTop: Boolean = false,
+    onSearchOnTop: (Boolean) -> Unit = {},
     newChatFab: Boolean = true,
     onNewChatFab: (Boolean) -> Unit = {},
     barBlur: BarBlur = BarBlur.FROSTED,
@@ -113,6 +115,7 @@ fun AppearanceScreen(
                 )
             }
             SwitchRow(R.string.tatrak_floating_bars, R.string.tatrak_floating_bars_summary, floatingBars, onFloatingBars)
+            if (floatingBars) SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop)
             // the blur needs API 31 (RenderEffect); below it the bars always fade
             if (floatingBars && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Section(R.string.tatrak_bar_blur)

@@ -316,7 +316,8 @@ own.
   pages (`backdropSource` on the pages' box), so only the selection moves. What else the dock
   carries on Chats (the floating search button, Slate's search pill and compose button, the
   floating compose button) belongs to the Chats page and slides with it; on the other tabs the
-  floating bar keeps the search button's room empty, so the pill does not move.[^tabs]
+  floating bar keeps the search button's room empty, so the pill does not move ("Search at the
+  top" in Appearance moves the search to the top bar and lets the pill fill the row).[^tabs]
 - **State.** The tab lives in `ChatListFragment` and is saved in its instance state. The host
   reuses the restored list fragment in both pane layouts. A `SaveableStateHolder` keeps each
   page's scroll, search and call filter while another tab shows.

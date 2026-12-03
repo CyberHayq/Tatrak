@@ -954,6 +954,25 @@ class ChatListScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_search.png")
     }
 
+    /** "Search at the top": the search button moves to the top bar and the tab pill takes the bottom bar's whole width. */
+    @Test
+    fun floatingSearchCanSitAtTheTop() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
+        }
+        val height = compose.onRoot().getUnclippedBoundsInRoot().bottom
+        val pillEnd = compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().right
+        assertTrue(compose.onNodeWithContentDescription("Search").getUnclippedBoundsInRoot().top > height / 2)
+        compose.runOnIdle { SearchOnTop.set(app, true) }
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription("Search").assertCountEquals(1)
+        assertTrue(compose.onNodeWithContentDescription("Search").getUnclippedBoundsInRoot().bottom < height / 2)
+        assertTrue(compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().right > pillEnd)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_search_on_top.png")
+        compose.runOnIdle { SearchOnTop.set(app, false) }
+    }
+
     /** Pull-to-archive, swipe back and the menu by swipe with the list running under the bars. */
     @Test
     fun floatingBarsKeepTheGestures() {

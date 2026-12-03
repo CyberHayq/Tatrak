@@ -292,7 +292,8 @@ private fun HeaderPiece(pills: HeaderPills, content: @Composable () -> Unit) {
 /**
  * Floating bars' bottom bar, as in Telegram 13: a pill with the main tabs Chats / Contacts / Calls / Profile ([MainTabs]:
  * a tap on the current one scrolls it to the top) and, on Chats ([onSearch] set), a round search button; other tabs keep
- * its room, so the pill does not move. Profile shows the drawer's account.
+ * its room, so the pill does not move. With [SearchOnTop] the search is in the top bar and the pill takes the whole
+ * width on every tab. Profile shows the drawer's account.
  */
 @Composable
 internal fun FloatingBottomBar(
@@ -311,6 +312,7 @@ internal fun FloatingBottomBar(
         val colors = TatrakTheme.chatColors
         val bar = floatingBar(backdrop)
         val sides = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
+        val searchOnTop = SearchOnTop.remember()
         // 16 dp sides: the Scaffold's FAB sits right above the search button
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -325,7 +327,8 @@ internal fun FloatingBottomBar(
                 mainTabOrder(floating = true).forEach { TabItem(it, selected, onTab, floating = true, avatar = account?.avatar, all = account?.all == true) }
             }
             // Chats' own, as Telegram's search: it slides with the page while the tabs switch
-            if (onSearch == null) Spacer(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+            if (searchOnTop) Unit
+            else if (onSearch == null) Spacer(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
             else Surface(
                 onClick = onSearch,
                 shape = CircleShape,

@@ -10,6 +10,7 @@ import am.cyberhayq.chat.ui.theme.AvatarShape
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import am.cyberhayq.chat.ui.chatlist.NewChatFab
+import am.cyberhayq.chat.ui.chatlist.SearchOnTop
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
@@ -101,6 +102,8 @@ class AppearanceFragment : Fragment() {
                         onAvatarShape = { AvatarShape.set(requireContext(), it) },
                         floatingBars = FloatingBars.remember(style),
                         onFloatingBars = { FloatingBars.set(requireContext(), it) },
+                        searchOnTop = SearchOnTop.remember(),
+                        onSearchOnTop = { SearchOnTop.set(requireContext(), it) },
                         newChatFab = NewChatFab.remember(),
                         onNewChatFab = { NewChatFab.set(requireContext(), it) },
                         barBlur = BarBlur.remember(),

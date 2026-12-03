@@ -297,6 +297,7 @@ fun ChatListScreen(
     // floating bars replace the Telegram and Slate bars (Slate's dock included) when on, in any style
     val floating = LocalFloatingBars.current
     val fab = NewChatFab.remember()
+    val searchOnTop = SearchOnTop.remember()
     var scrollToTop by remember { mutableIntStateOf(0) }
 
     StatusBarIcons(dark = chatColors.topBar.luminance() > 0.5f)
@@ -443,8 +444,8 @@ fun ChatListScreen(
                             navigationLabel = stringResource(R.string.tatrak_open_menu),
                             onNavigation = { drawer.open() },
                             onSearch = { searching = true },
-                            // floating: the search button sits in the bottom bar
-                            showSearch = !slate && !floating,
+                            // floating: the search button sits in the bottom bar, unless "Search at the top"
+                            showSearch = !slate && (!floating || searchOnTop),
                         )
                 }
             }
@@ -906,6 +907,16 @@ private fun SearchResults(
 private const val SEARCH_DEBOUNCE_MS = 300L
 
 /** "New chat button" in Appearance: the chat list's compose button (Slate and Sea's beside the search), on by default. */
+/** "Search at the top" in Appearance, with floating bars: the chat list's search in the top bar instead of the bottom bar's round button. */
+object SearchOnTop {
+    const val KEY = "tatrak_search_on_top"
+
+    fun set(context: Context, on: Boolean) =
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
+
+    @Composable fun remember(): Boolean = rememberPreference(KEY) { it.getBoolean(KEY, false) }
+}
+
 object NewChatFab {
     const val KEY = "tatrak_new_chat_fab"
 
