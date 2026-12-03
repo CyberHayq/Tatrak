@@ -93,12 +93,11 @@ class ChatListScreenshotTest {
         val actions = object : ChatListActions by NoListActions {
             override fun openAccount(uuid: String) { opened = uuid }
         }
-        val state = ChatListState(loaded = true, connections = listOf(
-            AccountConnection("first", "me@one.example", eu.siacs.conversations.entities.Account.State.NO_INTERNET),
+        val state = ChatListState(loaded = true, connecting = true, connections = listOf(
             AccountConnection("second", "me@two.example", eu.siacs.conversations.entities.Account.State.UNAUTHORIZED),
         ))
         compose.setContent { TatrakTheme(darkTheme = false, style = style) { ChatListScreen(state, actions) } }
-        compose.onNodeWithText("me@one.example: No internet").assertIsDisplayed()
+        compose.onNodeWithText("Connecting…").assertIsDisplayed()
         compose.onNodeWithText("me@two.example: Unauthorized").assertHasClickAction().performClick()
         assertEquals("second", opened)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$image.png")

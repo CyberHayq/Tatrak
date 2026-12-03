@@ -91,7 +91,9 @@ data class ChatListState(
     /** Telegram-style archive; these chats are still active. */
     val archived: List<ChatListItem> = emptyList(),
     val account: AccountHeader? = null,
-    /** Actual states of disconnected, enabled accounts in the current filter. */
+    /** True while an enabled account in the current filter is only between connections; the title then reads "Connecting…". */
+    val connecting: Boolean = false,
+    /** Enabled accounts in the current filter whose state does not pass by itself ([isTransient]). */
     val connections: List<AccountConnection> = emptyList(),
     /** Every enabled account, whatever the filter. */
     val accounts: List<AccountChoice> = emptyList(),
@@ -171,12 +173,14 @@ object ChatListSnapshot {
                     all = only == null && service.accounts.size > 1,
                 )
             }
+        val (connecting, problems) = connectionStatuses(service.accounts, only).partition { it.state.isTransient }
         return ChatListState(
             loaded = true,
             chats = chats,
             archived = archived,
             account = account,
-            connections = connectionStatuses(service.accounts, only),
+            connecting = connecting.isNotEmpty(),
+            connections = problems,
             // every account, a disabled one too: it can still be the filter
             accounts =
                 service.accounts.map { a ->

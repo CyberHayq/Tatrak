@@ -93,11 +93,13 @@ Why the fragment lives in `eu.siacs.conversations.ui`: see the
 `isServicePreview` (status/call messages, italic), `isTyping`, `timestamp`, `unreadCount`,
 `styledTitle` (2026-11-19: `IrregularUnicodeDetector` marks when the name is the bare address; the chat header, profile, share picker and new-chat addresses use the same `styledAddress`), `isMuted`, `ongoingCall`, `mentionsOnly` (one icon after the title, `ConversationAdapter`'s order: call, muted, mentions only), `isPinned`, `outgoingStatus` (sending / sent / delivered / read / failed),
 `isOnline`, `avatar`.[^state] `ChatListState` adds `loaded`, `account` (drawer header) and
-`connections` (the actual `Account.State` of each disconnected, connection-enabled account
-within the selected account filter). `AccountConnections` renders the existing localized state
+`connecting` (title shows "Connecting…" while a connection-enabled account within the selected
+account filter is in a state that passes by itself, `Account.State.isTransient`: connecting, no
+internet, airplane mode) and `connections` (the actual `Account.State` of each such account in any
+other state). Ordinary reconnecting stays in the title so that the list does not move. `AccountConnections` renders the existing localized state
 message beside the account label below the top bar in every style. A tap opens that account
-through `XmppActivity.switchToAccount`; transient states use neutral text, errors use the error
-colour. Multiple statuses scroll within a bounded area. Disabled and logged-out accounts are
+through `XmppActivity.switchToAccount`; errors use the error colour, missing permissions neutral
+text. Multiple statuses scroll within a bounded area. Disabled and logged-out accounts are
 excluded; a healthy selected account does not inherit another account's failure.
 The connection rows and search account labels have JVM/Compose coverage; device checks of live
 network transitions, large-font layouts and TalkBack remain pending.
