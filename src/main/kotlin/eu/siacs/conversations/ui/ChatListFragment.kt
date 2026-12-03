@@ -39,10 +39,7 @@ import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.mainTabOrder
 import am.cyberhayq.chat.ui.chatlist.showArchiveUndo
 import am.cyberhayq.chat.ui.newchat.NewChatScreen
-import am.cyberhayq.chat.ui.settings.AccountHeader
-import am.cyberhayq.chat.ui.settings.ProfileTab
 import am.cyberhayq.chat.ui.settings.appLanguageContext
-import am.cyberhayq.chat.ui.settings.appLanguageSummary
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
@@ -54,12 +51,10 @@ import androidx.compose.runtime.remember
 import am.cyberhayq.chat.ui.chat.PreviewCovered
 import android.os.Handler
 import android.os.Looper
+import androidx.core.app.ActivityOptionsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.compose.runtime.setValue
-import eu.siacs.conversations.ui.fragment.settings.SettingsHomeFragment
-import eu.siacs.conversations.ui.fragment.settings.settingsAccount
-import eu.siacs.conversations.ui.fragment.settings.settingsSections
 import kotlinx.coroutines.launch
 import am.cyberhayq.chat.ui.chatlist.ChatListScreen
 import am.cyberhayq.chat.ui.chatlist.ChatListViewModel
@@ -145,10 +140,6 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     // the other tabs: made in onCreate, where a fragment may register the call permission request
     private lateinit var callList: CallList
     private lateinit var contactsTab: ContactsTab
-    private var profile by mutableStateOf<AccountHeader?>(null)
-
-    /** The Profile tab's language summary, re-read on resume (the settings page may not recreate this activity). */
-    private var language by mutableStateOf("")
     /** The dock's Profile item while its account switcher is open. */
     private var switcher by mutableStateOf<Rect?>(null)
 
@@ -237,14 +228,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             val calls by callList.state.collectAsStateWithLifecycle()
                                             CallsScreen(calls, callList, dock = dock(page), scrollToTop = scrollToTop, voiceBar = voiceBar, voiceBarActions = voiceBarActions)
                                         }
-                                        MainTab.PROFILE -> {
-                                            val sections = remember(language) {
-                                                // only here: the classic Settings screen (SettingsHomeFragment) keeps its sections
-                                                listOf(listOf(SavedMessages.profileRow(requireContext(), ::openSavedMessages))) +
-                                                    settingsSections(requireContext(), ::openSettingsPage)
-                                            }
-                                            ProfileTab(profile, { AccountUtils.launchManageAccounts(requireActivity()) }, sections, dock(page), scrollToTop, voiceBar, voiceBarActions)
-                                        }
+                                        // opens the settings screen instead (selectTab)
+                                        MainTab.PROFILE -> Unit
                                     }
                                 }
                                 if (docked && tab != MainTab.CHATS) {
@@ -311,11 +296,6 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         requestContactsPermissionIfVisible()
     }
 
-    override fun onResume() {
-        super.onResume()
-        language = appLanguageSummary(requireContext())
-    }
-
     fun requestContactsPermissionIfVisible() {
         if (tab == MainTab.CONTACTS && isAdded) contactsTab.askForContactsPermissions()
     }
@@ -340,12 +320,18 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             MainTab.CHATS -> Unit
             MainTab.CONTACTS -> contactsTab.filter()
             MainTab.CALLS -> callList.invalidate()
-            MainTab.PROFILE -> loadProfile()
+            MainTab.PROFILE -> Unit
         }
     }
 
     /** A dock tap: another tab slides in ([MainTabs]); the current one scrolls to the top. */
     private fun selectTab(selected: MainTab) {
+        // the drawer's settings screen, sliding up over the list (owner's choice: one settings screen, its own animation)
+        if (selected == MainTab.PROFILE) {
+            val slideUp = ActivityOptionsCompat.makeCustomAnimation(requireContext(), R.anim.tatrak_settings_enter, R.anim.tatrak_hold)
+            startActivity(Intent(requireContext(), SettingsActivity::class.java), slideUp.toBundle())
+            return
+        }
         if (selected == tab) {
             requestContactsPermissionIfVisible()
             scrollToTop++
@@ -364,21 +350,10 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         // the tabs not shown come in with it
         contactsTab.filter()
         callList.invalidate()
-        loadProfile()
     }
 
     /** As the Accounts screen's "Add account" (ManageAccountActivity.menuAction). */
     private fun addAccount() = startActivity(Intent(requireContext(), EditAccountActivity::class.java))
-
-    private fun loadProfile() {
-        val service = xmppConnectionService ?: return
-        lifecycleScope.launch { profile = settingsAccount(service, resources) ?: return@launch }
-    }
-
-    /** A settings row of the Profile tab: its page opens above everything, in the settings screen. */
-    private fun openSettingsPage(title: Int) {
-        startActivity(Intent(requireContext(), SettingsActivity::class.java).putExtra(SettingsHomeFragment.EXTRA_PAGE, title))
-    }
 
     /**
      * Telegram: an archived chat that is not muted comes back with a new incoming message. Runs on

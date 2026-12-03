@@ -1,12 +1,10 @@
 package eu.siacs.conversations.ui
 
-import am.cyberhayq.chat.ui.chatlist.MainTab
 import am.cyberhayq.chat.ui.settings.setAppLanguage
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import android.Manifest
 import android.app.LocaleManager
 import android.app.NotificationManager
-import android.content.Intent
 import android.os.Build
 import android.os.LocaleList
 import android.os.Looper
@@ -19,9 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
-import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.activity.SettingsActivity
-import eu.siacs.conversations.ui.fragment.settings.SettingsHomeFragment
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -36,7 +32,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.util.ReflectionHelpers
-import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 /**
  * The Language page in the real SettingsActivity and the chat list's Profile tab: API 30 is AppCompat's own path (it
@@ -117,15 +112,18 @@ class LanguageLifecycleTest {
         val channels = app.getSystemService(NotificationManager::class.java)
         assertEquals("Messages", channels.getNotificationChannel("messages").name)
         SettingsHost.bindAtStart = false
-        val intent = Intent(app, SettingsHost::class.java).putExtra(SettingsHomeFragment.EXTRA_PAGE, R.string.tatrak_language)
-        val settings = Robolectric.buildActivity(SettingsHost::class.java, intent).setup()
+        val settings = Robolectric.buildActivity(SettingsHost::class.java).setup()
+        idle()
+        compose.onNodeWithText("Language").performClick()
         idle()
         // near the end of the lazy list: not composed until scrolled to
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Русский"))
         compose.onNodeWithText("Русский").performClick()
         idle()
         assertEquals("not bound: nothing reached the service yet", "Messages", channels.getNotificationChannel("messages").name)
-        // Back closes the page (opened directly, as from the Profile tab) before the bind ever arrives
+        // Back closes the page, then the settings screen, before the bind ever arrives
+        settings.get().onBackPressedDispatcher.onBackPressed()
+        idle()
         settings.get().onBackPressedDispatcher.onBackPressed()
         idle()
         assertTrue(settings.get().isFinishing)
@@ -139,10 +137,6 @@ class LanguageLifecycleTest {
     }
 
     @Test @Config(sdk = [35]) fun fromSettingsHomeOnAndroid13() = settingsHome()
-
-    @Test fun fromProfile() = profile()
-
-    @Test @Config(sdk = [35]) fun fromProfileOnAndroid13() = profile()
 
     private fun settingsHome() {
         val settings = Robolectric.buildActivity(SettingsHost::class.java).setup()
@@ -170,32 +164,5 @@ class LanguageLifecycleTest {
             compose.onNodeWithText("Deutsch").assertDoesNotExist()
         }
         settings.pause().stop().destroy()
-    }
-
-    /** The Profile tab remembers its rows; choosing en-US while the system is en-US recreates nothing (API 30). */
-    private fun profile() {
-        val main = Robolectric.buildActivity(ReviewFlowsTest.Host::class.java).setup()
-        val fm = main.get().supportFragmentManager
-        fm.executePendingTransactions()
-        ReflectionHelpers.callInstanceMethod<Unit>(
-            fm.findFragmentById(R.id.main_fragment),
-            "selectTab",
-            ClassParameter.from(MainTab::class.java, MainTab.PROFILE),
-        )
-        idle()
-        compose.onNodeWithText("System default").performScrollTo().assertExists()
-        compose.onNodeWithText("Language").performClick()
-        val intent = shadowOf(main.get()).nextStartedActivity
-        assertEquals(R.string.tatrak_language, intent.getIntExtra(SettingsHomeFragment.EXTRA_PAGE, 0))
-        main.pause().stop()
-        val settings = Robolectric.buildActivity(SettingsHost::class.java, intent.setClass(app, SettingsHost::class.java)).setup()
-        idle()
-        compose.onNodeWithText("English (United States)").performScrollTo().performClick()
-        idle()
-        settings.pause().stop().destroy()
-        main.restart().resume()
-        idle()
-        compose.onNodeWithText("English (United States)").performScrollTo().assertExists()
-        main.pause().stop().destroy()
     }
 }

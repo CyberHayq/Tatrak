@@ -11,15 +11,12 @@ import am.cyberhayq.chat.ui.newchat.NewChatMenu
 import am.cyberhayq.chat.ui.newchat.NewChatRow
 import am.cyberhayq.chat.ui.newchat.NewChatScreen
 import am.cyberhayq.chat.ui.newchat.NewChatState
-import am.cyberhayq.chat.ui.settings.ProfileTab
-import am.cyberhayq.chat.ui.settings.SettingsRow
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
-import androidx.test.core.app.ApplicationProvider
 import android.os.Looper
 import org.robolectric.Shadows.shadowOf
 import androidx.activity.OnBackPressedDispatcher
@@ -30,7 +27,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.SemanticsMatcher
@@ -121,7 +117,7 @@ class MainTabsTest {
     /** Back to an earlier tab: the pages move the other way. */
     @Test
     fun anEarlierTabComesInFromTheLeft() {
-        show(start = MainTab.PROFILE)
+        show(start = MainTab.CALLS)
         compose.mainClock.autoAdvance = false
         dockItem("Contacts").performClick()
         frames(6)
@@ -163,20 +159,20 @@ class MainTabsTest {
     }
 
     @Test
-    fun floatingTabsLight() = tabs(TatrakStyle.GLASS, dark = false, "floating", listOf("Chats", "Contacts", "Calls", "Profile"))
+    fun floatingTabsLight() = tabs(TatrakStyle.GLASS, dark = false, "floating", listOf("Chats", "Contacts", "Calls"))
 
     @Test
     @Config(qualifiers = "+night")
-    fun floatingTabsDark() = tabs(TatrakStyle.GLASS, dark = true, "floating", listOf("Chats", "Contacts", "Calls", "Profile"))
+    fun floatingTabsDark() = tabs(TatrakStyle.GLASS, dark = true, "floating", listOf("Chats", "Contacts", "Calls"))
 
     @Test
-    fun slateTabsLight() = tabs(TatrakStyle.SLATE_SEA, dark = false, "slate", listOf("Chats", "Calls", "Contacts", "Settings"))
+    fun slateTabsLight() = tabs(TatrakStyle.SLATE_SEA, dark = false, "slate", listOf("Chats", "Calls", "Contacts"))
 
     @Test
     @Config(qualifiers = "+night")
-    fun slateTabsDark() = tabs(TatrakStyle.SLATE_SEA, dark = true, "slate", listOf("Chats", "Calls", "Contacts", "Settings"))
+    fun slateTabsDark() = tabs(TatrakStyle.SLATE_SEA, dark = true, "slate", listOf("Chats", "Calls", "Contacts"))
 
-    /** Each tab of a dock style, in its order; on the other tabs the dock is the same, only the selection moves. */
+    /** Each page of a dock style, in its order (Profile and Settings open a screen of their own); on the other tabs the dock is the same, only the selection moves. */
     private fun tabs(style: TatrakStyle, dark: Boolean, name: String, labels: List<String>) {
         show(style, dark)
         val dockTop = dockItem("Chats").getUnclippedBoundsInRoot().top
@@ -207,7 +203,7 @@ class MainTabsTest {
                 MainTab.CHATS -> ChatListScreen(chats, NoListActions, onTab = select)
                 MainTab.CONTACTS -> NewChatScreen(contacts, NoNewChat, contactsOnly = true, dock = dock(page), scrollToTop = top)
                 MainTab.CALLS -> CallsScreen(calls, NoCalls, dock = dock(page), scrollToTop = top)
-                MainTab.PROFILE -> ProfileTab(null, {}, sections, dock(page), top)
+                MainTab.PROFILE -> Unit
             }
         }
     }
@@ -253,15 +249,6 @@ class MainTabsTest {
                 CallEntry("$i", "c$i", name, System.currentTimeMillis() - i * 3_600_000L, received = true, missed = false, icon = R.drawable.ic_call_received_24dp)
             },
             loaded = true,
-        )
-
-    private val sections =
-        listOf(
-            listOf(SavedMessages.profileRow(ApplicationProvider.getApplicationContext()) {}),
-            listOf(
-                SettingsRow(R.drawable.ic_palette_24dp, "Appearance", "Theme, accent colour, chat wallpaper", Color(0xFF3E88F7)) {},
-                SettingsRow(R.drawable.ic_notifications_24dp, "Notifications", "Grace period, Ringtone", Color(0xFFEB5545)) {},
-            ),
         )
 
     private object NoCalls : CallsActions {

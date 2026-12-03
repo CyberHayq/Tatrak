@@ -58,7 +58,7 @@ sources:
   header + grouped rows into the unchanged preference pages; `MainSettingsFragment` is no
   longer used but kept for upstream merges). `AppearanceFragment`: theme mode (existing
   `theme` setting and arrays), dynamic colours, accent, app-wide wallpaper with a live preview.
-- Grouped lists (2026-11-24, owner's choice "B"): settings home, Profile tab, `PreferenceList` and
+- Grouped lists (2026-11-24, owner's choice "B"): settings home, `PreferenceList` and
   `ProfileScreen` draw rows on `surface` over `ColorScheme.groupedBackground` (Theme.kt):
   `surfaceVariant` by day, `surface` mixed 35 % with black at night, so the gaps are darker than
   the rows, as in Telegram (with `surfaceVariant` they were lighter at night). AMOLED rows are
@@ -76,8 +76,8 @@ sources:
   The checked row (`chosenTag`) is the stored locale itself, else the entry with the same
   language and script (Android 13's picker may store `de-DE` for our `de`); a stored tag no longer
   in the list (AppCompat keeps it on 8-12 after an update removed it) becomes an extra checked
-  row under "System default", so one row is always checked. The settings home and the Profile
-  tab re-read the summary in `onResume` and key their rows by it (choosing the language already
+  row under "System default", so one row is always checked. The settings home re-reads the
+  summary in `onResume` and keys its rows by it (choosing the language already
   in effect recreates nothing).
   A choice calls `AppCompatDelegate.setApplicationLocales` on every Android version: on 13+ that
   is the system per-app language (kept in sync with the system setting); below 13 AppCompat

@@ -1,10 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.ui.accounts.AccountFilter
-import am.cyberhayq.chat.ui.settings.SettingsRow
-import android.content.Context
-import androidx.compose.ui.graphics.Color
-import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.services.XmppConnectionService
@@ -66,8 +62,4 @@ object SavedMessages {
             ) mam.query(c)
         }
     }
-
-    /** The Profile tab's first row (Telegram has no such row; owner's choice for issue #6). */
-    fun profileRow(context: Context, onClick: () -> Unit) =
-        SettingsRow(R.drawable.tatrak_ic_bookmark_24dp, context.getString(R.string.tatrak_saved_messages), null, Color(0xFF3E88F7), onClick)
 }

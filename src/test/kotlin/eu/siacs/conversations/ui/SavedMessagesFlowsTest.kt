@@ -7,7 +7,6 @@ import android.Manifest
 import android.os.Looper
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.R
@@ -41,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import eu.siacs.conversations.ui.activity.SettingsActivity
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
@@ -198,12 +198,11 @@ class SavedMessagesFlowsTest {
     }
 
     @Test
-    fun theProfileTabRowOpensTheSelfChat() {
-        AccountFilter.select(activity, service.b.uuid)
+    fun theDocksProfileItemOpensTheSettingsScreen() {
         ReflectionHelpers.callInstanceMethod<Unit>(main, "selectTab", ClassParameter.from(MainTab::class.java, MainTab.PROFILE))
-        compose.onNodeWithText("Saved messages").performClick()
-        fm.executePendingTransactions()
-        assertEquals(service.b.jid.asBareJid(), openedChat()?.address)
+        assertEquals(SettingsActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+        // no page of its own: the list stays on Chats
+        assertEquals(MainTab.CHATS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
     }
 
     /** Waits for the work queued on DATABASE_READER before now (a serial executor). */

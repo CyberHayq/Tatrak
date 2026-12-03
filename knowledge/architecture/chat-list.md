@@ -334,10 +334,11 @@ own.
   The list activity serializes the Contacts and notification permission requests. An interrupted
   Contacts request can be retried by returning to or tapping Contacts.
 - **Calls** is `CallsScreen` over `CallList` (moved out of `CallsActivity`, which uses it too).
-- **Profile** is the settings home (`ProfileTab` over `SettingsHomeScreen`, the rows of
-  `settingsSections`); a row opens its page above everything: `SettingsActivity` with
-  `SettingsHomeFragment.EXTRA_PAGE` (the row's title; `SettingsHomeFragment.page` maps only the
-  rows' titles, since the activity is exported).
+- **Profile** (floating bar) and **Settings** (Slate and Sea's bar) have no page since
+  2026-12-03 (owner's choice "B": one settings screen): a tap opens `SettingsActivity`, the
+  drawer's settings screen, over the list and without the dock, sliding up from the bottom
+  (`tatrak_settings_enter` over `tatrak_hold`); the drawer's Settings keeps the default
+  animation. `MainTab.PROFILE` stays only as the dock item; `selectTab` never makes it the tab.
 - The drawer's Contacts, Calls and Settings still open their activities (deeper screens); a long
   press on the floating bar's Profile opens the account switcher (below).
 
@@ -491,9 +492,8 @@ on an outside open, and the pause without the floating dock.[^filtertest] See
 # Saved messages always reachable (2026-11-27, public issue #6, not yet verified on a device)
 
 - A permanent "Saved messages" item in the side menu (after Calls, Telegram's order) and a first
-  section in the Profile tab (only there: `ChatListFragment` prepends
-  `SavedMessages.profileRow` to `settingsSections`, so the classic Settings home is unchanged).
-  Both call `ChatListActions.openSavedMessages`, which `ChatListFragment` implements as upstream's
+  section in the Profile tab, which went away with that tab on 2026-12-03 (the dock's Profile
+  opens the settings screen now). The drawer item calls `ChatListActions.openSavedMessages`, which `ChatListFragment` implements as upstream's
   "Note to self" (`ConversationsOverviewFragment`): `AccountFilter.writable` if the app is filtered
   to an enabled account, otherwise `AccountPickerDialog.Enabled` (it asks only with several
   enabled accounts); then `findOrCreateConversation(self.account, self.address, false, true)` and
@@ -524,10 +524,10 @@ on an outside open, and the pause without the floating dock.[^filtertest] See
   query running for the chat, and `hasMessagesLeftOnServer()` (false after a clear, so the clear
   boundary holds, and after a query reached the archive's end, so it asks once). `query(c)` starts
   at `getLastMessageTransmitted()`, which includes the clear date. Every way into the chat goes
-  through it (pinned row, drawer, Profile row, notification).
+  through it (pinned row, drawer, notification).
 - Tests: `SavedMessagesTest` (pin creates and pins, pins an existing archived chat, account
   choice), `SavedMessagesFlowsTest` (the real `BindProcessor` pins at the first bind and not at
   the second; the picker with 0, 1 and 2 enabled accounts, a late answer after the list left, an
-  account disabled while the picker shows; a click on the real Profile tab row; the empty
+  account disabled while the picker shows; the dock's Profile opening the settings screen; the empty
   self-chat's MAM query once MAM is known, not twice, not after a clear),
-  `ChatListScreenshotTest.drawerSavedMessages`, the drawer and `MainTabsTest` Profile shots.
+  `ChatListScreenshotTest.drawerSavedMessages` and the drawer shots.

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Interface
+- Profile in the floating bar (Settings in the classic bar) opens the same settings screen as the
+  side menu, sliding up from the bottom, instead of a settings tab of its own; the Saved
+  messages row of that tab is gone (the side menu keeps it).
 - A few chat folders share the width of the folder row instead of crowding on the left, as in
   Telegram; many folders still scroll.
 - Side menu → Media shows the photos, videos, files and audio of all chats in one place, newest

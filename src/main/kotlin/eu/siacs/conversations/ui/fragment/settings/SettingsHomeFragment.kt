@@ -89,9 +89,6 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
             .commit()
 
     companion object {
-        /** [SettingsActivity][eu.siacs.conversations.ui.activity.SettingsActivity] opens this page (a row title) at once. */
-        const val EXTRA_PAGE = "tatrak_settings_page"
-
         /** The page a row opens, by the row's title; null for anything else (the extra comes from outside too). */
         @JvmStatic
         fun page(title: Int): Fragment? =

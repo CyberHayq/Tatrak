@@ -36,23 +36,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import am.cyberhayq.chat.ui.common.ScrollToTopOn
 import am.cyberhayq.chat.ui.common.TatrakScaffold
-import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.listBottom
 import am.cyberhayq.chat.ui.common.listPadding
-import am.cyberhayq.chat.ui.theme.BarBackdrop
-import am.cyberhayq.chat.ui.chat.NoVoiceBar
-import am.cyberhayq.chat.ui.chat.NoVoiceBarActions
-import am.cyberhayq.chat.ui.chat.VoiceBar
-import am.cyberhayq.chat.ui.chat.VoiceBarActions
-import am.cyberhayq.chat.ui.chat.VoiceBarState
-import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import eu.siacs.conversations.R
 import androidx.compose.ui.unit.sp
 
 @Immutable data class AccountHeader(val name: String, val address: String, val avatar: Bitmap?, val color: Int)
@@ -119,30 +108,6 @@ fun SettingsHomeScreen(
                 if (index != sections.lastIndex) item(key = "gap$index") { Spacer(Modifier.height(10.dp)) }
             }
         }
-    }
-}
-
-/** The chat list's Profile tab: the settings home under a "Settings" bar without a back button, over the [dock]. */
-@Composable
-fun ProfileTab(
-    account: AccountHeader?,
-    onAccount: () -> Unit,
-    sections: List<List<SettingsRow>>,
-    dock: @Composable (BarBackdrop?) -> Unit,
-    scrollToTop: Int = 0,
-    /** The voice mini bar under the top bar (the default shows none). */
-    voiceBar: StateFlow<VoiceBarState?> = NoVoiceBar,
-    voiceBarActions: VoiceBarActions = NoVoiceBarActions,
-) {
-    val list = rememberLazyListState()
-    ScrollToTopOn(scrollToTop, list)
-    TatrakScaffold(
-        topBar = { TatrakTopBar(title = stringResource(R.string.title_activity_settings), onBack = null) },
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground),
-        bottomBar = dock,
-        underBar = { VoiceBar(voiceBar, voiceBarActions, it) },
-    ) { top ->
-        SettingsHomeScreen(account, onAccount, sections, top = top, list = list)
     }
 }
 
