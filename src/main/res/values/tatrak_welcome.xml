@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_welcome_title">Welcome to Tatrak</string>
+    <string name="tatrak_welcome_text">Tatrak works with any XMPP server. Sign in with your address, or create an account on a server you choose.</string>
+</resources>

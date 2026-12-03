@@ -25,6 +25,8 @@ import eu.siacs.conversations.utils.BackupFileHeader
 import eu.siacs.conversations.xmpp.Jid
 import java.io.DataOutputStream
 import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -66,10 +68,26 @@ class OnboardingScreenshotTest {
     private fun capture(binding: ViewBinding, name: String) =
         binding.root.captureRoboImage("build/outputs/roborazzi/$name.png")
 
-    private fun welcome(activity: Activity) = show(activity, ActivityWelcomeBinding.inflate(activity.layoutInflater))
+    private fun welcome(activity: Activity) =
+        show(activity, ActivityWelcomeBinding.inflate(activity.layoutInflater)).also { it.toolbar.inflateMenu(R.menu.welcome_menu) }
 
     @Test
     fun welcomeLight() = capture(welcome(activity()), "onboarding_welcome")
+
+    @Test
+    fun welcomeKeepsCertificateLoginInTheMenu() {
+        val item = welcome(activity()).toolbar.menu.findItem(R.id.action_add_account_with_cert)
+        assertTrue(item.isVisible)
+        assertEquals("Login with certificate", item.title)
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w320dp-h640dp-xhdpi")
+    fun welcomeNarrowRu() = capture(welcome(activity()), "onboarding_welcome_narrow_ru")
+
+    @Test
+    @Config(qualifiers = "hy-w320dp-h640dp-xhdpi")
+    fun welcomeNarrowHy() = capture(welcome(activity()), "onboarding_welcome_narrow_hy")
 
     @Test
     @Config(qualifiers = "+night")

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- The welcome screen says what Tatrak is in two sentences; login with a certificate moved to its
+  menu.
 - The chat list names each account with a connection problem (a wrong password, a server not
   found) and opens that account when tapped; ordinary reconnecting only changes the title to
   "Connecting…", so the list does not move. Disabled accounts and accounts outside the selected

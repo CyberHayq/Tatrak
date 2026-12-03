@@ -50,7 +50,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center"
-                        android:text="@string/welcome_header"
+                        android:text="@string/tatrak_welcome_title"
                         android:textAppearance="@style/TextAppearance.Tatrak.Onboarding.Title" />
 
                     <TextView
@@ -59,7 +59,7 @@
                         android:layout_marginTop="8dp"
                         android:layout_marginBottom="24dp"
                         android:gravity="center"
-                        android:text="@string/do_you_have_an_account"
+                        android:text="@string/tatrak_welcome_text"
                         android:textAppearance="@style/TextAppearance.Tatrak.Onboarding.Body" />
 
                     <Button
@@ -76,13 +76,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/i_already_have_an_account" />
-
-                    <Button
-                        android:id="@+id/login_with_certificate"
-                        style="@style/Widget.Tatrak.Onboarding.SecondaryButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/action_add_account_with_certificate" />
 
                     <Button
                         android:id="@+id/restore_backup"

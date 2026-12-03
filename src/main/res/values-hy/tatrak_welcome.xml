@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_welcome_title">Բարի գալուստ Tatrak</string>
+    <string name="tatrak_welcome_text">Tatrak-ն աշխատում է ցանկացած XMPP սպասարկչի հետ։ Մուտք գործեք ձեր հասցեով կամ հաշիվ ստեղծեք ձեր ընտրած սպասարկչում։</string>
+</resources>

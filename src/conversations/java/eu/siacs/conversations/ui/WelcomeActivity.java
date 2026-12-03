@@ -128,7 +128,6 @@ public class WelcomeActivity extends QrCodeProcessingActivity
                     startActivity(intent);
                 });
         binding.useExisting.setOnClickListener(v -> openAccountForm(false));
-        binding.loginWithCertificate.setOnClickListener(v -> addAccountFromKey());
         binding.restoreBackup.setOnClickListener(
                 v -> {
                     if (hasStoragePermission(REQUEST_IMPORT_BACKUP)) {
@@ -164,6 +163,9 @@ public class WelcomeActivity extends QrCodeProcessingActivity
         final int itemId = item.getItemId();
         if (itemId == R.id.action_scan_qr_code) {
             requestPermissionAndScanQrCode();
+            return true;
+        } else if (itemId == R.id.action_add_account_with_cert) {
+            addAccountFromKey();
             return true;
         } else {
             return super.onOptionsItemSelected(item);
