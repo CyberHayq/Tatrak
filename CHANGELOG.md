@@ -16,6 +16,10 @@
 - Global message search identifies the account when searching across multiple accounts, including
   chats with identical names. Search within one chat remains compact.
 
+### Calls
+- In a video call the camera button stays left of the microphone, where it was in the voice
+  call, and the camera flip takes the speaker's place, so no button jumps sides when video starts.
+
 ## 0.6.0
 
 ### UnifiedPush

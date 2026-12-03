@@ -62,6 +62,21 @@ class CallScreenScreenshotTest {
         b.root.captureRoboImage("build/outputs/roborazzi/call_connected.png")
     }
 
+    /** A video call: the video toggle keeps the camera slot left of the microphone, flip on the right. */
+    @Test
+    fun connectedVideo() {
+        val b = screen()
+        b.tatrakCallState.setText(R.string.rtp_state_connected)
+        b.withJid.visibility = View.GONE
+        b.inCallActionFarLeft.setImageResource(R.drawable.ic_videocam_24dp)
+        b.inCallActionFarLeft.visibility = View.VISIBLE
+        b.inCallActionLeft.setImageResource(R.drawable.ic_mic_24dp)
+        b.inCallActionLeft.visibility = View.VISIBLE
+        b.inCallActionRight.setImageResource(R.drawable.ic_flip_camera_android_24dp)
+        b.inCallActionRight.visibility = View.VISIBLE
+        b.root.captureRoboImage("build/outputs/roborazzi/call_connected_video.png")
+    }
+
     /** The narrowest common phone: the camera button keeps its size beside the microphone. */
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")

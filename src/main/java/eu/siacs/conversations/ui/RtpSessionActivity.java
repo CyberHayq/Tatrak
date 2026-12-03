@@ -1148,14 +1148,19 @@ public class RtpSessionActivity extends XmppActivity
                         callIntegration.getSelectedAudioDevice(),
                         callIntegration.getAudioDevices().size());
                 this.binding.inCallActionFarRight.setVisibility(View.GONE);
-            }
-            // Tatrak: switch to video next to the microphone instead of the overflow menu
-            if (isSwitchToVideoVisible()) {
-                this.binding.inCallActionFarLeft.setOnClickListener(
-                        v -> requestPermissionAndSwitchToVideo());
-                setVisibleAndShow(this.binding.inCallActionFarLeft);
-            } else {
-                this.binding.inCallActionFarLeft.setVisibility(View.GONE);
+                // Tatrak: switch to video next to the microphone instead of the overflow menu, in
+                // the slot the video toggle takes once video is on
+                if (isSwitchToVideoVisible()) {
+                    this.binding.inCallActionFarLeft.setImageResource(
+                            R.drawable.ic_videocam_off_24dp);
+                    this.binding.inCallActionFarLeft.setContentDescription(
+                            getString(R.string.switch_to_video));
+                    this.binding.inCallActionFarLeft.setOnClickListener(
+                            v -> requestPermissionAndSwitchToVideo());
+                    setVisibleAndShow(this.binding.inCallActionFarLeft);
+                } else {
+                    this.binding.inCallActionFarLeft.setVisibility(View.GONE);
+                }
             }
             if (media.contains(Media.AUDIO)) {
                 updateInCallButtonConfigurationMicrophone(
@@ -1237,26 +1242,29 @@ public class RtpSessionActivity extends XmppActivity
     @SuppressLint("RestrictedApi")
     private void updateInCallButtonConfigurationVideo(
             final boolean videoEnabled, final boolean isCameraSwitchable) {
-        setVisibleAndShow(this.binding.inCallActionRight);
+        // Tatrak: the video toggle stays where switch-to-video was (left of the microphone) and
+        // the flip camera takes the speaker's slot, so no button jumps sides when video starts
+        setVisibleAndShow(this.binding.inCallActionFarLeft);
+        this.binding.inCallActionFarRight.setVisibility(View.GONE);
         if (isCameraSwitchable) {
-            this.binding.inCallActionFarRight.setImageResource(
+            this.binding.inCallActionRight.setImageResource(
                     R.drawable.ic_flip_camera_android_24dp);
-            setVisibleAndShow(this.binding.inCallActionFarRight);
-            this.binding.inCallActionFarRight.setOnClickListener(this::switchCamera);
-            this.binding.inCallActionFarRight.setContentDescription(
+            setVisibleAndShow(this.binding.inCallActionRight);
+            this.binding.inCallActionRight.setOnClickListener(this::switchCamera);
+            this.binding.inCallActionRight.setContentDescription(
                     getString(R.string.flip_camera));
         } else {
-            this.binding.inCallActionFarRight.setVisibility(View.GONE);
+            this.binding.inCallActionRight.setVisibility(View.GONE);
         }
         if (videoEnabled) {
-            this.binding.inCallActionRight.setImageResource(R.drawable.ic_videocam_24dp);
-            this.binding.inCallActionRight.setOnClickListener(this::disableVideo);
-            this.binding.inCallActionRight.setContentDescription(
+            this.binding.inCallActionFarLeft.setImageResource(R.drawable.ic_videocam_24dp);
+            this.binding.inCallActionFarLeft.setOnClickListener(this::disableVideo);
+            this.binding.inCallActionFarLeft.setContentDescription(
                     getString(R.string.video_is_enabled_tap_to_disable));
         } else {
-            this.binding.inCallActionRight.setImageResource(R.drawable.ic_videocam_off_24dp);
-            this.binding.inCallActionRight.setOnClickListener(this::enableVideo);
-            this.binding.inCallActionRight.setContentDescription(
+            this.binding.inCallActionFarLeft.setImageResource(R.drawable.ic_videocam_off_24dp);
+            this.binding.inCallActionFarLeft.setOnClickListener(this::enableVideo);
+            this.binding.inCallActionFarLeft.setContentDescription(
                     getString(R.string.video_is_disabled_tap_to_enable));
         }
     }
