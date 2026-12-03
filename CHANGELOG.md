@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 ### UnifiedPush
 - Settings → UnifiedPush lists the apps registered with Tatrak as a UnifiedPush distributor
