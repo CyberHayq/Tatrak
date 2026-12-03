@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0-beta.1 (pre-release)
 
 ### Interface
 - Pulling down the hidden archive is a little heavier, as in Telegram.
