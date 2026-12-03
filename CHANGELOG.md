@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Interface
+- Pulling down the hidden archive is a little heavier, as in Telegram.
 - Appearance has "Search at the top" for floating bars: the chat list's search button moves to
   the top bar, as without floating bars, and the tab pill takes the bottom bar's whole width.
 - On the first folder, a swipe back along a scrolled folder row scrolls the row instead of opening

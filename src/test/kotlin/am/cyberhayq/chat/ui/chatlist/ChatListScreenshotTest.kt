@@ -218,6 +218,10 @@ class ChatListScreenshotTest {
         assertEquals(0.45f, archivePullShare(0, 200), 0.001f)
         assertEquals(0.2f, archivePullShare(200, 200), 0.001f)
         assertEquals(0.45f, archivePullShare(10, 0), 0.001f)
+        // Telegram drops the fraction per event: 8 px at the start follows 3 px, not 3.6; a tiny move still 1 px
+        assertEquals(3f, archivePullFollow(8f, 0, 200), 0f)
+        assertEquals(1f, archivePullFollow(2f, 100, 200), 0f)
+        assertEquals(0.5f, archivePullFollow(0.5f, 0, 200), 0f)
     }
 
     /** While pulled into view the row is covered by the foreground; past the threshold it says "Release". */

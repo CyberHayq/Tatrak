@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
 import eu.siacs.conversations.R
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -121,6 +122,13 @@ internal fun archiveShowsOnRelease(shown: Int, rowHeight: Int): Boolean =
 /** Share of the finger's movement the row follows while pulled in: Telegram's pull parallax, 0.45 down to 0.2. */
 internal fun archivePullShare(shown: Int, rowHeight: Int): Float =
     0.45f - 0.25f * (if (rowHeight > 0) (shown.toFloat() / rowHeight).coerceIn(0f, 1f) else 0f)
+
+/**
+ * Pixels the row follows for one touch event moving [dy] down. Telegram multiplies its whole-pixel dy by the
+ * share and drops the fraction (Java `int *= float`), at least 1 px; the dropped fractions make the pull heavier.
+ */
+internal fun archivePullFollow(dy: Float, shown: Int, rowHeight: Int): Float =
+    maxOf(floor(dy * archivePullShare(shown, rowHeight)), minOf(1f, dy))
 
 // ---- hidden / pinned archive row ----
 
@@ -177,7 +185,7 @@ internal class ArchiveReveal(private val list: LazyListState) : NestedScrollConn
         if (source == NestedScrollSource.UserInput && dragFromTop == true) {
             val atRow = list.firstVisibleItemIndex == 0 || (list.firstVisibleItemIndex == 1 && list.firstVisibleItemScrollOffset == 0)
             // the row resists: the finger travels about 2.5 rows to pull it in far enough to stay
-            return if (atRow) Offset(0f, available.y * (1f - archivePullShare(shown, rowHeight))) else Offset.Zero
+            return if (atRow) Offset(0f, available.y - archivePullFollow(available.y, shown, rowHeight)) else Offset.Zero
         }
         return when (list.firstVisibleItemIndex) {
             0 -> available
