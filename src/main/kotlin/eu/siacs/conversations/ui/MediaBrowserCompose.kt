@@ -43,8 +43,9 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
     // replaced on the main thread with each publish
     private var attachments: Map<String, Attachment> = emptyMap()
 
-    // attachment uuid -> chat uuid, all chats only; written before onMediaLoaded posts publish
-    @Volatile private var chats: Map<String, String> = emptyMap()
+    // attachment uuid -> chat uuid, all chats only; main thread, set just before publish
+    private var chats: Map<String, String> = emptyMap()
+    private var loads = 0
     private var building: Job? = null
 
     fun attach(classic: View) {
@@ -56,10 +57,17 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
 
     /** The all-chats counterpart of XmppConnectionService.getAttachments, on its own thread too. */
     fun loadAllChats(service: XmppConnectionService) {
+        val load = ++loads
         Thread {
             val all = allChatsAttachments(service)
-            chats = all.associate { it.attachment.uuid.toString() to it.chat }
-            activity.onMediaLoaded(all.map { it.attachment })
+            val byFile = all.associate { it.attachment.uuid.toString() to it.chat }
+            activity.runOnUiThread {
+                // an older load (an earlier reconnect) finishing last must not replace a newer list
+                if (load == loads) {
+                    chats = byFile
+                    activity.onMediaLoaded(all.map { it.attachment })
+                }
+            }
         }.start()
     }
 
@@ -71,15 +79,16 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
         val names =
             if (allChats) activity.xmppConnectionService?.conversations.orEmpty().associate { it.uuid to it.name.toString() }
             else emptyMap()
+        val fileChats = chats
         // file sizes and dates touch the disk
         building =
             activity.lifecycleScope.launch {
-                val items = withContext(Dispatchers.IO) { all.map { item(it, names) } }
+                val items = withContext(Dispatchers.IO) { all.map { item(it, names, fileChats) } }
                 state.value = state.value.copy(items = items, loaded = true)
             }
     }
 
-    private fun item(attachment: Attachment, chatNames: Map<String, String>): MediaItem {
+    private fun item(attachment: Attachment, chatNames: Map<String, String>, fileChats: Map<String, String>): MediaItem {
         val type = MediaBrowserActivity.typeOf(attachment)
         val tab =
             when (type) {
@@ -96,7 +105,7 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
             } else {
                 attachment.mime.orEmpty()
             }
-        val chat = chats[attachment.uuid.toString()]?.let(chatNames::get)
+        val chat = fileChats[attachment.uuid.toString()]?.let(chatNames::get)
         return MediaItem(
             key = attachment.uuid.toString(),
             tab = tab,

@@ -284,4 +284,23 @@ class ProposalScreenRacesTest {
         assertTrue(call.setMicrophoneEnabled(true))
         assertTrue(callIntegration.microphoneChoice)
     }
+
+    /** A tap that reaches the proposal after the call created its tracks must not report a mute the track never got. */
+    @Test
+    fun aTapAfterTheCallTookItsTracksIsRefused() {
+        val callIntegration = CallIntegration(service)
+        val proposal = JingleManager.RtpSessionProposal.of(Jid.of("friend@example.com"), setOf(Media.AUDIO), callIntegration)
+        ReflectionHelpers.getField<HashMap<JingleManager.RtpSessionProposal, JingleManager.DeviceDiscoveryState>>(
+            jingleManager,
+            "rtpSessionProposals",
+        )[proposal] = JingleManager.DeviceDiscoveryState.DISCOVERED
+        val screen = screen(proposal.sessionId)
+        screen.onJingleRtpConnectionUpdate(account, Jid.of("friend@example.com"), proposal.sessionId, RtpEndUserState.RINGING)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        callIntegration.markLocalTracksCreated()
+
+        screen.findViewById<android.view.View>(eu.siacs.conversations.R.id.in_call_action_left).performClick()
+
+        assertTrue(callIntegration.microphoneChoice)
+    }
 }

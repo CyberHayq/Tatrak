@@ -960,10 +960,19 @@ class ChatListScreenshotTest {
 
     /** "Search at the top": the search button moves to the top bar and the tab pill takes the bottom bar's whole width. */
     @Test
-    fun floatingSearchCanSitAtTheTop() {
+    fun floatingSearchCanSitAtTheTop() = searchOnTop(TatrakStyle.GLASS, "chat_list_floating_search_on_top")
+
+    /** Slate with floating bars hides its own top search; the setting must still bring one back. */
+    @Test
+    fun floatingSearchCanSitAtTheTopOverSlate() = searchOnTop(TatrakStyle.SLATE_SEA, "chat_list_floating_search_on_top_slate")
+
+    private fun searchOnTop(style: TatrakStyle, name: String) {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
         compose.setContent {
-            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
+            val accent = if (style == TatrakStyle.SLATE_SEA) Accent.SEA else Accent.BLUE
+            TatrakTheme(darkTheme = false, style = style, accent = accent, floatingBars = true, barBlur = BarBlur.OFF) {
+                ChatListScreen(sampleState(), NoListActions)
+            }
         }
         val height = compose.onRoot().getUnclippedBoundsInRoot().bottom
         val pillEnd = compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().right
@@ -973,7 +982,7 @@ class ChatListScreenshotTest {
         compose.onAllNodesWithContentDescription("Search").assertCountEquals(1)
         assertTrue(compose.onNodeWithContentDescription("Search").getUnclippedBoundsInRoot().bottom < height / 2)
         assertTrue(compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().right > pillEnd)
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_search_on_top.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
         compose.runOnIdle { SearchOnTop.set(app, false) }
     }
 

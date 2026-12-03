@@ -1343,10 +1343,16 @@ public class RtpSessionActivity extends XmppActivity
         final JingleRtpConnection rtpConnection = currentRtpConnection();
         if (rtpConnection == null) {
             final CallIntegration callIntegration = requireCallIntegration();
-            if (kind == Media.VIDEO) {
-                callIntegration.setVideoChoice(enabled);
-            } else {
-                callIntegration.setMicrophoneChoice(enabled);
+            synchronized (callIntegration.localMediaLock) {
+                // the call took the choice already: a stored one would never reach the track
+                if (callIntegration.areLocalTracksCreated()) {
+                    throw new IllegalStateException("The call has taken over its tracks");
+                }
+                if (kind == Media.VIDEO) {
+                    callIntegration.setVideoChoice(enabled);
+                } else {
+                    callIntegration.setMicrophoneChoice(enabled);
+                }
             }
             return true;
         }

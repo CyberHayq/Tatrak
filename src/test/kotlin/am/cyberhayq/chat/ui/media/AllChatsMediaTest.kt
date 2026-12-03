@@ -23,13 +23,15 @@ class AllChatsMediaTest {
                     "('a-mid','/c.ogg','chat-a',5,0,2)," +
                     "('gone','/d.jpg','chat-a',1,1,4)," + // deleted
                     "('text',null,'chat-b',0,0,5)," + // no file
-                    "('status','/e.jpg','chat-b',0,0,6)", // not a file message type
+                    "('status','/e.jpg','chat-b',0,0,6)," + // not a file message type
+                    "('fwd-old','/f.jpg','chat-a',1,0,0)," + // forwarded: listed once, by its newest message
+                    "('fwd-new','/f.jpg','chat-b',1,0,7)",
             )
             val rows =
                 db.rawQuery(ALL_CHATS_FILES_SQL, null).use { c ->
                     buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(2)) }
                 }
-            assertEquals(listOf("b-new" to "chat-b", "a-mid" to "chat-a", "a-old" to "chat-a"), rows)
+            assertEquals(listOf("fwd-new" to "chat-b", "b-new" to "chat-b", "a-mid" to "chat-a", "a-old" to "chat-a"), rows)
         }
     }
 }

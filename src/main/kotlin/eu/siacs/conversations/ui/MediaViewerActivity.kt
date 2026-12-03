@@ -195,8 +195,9 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
 
     override suspend fun info(key: String): ViewerInfo? {
         val entry = entries[key] ?: return null
-        val service = xmppConnectionService
         val all = if (allChats) chats.await() else null
+        // after the wait: the service may bind while the header waits
+        val service = xmppConnectionService
         val chat = if (all == null) conversation else all[key]?.let { service?.findConversationByUuid(it) }
         return withContext(Dispatchers.IO) {
             val message =

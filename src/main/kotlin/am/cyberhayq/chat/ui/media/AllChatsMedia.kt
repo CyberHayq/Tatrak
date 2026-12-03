@@ -11,13 +11,15 @@ import java.util.UUID
 class ChatAttachment(val attachment: Attachment, val chat: String)
 
 /**
- * DatabaseBackend.getRelativeFilePaths without its one-chat filter, plus each file's chat.
+ * DatabaseBackend.getRelativeFilePaths without its one-chat filter, plus each file's chat. A file
+ * forwarded to several chats is listed once, by its newest message (SQLite takes the other columns
+ * from the max() row).
  * "+deleted" keeps the planner off the deleted index: deleted=0 matches nearly every message, so
  * without the chat filter that index would walk the whole table (monocles hit this).
  */
 internal const val ALL_CHATS_FILES_SQL =
-    "select uuid,relativeFilePath,conversationUuid from messages where type in (1,2,5) and +deleted=0" +
-        " and relativeFilePath is not null GROUP BY relativeFilePath ORDER BY timeSent desc"
+    "select uuid,relativeFilePath,conversationUuid,max(timeSent) as newest from messages where type in (1,2,5)" +
+        " and +deleted=0 and relativeFilePath is not null GROUP BY relativeFilePath ORDER BY newest desc"
 
 /** Every file of every chat, newest first. Blocking: call it off the main thread. */
 fun allChatsAttachments(service: XmppConnectionService): List<ChatAttachment> =

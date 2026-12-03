@@ -106,4 +106,6 @@ uploads stickers and the own avatar straight from their files.
 The owner allowed (one question, answered "yes") a logic change in `xmpp/jingle/JingleRtpConnection.java`
 so the microphone and camera can be switched before the call's WebRTC tracks exist: the choice is
 kept in `services/CallIntegration` (shared by a proposal and its call) and `setupWebRTC` applies it
-to the new tracks. No signalling, SDP, DTLS/SRTP or stanza handling changes.
+to the new tracks, then marks them created (`CallIntegration.markLocalTracksCreated`), after which a
+choice on the proposal is refused. A missing video track (no camera source) is left alone. No
+signalling, SDP, DTLS/SRTP or stanza handling changes.

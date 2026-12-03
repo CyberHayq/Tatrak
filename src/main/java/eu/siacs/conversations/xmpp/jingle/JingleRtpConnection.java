@@ -2420,10 +2420,11 @@ public class JingleRtpConnection extends AbstractJingleConnection
         // Tatrak: the choice made before the tracks existed (Telegram keeps a mute flag the same way)
         synchronized (callIntegration.localMediaLock) {
             this.webRTCWrapper.setMicrophoneEnabledOrThrow(callIntegration.getMicrophoneChoice());
-            if (media.contains(Media.VIDEO) && !callIntegration.getVideoChoice()) {
+            // the video track can be missing (no camera source): nothing to switch off then
+            if (!callIntegration.getVideoChoice() && webRTCWrapper.getLocalVideoTrack().isPresent()) {
                 this.webRTCWrapper.setVideoEnabled(false);
             }
-            localTracksCreated = true;
+            callIntegration.markLocalTracksCreated();
         }
     }
 
@@ -2784,13 +2785,12 @@ public class JingleRtpConnection extends AbstractJingleConnection
     }
 
     // Tatrak: microphone and camera can be switched before the call connects; the choice waits in
-    // the call integration until setupWebRTC applies it to the new tracks. Guarded by
-    // callIntegration.localMediaLock; stays set after the call ends, so the wrapper answers then.
-    private boolean localTracksCreated = false;
+    // the call integration until setupWebRTC applies it to the new tracks (guarded by
+    // callIntegration.localMediaLock).
 
     public boolean isMicrophoneEnabled() {
         synchronized (callIntegration.localMediaLock) {
-            return localTracksCreated
+            return callIntegration.areLocalTracksCreated()
                     ? webRTCWrapper.isMicrophoneEnabled()
                     : callIntegration.getMicrophoneChoice();
         }
@@ -2798,7 +2798,7 @@ public class JingleRtpConnection extends AbstractJingleConnection
 
     public boolean setMicrophoneEnabled(final boolean enabled) {
         synchronized (callIntegration.localMediaLock) {
-            if (localTracksCreated && !webRTCWrapper.setMicrophoneEnabledOrThrow(enabled)) {
+            if (callIntegration.areLocalTracksCreated() && !webRTCWrapper.setMicrophoneEnabledOrThrow(enabled)) {
                 return false;
             }
             callIntegration.setMicrophoneChoice(enabled);
@@ -2813,7 +2813,7 @@ public class JingleRtpConnection extends AbstractJingleConnection
 
     public boolean isVideoEnabled() {
         synchronized (callIntegration.localMediaLock) {
-            return localTracksCreated
+            return callIntegration.areLocalTracksCreated()
                     ? webRTCWrapper.isVideoEnabled()
                     : callIntegration.getVideoChoice();
         }
@@ -2821,7 +2821,7 @@ public class JingleRtpConnection extends AbstractJingleConnection
 
     public void setVideoEnabled(final boolean enabled) {
         synchronized (callIntegration.localMediaLock) {
-            if (localTracksCreated) {
+            if (callIntegration.areLocalTracksCreated()) {
                 webRTCWrapper.setVideoEnabled(enabled);
             }
             callIntegration.setVideoChoice(enabled);

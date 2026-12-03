@@ -444,8 +444,8 @@ fun ChatListScreen(
                             navigationLabel = stringResource(R.string.tatrak_open_menu),
                             onNavigation = { drawer.open() },
                             onSearch = { searching = true },
-                            // floating: the search button sits in the bottom bar, unless "Search at the top"
-                            showSearch = !slate && (!floating || searchOnTop),
+                            // floating (also over Slate): the search button sits in the bottom bar, unless "Search at the top"
+                            showSearch = if (floating) searchOnTop else !slate,
                         )
                 }
             }

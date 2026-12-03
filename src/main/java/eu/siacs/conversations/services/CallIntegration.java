@@ -78,6 +78,20 @@ public class CallIntegration extends Connection {
     public final Object localMediaLock = new Object();
     private boolean microphoneChoice = true;
     private boolean videoChoice = true;
+    // set once the call's tracks took the choices; stays set after the call ends
+    private boolean localTracksCreated = false;
+
+    public void markLocalTracksCreated() {
+        synchronized (localMediaLock) {
+            localTracksCreated = true;
+        }
+    }
+
+    public boolean areLocalTracksCreated() {
+        synchronized (localMediaLock) {
+            return localTracksCreated;
+        }
+    }
 
     public boolean getMicrophoneChoice() {
         synchronized (localMediaLock) {
