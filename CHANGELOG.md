@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 ### Interface
 - About names TMelik as the copyright holder instead of CyberHayq.
