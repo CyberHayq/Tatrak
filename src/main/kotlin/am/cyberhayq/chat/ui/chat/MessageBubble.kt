@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -1134,7 +1135,11 @@ private fun AudioContent(
                     VoiceBars(ready, fraction, accent)
                 } else {
                     // the plain bar while the bars are decoded, or for a file that cannot be
-                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.25f))) {
+                    // filled from the left in RTL too, as seeking reads x from the left
+                    Box(
+                        Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.25f)),
+                        contentAlignment = AbsoluteAlignment.CenterLeft,
+                    ) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
                     }
                 }
@@ -1159,13 +1164,18 @@ private fun VoiceBars(bars: ByteArray, fraction: Float, color: Color) {
     Canvas(Modifier.fillMaxSize()) {
         val width = 2.dp.toPx()
         val pitch = 3.dp.toPx()
+        if (size.width < width) return@Canvas
         val count = max(1, ((size.width + pitch - width) / pitch).toInt())
         val played = size.width * fraction
         val middle = size.height / 2
         for (i in 0 until count) {
             val x = i * pitch + width / 2
             // the round caps add width / 2 at each end
-            val half = (size.height - width) * bars[i * bars.size / count] / VoiceWaveform.MAX / 2
+            // each drawn bar shows the loudest of the bars it stands for, so a short spike is not skipped
+            val from = i * bars.size / count
+            var bar = 0
+            for (j in from until max((i + 1) * bars.size / count, from + 1)) bar = max(bar, bars[j].toInt())
+            val half = (size.height - width) * bar / VoiceWaveform.MAX / 2
             drawLine(if (x < played) color else faded, Offset(x, middle - half), Offset(x, middle + half), width, StrokeCap.Round)
         }
     }
