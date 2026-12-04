@@ -184,6 +184,7 @@ is still pending. Planned features have no committed release dates.
 | App language chosen in the settings, on every Android version | ✅ Verified |
 | "Saved messages" always in the side menu, pinned for every new account | ✅ Verified |
 | Voice messages keep playing outside the chat and in the background: a mini bar, a notification and the system media controls | 🧪 In testing |
+| Waveform on voice messages, read from the audio file itself (the protocol carries none) | 🧪 In testing |
 | Ad-hoc commands (XEP-0050): a Commands button in chats that offer them, with a form screen | 🧪 In testing |
 | Calls to phone numbers through a gateway (JMP) from the system Phone app, incoming calls and dial pad tones included (beta) | 🧪 In testing |
 | Voice messages through a Bluetooth headset microphone, chosen in the attachment settings | 🧪 In testing |

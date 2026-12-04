@@ -30,6 +30,7 @@ import am.cyberhayq.chat.ui.chat.StickerStore
 import am.cyberhayq.chat.ui.chat.ScrollAnchor
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import am.cyberhayq.chat.ui.chat.VoiceSession
+import am.cyberhayq.chat.ui.chat.VoiceWaveform
 import am.cyberhayq.chat.ui.chat.VoiceRecorder
 import am.cyberhayq.chat.ui.chat.Wallpapers
 import am.cyberhayq.chat.ui.chat.currentTextPalette
@@ -2256,6 +2257,12 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     }
 
     override fun seekVoice(uuid: String, fraction: Float) = VoiceSession.seek(uuid, fraction)
+
+    override suspend fun loadWaveform(uuid: String): ByteArray? {
+        val message = message(uuid) ?: return null
+        val file = xmppConnectionService?.fileBackend?.getFile(message) ?: return null
+        return if (file.exists()) VoiceWaveform.load(uuid, file) else null
+    }
 
     /** The chat's command sheet and the running command over the chat (ad-hoc commands, XEP-0050). */
     @Composable

@@ -65,7 +65,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
@@ -1122,8 +1125,18 @@ private fun AudioContent(
                 Modifier.fillMaxWidth().height(16.dp).then(seek).then(if (seekable) Modifier.swipeBackExclusion() else Modifier),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.25f))) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
+                val bars by
+                    produceState(VoiceWaveform.cached(item.key), item.key) {
+                        if (value == null) value = actions.loadWaveform(item.key)
+                    }
+                val ready = bars?.takeIf { it.isNotEmpty() }
+                if (ready != null) {
+                    VoiceBars(ready, fraction, accent)
+                } else {
+                    // the plain bar while the bars are decoded, or for a file that cannot be
+                    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(accent.copy(alpha = 0.25f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(accent))
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1135,6 +1148,25 @@ private fun AudioContent(
                 )
                 if (showMeta) Meta(item)
             }
+        }
+    }
+}
+
+/** Telegram's geometry: 2dp round bars every 3dp, a 2dp dot for silence up to the full 16dp strip; played bars in [color]. */
+@Composable
+private fun VoiceBars(bars: ByteArray, fraction: Float, color: Color) {
+    val faded = color.copy(alpha = 0.4f)
+    Canvas(Modifier.fillMaxSize()) {
+        val width = 2.dp.toPx()
+        val pitch = 3.dp.toPx()
+        val count = max(1, ((size.width + pitch - width) / pitch).toInt())
+        val played = size.width * fraction
+        val middle = size.height / 2
+        for (i in 0 until count) {
+            val x = i * pitch + width / 2
+            // the round caps add width / 2 at each end
+            val half = (size.height - width) * bars[i * bars.size / count] / VoiceWaveform.MAX / 2
+            drawLine(if (x < played) color else faded, Offset(x, middle - half), Offset(x, middle + half), width, StrokeCap.Round)
         }
     }
 }

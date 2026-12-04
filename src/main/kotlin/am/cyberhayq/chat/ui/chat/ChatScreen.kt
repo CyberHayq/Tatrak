@@ -255,6 +255,9 @@ interface ChatActions {
     /** [fraction] of the clip that is loaded in the player, 0..1. */
     fun seekVoice(uuid: String, fraction: Float)
 
+    /** The bars of a voice bubble ([VoiceWaveform]); empty when the file cannot be decoded, null while unavailable. */
+    suspend fun loadWaveform(uuid: String): ByteArray? = null
+
     fun openLink(url: String)
 
     /** Called off the main thread by the image bubbles; null while unavailable. */

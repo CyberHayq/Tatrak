@@ -2318,6 +2318,10 @@ class ChatScreenshotTest {
 
         override suspend fun previewThumbnail(key: String, sizePx: Int): Bitmap? =
             if (key == "p1") gradient(sizePx, 0xFF4A90C2.toInt()) else null
+
+        // voice-1 has its bars, voice-2 keeps the plain bar of a file that cannot be decoded
+        override suspend fun loadWaveform(uuid: String): ByteArray =
+            if (uuid == "voice-1") ByteArray(VoiceWaveform.BARS) { ((it * 7 % 23) + (it % 5) * 2).coerceAtMost(31).toByte() } else ByteArray(0)
     }
 
     companion object {
