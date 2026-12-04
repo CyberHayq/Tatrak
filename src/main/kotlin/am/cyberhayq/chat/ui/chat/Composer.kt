@@ -353,11 +353,12 @@ private fun SlateComposer(
     val block = RoundedCornerShape(if (floating) InputRadius else 16.dp)
     Column(modifier.fillMaxWidth().windowInsetsPadding(insets)) {
         if (mentions != null) {
+            // opaque, unlike the other pills: a blurred bubble behind the list showed as a white band across the names (owner, 2026-12-04)
             Surface(
-                color = fill,
+                color = fill.copy(alpha = 1f),
                 shape = block,
                 shadowElevation = 3.dp,
-                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp).backdropBlur(backdrop, block),
+                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp),
             ) {
                 MentionList(mentions, actions)
             }

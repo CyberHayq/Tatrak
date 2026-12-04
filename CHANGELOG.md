@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- With floating bars, the "@" mention list is opaque: a message bubble behind it no longer shows
+  through as a white band across the names.
+
 ## 0.7.0-beta.1 (pre-release)
 
 ### Interface
