@@ -107,8 +107,11 @@ interface ChooseContactActions {
     /** Single mode: returns this contact. */
     fun pick(key: String)
 
-    /** Multi mode: adds or removes this address. */
-    fun toggle(jid: String)
+    /** Multi mode: adds or removes this address; [key] is the row it was picked from, so its chip shows that contact. */
+    fun toggle(jid: String, key: String? = null)
+
+    /** Multi mode: drops every pick, as the classic action mode did when it closed. */
+    fun clearSelection()
 
     /** The classic FAB: submits the selection, or opens the enter-address dialog while it is empty. */
     fun fab()
@@ -133,6 +136,9 @@ fun ChooseContactScreen(state: ChooseContactState, actions: ChooseContactActions
         searching = false
         setNeedle("")
     }
+    // Back drops the picks first, as the classic action mode did; the search, composed later, closes before that
+    val clearPicks = state.multiple && state.selected.isNotEmpty()
+    BackHandler(enabled = clearPicks) { actions.clearSelection() }
     BackHandler(enabled = searching) { closeSearch() }
     val picked = remember(state.selected) { state.selected.mapTo(HashSet()) { it.jid } }
     val avatarPx = with(LocalDensity.current) { AVATAR_SIZE.dp.toPx().roundToInt() }
@@ -146,7 +152,7 @@ fun ChooseContactScreen(state: ChooseContactState, actions: ChooseContactActions
                             if (state.multiple && state.selected.isNotEmpty())
                                 pluralStringResource(R.plurals.tatrak_choose_contact_selected, state.selected.size, state.selected.size)
                             else null,
-                        onBack = { if (searching) closeSearch() else actions.back() },
+                        onBack = { if (searching) closeSearch() else if (clearPicks) actions.clearSelection() else actions.back() },
                         search =
                             if (!searching) null
                             else TopBarSearch(needle, stringResource(R.string.search_contacts), setNeedle, actions::searchDone),
@@ -183,7 +189,7 @@ fun ChooseContactScreen(state: ChooseContactState, actions: ChooseContactActions
                                 if (!state.multiple) {
                                     actions.pick(entry.key)
                                 } else {
-                                    actions.toggle(entry.jid)
+                                    actions.toggle(entry.jid, entry.key)
                                     // as Telegram: a contact added from the search clears it for the next one
                                     if (!isPicked && needle.isNotEmpty()) setNeedle("")
                                 }
@@ -242,7 +248,8 @@ private fun Chips(selected: List<ChosenContact>, actions: ChooseContactActions, 
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
             items(selected, key = { it.jid }) { chip ->
                 val avatar by
-                    produceState(actions.cachedAvatar(chip.jid, avatarPx), chip.jid, avatarPx) {
+                    // keyed on the whole chip: its name changes once the service knows the contact, and the avatar is read again
+                    produceState(actions.cachedAvatar(chip.jid, avatarPx), chip, avatarPx) {
                         value = actions.avatar(chip.jid, avatarPx)
                     }
                 val remove = stringResource(R.string.tatrak_choose_contact_remove, chip.name)

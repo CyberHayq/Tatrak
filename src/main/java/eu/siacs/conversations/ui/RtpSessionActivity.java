@@ -1111,6 +1111,12 @@ public class RtpSessionActivity extends XmppActivity
             setVisibleAndShow(this.binding.endCall);
             this.binding.acceptCall.setVisibility(View.INVISIBLE);
         }
+        // Tatrak: the ringing row takes no room in a call, so a short window keeps space for the avatar
+        this.binding.ringingRow.setVisibility(
+                this.binding.rejectCall.getVisibility() == View.VISIBLE
+                                || this.binding.acceptCall.getVisibility() == View.VISIBLE
+                        ? View.VISIBLE
+                        : View.GONE);
         updateInCallButtonConfiguration(state, media);
     }
 

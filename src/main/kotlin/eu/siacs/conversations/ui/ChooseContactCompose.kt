@@ -52,6 +52,10 @@ internal class ChooseContactCompose(private val activity: ChooseContactActivity)
     // what the rows stand for, by key; replaced with each publish
     private var rows: Map<String, Contact> = emptyMap()
 
+    // the contact each chip was picked from, so a JID two accounts name differently keeps its row's name
+    // shortcut: lost on rotation (the chip falls back to the first account knowing the JID), save the keys if that shows
+    private val pickedFrom = HashMap<String, Contact>()
+
     fun attach(classic: View) {
         // the start_searching preference opens the search at once, as the classic expanded its search view
         val initialSearch = if (activity.startSearching) "" else null
@@ -86,6 +90,7 @@ internal class ChooseContactCompose(private val activity: ChooseContactActivity)
 
     /** A picked address's contact: from the list, or from an eligible account's roster while the search hides it. */
     private fun contact(jid: String): Contact? {
+        pickedFrom[jid]?.let { return it }
         rows.values.firstOrNull { it.address.toString() == jid }?.let { return it }
         val service = activity.xmppConnectionService ?: return null
         val address =
@@ -121,8 +126,20 @@ internal class ChooseContactCompose(private val activity: ChooseContactActivity)
     }
 
     // as the classic onItemCheckedStateChanged, on the same set
-    override fun toggle(jid: String) {
-        if (!activity.selected.remove(jid)) activity.selected.add(jid)
+    override fun toggle(jid: String, key: String?) {
+        if (activity.selected.remove(jid)) {
+            pickedFrom.remove(jid)
+        } else {
+            activity.selected.add(jid)
+            key?.let(rows::get)?.let { pickedFrom[jid] = it }
+        }
+        publishSelection()
+    }
+
+    // as the classic onDestroyActionMode
+    override fun clearSelection() {
+        activity.selected.clear()
+        pickedFrom.clear()
         publishSelection()
     }
 

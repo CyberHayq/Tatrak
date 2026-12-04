@@ -18,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Tatrak: the Compose list of [ChooseAccountForProfilePictureActivity] and ShareViaAccountActivity
@@ -82,11 +84,15 @@ internal fun accountEntry(context: Context, account: Account): AccountEntry {
     )
 }
 
-/** Reads the accounts' avatars off the main thread and hands them, by account uuid, to [apply]. */
+/** Reads the accounts' avatars off the main thread and hands them, by account uuid, to [apply] on the main thread. */
 internal fun XmppActivity.loadAccountAvatars(list: List<Account>, apply: (Map<String, Bitmap?>) -> Unit): Job? {
     val service = xmppConnectionService ?: return null
     val size = (AVATAR_SIZE * resources.displayMetrics.density).roundToInt()
-    return lifecycleScope.launch(Dispatchers.IO) {
-        apply(list.associate { it.uuid to service.avatarService.get(it, size, false) })
+    // a copy: the activity refills its own list when the service rebinds
+    val accounts = list.toList()
+    return lifecycleScope.launch {
+        // a cancelled job drops what it read instead of handing over stale avatars
+        val loaded = withContext(Dispatchers.IO) { accounts.associate { ensureActive(); it.uuid to service.avatarService.get(it, size, false) } }
+        apply(loaded)
     }
 }

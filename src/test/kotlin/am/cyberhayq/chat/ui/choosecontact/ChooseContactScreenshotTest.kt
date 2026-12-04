@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.choosecontact
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
 import android.graphics.Bitmap
@@ -44,8 +46,12 @@ class ChooseContactScreenshotTest {
             calls += "pick:$key"
         }
 
-        override fun toggle(jid: String) {
+        override fun toggle(jid: String, key: String?) {
             calls += "toggle:$jid"
+        }
+
+        override fun clearSelection() {
+            calls += "clear"
         }
 
         override fun fab() {
@@ -139,5 +145,19 @@ class ChooseContactScreenshotTest {
             listOf("search:a", "toggle:alice@example.org", "search:", "toggle:carol@example.org", "toggle:mallory@example.org", "fab"),
             actions.calls,
         )
+    }
+
+    /** System Back closes the search first, then drops the picks, as the classic action mode did. */
+    @Test
+    fun backClosesSearchThenDropsPicks() {
+        val actions = Recorder()
+        var back: OnBackPressedDispatcher? = null
+        compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            TatrakTheme { ChooseContactScreen(multi, actions, "a") }
+        }
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.runOnIdle { assertEquals(listOf("search:a", "search:", "clear"), actions.calls) }
     }
 }

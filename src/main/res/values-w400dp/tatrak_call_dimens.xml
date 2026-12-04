@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <dimen name="tatrak_call_button_margin">24dp</dimen>
+    <!-- 23, not 24: four buttons and their margins must fit 400dp after pixel rounding (420dpi) -->
+    <dimen name="tatrak_call_button_margin">23dp</dimen>
 </resources>

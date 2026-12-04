@@ -62,8 +62,6 @@ internal fun ReactionSheetContent(picker: EmojiPickerSlot, onPick: (String) -> U
 @Composable
 internal fun AddReactionScreen(onPick: (String) -> Unit, onClose: () -> Unit) {
     val picker = remember { EmojiPickerSlot() }
-    // one reaction per opening: a second tap before the activity finishes would send again
-    var picked by remember { mutableStateOf(false) }
     TatrakScaffold(
         topBar = {
             TatrakTopBar(
@@ -76,7 +74,7 @@ internal fun AddReactionScreen(onPick: (String) -> Unit, onClose: () -> Unit) {
     ) { top ->
         EmojiPicker(
             picker,
-            { emoji -> if (!picked) { picked = true; onPick(emoji) } },
+            onPick,
             Modifier.fillMaxSize().padding(top = top).navigationBarsPadding(),
         )
     }
