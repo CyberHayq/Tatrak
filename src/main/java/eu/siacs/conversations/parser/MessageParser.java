@@ -581,7 +581,13 @@ public class MessageParser extends AbstractParser
                 return;
             }
 
-            message.setReplyTo(replyTo(packet));
+            // Tatrak: the fallback range travels outside the OMEMO encryption, so it may hide only
+            // quoted lines of the decrypted text, never the text itself
+            final ReplyTo replyTo = replyTo(packet);
+            message.setReplyTo(
+                    decryptedOmemo && replyTo != null && !replyTo.coversQuote(message.getBody())
+                            ? new ReplyTo(replyTo.id, replyTo.to, -1, -1)
+                            : replyTo);
 
             // Tatrak: whatever the correction setting, a correction never brings back a retracted
             // or hidden message; same sender lookup as below
@@ -875,10 +881,13 @@ public class MessageParser extends AbstractParser
                 getManager(ReactionManager.class).processReactions(packet, counterpart, query);
             }
 
-            if (original.hasExtension(Retract.class)
+            // Tatrak: read the retraction from the unwrapped packet, so a moderation found in the
+            // room's own archive applies too; only the room itself may send one
+            if (packet.hasExtension(Retract.class)
                     && originalFrom != null
-                    && originalFrom.isBareJid()) {
-                getManager(ModerationManager.class).handleRetraction(original);
+                    && originalFrom.isBareJid()
+                    && originalFrom.equals(packet.getFrom())) {
+                getManager(ModerationManager.class).handleRetraction(packet);
             } else if (isUserRetraction(packet)) {
                 // no body, so nothing encrypted: proves nothing for an encrypted target
                 getManager(ModerationManager.class).handleUserRetraction(packet, counterpart, null);

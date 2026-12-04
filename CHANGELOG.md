@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- A backup export that fails or is cancelled deletes its file instead of leaving a truncated
+  backup that a restore would offer; a second export within the same minute no longer
+  overwrites the first.
+- A message a group moderator removed while the app was offline disappears when the app
+  catches up from the room's archive, not only when the removal arrives live.
+- Restoring a backup no longer crashes when the system has already forgotten the finished
+  restore job.
+- In an OMEMO-encrypted reply, the unencrypted quote range may hide only the quoted lines at the
+  start of the decrypted text, never what the sender wrote.
+
+### Test server
+- The test Prosody server loads `muc_moderation`; `muc_react.py` runs in the container, can
+  moderate a message and creates a missing room persistent.
+
 ## 0.8.0-beta.2
 
 0.8.0-beta.1 was tagged but not published; this beta carries its changes with the review fixes.

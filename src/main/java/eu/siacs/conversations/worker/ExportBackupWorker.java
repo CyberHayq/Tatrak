@@ -353,15 +353,17 @@ public class ExportBackupWorker extends Worker {
                 String.format(
                         "%s.%s.ceb",
                         account.getJid().asBareJid().toString(), DATE_FORMAT.format(new Date()));
-        final OutputStream outputStream;
         final Uri location;
         if ("file".equalsIgnoreCase(backupLocation.getScheme())) {
-            final File file = new File(backupLocation.getPath(), filename);
-            final File directory = file.getParentFile();
-            if (directory != null && directory.mkdirs()) {
+            final File directory = new File(backupLocation.getPath());
+            if (directory.mkdirs()) {
                 Log.d(Config.LOGTAG, "created backup directory " + directory.getAbsolutePath());
             }
-            outputStream = new FileOutputStream(file);
+            // Tatrak: a second export within the same minute must not overwrite the earlier backup
+            File file = new File(directory, filename);
+            for (int n = 1; !file.createNewFile(); n++) {
+                file = new File(directory, filename.replaceFirst("\\.ceb$", "-" + n + ".ceb"));
+            }
             location = Uri.fromFile(file);
         } else {
             final var tree = DocumentFile.fromTreeUri(context, backupLocation);
@@ -376,8 +378,14 @@ public class ExportBackupWorker extends Worker {
                         String.format("Could not create %s in %s", filename, backupLocation));
             }
             location = file.getUri();
-            outputStream = context.getContentResolver().openOutputStream(location);
         }
+        // Tatrak: a failed export deletes its file, so no truncated backup is offered for restore
+        boolean written = false;
+        try {
+        final OutputStream outputStream =
+                "file".equalsIgnoreCase(location.getScheme())
+                        ? new FileOutputStream(new File(location.getPath()))
+                        : context.getContentResolver().openOutputStream(location);
         if (outputStream == null) throw new IOException("Backup destination unavailable");
         try (outputStream) {
         final DataOutputStream dataOutputStream = new DataOutputStream(outputStream);
@@ -423,6 +431,12 @@ public class ExportBackupWorker extends Worker {
         jsonWriter.flush();
         }
         }
+        // a stop that came while the last table was written still discards the file
+        throwIfWorkStopped(location);
+        written = true;
+        } finally {
+            if (!written) deletePartial(location);
+        }
         final var path = location.getPath();
         if ("file".equalsIgnoreCase(location.getScheme()) && path != null) {
             mediaScannerScanFile(new File(path));
@@ -444,21 +458,29 @@ public class ExportBackupWorker extends Worker {
         return notification;
     }
 
+    // Tatrak: the file is deleted by export()'s cleanup once its streams are closed
     private void throwIfWorkStopped(final Uri location) throws WorkStoppedException {
         if (isStopped()) {
-            if ("file".equalsIgnoreCase(location.getScheme())) {
-                final var file = new File(location.getPath());
-                if (file.delete()) {
-                    Log.d(Config.LOGTAG, "deleted " + file.getAbsolutePath());
-                }
-            } else {
-                final var documentFile =
-                        DocumentFile.fromSingleUri(getApplicationContext(), location);
-                if (documentFile != null && documentFile.delete()) {
-                    Log.d(Config.LOGTAG, "deleted " + location);
-                }
-            }
             throw new WorkStoppedException();
+        }
+    }
+
+    private void deletePartial(final Uri location) {
+        if ("file".equalsIgnoreCase(location.getScheme())) {
+            final var file = new File(location.getPath());
+            if (file.delete()) {
+                Log.d(Config.LOGTAG, "deleted " + file.getAbsolutePath());
+            } else if (file.exists()) {
+                Log.w(Config.LOGTAG, "could not delete incomplete backup " + file.getAbsolutePath());
+            }
+        } else {
+            final var documentFile = DocumentFile.fromSingleUri(getApplicationContext(), location);
+            if (documentFile != null && documentFile.delete()) {
+                Log.d(Config.LOGTAG, "deleted " + location);
+            } else {
+                // some document providers refuse deletes; the file then stays in the restore list
+                Log.w(Config.LOGTAG, "could not delete incomplete backup " + location);
+            }
         }
     }
 

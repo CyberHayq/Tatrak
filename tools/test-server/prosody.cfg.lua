@@ -30,7 +30,8 @@ certificates = "/var/lib/prosody/certs"
 VirtualHost "10.0.2.2"
 
 Component "conference.10.0.2.2" "muc"
-    modules_enabled = { "muc_mam" }
+    -- muc_moderation (XEP-0425) comes from Debian's prosody-modules
+    modules_enabled = { "muc_mam"; "muc_moderation" }
 
 -- regular uploads
 Component "upload.10.0.2.2" "http_file_share"

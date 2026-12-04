@@ -431,6 +431,13 @@ public class ImportBackupActivity extends ActionBarActivity
         workInfoLiveData.observe(
                 this,
                 workInfo -> {
+                    // Tatrak: WorkManager drops finished work after a while; nothing left to show
+                    if (workInfo == null) {
+                        if (uuid.equals(this.currentWorkRequest)) {
+                            this.currentWorkRequest = null;
+                        }
+                        return;
+                    }
                     final var state = workInfo.getState();
                     final int skippedRows = ImportBackupWorker.skippedRows(workInfo.getOutputData());
                     // Tatrak: retain the work id until the partial-restore warning is acknowledged

@@ -42,6 +42,28 @@ public final class ReplyTo {
         return body.substring(0, start) + body.substring(end);
     }
 
+    /**
+     * True when the fallback range is whole quoted lines ("> …\n") at the start of the body, as
+     * replies are sent; text the author typed after them stays outside it.
+     */
+    public boolean coversQuote(final String body) {
+        if (body == null || !hasFallback() || fallbackStart != 0
+                || fallbackEnd > body.codePointCount(0, body.length())) {
+            return false;
+        }
+        final String quote = body.substring(0, body.offsetByCodePoints(0, fallbackEnd));
+        final String range = quote.replaceAll("\n+$", "");
+        if (range.isEmpty() || range.length() == quote.length()) {
+            return false;
+        }
+        for (final String line : range.split("\n", -1)) {
+            if (!line.startsWith(">")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static String toString(final ReplyTo replyTo) {
         return replyTo == null ? null : Services.GSON.toJson(replyTo);
     }
