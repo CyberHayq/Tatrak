@@ -7,6 +7,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import eu.siacs.conversations.databinding.ActivityRtpSessionBinding
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -44,6 +45,8 @@ class CallScreenScreenshotTest {
         b.rejectCall.visibility = View.VISIBLE
         b.acceptCall.visibility = View.VISIBLE
         b.root.captureRoboImage("build/outputs/roborazzi/call_incoming.png")
+        assertEquals(b.rejectCall.width, b.acceptCall.width)
+        assertEquals(b.rejectCall.top, b.acceptCall.top)
     }
 
     @Test
@@ -60,9 +63,25 @@ class CallScreenScreenshotTest {
         b.inCallActionRight.visibility = View.VISIBLE
         b.inCallActionFarLeft.visibility = View.VISIBLE // switch to video, next to the microphone
         b.root.captureRoboImage("build/outputs/roborazzi/call_connected.png")
+        assertSameSize(b)
     }
 
-    /** A video call: the video toggle keeps the camera slot left of the microphone, flip on the right. */
+    /** Outgoing ringing: Telegram shows speaker, video, microphone and hang-up in one row. */
+    @Test
+    fun outgoing() {
+        val b = screen()
+        b.tatrakCallState.setText(R.string.rtp_state_ringing)
+        b.withJid.text = "ani@tatrak.am"
+        b.inCallActionRight.setImageResource(R.drawable.ic_volume_off_24dp)
+        b.inCallActionRight.visibility = View.VISIBLE
+        b.inCallActionFarLeft.visibility = View.VISIBLE
+        b.inCallActionLeft.setImageResource(R.drawable.ic_mic_24dp)
+        b.inCallActionLeft.visibility = View.VISIBLE
+        b.root.captureRoboImage("build/outputs/roborazzi/call_outgoing.png")
+        assertSameSize(b)
+    }
+
+    /** A video call: the video toggle keeps the camera slot left of the microphone, flip first. */
     @Test
     fun connectedVideo() {
         val b = screen()
@@ -75,9 +94,10 @@ class CallScreenScreenshotTest {
         b.inCallActionRight.setImageResource(R.drawable.ic_flip_camera_android_24dp)
         b.inCallActionRight.visibility = View.VISIBLE
         b.root.captureRoboImage("build/outputs/roborazzi/call_connected_video.png")
+        assertSameSize(b)
     }
 
-    /** The narrowest common phone: the camera button keeps its size beside the microphone. */
+    /** The narrowest common phone: four buttons of one size still fit in one row. */
     @Test
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     fun connectedNarrow() {
@@ -90,7 +110,26 @@ class CallScreenScreenshotTest {
         b.inCallActionRight.setImageResource(R.drawable.ic_volume_off_24dp)
         b.inCallActionRight.visibility = View.VISIBLE
         b.root.captureRoboImage("build/outputs/roborazzi/call_connected_narrow.png")
-        // a squeezed FloatingActionButton would be narrower than its 56dp size
-        assertEquals(b.inCallActionLeft.width, b.inCallActionFarLeft.width)
+        assertSameSize(b)
+    }
+
+    /** Hung-up alone (outgoing before the media is known): a single centred button. */
+    @Test
+    fun hangUpOnly() {
+        val b = screen()
+        b.tatrakCallState.setText(R.string.rtp_state_ringing)
+        b.root.captureRoboImage("build/outputs/roborazzi/call_hangup_only.png")
+        assertEquals(b.root.width / 2f, b.endCall.left + b.endCall.width / 2f, 1f)
+    }
+
+    /** One row: the visible buttons share size and top, none is squeezed, all fit on screen. */
+    private fun assertSameSize(b: ActivityRtpSessionBinding) {
+        val row = listOf(b.inCallActionRight, b.inCallActionFarLeft, b.inCallActionLeft, b.endCall)
+        row.forEach {
+            assertEquals(b.endCall.width, it.width)
+            assertEquals(b.endCall.top, it.top)
+        }
+        assertEquals(b.endCall.height, b.endCall.width)
+        assertTrue(row.first().left >= 0 && row.last().right <= b.root.width)
     }
 }

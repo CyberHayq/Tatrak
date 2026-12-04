@@ -195,101 +195,105 @@
             android:visibility="gone"
             app:tint="@android:color/white" />
 
-        <RelativeLayout
+        <!-- Tatrak: Telegram's call buttons (VoIPFragment, VoIPButtonsLayout, VoIpSwitchLayout,
+             AcceptDeclineView). In a call one row of equal 52dp buttons, in Telegram's order and
+             centred as a group whatever subset the activity shows (hidden ones are GONE). While
+             ringing the two 69dp buttons (60dp x 1.15) sit higher up, as in Telegram. -->
+        <FrameLayout
             android:id="@+id/button_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
-            android:layout_centerHorizontal="true"
-            android:layout_marginBottom="24dp">
+            android:layout_alignParentBottom="true">
 
-            <RelativeLayout
-                android:layout_width="288dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
-                android:background="@android:color/transparent">
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="85dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/tatrak_call_ringing_padding">
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/reject_call"
                     style="@style/Widget.Tatrak.CallMain"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentStart="true"
-                    android:layout_margin="16dp"
                     android:src="@drawable/ic_call_end_24dp"
                     android:visibility="gone"
                     app:backgroundTint="@color/tatrak_call_red"
                     tools:visibility="visible" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/accept_call"
                     style="@style/Widget.Tatrak.CallMain"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:layout_margin="16dp"
                     android:src="@drawable/ic_call_24dp"
                     android:visibility="gone"
                     app:backgroundTint="@color/tatrak_call_green"
                     tools:visibility="visible" />
+            </LinearLayout>
 
-            </RelativeLayout>
-
-            <!-- Tatrak: switch an audio call to video, next to the microphone -->
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/in_call_action_far_left"
-                style="@style/Widget.Tatrak.CallAction"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_centerVertical="true"
-                android:layout_margin="@dimen/in_call_fab_margin"
-                android:layout_toStartOf="@+id/in_call_action_left"
-                android:contentDescription="@string/switch_to_video"
-                android:src="@drawable/ic_videocam_off_24dp"
-                android:visibility="gone" />
+                android:layout_gravity="bottom"
+                android:layout_marginBottom="27dp"
+                android:gravity="center_horizontal"
+                android:orientation="horizontal">
 
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/in_call_action_left"
-                style="@style/Widget.Tatrak.CallAction"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerVertical="true"
-                android:layout_margin="@dimen/in_call_fab_margin"
-                android:layout_toStartOf="@+id/end_call"
-                android:visibility="gone" />
+                <!-- speaker, or flip camera in a video call -->
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/in_call_action_right"
+                    style="@style/Widget.Tatrak.CallAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/tatrak_call_button_margin"
+                    android:visibility="gone" />
 
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/end_call"
-                style="@style/Widget.Tatrak.CallMain"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
-                android:layout_margin="@dimen/in_call_fab_margin_center"
-                android:src="@drawable/ic_call_end_24dp"
-                android:visibility="visible"
-                app:backgroundTint="@color/tatrak_call_red" />
+                <!-- switch to video, or the video toggle -->
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/in_call_action_far_left"
+                    style="@style/Widget.Tatrak.CallAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/tatrak_call_button_margin"
+                    android:contentDescription="@string/switch_to_video"
+                    android:src="@drawable/ic_videocam_off_24dp"
+                    android:visibility="gone" />
 
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/in_call_action_right"
-                style="@style/Widget.Tatrak.CallAction"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerVertical="true"
-                android:layout_margin="@dimen/in_call_fab_margin"
-                android:layout_toEndOf="@+id/end_call"
-                android:visibility="gone" />
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/in_call_action_left"
+                    style="@style/Widget.Tatrak.CallAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/tatrak_call_button_margin"
+                    android:visibility="gone" />
 
-            <com.google.android.material.floatingactionbutton.FloatingActionButton
-                android:id="@+id/in_call_action_far_right"
-                style="@style/Widget.Tatrak.CallAction"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerVertical="true"
-                android:layout_margin="@dimen/in_call_fab_margin"
-                android:layout_toEndOf="@+id/in_call_action_right"
-                android:visibility="gone" />
-        </RelativeLayout>
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/end_call"
+                    style="@style/Widget.Tatrak.CallAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/tatrak_call_button_margin"
+                    android:src="@drawable/ic_call_end_24dp"
+                    android:visibility="visible"
+                    app:backgroundTint="@color/tatrak_call_red" />
+
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/in_call_action_far_right"
+                    style="@style/Widget.Tatrak.CallAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="@dimen/tatrak_call_button_margin"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </FrameLayout>
 
         <TextView
             android:id="@+id/using_account"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Telegram's call row gives each button a slot of a quarter of the width; a side margin per
+         button keeps the slot (52dp + 2 x margin) and four of them inside the screen. -->
+    <dimen name="tatrak_call_button_margin">12dp</dimen>
+    <!-- Telegram's ringing buttons have their centres about 88dp from the screen edge. -->
+    <dimen name="tatrak_call_ringing_padding">54dp</dimen>
+</resources>

@@ -8,11 +8,12 @@
         <item name="android:textColorSecondary">#B3FFFFFF</item>
     </style>
 
-    <!-- Round in-call buttons: speaker, microphone, video, camera switch. -->
+    <!-- Round in-call buttons: speaker, microphone, video, camera switch, hang up. Telegram's call
+         row: 52dp circles (VoIpButtonView.ITEM_SIZE, VoIPToggleButton). -->
     <style name="Widget.Tatrak.CallAction" parent="Widget.Material3.FloatingActionButton.Primary">
         <item name="backgroundTint">#33FFFFFF</item>
         <item name="tint">@android:color/white</item>
-        <item name="fabCustomSize">56dp</item>
+        <item name="fabCustomSize">52dp</item>
         <item name="maxImageSize">26dp</item>
         <item name="elevation">0dp</item>
         <!-- the M3 animator raises the FAB to 6dp; its shadow shows through the translucent fill -->
@@ -23,11 +24,11 @@
         <item name="rippleColor">#33FFFFFF</item>
     </style>
 
-    <!-- Large round accept / decline / hang-up buttons. -->
+    <!-- Ringing accept / decline: Telegram's AcceptDeclineView, 60dp circles drawn at 1.15x with 28dp icons. -->
     <style name="Widget.Tatrak.CallMain" parent="Widget.Material3.FloatingActionButton.Primary">
         <item name="tint">@android:color/white</item>
-        <item name="fabCustomSize">72dp</item>
-        <item name="maxImageSize">34dp</item>
+        <item name="fabCustomSize">69dp</item>
+        <item name="maxImageSize">32dp</item>
         <item name="elevation">0dp</item>
         <!-- the M3 animator raises the FAB to 6dp; its shadow shows through the translucent fill -->
         <item name="android:stateListAnimator">@null</item>

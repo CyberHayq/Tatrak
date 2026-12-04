@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- Call buttons follow Telegram: during a call all buttons, hang-up included, are one row of
+  equal circles; while ringing, accept and decline are two equal larger circles placed higher.
+
 ## 0.7.0
 
 ### Interface
