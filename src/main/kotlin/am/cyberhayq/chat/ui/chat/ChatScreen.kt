@@ -1167,7 +1167,8 @@ private fun previewSpeech(item: MessageItem): String {
                 item.statusText ?: item.time,
                 statusDescription(item.status)?.let { stringResource(it) },
             ) +
-            item.reactions.map { "${it.emoji} ${it.count}" }
+            // as the chip: the names when it shows who reacted
+            item.reactions.map { "${it.emoji} ${if (it.reactors.isEmpty()) it.count else it.reactors.joinToString { r -> r.name }}" }
         )
         .filterNot { it.isNullOrEmpty() }
         .joinToString(", ")

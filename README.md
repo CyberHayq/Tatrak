@@ -178,7 +178,7 @@ is still pending. Planned features have no committed release dates.
 | Select several messages in a chat; chat preview on a long press of its avatar that opens into the chat as in Telegram | 🧪 In testing |
 | Account switcher: show the whole app for one account, disabled accounts included | 🧪 In testing |
 | Under "All accounts", each chat shows its account: avatar badge, name or both (Appearance) | 🧪 In testing |
-| Frequently used reactions in the message menu; a long press on a reaction shows who reacted | 🧪 In testing |
+| Frequently used reactions in the message menu; reactions show who reacted (avatars on the reaction, the full list on a long press) | 🧪 In testing |
 | Updates from GitHub releases inside the app (beta versions optional), release signature checked | 🧪 In testing |
 | Private messages to a group participant from the chat (text and replies) | 🧪 In testing |
 | App language chosen in the settings, on every Android version | ✅ Verified |

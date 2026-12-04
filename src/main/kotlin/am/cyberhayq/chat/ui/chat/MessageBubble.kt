@@ -1330,12 +1330,18 @@ private fun Reactions(
             ) {
                 Text(reaction.emoji, fontSize = 14.sp)
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    reaction.count.toString(),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (reaction.mine) contentOn(accent) else accent,
-                )
+                if (reaction.reactors.isNotEmpty()) {
+                    // TalkBack reads the names, not the avatars' letters
+                    val names = reaction.reactors.joinToString { it.name }
+                    StackedAvatars(reaction.reactors, 20.dp, Modifier.clearAndSetSemantics { contentDescription = names })
+                } else {
+                    Text(
+                        reaction.count.toString(),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (reaction.mine) contentOn(accent) else accent,
+                    )
+                }
             }
         }
     }

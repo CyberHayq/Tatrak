@@ -161,5 +161,6 @@ internal fun missingAvatar(state: ChatState): Boolean =
                 // a read row always has an avatar ("read-" rows from ChatSnapshot.readMarks)
                 (it is ServiceItem && it.key.startsWith("read-") && it.avatar == null) ||
                 (it is ReadersItem && it.readers.take(MaxReaderAvatars).any { reader -> reader.avatar == null }) ||
-                (it is MessageItem && it.readByAvatars.any { avatar -> avatar == null })
+                (it is MessageItem && it.readByAvatars.any { avatar -> avatar == null }) ||
+                (it is MessageItem && it.reactions.any { chip -> chip.avatarsPending })
         }

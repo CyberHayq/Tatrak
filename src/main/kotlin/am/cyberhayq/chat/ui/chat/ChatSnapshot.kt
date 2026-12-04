@@ -26,6 +26,7 @@ import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Conversational
 import eu.siacs.conversations.entities.Message
 import eu.siacs.conversations.entities.MucOptions
+import eu.siacs.conversations.entities.Reaction
 import eu.siacs.conversations.entities.ReadByMarker
 import eu.siacs.conversations.entities.ReplyTo
 import eu.siacs.conversations.entities.RtpSessionStatus
@@ -50,6 +51,7 @@ import android.content.pm.PackageManager
 import eu.siacs.conversations.utils.GeoHelper
 import de.gultsch.common.Linkify
 import com.google.common.collect.Iterables
+import com.google.common.collect.ImmutableList
 import androidx.annotation.StringRes
 import eu.siacs.conversations.services.NotificationService
 import eu.siacs.conversations.services.XmppConnectionService
@@ -130,7 +132,18 @@ enum class FileState {
     LOCAL,
 }
 
-@Immutable data class ReactionChip(val emoji: String, val count: Int, val mine: Boolean)
+/**
+ * [reactors]: who reacted, shown instead of [count] ([chipShowsReactors]); empty shows the count. [avatarsPending]: a cached-only
+ * snapshot lacks one of their avatars.
+ */
+@Immutable
+data class ReactionChip(
+    val emoji: String,
+    val count: Int,
+    val mine: Boolean,
+    val reactors: List<Reader> = emptyList(),
+    val avatarsPending: Boolean = false,
+)
 
 @Immutable
 data class MediaInfo(val width: Int, val height: Int, val isVideo: Boolean, val progress: Int = -1)
@@ -1045,6 +1058,10 @@ object ChatSnapshot {
             val trust =
                 if (encryption == Message.ENCRYPTION_AXOLOTL) conversation.account.axolotlService?.getFingerprintTrust(message.fingerprint)
                 else null
+            // one copy for rows, chips and avatars: message.reactions may be replaced while we read it
+            val reactionList = ImmutableList.copyOf(message.reactions)
+            // built with every snapshot, not when the sheet opens (monocles #484 was about views): only map lookups
+            val reactors = if (reactionList.isEmpty()) emptyList() else reactorRows(message, you, reactionList)
             val base =
                 MessageItem(
                     key = message.uuid,
@@ -1072,9 +1089,8 @@ object ChatSnapshot {
                     avatarLetter = name?.firstOrNull()?.uppercase() ?: "",
                     trustWarning = trustWarning,
                     retractUnverified = message.retractAttempt != 0L,
-                    reactions = reactions(message),
-                    // built with every snapshot, not when the sheet opens (monocles #484 was about views): only map lookups
-                    reactors = if (message.reactions.isEmpty()) emptyList() else reactorRows(message, you),
+                    reactions = reactions(message, reactionList, reactors),
+                    reactors = reactors,
                     actions = actions(message),
                     reply = replyHeader(message),
                     receivedAt = receivedAt,
@@ -1407,11 +1423,24 @@ object ChatSnapshot {
             return KeyInfo(method, trust, fingerprintLines(fingerprint))
         }
 
-        private fun reactions(message: Message): List<ReactionChip> {
-            if (message.reactions.isEmpty()) return emptyList()
-            val aggregated = message.aggregatedReactions
-            return aggregated.reactions.map {
-                ReactionChip(it.key, it.value, aggregated.ourReactions.contains(it.key))
+        private fun reactions(message: Message, reactions: List<Reaction>, rows: List<ReactorRow>): List<ReactionChip> {
+            if (reactions.isEmpty()) return emptyList()
+            val aggregated = Reaction.aggregated(reactions)
+            val showReactors = chipShowsReactors(message, rows.size)
+            return aggregated.reactions.map { (emoji, count) ->
+                val chip = ReactionChip(emoji, count, aggregated.ourReactions.contains(emoji))
+                if (!showReactors) return@map chip
+                // the chip's key is the normalized emoji, as the rows'
+                val shown = rows.filter { it.emoji == emoji }.take(MaxReaderAvatars)
+                var pending = false
+                val reactors =
+                    shown.map { row ->
+                        val owner = reactorAvatarOwner(message, row.who, reactions)
+                        val avatar = owner?.let { service.avatarService.get(it, params.avatarSize, params.avatarsCachedOnly) }
+                        if (owner != null && avatar == null) pending = true
+                        Reader(row.name, avatar)
+                    }
+                chip.copy(reactors = reactors, avatarsPending = pending)
             }
         }
 

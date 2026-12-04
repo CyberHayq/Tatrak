@@ -10,6 +10,8 @@
   view's reaction picker are drawn in the new design.
 - Call buttons follow Telegram: during a call all buttons, hang-up included, are one row of
   equal circles; while ringing, accept and decline are two equal larger circles placed higher.
+- Reaction chips show the avatars of who reacted instead of the count, as in Telegram: always in a
+  one-to-one chat, in a group while the message has at most three reactions.
 
 ## 0.7.0
 

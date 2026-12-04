@@ -24,8 +24,7 @@ import am.cyberhayq.chat.ui.chat.MentionCandidate
 import am.cyberhayq.chat.ui.chat.MessageFocus
 import am.cyberhayq.chat.ui.chat.highlightInConference
 import am.cyberhayq.chat.ui.chat.ReplyPreview
-import am.cyberhayq.chat.ui.chat.privateReactorHasMessageAvatar
-import am.cyberhayq.chat.ui.chat.hasOwnAvatar
+import am.cyberhayq.chat.ui.chat.reactorAvatarOwner
 import am.cyberhayq.chat.ui.chat.reactorWho
 import am.cyberhayq.chat.ui.chat.StickerStore
 import am.cyberhayq.chat.ui.chat.ScrollAnchor
@@ -1758,24 +1757,10 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     override suspend fun reactorAvatar(uuid: String, who: String, sizePx: Int): Bitmap? {
         val message = message(uuid) ?: return null
-        val c = message.conversation as? Conversation ?: return null
         val service = xmppConnectionService ?: return null
         return withContext(mediaDecodeDispatcher) {
             currentCoroutineContext().ensureActive()
-            val inGroup = c.mode == Conversation.MODE_MULTI && !message.isPrivateMessage
-            when {
-                who == "self" -> service.avatarService.get(c.account, sizePx, false)
-                // the reaction names only room/nick, which may be someone else now: the received message's own sender
-                // when it is known by more than the nick, else the letter avatar
-                c.mode == Conversation.MODE_MULTI && message.isPrivateMessage ->
-                    c.mucOptions.getUserOrStub(message).takeIf { privateReactorHasMessageAvatar(message) && hasOwnAvatar(it) }
-                        ?.let { service.avatarService.get(it, sizePx, false) }
-                c.mode != Conversation.MODE_MULTI -> service.avatarService.get(c.contact, sizePx, false)
-                else -> {
-                    val reaction = message.reactions.firstOrNull { reactorWho(it, inGroup) == who } ?: return@withContext null
-                    c.mucOptions.getUserOrStub(reaction).takeIf(::hasOwnAvatar)?.let { service.avatarService.get(it, sizePx, false) }
-                }
-            }
+            reactorAvatarOwner(message, who)?.let { service.avatarService.get(it, sizePx, false) }
         }
     }
 

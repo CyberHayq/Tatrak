@@ -103,6 +103,31 @@ class ReactorsTest {
         assertEquals(listOf(false, false, true), rows.map { it.mine })
     }
 
+    /** Telegram's rule: always in a one-to-one chat (and a group private message), in a group up to three reactions in all. */
+    @Test
+    fun chipsShowReactorsInGroupsOnlyUpToThreeReactions() {
+        val group = message(group())
+        assertTrue(chipShowsReactors(group, 3))
+        assertFalse(chipShowsReactors(group, 4))
+        // the same heart with and without VS16 from one person counts once: three rows, the avatars stay
+        val chips = item(group(), reaction("❤", "Anya"), reaction("❤️", "Anya"), reaction("👍", "Boris"), reaction("🔥", "me", received = false)).reactions
+        assertTrue(chips.all { it.reactors.isNotEmpty() })
+        assertTrue(chipShowsReactors(message(oneToOne()), 9))
+        assertTrue(chipShowsReactors(message(group()).apply { type = Message.TYPE_PRIVATE }, 9))
+    }
+
+    @Test
+    fun chipAvatarOwnerIsTheAccountTheContactOrTheMember() {
+        val group = message(group(), reaction("👍", "Anya"), reaction("👍", "me", received = false))
+        assertEquals(account, reactorAvatarOwner(group, "self"))
+        assertEquals("occ-anya", (reactorAvatarOwner(group, "occ-anya") as MucOptions.User).occupantId)
+        val single = message(oneToOne(), Reaction("👍", true, Jid.of("narek@example.com"), null, null))
+        assertEquals(single.conversation.contact, reactorAvatarOwner(single, "peer"))
+        // someone who left without a real JID: the letter avatar
+        val gone = message(group(), Reaction("😂", true, room.withResource("Gone"), null, "occ-gone"))
+        assertEquals(null, reactorAvatarOwner(gone, "occ-gone"))
+    }
+
     @Test
     fun memberWhoLeftKeepsTheNickOfTheReaction() {
         val message = message(group(), Reaction("😂", true, room.withResource("Gone"), null, "occ-gone"))
@@ -148,13 +173,15 @@ class ReactorsTest {
         return ChatSnapshot.items(context, XmppConnectionService(), conversation, params, listOf(message)).filterIsInstance<MessageItem>().single()
     }
 
-    /** Anya takes back 👍 and Boris adds it: the chip is the same, the item is not (an open sheet must follow). */
+    /** Anya takes back 👍 and Boris adds it: the chip's count is the same, the item is not (an open sheet must follow). */
     @Test
     fun reactorSwapKeepingTheChipsChangesTheItem() {
         val conversation = group()
         val anya = item(conversation, reaction("👍", "Anya"))
         val boris = item(conversation, reaction("👍", "Boris"))
-        assertEquals(anya.reactions, boris.reactions)
+        assertEquals(anya.reactions.map { it.emoji to it.count }, boris.reactions.map { it.emoji to it.count })
+        // up to three reactions the chip shows who reacted
+        assertEquals(listOf("Boris"), boris.reactions.single().reactors.map { it.name })
         assertNotEquals(anya, boris)
         assertEquals(anya, item(conversation, reaction("👍", "Anya")))
         assertEquals(listOf("Anya"), anya.reactors.map { it.name })
@@ -165,8 +192,9 @@ class ReactorsTest {
     fun renamedReactorChangesTheItem() {
         val before = item(group(), reaction("👍", "Anya"))
         val after = item(group(mapOf("Anya" to "Anna K.")), reaction("👍", "Anya"))
-        assertEquals(before.reactions, after.reactions)
+        assertEquals(before.reactions.map { it.emoji to it.count }, after.reactions.map { it.emoji to it.count })
         assertEquals(listOf("Anna K."), after.reactors.map { it.name })
+        assertEquals(listOf("Anna K."), after.reactions.single().reactors.map { it.name })
         assertNotEquals(before, after)
     }
 

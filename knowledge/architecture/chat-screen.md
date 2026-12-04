@@ -422,6 +422,15 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   `addReaction` count the emoji in the VS16 form `toggleReaction` sends; the counts live in the
   plain-text preference `tatrak_frequent_reactions`, 32 kept, most used first and the most recent
   first among equals, never decaying.
+- Reaction chips show who reacted (2026-12-04, Telegram's `ReactionsLayoutInBubble` rule): instead
+  of the count, up to three 20 dp avatars (`StackedAvatars`, a letter while there is no avatar) of
+  that emoji's reactors, always in a one-to-one chat and a group private message, in a group only
+  while the message has at most three reactions in all (`chipShowsReactors`). `ReactionChip.reactors`
+  is filled in `ChatSnapshot.reactions` from the item's `reactorRows`; whose avatar
+  (`reactorAvatarOwner`: the account, the contact or the room user, null for the letter) is shared
+  with the sheet's `ChatFragment.reactorAvatar`. A cached-only snapshot with a missing chip avatar
+  marks the chip `avatarsPending`, so the full pass follows (`missingAvatar`). TalkBack reads the
+  names. Telegram also crossfades the avatars when they change; Tatrak does not.
 - Who reacted (2026-11-28, public issue #10, `Reactors.kt`, `ReactorsSheet.kt`): a long press on a
   reaction chip opens a bottom sheet with "All N" and one tab per emoji (opened on the pressed one;
   no tabs for one emoji), a row per person: avatar, full name ("You" for own reactions), emoji.
