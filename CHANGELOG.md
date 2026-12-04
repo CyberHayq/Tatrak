@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.8.0-beta.1
+## 0.8.0-beta.2
+
+0.8.0-beta.1 was tagged but not published; this beta carries its changes with the review fixes.
 
 ### Interface
 - The contact chooser (inviting to a group, sharing with a new contact) is drawn in the new
@@ -11,7 +13,8 @@
 - Call buttons follow Telegram: during a call all buttons, hang-up included, are one row of
   equal circles; while ringing, accept and decline are two equal larger circles placed higher.
 - Voice messages show a waveform, as in Telegram: the app reads it from the audio file once
-  (XMPP carries none) and keeps it in memory; a file it cannot read keeps the plain progress bar.
+  (XMPP carries none) and keeps it in memory; a file it cannot read, or one longer than ten
+  minutes, keeps the plain progress bar.
 - Reaction chips show the avatars of who reacted instead of the count, as in Telegram: always in a
   one-to-one chat, in a group while the message has at most three reactions.
 
