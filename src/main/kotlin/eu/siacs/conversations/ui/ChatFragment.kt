@@ -2400,7 +2400,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     /**
      * Scrolls to [uuid] (a search result). Older history is loaded page by page, like scrolling
-     * up would, until the message is there; past [JUMP_MAX_PAGES] the chat just stays open.
+     * up would, until the message is there. Tell the user if the jump cannot reach it.
      */
     private fun showMessage(c: Conversation, uuid: String) {
         jumpJob?.cancel()
@@ -2419,8 +2419,10 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     if (loaded == 0) break
                 }
                 Log.d(Config.LOGTAG, "search result $uuid not found in the history of ${c.uuid}")
-                // the pages loaded so far still belong on screen
-                if (conversation === c) refresh()
+                if (conversation === c) {
+                    context?.let { Toast.makeText(it, R.string.tatrak_message_jump_failed, Toast.LENGTH_SHORT).show() }
+                    refresh()
+                }
             }
     }
 

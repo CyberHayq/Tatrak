@@ -224,6 +224,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 
 ## Actions
 
+- A search result opens the chat at the matching message. If the message cannot be reached within
+  the history loaded for the jump, the chat stays open and shows a short notice.
 - Text send follows the legacy sequence exactly: trust check →
   `new Message(conversation, body, conversation.getNextEncryption())` →
   `Message.configurePrivateMessage` → `xmppConnectionService.sendMessage`. See

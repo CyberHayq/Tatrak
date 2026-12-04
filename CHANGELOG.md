@@ -12,6 +12,7 @@
   restore job.
 - In an OMEMO-encrypted reply, the unencrypted quote range may hide only the quoted lines at the
   start of the decrypted text, never what the sender wrote.
+- Opening a search result shows a message if the app could not jump to it in the chat.
 
 ### Test server
 - The test Prosody server loads `muc_moderation`; `muc_react.py` runs in the container, can

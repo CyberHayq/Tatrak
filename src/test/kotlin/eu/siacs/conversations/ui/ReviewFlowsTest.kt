@@ -272,6 +272,19 @@ class ReviewFlowsTest {
     @Test
     fun addingContactKeepsTheNewChatOnThePhoneBackStack() = addContact(tablet = false)
 
+    @Test
+    fun openingAMissingSearchResultShowsANotice() {
+        val conversation = service.chat(service.a, peer)
+        activity.deliver(view(conversation).putExtra(ChatFragment.EXTRA_MESSAGE_UUID, "missing"))
+        fm.executePendingTransactions()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame(conversation, (main as ChatFragment).getConversation())
+        assertEquals(
+            activity.getString(R.string.tatrak_message_jump_failed),
+            org.robolectric.shadows.ShadowToast.getTextOfLatestToast(),
+        )
+    }
+
     /**
      * A 1:1 OMEMO chat whose contact has a trusted key but no session and no known device (as after a backup
      * import) fetches the contact's device list when the chat opens; nothing else does before a send fails.
