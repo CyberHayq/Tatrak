@@ -197,12 +197,32 @@ class SavedMessagesFlowsTest {
         assertTrue(main is ChatListFragment)
     }
 
+    private fun selectTab(tab: MainTab, floating: Boolean) = ReflectionHelpers.callInstanceMethod<Unit>(
+        main, "selectTab", ClassParameter.from(MainTab::class.java, tab), ClassParameter.from(Boolean::class.javaPrimitiveType, floating),
+    )
+
     @Test
-    fun theDocksProfileItemOpensTheSettingsScreen() {
-        ReflectionHelpers.callInstanceMethod<Unit>(main, "selectTab", ClassParameter.from(MainTab::class.java, MainTab.PROFILE))
+    fun theClassicBarsSettingsItemOpensTheSettingsScreen() {
+        selectTab(MainTab.PROFILE, floating = false)
         assertEquals(SettingsActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
         // no page of its own: the list stays on Chats
         assertEquals(MainTab.CHATS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
+    }
+
+    @Test
+    fun theFloatingBarsProfileItemOpensTheFilteredAccountsProfile() {
+        AccountFilter.select(activity, service.b.uuid)
+        selectTab(MainTab.PROFILE, floating = true)
+        val started = shadowOf(activity).nextStartedActivity
+        assertEquals(EditAccountActivity::class.java.name, started.component?.className)
+        assertEquals(service.b.jid.asBareJid().toString(), started.getStringExtra("jid"))
+        assertEquals(MainTab.CHATS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
+    }
+
+    @Test
+    fun theFloatingBarsProfileItemUnderAllAccountsOpensTheAccountList() {
+        selectTab(MainTab.PROFILE, floating = true)
+        assertEquals(ManageAccountActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
     }
 
     /** Waits for the work queued on DATABASE_READER before now (a serial executor). */

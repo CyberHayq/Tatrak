@@ -7,6 +7,9 @@
   through as a white band across the names.
 - The time in a bubble with a reply quote, a sender name or a caption sits at the bubble's right
   edge, as in Telegram, instead of right after a short text.
+- Profile in the floating bar opens the account's own profile instead of Settings: the account the
+  app is filtered to, or the only one; under "All accounts" it opens the account list. Settings in
+  the classic bar still opens Settings.
 
 ## 0.7.0-beta.1 (pre-release)
 

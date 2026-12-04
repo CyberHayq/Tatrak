@@ -189,7 +189,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val floating = LocalFloatingBars.current
                     // Telegram's style without floating bars has no dock, so no tabs
                     val docked = floating || LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
-                    val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, ::selectTab, backdrop) } }
+                    val onTab = { selected: MainTab -> selectTab(selected, floating) }
+                    val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop) } }
                     // ItemOptions' blur of the screen under the account switcher
                     val blur by animateDpAsState(if (switcher != null && LocalBarBlur.current != BarBlur.OFF) 12.dp else 0.dp, label = "blur")
                     // two panes: the chat pane shows the voice bar while a chat is shown (Decision 13)
@@ -204,7 +205,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                     if (docked) tab else MainTab.CHATS,
                                     mainTabOrder(floating),
                                     onBack = { selectTab(MainTab.CHATS) },
-                                    dock = { selected, backdrop -> TabDock(selected, state.account, ::selectTab, backdrop) },
+                                    dock = { selected, backdrop -> TabDock(selected, state.account, onTab, backdrop) },
                                 ) { page ->
                                     when (page) {
                                         MainTab.CHATS ->
@@ -214,7 +215,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                 messages = messages,
                                                 canInvite = canInvite,
                                                 snackbar = snackbar,
-                                                onTab = ::selectTab,
+                                                onTab = onTab,
                                                 // as Telegram (DialogsActivity.onItemLongClick, !isTablet): no preview beside an open chat
                                                 canPreview = !ConversationsActivity.isTabletView(requireActivity()),
                                                 voiceBar = voiceBar,
@@ -228,7 +229,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             val calls by callList.state.collectAsStateWithLifecycle()
                                             CallsScreen(calls, callList, dock = dock(page), scrollToTop = scrollToTop, voiceBar = voiceBar, voiceBarActions = voiceBarActions)
                                         }
-                                        // opens the settings screen instead (selectTab)
+                                        // opens the profile or the settings screen instead (selectTab)
                                         MainTab.PROFILE -> Unit
                                     }
                                 }
@@ -325,8 +326,15 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     }
 
     /** A dock tap: another tab slides in ([MainTabs]); the current one scrolls to the top. */
-    private fun selectTab(selected: MainTab) {
-        // the drawer's settings screen, sliding up over the list (owner's choice: one settings screen, its own animation)
+    private fun selectTab(selected: MainTab, floating: Boolean = false) {
+        // the floating bar's Profile: the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
+        if (selected == MainTab.PROFILE && floating) {
+            val service = xmppConnectionService ?: return
+            val account = AccountFilter.selected(service) ?: service.accounts.singleOrNull()
+            if (account != null) requireXmppActivity().switchToAccount(account) else manageAccounts()
+            return
+        }
+        // the classic bar's Settings: the drawer's settings screen, sliding up over the list (owner's choice: one settings screen, its own animation)
         if (selected == MainTab.PROFILE) {
             val slideUp = ActivityOptionsCompat.makeCustomAnimation(requireContext(), R.anim.tatrak_settings_enter, R.anim.tatrak_hold)
             startActivity(Intent(requireContext(), SettingsActivity::class.java), slideUp.toBundle())

@@ -340,10 +340,13 @@ own.
   Contacts request can be retried by returning to or tapping Contacts.
 - **Calls** is `CallsScreen` over `CallList` (moved out of `CallsActivity`, which uses it too).
 - **Profile** (floating bar) and **Settings** (Slate and Sea's bar) have no page since
-  2026-12-03 (owner's choice "B": one settings screen): a tap opens `SettingsActivity`, the
-  drawer's settings screen, over the list and without the dock, sliding up from the bottom
-  (`tatrak_settings_enter` over `tatrak_hold`); the drawer's Settings keeps the default
-  animation. `MainTab.PROFILE` stays only as the dock item; `selectTab` never makes it the tab.
+  2026-12-03; `MainTab.PROFILE` stays only as the dock item and `selectTab` never makes it the
+  tab. Settings in the classic bar opens `SettingsActivity`, the drawer's settings screen, over the
+  list and without the dock, sliding up from the bottom (`tatrak_settings_enter` over
+  `tatrak_hold`; owner's choice "B": one settings screen); the drawer's Settings keeps the default
+  animation. Profile in the floating bar opens the account's own profile since 2026-12-04 (owner):
+  `XmppActivity.switchToAccount` (as upstream's `AccountUtils.launchManageAccount`) for the
+  filtered account or the only one, `manageAccounts()` under "All accounts".
 - The drawer's Contacts, Calls and Settings still open their activities (deeper screens); a long
   press on the floating bar's Profile opens the account switcher (below).
 
@@ -354,7 +357,7 @@ own.
 | Contacts menu: details, call, QR, block/unblock, delete | `switchToContactDetails`, `RtpCallStarter`, `showQrCode`, `BlockContactDialog.show`, `ContactFlows.deleteContact` |
 | Contacts: "Hide offline", contact-list permission | `ContactFlows.setHideOfflineContacts`, `ContactFlows.askForContactsPermissions` (tab shown, fragment start) |
 | Calls: open chat, call back, filter tabs | Calls tab over `CallList` |
-| Settings: account header (manage accounts), each page, About | Profile tab; pages in `SettingsActivity` |
+| Settings: account header (manage accounts), each page, About | Classic bar Settings and drawer; pages in `SettingsActivity` |
 | "Note to self" (search suggestion: `AccountPickerDialog.Enabled`, then `findOrCreateConversation` of the self contact) | Drawer and Profile tab "Saved messages" (`SavedMessages.open`; the account filter's writable account first) |
 
 # Account switcher and account filter (2026-11-21, not yet verified on a device)
