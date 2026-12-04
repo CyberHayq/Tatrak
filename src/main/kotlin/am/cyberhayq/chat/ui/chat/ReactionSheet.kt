@@ -1,8 +1,13 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.common.TatrakScaffold
+import am.cyberhayq.chat.ui.common.TatrakTopBar
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -50,5 +55,29 @@ internal fun ReactionSheetContent(picker: EmojiPickerSlot, onPick: (String) -> U
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
         EmojiPicker(picker, onPick, Modifier.fillMaxWidth().weight(1f))
+    }
+}
+
+/** AddReactionActivity (the classic chat's "more reactions"): the same picker on a whole screen. */
+@Composable
+internal fun AddReactionScreen(onPick: (String) -> Unit, onClose: () -> Unit) {
+    val picker = remember { EmojiPickerSlot() }
+    // one reaction per opening: a second tap before the activity finishes would send again
+    var picked by remember { mutableStateOf(false) }
+    TatrakScaffold(
+        topBar = {
+            TatrakTopBar(
+                title = stringResource(R.string.add_reaction_title),
+                onBack = onClose,
+                navigationIcon = R.drawable.ic_clear_24dp,
+            )
+        },
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    ) { top ->
+        EmojiPicker(
+            picker,
+            { emoji -> if (!picked) { picked = true; onPick(emoji) } },
+            Modifier.fillMaxSize().padding(top = top).navigationBarsPadding(),
+        )
     }
 }

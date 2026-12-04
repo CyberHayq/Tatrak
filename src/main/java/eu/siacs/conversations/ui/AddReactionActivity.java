@@ -2,11 +2,9 @@ package eu.siacs.conversations.ui;
 
 import android.os.Bundle;
 import android.widget.Toast;
-import androidx.databinding.DataBindingUtil;
 import com.google.common.base.Strings;
 import com.google.common.collect.ImmutableSet;
 import eu.siacs.conversations.R;
-import eu.siacs.conversations.databinding.ActivityAddReactionBinding;
 
 public class AddReactionActivity extends XmppActivity {
 
@@ -14,16 +12,9 @@ public class AddReactionActivity extends XmppActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        final ActivityAddReactionBinding binding =
-                DataBindingUtil.setContentView(this, R.layout.activity_add_reaction);
-        Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
-
-        setSupportActionBar(binding.toolbar);
-        binding.toolbar.setNavigationIcon(R.drawable.ic_clear_24dp);
-        binding.toolbar.setNavigationOnClickListener(v -> finish());
         setTitle(R.string.add_reaction_title);
-        binding.emojiPicker.setOnEmojiPickedListener(
-                emojiViewItem -> addReaction(emojiViewItem.getEmoji()));
+        // Tatrak: the Compose chat's reaction picker in place of activity_add_reaction
+        AddReactionComposeKt.showReactionPicker(this, this::addReaction);
     }
 
     private void addReaction(final String emoji) {

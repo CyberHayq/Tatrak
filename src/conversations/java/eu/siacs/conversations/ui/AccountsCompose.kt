@@ -2,26 +2,20 @@ package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.ui.accounts.AccountEntry
 import am.cyberhayq.chat.ui.accounts.AccountMenu
-import am.cyberhayq.chat.ui.accounts.AccountStatus
 import am.cyberhayq.chat.ui.accounts.AccountsAction
 import am.cyberhayq.chat.ui.accounts.AccountsActions
 import am.cyberhayq.chat.ui.accounts.AccountsScreen
 import am.cyberhayq.chat.ui.accounts.AccountsState
-import am.cyberhayq.chat.ui.common.AVATAR_SIZE
 import am.cyberhayq.chat.ui.common.confirmAction
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * Tatrak: the Compose account list of [ManageAccountActivity]. Enabling, disabling, deleting,
@@ -62,50 +56,24 @@ internal class AccountsCompose(private val activity: ManageAccountActivity) : Ac
         loadAvatars(list)
     }
 
-    private fun entry(account: Account): AccountEntry {
-        val status = account.status
-        val text =
-            if (account.isServiceOutage) {
-                val planned = account.serviceOutageStatus?.isPlanned == true
-                activity.getString(
-                    if (planned) R.string.account_status_service_outage_scheduled
-                    else R.string.account_status_service_outage_known
-                )
-            } else {
-                activity.getString(status.readableId)
-            }
-        return AccountEntry(
-            key = account.uuid,
-            address = account.jid.asBareJid().toString(),
-            status = text,
-            statusKind =
-                when (status) {
-                    Account.State.ONLINE -> AccountStatus.CONNECTED
-                    Account.State.DISABLED, Account.State.LOGGED_OUT, Account.State.CONNECTING -> AccountStatus.QUIET
-                    else -> AccountStatus.ERROR
-                },
-            enabled = status != Account.State.DISABLED,
+    private fun entry(account: Account): AccountEntry =
+        accountEntry(activity, account).copy(
             // same visibility rules as onCreateContextMenu
             menu =
                 if (account.isEnabled) {
                     listOf(AccountMenu.PUBLISH_AVATAR, AccountMenu.ANNOUNCE_PGP, AccountMenu.DISABLE, AccountMenu.DELETE)
                 } else {
                     listOf(AccountMenu.ENABLE, AccountMenu.DELETE)
-                },
+                }
         )
-    }
 
     private fun loadAvatars(list: List<Account>) {
-        val service = activity.xmppConnectionService ?: return
-        val size = (AVATAR_SIZE * activity.resources.displayMetrics.density).roundToInt()
         avatars?.cancel()
-        avatars =
-            activity.lifecycleScope.launch(Dispatchers.IO) {
-                val loaded = list.associate { it.uuid to service.avatarService.get(it, size, false) }
-                state.update { s ->
-                    s.copy(accounts = s.accounts.map { a -> if (a.key in loaded) a.copy(avatar = loaded[a.key]) else a })
-                }
+        avatars = activity.loadAccountAvatars(list) { loaded ->
+            state.update { s ->
+                s.copy(accounts = s.accounts.map { a -> if (a.key in loaded) a.copy(avatar = loaded[a.key]) else a })
             }
+        }
     }
 
     // --- actions ------------------------------------------------------------------------------

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- contact chooser (invite, share "+", new group): the top bar's subtitle while picking several -->
+    <plurals name="tatrak_choose_contact_selected">
+        <item quantity="one">%d contact selected</item>
+        <item quantity="other">%d contacts selected</item>
+    </plurals>
+    <!-- the chooser's list has no contact to pick -->
+    <string name="tatrak_choose_contact_empty">No contacts</string>
+    <!-- TalkBack: the check mark of a picked contact -->
+    <string name="tatrak_choose_contact_checked">Selected</string>
+    <!-- TalkBack: a picked contact's chip under the top bar; a tap removes it -->
+    <string name="tatrak_choose_contact_remove">Remove %s</string>
+</resources>

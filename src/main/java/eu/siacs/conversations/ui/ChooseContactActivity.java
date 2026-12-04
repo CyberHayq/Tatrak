@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -46,12 +47,15 @@ public class ChooseContactActivity extends AbstractSearchableListItemActivity
     static final String EXTRA_SHARE_ACCOUNT = "tatrak_share_account";
     private static final String EXTRA_FILTERED_CONTACTS = "extra_filtered_contacts";
     private final ArrayList<String> mActivatedAccounts = new ArrayList<>();
-    private final Set<String> selected = new HashSet<>();
+    // Tatrak: package-private for ChooseContactCompose; in pick order for its chips
+    final Set<String> selected = new LinkedHashSet<>();
     private Set<String> filterContacts;
 
-    private boolean showEnterJid = false;
-    private boolean startSearching = false;
-    private boolean multiple = false;
+    boolean showEnterJid = false;
+    boolean startSearching = false;
+    boolean multiple = false;
+
+    private ChooseContactCompose compose;
 
     public static Intent create(Activity activity, Conversation conversation) {
         final Intent intent = new Intent(activity, ChooseContactActivity.class);
@@ -131,9 +135,12 @@ public class ChooseContactActivity extends AbstractSearchableListItemActivity
                         && preferences.getBoolean(
                                 "start_searching",
                                 getResources().getBoolean(R.bool.start_searching));
+        // Tatrak: the Compose screen over the hidden classic layout; see ChooseContactCompose
+        this.compose = new ChooseContactCompose(this);
+        this.compose.attach(binding.getRoot());
     }
 
-    private void onFabClicked(final View v) {
+    void onFabClicked(final View v) {
         if (selected.isEmpty()) {
             showEnterJidDialog();
         } else {
@@ -236,10 +243,7 @@ public class ChooseContactActivity extends AbstractSearchableListItemActivity
     @Override
     public boolean onCreateOptionsMenu(final Menu menu) {
         super.onCreateOptionsMenu(menu);
-        MenuItem mMenuSearchView = menu.findItem(R.id.action_search);
-        if (startSearching) {
-            mMenuSearchView.expandActionView();
-        }
+        // Tatrak: the Compose top bar opens its own search for startSearching (ChooseContactCompose)
         return true;
     }
 
@@ -281,11 +285,13 @@ public class ChooseContactActivity extends AbstractSearchableListItemActivity
             }
         }
         Collections.sort(getListItems());
+        // Tatrak: the list also goes to the Compose screen
+        compose.publish(getListItems());
         getListItemAdapter().notifyDataSetChanged();
     }
 
     // Tatrak: keep the request's scope even if app-wide preferences change in the meantime.
-    private boolean isEligibleAccount(final Account account) {
+    boolean isEligibleAccount(final Account account) {
         final String shareAccount = getIntent().getStringExtra(EXTRA_SHARE_ACCOUNT);
         return account.isEnabled()
                 && (shareAccount == null || shareAccount.equals(account.getJid().asBareJid().toString()));
@@ -334,7 +340,8 @@ public class ChooseContactActivity extends AbstractSearchableListItemActivity
 
     @Override
     protected void onBackendConnected() {
-        filterContacts();
+        // Tatrak: the search field is the Compose top bar's
+        filterContacts(compose.getNeedle());
         this.mActivatedAccounts.clear();
         for (final Account account : xmppConnectionService.getAccounts()) {
             if (isEligibleAccount(account)) {
@@ -363,7 +370,7 @@ public class ChooseContactActivity extends AbstractSearchableListItemActivity
         onListItemClicked(mListItem);
     }
 
-    private void onListItemClicked(ListItem item) {
+    void onListItemClicked(ListItem item) {
         final Intent request = getIntent();
         final Intent data = new Intent();
         data.putExtra("contact", item.getAddress().toString());

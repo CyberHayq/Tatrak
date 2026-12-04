@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Interface
+- The contact chooser (inviting to a group, sharing with a new contact) is drawn in the new
+  design: picked contacts show as chips under the top bar, each row has a round check mark, and
+  the top bar counts the selection.
+- The account choosers (for a profile picture and for an `xmpp:` link) and the classic chat
+  view's reaction picker are drawn in the new design.
 - Call buttons follow Telegram: during a call all buttons, hang-up included, are one row of
   equal circles; while ringing, accept and decline are two equal larger circles placed higher.
 

@@ -71,7 +71,7 @@ Exploratory ideas, not accepted implementation commitments:
 - Next encryption step: the password mode (phase 2), which must also wrap the media keys carried in Tatrak backups.
 - Standard OMEMO 2 is planned (owner, 2026-11-13: listed as "Planned" in the README); a post-quantum OMEMO profile (such as monocles' custom PQ profile) remains under assessment; no post-quantum session implementation is included. See backlog and [OMEMO 2 feasibility](../protocol/omemo2-feasibility.md).
 
-# Compose coverage: 29/53 screens
+# Compose coverage: 33/53 screens
 
 Owner, 2026-11-13: track the move to Compose as X/Y, X screens drawn in Compose out of Y in
 total; update the count whenever a screen moves. A screen is an activity, a main fragment of
@@ -82,7 +82,7 @@ the third-party `CropImageActivity`, activities without UI (`ConversationActivit
 kept as the chat's "classic view" fallback. An XML-only restyle (call screen, onboarding
 screens) does not count as Compose.
 
-In Compose (29): chat list, chat, settings home, Appearance, profile (`ProfileActivity`), new chat
+In Compose (33): chat list, chat, settings home, Appearance, profile (`ProfileActivity`), new chat
 (`StartConversationActivity`), message search, shared media (`MediaBrowserActivity`), media viewer,
 accounts (`ManageAccountActivity`), share target (`ShareWithActivity`), call list, first-run
 security choice (`SetupModeActivity`), group participants (`MucUsersActivity`, 2026-11-13); the ten
@@ -91,20 +91,18 @@ Notifications, Privacy, Security, UnifiedPush (2026-11-19, one renderer over the
 see the plan; their dialogs stay classic); block list
 (`BlocklistActivity`), profile picture (`ViewProfilePictureActivity`), changing a picture
 (`PublishProfilePictureActivity`, `PublishGroupChatProfilePictureActivity`) and edit history
-(`EditHistoryActivity`), 2026-11-20.
+(`EditHistoryActivity`), 2026-11-20; the contact chooser (`ChooseContactActivity`), the two
+account choosers (`ChooseAccountForProfilePictureActivity`, `ShareViaAccountActivity`) and the
+classic chat's reaction picker (`AddReactionActivity`), 2026-12-04.
 
-Classic (24):
-- `AddReactionActivity`: the Compose chat no longer opens it or the classic reaction dialog
-  (an emoji sheet since 2026-11-13); only the classic chat view still does.
+Classic (20):
 - Onboarding, Compose redesign postponed, XML restyle done 2026-11-13: `WelcomeActivity`,
   `MagicCreateActivity`, `PickServerActivity`, `EasyOnboardingInviteActivity`,
   `EditAccountActivity`, `ImportBackupActivity`.
 - Kept classic on purpose (security): `TrustKeysActivity`, `MemorizingActivity`.
 - Others: `RtpSessionActivity` (XML restyled), `ContactDetailsActivity`,
-  `ConferenceDetailsActivity`, `ChannelDiscoveryActivity`,
-  `ChooseContactActivity`, `ShowLocationActivity`,
-  `ShareLocationActivity`, `ChooseAccountForProfilePictureActivity`,
-  `ScanQrCodeActivity`, `AboutActivity`, `ChangePasswordActivity`, `RecordingActivity`,
-  `ShareViaAccountActivity`, `ShortcutActivity`, `DatabaseStorageActivity` (views built in code).
+  `ConferenceDetailsActivity`, `ChannelDiscoveryActivity`, `ShowLocationActivity`,
+  `ShareLocationActivity`, `ScanQrCodeActivity`, `AboutActivity`, `ChangePasswordActivity`,
+  `RecordingActivity`, `ShortcutActivity`, `DatabaseStorageActivity` (views built in code).
 
 [^plan]: Approved implementation plan

@@ -142,13 +142,49 @@ private fun AccountRow(account: AccountEntry, actions: AccountsActions) {
         subtitle = AnnotatedString(account.status),
         avatar = account.avatar,
         onClick = { actions.open(account.key) },
-        subtitleColor =
-            when (account.statusKind) {
-                AccountStatus.CONNECTED -> MaterialTheme.colorScheme.primary
-                AccountStatus.QUIET -> MaterialTheme.colorScheme.onSurfaceVariant
-                AccountStatus.ERROR -> MaterialTheme.colorScheme.error
-            },
+        subtitleColor = account.statusKind.color(),
         menu = account.menu.mapIndexed { i, item -> MenuEntry(labels[i]) { actions.menu(account.key, item) } },
         trailing = { Switch(checked = account.enabled, onCheckedChange = { actions.setEnabled(account.key, it) }) },
     )
+}
+
+@Composable
+private fun AccountStatus.color() =
+    when (this) {
+        AccountStatus.CONNECTED -> MaterialTheme.colorScheme.primary
+        AccountStatus.QUIET -> MaterialTheme.colorScheme.onSurfaceVariant
+        AccountStatus.ERROR -> MaterialTheme.colorScheme.error
+    }
+
+/**
+ * Pick one account (a picture shared from another app as a profile picture, an xmpp: link with
+ * several accounts): the rows of [AccountsScreen] without switches, menus or the add row.
+ */
+@Composable
+fun AccountChooserScreen(
+    title: String,
+    accounts: List<AccountEntry>,
+    /** Null hides the back arrow, as the classic screen's turned-off up navigation. */
+    onBack: (() -> Unit)?,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        TatrakScaffold(
+            topBar = { TatrakTopBar(title = title, onBack = onBack) },
+            modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        ) { top ->
+            LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(top = top)) {
+                items(accounts, key = { it.key }) { account ->
+                    AvatarRow(
+                        name = account.address,
+                        subtitle = AnnotatedString(account.status),
+                        avatar = account.avatar,
+                        onClick = { onPick(account.key) },
+                        subtitleColor = account.statusKind.color(),
+                    )
+                }
+            }
+        }
+    }
 }

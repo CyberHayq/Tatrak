@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui;
 
 import android.os.Bundle;
+import android.view.ViewGroup;
 import android.widget.ListView;
 
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ public class ShareViaAccountActivity extends XmppActivity {
     protected final List<Account> accountList = new ArrayList<>();
     protected ListView accountListView;
     protected AccountAdapter mAccountAdapter;
+    private AccountChooserCompose compose;
 
     @Override
     protected void refreshUiReal() {
@@ -27,6 +29,7 @@ public class ShareViaAccountActivity extends XmppActivity {
             accountList.addAll(xmppConnectionService.getAccounts());
         }
         mAccountAdapter.notifyDataSetChanged();
+        compose.publish(new ArrayList<>(accountList));
     }
 
     @Override
@@ -39,21 +42,25 @@ public class ShareViaAccountActivity extends XmppActivity {
         accountListView = findViewById(R.id.account_list);
         this.mAccountAdapter = new AccountAdapter(this, accountList, false);
         accountListView.setAdapter(this.mAccountAdapter);
-        accountListView.setOnItemClickListener((arg0, view, position, arg3) -> {
-            final Account account = accountList.get(position);
-            final String body = getIntent().getStringExtra(EXTRA_BODY);
+        accountListView.setOnItemClickListener((arg0, view, position, arg3) -> pick(accountList.get(position)));
+        // Tatrak: the Compose list over the hidden classic one; see AccountChooserCompose
+        compose = new AccountChooserCompose(this, true, this::pick);
+        compose.attach(((ViewGroup) findViewById(android.R.id.content)).getChildAt(0));
+    }
 
-            try {
-                final Jid contact = Jid.of(getIntent().getStringExtra(EXTRA_CONTACT));
-                final Conversation conversation = xmppConnectionService.findOrCreateConversation(
-                        account, contact, false, false);
-                switchToConversation(conversation, body);
-            } catch (IllegalArgumentException e) {
-                // ignore error
-            }
+    private void pick(final Account account) {
+        final String body = getIntent().getStringExtra(EXTRA_BODY);
 
-            finish();
-        });
+        try {
+            final Jid contact = Jid.of(getIntent().getStringExtra(EXTRA_CONTACT));
+            final Conversation conversation = xmppConnectionService.findOrCreateConversation(
+                    account, contact, false, false);
+            switchToConversation(conversation, body);
+        } catch (IllegalArgumentException e) {
+            // ignore error
+        }
+
+        finish();
     }
 
     @Override

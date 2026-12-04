@@ -124,6 +124,8 @@ fun TatrakTopBar(
     search: TopBarSearch? = null,
     menu: List<MenuEntry> = emptyList(),
     @DrawableRes navigationIcon: Int = R.drawable.ic_arrow_back_24dp,
+    /** A smaller second line under [title] (the contact chooser's selected count). */
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val bar = TatrakTheme.chatColors
@@ -149,6 +151,11 @@ fun TatrakTopBar(
         title = {
             if (search != null) {
                 BarSearchField(search)
+            } else if (subtitle != null) {
+                Column {
+                    Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, color = bar.onTopBarMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             } else {
                 Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

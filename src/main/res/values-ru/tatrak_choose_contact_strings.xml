@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tatrak_choose_contact_selected">
+        <item quantity="one">Выбран %d контакт</item>
+        <item quantity="few">Выбрано %d контакта</item>
+        <item quantity="many">Выбрано %d контактов</item>
+        <item quantity="other">Выбрано %d контакта</item>
+    </plurals>
+    <string name="tatrak_choose_contact_empty">Нет контактов</string>
+    <string name="tatrak_choose_contact_checked">Выбран</string>
+    <string name="tatrak_choose_contact_remove">Убрать %s</string>
+</resources>

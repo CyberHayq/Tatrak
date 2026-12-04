@@ -16,11 +16,13 @@ public class ChooseAccountForProfilePictureActivity extends XmppActivity {
 
     protected final List<Account> accountList = new ArrayList<>();
     protected AccountAdapter mAccountAdapter;
+    private AccountChooserCompose compose;
 
     @Override
     protected void refreshUiReal() {
         loadEnabledAccounts();
         mAccountAdapter.notifyDataSetChanged();
+        compose.publish(accountList);
     }
 
     @Override
@@ -37,6 +39,9 @@ public class ChooseAccountForProfilePictureActivity extends XmppActivity {
             final Account account = accountList.get(position);
             goToProfilePictureActivity(account);
         });
+        // Tatrak: the Compose list over the hidden classic one; see AccountChooserCompose
+        compose = new AccountChooserCompose(this, false, this::goToProfilePictureActivity);
+        compose.attach(binding.getRoot());
     }
 
     @Override
@@ -52,6 +57,7 @@ public class ChooseAccountForProfilePictureActivity extends XmppActivity {
             return;
         }
         mAccountAdapter.notifyDataSetChanged();
+        compose.publish(accountList);
     }
 
     private void loadEnabledAccounts() {

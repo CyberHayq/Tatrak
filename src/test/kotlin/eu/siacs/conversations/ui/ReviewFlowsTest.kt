@@ -649,6 +649,55 @@ class ReviewFlowsTest {
         }
     }
 
+    /** The Compose chooser: toggles the activity's set, keeps the search over a reconnect, restores after recreation, returns the picks. */
+    @Test
+    fun chooserSelectionSurvivesRecreationAndIsReturned() {
+        val other = Jid.of("carol@example.com")
+        for (jid in listOf(peer, other)) service.a.roster.getContact(jid).setOption(Contact.Options.IN_ROSTER)
+        val request =
+            Intent(activity, ChooseContactActivity::class.java)
+                .putExtra(ChooseContactActivity.EXTRA_SELECT_MULTIPLE, true)
+                .putExtra(ChooseContactActivity.EXTRA_CONVERSATION, "room-uuid")
+                .putExtra(XmppActivity.EXTRA_ACCOUNT, service.a.jid.asBareJid().toString())
+        val saved = android.os.Bundle()
+        val first = Robolectric.buildActivity(ChooseContactActivity::class.java, request).create()
+        try {
+            first.get().xmppConnectionService = service
+            first.get().onBackendConnected()
+            val compose = ReflectionHelpers.getField<ChooseContactCompose>(first.get(), "compose")
+            assertEquals(listOf(other, peer).map { it.toString() }, compose.state.value.contacts.map { it.jid })
+            compose.search("carol")
+            // a reconnect re-filters with the Compose search text
+            first.get().onBackendConnected()
+            assertEquals(listOf(other), first.get().listItems.map { it.address })
+            assertEquals(listOf(other.toString()), compose.state.value.contacts.map { it.jid })
+            compose.toggle(peer.toString())
+            compose.toggle(other.toString())
+            compose.toggle(peer.toString())
+            compose.toggle(peer.toString())
+            // in pick order; peer is a chip although the search hides its row
+            assertEquals(listOf(other, peer).map { it.toString() }, compose.state.value.selected.map { it.jid })
+            first.saveInstanceState(saved)
+        } finally {
+            first.destroy()
+        }
+        val second = Robolectric.buildActivity(ChooseContactActivity::class.java, request).create(saved)
+        try {
+            val compose = ReflectionHelpers.getField<ChooseContactCompose>(second.get(), "compose")
+            assertEquals(listOf(other, peer).map { it.toString() }, compose.state.value.selected.map { it.jid })
+            second.get().xmppConnectionService = service
+            second.get().onBackendConnected()
+            compose.fab()
+            val result = shadowOf(second.get()).resultIntent
+            assertEquals(android.app.Activity.RESULT_OK, shadowOf(second.get()).resultCode)
+            assertEquals(listOf(other, peer), ChooseContactActivity.extractJabberIds(result))
+            assertEquals("room-uuid", result.getStringExtra(ChooseContactActivity.EXTRA_CONVERSATION))
+            assertEquals(service.a.jid.asBareJid().toString(), result.getStringExtra(XmppActivity.EXTRA_ACCOUNT))
+        } finally {
+            second.destroy()
+        }
+    }
+
     @Test
     fun openReplySnapshotTracksDownloadAndRetraction() {
         val chat = service.chat(service.a, peer)

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.R
 import org.junit.Assert.assertEquals
@@ -97,6 +98,16 @@ class AccountsScreenshotTest {
         // the button's centre on the 46 dp glass 6 dp from the side
         assertEquals(29f, ((back.left + back.right) / 2).value, 0.5f)
         assertEquals(76f, title.left.value, 1f)
+    }
+
+    /** The account chooser: the same rows without switches or the add row; a tap picks that account. */
+    @Test
+    fun chooser() {
+        var picked: String? = null
+        compose.setContent { TatrakTheme(darkTheme = false) { AccountChooserScreen("Choose account", state.accounts, null, { picked = it }) } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/accounts_chooser.png")
+        compose.onNodeWithText("test@example.org").performClick()
+        assertEquals("2", picked)
     }
 
     private fun floating(dark: Boolean, blur: BarBlur, file: String, scrolled: Boolean = false) {
