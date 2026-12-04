@@ -319,8 +319,15 @@ own.
   floating bar keeps the search button's room empty, so the pill does not move ("Search at the
   top" in Appearance moves the search to the top bar and lets the pill fill the row).[^tabs]
 - **State.** The tab lives in `ChatListFragment` and is saved in its instance state. The host
-  reuses the restored list fragment in both pane layouts. A `SaveableStateHolder` keeps each
-  page's scroll, search and call filter while another tab shows.
+  reuses the restored list fragment in both pane layouts. A page once shown stays composed, as
+  Telegram keeps a visited tab's fragment (`ViewPagerActivity.fragmentsArr`): a return costs no
+  first composition (before, a switch composed the new page and its rows on its first frame,
+  24-34 ms per switch on the emulator's benchmark build, now 7-10 ms). Off screen a page is
+  neither measured, drawn nor in the semantics tree, and its lifecycle is held at CREATED, so its
+  Back handlers, lifecycle-aware collection and `ScrollToTopOn` rest; a switch clears focus, so a
+  field on the page left does not keep the keyboard. `selectTab` re-filters Contacts on every
+  visit, since its first-composition search no longer runs then. A `SaveableStateHolder` still
+  keeps each page's scroll, search and call filter across a recreation.
 - **Archive from a chat.** The chat applies the local archive before closing. Its result tells
   the tab host to offer Undo on the selected page, including Contacts and Calls.
 - **Back** on a tab other than Chats returns to Chats, after the page's own Back (closing the
@@ -460,7 +467,8 @@ The owner's decision (2026-11-21) is an app-wide filter instead of Telegram's ac
 the dialog) and checks that a drag scrolls without opening, a tap opens, and `markRead` is never
 called.
 `MainTabsTest` covers the selected tab, Back to Chats, a mid-switch frame with both pages
-(`main_tabs_switching.png`), the direction, a tap on the current tab and a page's kept state, and
+(`main_tabs_switching.png`), the direction, a tap on the current tab, a page's kept state, a
+hidden page that takes no Back and no scroll-to-top and is not composed anew, and
 records every tab of both docks by day and night (`main_tabs_<floating|slate>_<tab>_<light|dark>.png`).[^tabstest]
 `ChatListScreenshotTest` opens the account switcher with a long press and records
 `account_switcher_light.png` and `account_switcher_dark.png`, checks that a pick reports the account

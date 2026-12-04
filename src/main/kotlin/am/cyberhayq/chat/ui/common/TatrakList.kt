@@ -76,6 +76,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
@@ -232,10 +234,12 @@ fun Modifier.listBottom(): Modifier = if (LocalBottomBar.current == null) naviga
 @Composable
 fun ScrollToTopOn(signal: Int, list: LazyListState) {
     var seen by remember { mutableIntStateOf(signal) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(signal) {
         if (signal != seen) {
             seen = signal
-            list.animateScrollToItem(0)
+            // a page kept composed off screen (MainTabs, lifecycle CREATED) ignores a tap on another tab
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) list.animateScrollToItem(0)
         }
     }
 }

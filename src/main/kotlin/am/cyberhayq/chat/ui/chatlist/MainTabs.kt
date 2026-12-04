@@ -25,9 +25,15 @@ import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
 
 /** Telegram's main tabs (`MainTabsActivity`): the chat list and the screens its dock switches to, all one level. */
 enum class MainTab {
@@ -61,9 +67,11 @@ internal fun Modifier.pageDock(): Modifier {
 
 /**
  * The [page] of [tab]; on a switch the old and the new page slide side by side a full width, the new one in from the side
- * its tab lies on in [order] (`ViewPagerFixed.scrollToPosition`), under the new tab's [dock] held in place. A page left
- * keeps its saved state (scroll, search) for its return. Back on another tab goes to Chats ([onBack]); a page's own Back
- * handling (search, selection) comes first.
+ * its tab lies on in [order] (`ViewPagerFixed.scrollToPosition`), under the new tab's [dock] held in place. A page once
+ * shown stays composed, as Telegram keeps a visited tab's fragment (`ViewPagerActivity.fragmentsArr`), so a return costs no
+ * first composition; off screen it is neither measured nor drawn, and its lifecycle stays at CREATED (its Back handlers
+ * and lifecycle-aware collection stop). Back on another tab goes to Chats ([onBack]); a page's own Back handling (search,
+ * selection) comes first.
  */
 @Composable
 fun MainTabs(
@@ -77,6 +85,8 @@ fun MainTabs(
     BackHandler(enabled = tab != MainTab.CHATS, onBack = onBack)
     val holder = rememberSaveableStateHolder()
     var shown by remember { mutableStateOf(tab) }
+    var visited by remember { mutableStateOf(setOf(tab)) }
+    val focus = LocalFocusManager.current
     var from by remember { mutableStateOf<MainTab?>(null) }
     val progress = remember { Animatable(1f) }
     var width by remember { mutableFloatStateOf(0f) }
@@ -84,6 +94,9 @@ fun MainTabs(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     LaunchedEffect(tab) {
         if (tab == shown) return@LaunchedEffect
+        // a page left is no longer disposed, so its focused field (search) would keep the keyboard
+        focus.clearFocus()
+        visited += tab
         // first, so no frame draws the new page in place before it slides
         progress.snapTo(0f)
         from = shown
@@ -105,10 +118,20 @@ fun MainTabs(
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { width = it.width.toFloat() }) {
         Box(Modifier.fillMaxSize().then(if (from != null) Modifier.backdropSource(backdrop) else Modifier)) {
             CompositionLocalProvider(LocalTabSwitching provides switching) {
-                for (p in listOfNotNull(from, shown)) {
+                for (p in visited) {
                     key(p) {
-                        Box(Modifier.fillMaxSize().graphicsLayer { translationX = offset(p) }) {
-                            holder.SaveableStateProvider(p) { page(p) }
+                        val placed = p == shown || p == from
+                        val lifecycle = rememberLifecycleOwner(if (placed || p == tab) Lifecycle.State.RESUMED else Lifecycle.State.CREATED)
+                        Box(
+                            Modifier.fillMaxSize().then(
+                                if (placed) Modifier.graphicsLayer { translationX = offset(p) }
+                                // unplaced nodes stay in the semantics tree, so TalkBack would read the hidden page
+                                else Modifier.clearAndSetSemantics {}.layout { _, constraints -> layout(constraints.maxWidth, constraints.maxHeight) {} },
+                            )
+                        ) {
+                            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle) {
+                                holder.SaveableStateProvider(p) { page(p) }
+                            }
                         }
                     }
                 }

@@ -65,6 +65,9 @@ class MainTabsTest {
 
     private var back: OnBackPressedDispatcher? = null
 
+    /** How often each page was composed from scratch. */
+    private val composed = mutableMapOf<MainTab, Int>()
+
     /** A dock item: clickable and selectable, unlike a page title of the same text. */
     private fun dockItem(label: String) =
         compose.onNode(hasText(label) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
@@ -158,6 +161,31 @@ class MainTabsTest {
         dockItem("Chats").assertIsSelected()
     }
 
+    /** A page kept off screen neither takes Back (its open search) nor follows a tap on another tab, and is not composed anew on return. */
+    @Test
+    fun aHiddenPageStaysComposedButIdle() {
+        show(start = MainTab.CALLS)
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom - 400f, endY = top + 200f, durationMillis = 300) }
+        compose.waitForIdle()
+        dockItem("Contacts").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasClickAction() and SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Search"))).performClick()
+        compose.waitForIdle()
+        // the tap on the current tab scrolls Contacts only, not the hidden Calls
+        dockItem("Contacts").performClick()
+        compose.waitForIdle()
+        dockItem("Calls").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Call 0").assertDoesNotExist()
+        // the hidden Contacts search does not take Back
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitForIdle()
+        dockItem("Chats").assertIsSelected()
+        dockItem("Calls").performClick()
+        compose.waitForIdle()
+        assertEquals(mapOf(MainTab.CHATS to 1, MainTab.CONTACTS to 1, MainTab.CALLS to 1), composed)
+    }
+
     @Test
     fun floatingTabsLight() = tabs(TatrakStyle.GLASS, dark = false, "floating", listOf("Chats", "Contacts", "Calls"))
 
@@ -199,6 +227,7 @@ class MainTabsTest {
         val select: (MainTab) -> Unit = { if (it == tab) top++ else tab = it }
         val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, null, select, backdrop) } }
         MainTabs(tab, mainTabOrder(LocalFloatingBars.current), onBack = { tab = MainTab.CHATS }, dock = { t, b -> TabDock(t, null, select, b) }) { page ->
+            remember { composed.merge(page, 1, Int::plus) }
             when (page) {
                 MainTab.CHATS -> ChatListScreen(chats, NoListActions, onTab = select)
                 MainTab.CONTACTS -> NewChatScreen(contacts, NoNewChat, contactsOnly = true, dock = dock(page), scrollToTop = top)

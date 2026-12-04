@@ -346,8 +346,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             return
         }
         tab = selected
-        // the Contacts screen filters as it comes in (its search, kept across tabs, may be open)
-        if (selected == MainTab.CONTACTS) contactsTab.askForContactsPermissions() else refreshTab()
+        if (selected == MainTab.CONTACTS) contactsTab.askForContactsPermissions()
+        // a page once shown stays composed (MainTabs), so Contacts filters here, with its kept search, not only as it is first composed
+        refreshTab()
     }
 
     /** The account switcher's choice: every tab shows that account (null: all) from now on, also after a restart. */

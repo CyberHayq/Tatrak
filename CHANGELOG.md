@@ -10,6 +10,8 @@
 - Profile in the floating bar opens the account's own profile instead of Settings: the account the
   app is filtered to, or the only one; under "All accounts" it opens the account list. Settings in
   the classic bar still opens Settings.
+- Switching between Chats, Contacts and Calls in the bottom bar is smoother: a page once opened
+  stays ready, so the slide no longer drops frames at its start.
 
 ## 0.7.0-beta.1 (pre-release)
 
