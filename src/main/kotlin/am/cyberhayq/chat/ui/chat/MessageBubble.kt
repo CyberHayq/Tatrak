@@ -108,6 +108,7 @@ import eu.siacs.conversations.R
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.StateFlow
@@ -534,7 +535,7 @@ fun Bubble(
             )
     ) {
         Column(
-            (if (stretch) Modifier.width(IntrinsicSize.Max) else Modifier).padding(
+            (if (stretch) Modifier.widestChild() else Modifier).padding(
                 if (media) {
                     PaddingValues(3.dp)
                 } else {
@@ -767,6 +768,16 @@ private fun BubbleContent(item: MessageItem, actions: ChatActions, voice: StateF
     }
 }
 
+/**
+ * `width(IntrinsicSize.Max)`, clamped to the incoming max width first: [IntrinsicSize.Max] packs the content's one-line
+ * width into Constraints, which throws for a very long line (4096 wide characters at a large font).
+ */
+internal fun Modifier.widestChild() = layout { measurable, constraints ->
+    val width = measurable.maxIntrinsicWidth(constraints.maxHeight).coerceIn(constraints.minWidth, constraints.maxWidth)
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+}
+
 /** Tatrak: the caption under a file, picture or voice message, with the time after it. */
 @Composable
 private fun Caption(caption: AnnotatedString, item: MessageItem, textColor: Color, showMeta: Boolean, modifier: Modifier) {
@@ -794,16 +805,19 @@ private fun TextWithMeta(
         val metaPlaceable = measurables.getOrNull(1)?.measure(constraints.copy(minWidth = 0))
         if (metaPlaceable == null || metaPlaceable.width == 0) {
             // coerced: a stretched (fillMaxWidth) block reporting less than its min width would be centred
-            return@Layout layout(textPlaceable.width.coerceIn(constraints.minWidth, constraints.maxWidth), textPlaceable.height) { textPlaceable.place(0, 0) }
+            return@Layout layout(textPlaceable.width.coerceIn(constraints.minWidth, constraints.maxWidth), textPlaceable.height) { textPlaceable.placeRelative(0, 0) }
         }
         val gap = 8.dp.roundToPx()
         val result = holder[0]
         // an intrinsic pass (unbounded width) gets no fresh layout and lays the text on one line
         // shortcut: the intrinsic width counts the time on that line, so a line that fits only without the time widens a stretched
         // bubble to its maximum (Telegram keeps the text's width); a custom bubble layout would fix it if it shows
+        // the last line's end from the text's start edge: placeRelative mirrors the text and the time in RTL
         val lastLineRight =
             if (constraints.hasBoundedWidth && result != null && result.lineCount > 0) {
-                ceil(result.getLineRight(result.lineCount - 1)).toInt()
+                val last = result.lineCount - 1
+                if (layoutDirection == LayoutDirection.Rtl) textPlaceable.width - floor(result.getLineLeft(last)).toInt()
+                else ceil(result.getLineRight(last)).toInt()
             } else {
                 textPlaceable.width
             }
@@ -822,8 +836,8 @@ private fun TextWithMeta(
         }
         val finalWidth = width.coerceIn(constraints.minWidth, constraints.maxWidth)
         layout(finalWidth, height) {
-            textPlaceable.place(0, 0)
-            metaPlaceable.place(finalWidth - metaPlaceable.width, metaY)
+            textPlaceable.placeRelative(0, 0)
+            metaPlaceable.placeRelative(finalWidth - metaPlaceable.width, metaY)
         }
     }
 }

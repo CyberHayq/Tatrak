@@ -80,6 +80,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -311,6 +313,10 @@ class ChatScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun chatCaptionsDark() = capture("chat_captions_dark", darkTheme = true) { captionChat(it) }
+
+    /** RTL: under a wider reply quote the short text starts at the right edge and the time sits at the left one. */
+    @Test
+    fun chatRtl() = capture("chat_rtl", darkTheme = false, rtl = true) { privateChat(it) }
 
     @Test
     fun chatReplyPanel() =
@@ -1556,11 +1562,12 @@ class ChatScreenshotTest {
         /** "Blur under bars" in effect; off unless asked, so the floating screenshots of step 4 stay as they were. */
         blur: BarBlur = BarBlur.OFF,
         privateTo: String? = null,
+        rtl: Boolean = false,
         state: @Composable (Samples) -> ChatState,
     ) {
         compose.setContent {
             TatrakTheme(darkTheme = darkTheme, style = style, accent = accent, nightBackground = nightBackground, floatingBars = floating, barBlur = blur) {
-              CompositionLocalProvider(LocalSwipeMethod provides swipe) {
+              CompositionLocalProvider(LocalSwipeMethod provides swipe, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LocalLayoutDirection.current) {
                 backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 val samples = Samples(currentTextPalette())
                 val chat = state(samples)

@@ -222,7 +222,8 @@ class SavedMessagesFlowsTest {
     @Test
     fun theFloatingBarsProfileItemUnderAllAccountsOpensTheAccountList() {
         selectTab(MainTab.PROFILE, floating = true)
-        assertEquals(ManageAccountActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+        // by name: ManageAccountActivity exists only in the conversations flavours
+        assertEquals("eu.siacs.conversations.ui.ManageAccountActivity", shadowOf(activity).nextStartedActivity.component?.className)
     }
 
     /** Waits for the work queued on DATABASE_READER before now (a serial executor). */
