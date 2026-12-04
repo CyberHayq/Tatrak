@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0-beta.1
 
 ### Interface
 - The contact chooser (inviting to a group, sharing with a new contact) is drawn in the new
