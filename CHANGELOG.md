@@ -5,6 +5,8 @@
 ### Interface
 - With floating bars, the "@" mention list is opaque: a message bubble behind it no longer shows
   through as a white band across the names.
+- The time in a bubble with a reply quote, a sender name or a caption sits at the bubble's right
+  edge, as in Telegram, instead of right after a short text.
 
 ## 0.7.0-beta.1 (pre-release)
 

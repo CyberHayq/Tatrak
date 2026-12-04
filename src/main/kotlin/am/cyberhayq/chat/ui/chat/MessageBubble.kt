@@ -523,6 +523,8 @@ fun Bubble(
     val soft = LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
     val shape = remember(item.isOutgoing, item.position, soft) { BubbleShape(item.isOutgoing, item.position, soft) }
     val media = item.kind == MessageKind.IMAGE || item.kind == MessageKind.STICKER
+    // a header or caption can be wider than the text: the bubble takes the widest part and the time sits at its right edge, as in Telegram
+    val stretch = item.senderName != null || item.reply != null || item.caption != null || item.trustWarning != null || item.retractUnverified
     Box(
         modifier
             .background(background, shape)
@@ -532,7 +534,7 @@ fun Bubble(
             )
     ) {
         Column(
-            Modifier.padding(
+            (if (stretch) Modifier.width(IntrinsicSize.Max) else Modifier).padding(
                 if (media) {
                     PaddingValues(3.dp)
                 } else {
@@ -564,7 +566,7 @@ fun Bubble(
                 )
             }
             item.reply?.let { ReplyQuote(it, item.isOutgoing, actions, headerPadding) }
-            BubbleContent(item, actions, voice)
+            BubbleContent(item, actions, voice, stretch)
             if (showInlineRetry && item.hasInlineRetry) {
                 // Keep the row's height stable during drag selection; its own tap selects it.
                 TextButton(
@@ -722,7 +724,7 @@ private fun RetractUnverified(outgoing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun BubbleContent(item: MessageItem, actions: ChatActions, voice: StateFlow<VoicePlayback>) {
+private fun BubbleContent(item: MessageItem, actions: ChatActions, voice: StateFlow<VoicePlayback>, stretch: Boolean) {
     val chatColors = TatrakTheme.chatColors
     val textColor = if (item.isOutgoing) chatColors.textOutgoing else chatColors.textIncoming
     val secondary = if (item.isOutgoing) chatColors.timeOutgoing else chatColors.timeIncoming
@@ -741,6 +743,7 @@ private fun BubbleContent(item: MessageItem, actions: ChatActions, voice: StateF
             TextWithMeta(
                 text = { onLayout -> MessageText(item.text, style, accent, onTextLayout = onLayout) },
                 meta = { if (showMetaHere) Meta(item) },
+                modifier = if (stretch) Modifier.fillMaxWidth() else Modifier,
             )
         }
         MessageKind.IMAGE,
@@ -756,9 +759,9 @@ private fun BubbleContent(item: MessageItem, actions: ChatActions, voice: StateF
         val modifier =
             if (item.kind == MessageKind.IMAGE) {
                 val width = item.media?.let { mediaSize(it.width, it.height).first } ?: MediaMaxWidth
-                Modifier.widthIn(max = width).padding(start = 7.dp, end = 6.dp, top = 4.dp, bottom = 3.dp)
+                Modifier.fillMaxWidth().widthIn(max = width).padding(start = 7.dp, end = 6.dp, top = 4.dp, bottom = 3.dp)
             } else {
-                Modifier.padding(top = 4.dp)
+                Modifier.fillMaxWidth().padding(top = 4.dp)
             }
         Caption(caption, item, textColor, item.reactions.isEmpty(), modifier)
     }
@@ -790,12 +793,16 @@ private fun TextWithMeta(
         val textPlaceable = measurables[0].measure(constraints.copy(minWidth = 0))
         val metaPlaceable = measurables.getOrNull(1)?.measure(constraints.copy(minWidth = 0))
         if (metaPlaceable == null || metaPlaceable.width == 0) {
-            return@Layout layout(textPlaceable.width, textPlaceable.height) { textPlaceable.place(0, 0) }
+            // coerced: a stretched (fillMaxWidth) block reporting less than its min width would be centred
+            return@Layout layout(textPlaceable.width.coerceIn(constraints.minWidth, constraints.maxWidth), textPlaceable.height) { textPlaceable.place(0, 0) }
         }
         val gap = 8.dp.roundToPx()
         val result = holder[0]
+        // an intrinsic pass (unbounded width) gets no fresh layout and lays the text on one line
+        // shortcut: the intrinsic width counts the time on that line, so a line that fits only without the time widens a stretched
+        // bubble to its maximum (Telegram keeps the text's width); a custom bubble layout would fix it if it shows
         val lastLineRight =
-            if (result != null && result.lineCount > 0) {
+            if (constraints.hasBoundedWidth && result != null && result.lineCount > 0) {
                 ceil(result.getLineRight(result.lineCount - 1)).toInt()
             } else {
                 textPlaceable.width
