@@ -245,6 +245,9 @@ fun MessageRow(
     val chipPress = remember { ChipPress() }
     val openMenu = { onMenuState(item, placed[0]?.takeIf { it.isAttached }) }
     val select = { onSelectState(item) }
+    // a selected message's text takes the long press for text selection, so the bubble's own long press steps aside;
+    // a child's press (reply header, play button) still selects through childLongPress
+    val textSelectable = selecting && selected && (item.kind == MessageKind.TEXT || item.caption != null)
     val menuLabel = stringResource(R.string.tatrak_open_menu)
     val selectLabel = stringResource(R.string.select)
     val swipe =
@@ -377,7 +380,7 @@ fun MessageRow(
             }
             val open = primaryAction(item, actions)
             val menuMessage = LocalMenuMessage.current
-            CompositionLocalProvider(LocalChipPress provides chipPress) {
+            CompositionLocalProvider(LocalChipPress provides chipPress, LocalTextSelectable provides textSelectable) {
             Bubble(
                 item = item,
                 actions = actions,
@@ -405,7 +408,7 @@ fun MessageRow(
                                     selecting -> select
                                     else -> open ?: openMenu
                                 },
-                            onLongClick = if (item.actions.any) { { if (!chipPress.marked) select() } } else null,
+                            onLongClick = if (item.actions.any && !textSelectable) { { if (!chipPress.marked) select() } } else null,
                         )
                         // ahead of the chips (Initial pass): counts the fingers on the bubble, drops the chip mark when the last one lifts
                         .then(if (item.reactions.isNotEmpty()) Modifier.pointerInput(chipPress) { trackChipPress(chipPress) } else Modifier)

@@ -14,7 +14,9 @@ import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
 import androidx.annotation.ColorInt
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -267,6 +269,9 @@ private fun TypefaceSpan.toFontFamily(): FontFamily =
         else -> FontFamily.Default
     }
 
+/** The row's message is selected: a long press on its text selects part of it (Telegram: `checkTextSelection` on a checked cell). */
+internal val LocalTextSelectable = compositionLocalOf { false }
+
 /** Message body text with quote bars drawn next to [QUOTE_TAG] paragraphs. */
 @Composable
 fun MessageText(
@@ -276,6 +281,17 @@ fun MessageText(
     modifier: Modifier = Modifier,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
+    if (LocalTextSelectable.current) {
+        // a link's click handler takes the press ahead of the selection; links do not open while selecting anyway
+        val plain = remember(text) { text.mapAnnotations { r -> (r.item as? LinkAnnotation)?.let { AnnotatedString.Range(it.styles?.style ?: SpanStyle(), r.start, r.end) } ?: r } }
+        SelectionContainer(modifier) { QuotedText(plain, style, quoteColor, Modifier, onTextLayout) }
+    } else {
+        QuotedText(text, style, quoteColor, modifier, onTextLayout)
+    }
+}
+
+@Composable
+private fun QuotedText(text: AnnotatedString, style: TextStyle, quoteColor: Color, modifier: Modifier, onTextLayout: (TextLayoutResult) -> Unit) {
     val quotes = remember(text) { text.getStringAnnotations(QUOTE_TAG, 0, text.length) }
     if (quotes.isEmpty()) {
         BasicText(text, modifier, style = style, onTextLayout = onTextLayout)

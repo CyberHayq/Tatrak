@@ -933,6 +933,15 @@ class ChatScreenshotTest {
         assertEquals(emptyList<String>(), opened)
     }
 
+    /** In a selected message a link is plain text for the text selection: holding it neither opens it nor unselects. API 27: see [longPressOnSelectedTextKeepsTheSelection]. */
+    @Test @Config(sdk = [27])
+    fun longPressOnLinkOfSelectedMessageKeepsIt() {
+        val opened = onLink("chat_selection_link") { performTouchInput { longClick() } }
+        compose.onNodeWithText(LINK, useUnmergedTree = true).performTouchInput { longClick() }
+        assertSelected(1)
+        assertEquals(emptyList<String>(), opened)
+    }
+
     @Test
     fun tapOnLinkOpensIt() = assertEquals(listOf(LINK), onLink("chat_link_tap") { performClick() })
 
@@ -969,9 +978,17 @@ class ChatScreenshotTest {
 
     private fun center(text: String): Offset = compose.onNodeWithText(text, substring = true).fetchSemanticsNode().boundsInRoot.center
 
+    /** Beside [text]'s bubble, on the empty side of its row. */
+    private fun besideBubble(text: String): Offset {
+        val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val c = center(text)
+        return Offset(if (c.x > width / 2) width * 0.05f else width * 0.95f, c.y)
+    }
+
     /** Long press on [from], then the same finger over [over] in a few steps. */
-    private fun longPressDrag(from: String, vararg over: String) {
-        val start = center(from)
+    private fun longPressDrag(from: String, vararg over: String) = longPressDrag(center(from), *over)
+
+    private fun longPressDrag(start: Offset, vararg over: String) {
         val points = over.map(::center)
         compose.onRoot().performTouchInput {
             down(start)
@@ -1018,12 +1035,28 @@ class ChatScreenshotTest {
         assertSelected(null)
     }
 
-    /** A drag that starts on a selected message unselects (the mode set by the first row, as in Telegram). */
+    /**
+     * A drag that starts on a selected message's row unselects (the mode set by the first row, as in Telegram); it starts
+     * beside the bubble, since a long press on a selected message's text selects text.
+     */
     @Test
     fun dragFromSelectedUnselects() {
         capture("chat_selection_unselect", darkTheme = false, act = {
             longPressDrag("flag works now", "Fixd the typo", "Sure, 10 works")
-            longPressDrag("Fixd the typo", "Sure, 10 works")
+            longPressDrag(besideBubble("Fixd the typo"), "Sure, 10 works")
+        }) { selectionChat(it) }
+        assertSelected(1)
+    }
+
+    /**
+     * Telegram: a long press on a selected message's text starts text selection; the message stays selected. API 27: from
+     * 28 the selection shows the platform Magnifier, whose dismiss crashes under Robolectric (no Surface).
+     */
+    @Test @Config(sdk = [27])
+    fun longPressOnSelectedTextKeepsTheSelection() {
+        capture("chat_selection_text", darkTheme = false, act = {
+            compose.onNodeWithText("Yes, an hour ago", substring = true).performTouchInput { longClick() }
+            compose.onNodeWithText("Yes, an hour ago", substring = true).performTouchInput { longClick() }
         }) { selectionChat(it) }
         assertSelected(1)
     }

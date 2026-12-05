@@ -165,6 +165,8 @@ internal suspend fun PointerInputScope.selectionGestures(
                     }
                     continue
                 }
+                // a long press is not a tap: on a selected message's text it starts text selection, which must stay
+                if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) tap = false
                 if (!change.pressed) {
                     // in the Initial pass only a cancelled gesture arrives already consumed
                     val key = if (tap && !change.isConsumed) listState.layoutInfo.indexAt(down.position.y)?.let(::keyAt) else null

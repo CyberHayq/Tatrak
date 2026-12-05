@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Interface
+- While messages are selected, a long press on the text of a selected message selects part of
+  it, with Copy and Select all, as in Telegram.
+
 ### Fixes
 - A backup export that fails or is cancelled deletes its file instead of leaving a truncated
   backup that a restore would offer; a second export within the same minute no longer
