@@ -228,6 +228,19 @@ the F-Droid recipe (the public certificate digest), `pgpKey = "0x1A2B3…"` in
 key made by `tools/media-vectors/Generate.java` for the test vectors only), and trufflehog's
 "Honeycomb" match inside upstream's old `bin/SecureConversations.apk` (an Android API name).
 
+# Local static analysis with Semgrep
+
+Install the standalone CLI with `uv` and an existing Python 3.12 interpreter. Run the version
+check from the checkout to confirm the CLI is on `PATH`.
+
+```sh
+uv tool install --python 3.12 --no-python-downloads semgrep==1.188.0
+semgrep --disable-version-check --version
+```
+
+Semgrep Community Edition can scan Java and Kotlin using local rules. The Gradle build does not
+invoke it.
+
 # Judging speed: the `benchmark` build
 
 Debug builds are 3–4× slower than release (on 2026-10-31 the first chat build took 315 ms in
