@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0-beta.3
+
 ### Interface
 - Choose or remove your profile time zone from the account details menu. One-to-one chats can
   use a contact's profile time zone for the night-time hint, with device time as a fallback.
