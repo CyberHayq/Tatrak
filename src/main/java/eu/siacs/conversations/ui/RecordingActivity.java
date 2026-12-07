@@ -35,7 +35,7 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
 
     // Tatrak: VoiceStream records into the media store (a plain file only where a pipe failed)
     private VoiceStream.Session mRecorder;
-    // Tatrak: the headset microphone, switched on before the recorder starts
+    // Tatrak: the headset route while waiting to start the recorder
     private HeadsetMic.Route headset;
     // Tatrak: "Attach" was pressed
     private boolean sharing;
@@ -176,10 +176,11 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
     }
 
     private boolean begin() {
-        mRecorder = VoiceStream.start(this);
+        mRecorder = VoiceStream.start(this, headset);
         if (mRecorder == null) {
             return false;
         }
+        headset = null;
         stopwatch = Stopwatch.createStarted();
         // set on every start: a resumed screen may follow a plain recording with an encrypted one
         final boolean plain = mRecorder.getPlainFile();

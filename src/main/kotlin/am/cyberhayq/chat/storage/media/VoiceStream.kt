@@ -39,8 +39,10 @@ object VoiceStream {
      * Starts a recording; null when the recorder did not start. The pipe first: a failed pipe start
      * switches [usesFile] on, a working one switches it off; the plain file only when [usesFile] was on
      * and the user accepted the warning (checked here: a headset wait can outlast the screen's check).
+     * The session takes ownership of [headset] on success. On failure the caller still owns it.
      */
-    @JvmStatic fun start(context: Context): Session? = start(context, MediaRecorder::start)
+    @JvmStatic fun start(context: Context, headset: HeadsetMic.Route?): Session? =
+        start(context, MediaRecorder::start)?.apply { releaseHeadset = HeadsetMic.follow(context, headset) }
 
     @VisibleForTesting
     internal fun start(context: Context, begin: (MediaRecorder) -> Unit): Session? {
@@ -224,6 +226,7 @@ object VoiceStream {
         private val decision = CompletableFuture<Boolean>()
         private val result = CompletableFuture<File?>()
         @Volatile private var abandoned = false
+        internal var releaseHeadset: (() -> Unit)? = null
 
         /** Waits for [stop]; false when the recording is dropped, also when [await] gave up on it. */
         internal fun keep(): Boolean = decision.get() && !abandoned
@@ -248,17 +251,27 @@ object VoiceStream {
         /** Stops and releases the recorder; the recording is then published when [keep], else dropped. */
         fun stop(keep: Boolean) {
             if (decision.isDone) return
-            val stopped =
+            try {
+                val stopped =
+                    try {
+                        recorder.stop()
+                        true
+                    } catch (e: RuntimeException) {
+                        Log.d(Config.LOGTAG, "could not save recording", e)
+                        false
+                    } finally {
+                        recorder.release()
+                    }
+                decision.complete(keep && stopped)
+            } finally {
                 try {
-                    recorder.stop()
-                    true
+                    releaseHeadset?.invoke()
                 } catch (e: RuntimeException) {
-                    Log.d(Config.LOGTAG, "could not save recording", e)
-                    false
+                    Log.w(Config.LOGTAG, "voice: could not stop listening for headset changes", e)
                 } finally {
-                    recorder.release()
+                    releaseHeadset = null
                 }
-            decision.complete(keep && stopped)
+            }
         }
 
         /** After [stop], never on the main thread: the published store file, or null when there is none. */

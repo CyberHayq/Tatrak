@@ -133,6 +133,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   the focus and the keyboard, the composer fell under the held finger, and the finger's position
   relative to the moved mic read as a slide up to the lock. Typing into the hidden field is
   ignored, since it would turn the mic into Send and end the recording.
+  Both recording screens share one `VoiceStream` session. With "Headset (if connected)" selected,
+  `HeadsetMic` follows Bluetooth device and media-route changes until the session ends. The
+  same recorder keeps writing the voice message while Android changes the input.
 - Replies (XEP-0461): sending keeps the XEP-0393 quote in the body as the XEP-0428 fallback
   and adds `<reply>` (stanza-id in channels, message id otherwise, the `ReactionManager` rule).
   Bubbles show a header with the answered message's sender and first line instead of the quote;

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.MediaRouter
@@ -43,7 +44,7 @@ object HeadsetMic {
     @JvmStatic
     fun connect(context: Context, ready: Ready): Route? {
         val app = context.applicationContext
-        if (PreferenceManager.getDefaultSharedPreferences(app).getString(PREFERENCE, null) != HEADSET) return null
+        if (!isEnabled(app)) return null
         val audio = app.getSystemService(AudioManager::class.java) ?: return null
         // a call keeps its own route; a watch or other hands-free-only device is not the media route (Signal's fix)
         if (audio.mode != AudioManager.MODE_NORMAL || !headsetIsAudioRoute(app)) return null
@@ -57,6 +58,25 @@ object HeadsetMic {
         }
     }
 
+    private fun isEnabled(context: Context) =
+        PreferenceManager.getDefaultSharedPreferences(context).getString(PREFERENCE, null) == HEADSET
+
+    /** Once recording has started, keep the initial route and respond to headset changes. */
+    internal fun follow(context: Context, initial: Route?): (() -> Unit)? {
+        val app = context.applicationContext
+        val audio = app.getSystemService(AudioManager::class.java)
+        val router = app.getSystemService(MediaRouter::class.java)
+        if (!isEnabled(app) || audio == null || router == null) return initial?.let { it::release }
+        val changes = RecordingRoute(app, audio, router, initial)
+        try {
+            changes.start()
+        } catch (e: RuntimeException) {
+            Log.w(Config.LOGTAG, "voice: could not listen for headset changes", e)
+            return initial?.let { it::release }
+        }
+        return changes::close
+    }
+
     private fun headsetIsAudioRoute(context: Context): Boolean {
         val router = context.getSystemService(MediaRouter::class.java) ?: return false
         return router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO).deviceType ==
@@ -66,12 +86,88 @@ object HeadsetMic {
     private fun isHeadset(device: AudioDeviceInfo) =
         device.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || device.type == AudioDeviceInfo.TYPE_BLE_HEADSET
 
+    private class RecordingRoute(
+        private val app: Context,
+        private val audio: AudioManager,
+        private val router: MediaRouter,
+        initial: Route?,
+    ) : AudioDeviceCallback() {
+        private var route = initial?.takeUnless { it.released }
+        private val initialTimedOut = initial?.released == true
+        private var receivedInitialDevices = false
+        private var closed = false
+        private val mediaCallback = object : MediaRouter.SimpleCallback() {
+            override fun onRouteSelected(router: MediaRouter, type: Int, info: MediaRouter.RouteInfo) {
+                if (info.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH) connectIfIdle()
+            }
+        }
+
+        fun start() {
+            router.addCallback(MediaRouter.ROUTE_TYPE_LIVE_AUDIO, mediaCallback)
+            try {
+                audio.registerAudioDeviceCallback(this, Handler(Looper.getMainLooper()))
+            } catch (e: RuntimeException) {
+                router.removeCallback(mediaCallback)
+                throw e
+            }
+        }
+
+        override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            if (!receivedInitialDevices) {
+                receivedInitialDevices = true
+                // A headset can disappear between starting the recorder and registering the callback.
+                val current = route
+                if (current != null && addedDevices.none { it.id == current.deviceId }) disconnect(current)
+                if (initialTimedOut) return
+            }
+            if (addedDevices.any(::isHeadset)) connectIfIdle()
+        }
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            val current = route ?: return
+            if (removedDevices.any { it.id == current.deviceId }) disconnect(current)
+        }
+
+        private fun disconnect(current: Route) {
+            route = null
+            release(current)
+        }
+
+        private fun connectIfIdle() {
+            if (closed || route != null) return
+            route = connect(app) { ready -> if (!ready) route = null }
+        }
+
+        fun close() {
+            closed = true
+            try {
+                try {
+                    audio.unregisterAudioDeviceCallback(this)
+                } finally {
+                    router.removeCallback(mediaCallback)
+                }
+            } finally {
+                route?.let(::release)
+                route = null
+            }
+        }
+
+        private fun release(route: Route) {
+            try {
+                route.release()
+            } catch (e: RuntimeException) {
+                Log.w(Config.LOGTAG, "voice: could not release the headset route", e)
+            }
+        }
+    }
+
     /** A switch to the headset microphone; [release] turns it off, also while it is still waiting. */
-    abstract class Route internal constructor(private val ready: Ready) {
+    abstract class Route internal constructor(internal val deviceId: Int, private val ready: Ready) {
         private val handler = Handler(Looper.getMainLooper())
         private val timeout = Runnable { finish(false) }
         private var waiting = true
-        private var released = false
+        internal var released = false
+            private set
 
         internal fun waitAtMost() {
             handler.postDelayed(timeout, CONNECT_MILLIS)
@@ -80,7 +176,7 @@ object HeadsetMic {
         internal fun finish(headset: Boolean) {
             if (!waiting) return
             stop()
-            // a microphone that comes up later would switch mid-recording
+            // A timed-out request must not change the microphone after we have fallen back.
             if (!headset) release()
             ready.onReady(headset)
         }
@@ -116,7 +212,7 @@ object HeadsetMic {
 
     @RequiresApi(Build.VERSION_CODES.S)
     private class CommunicationRoute(private val audio: AudioManager, private val device: AudioDeviceInfo, ready: Ready) :
-        Route(ready) {
+        Route(device.id, ready) {
         private val listener = AudioManager.OnCommunicationDeviceChangedListener { if (it?.id == device.id) settled() }
 
         // a call that took the audio meanwhile owns this device now
@@ -160,7 +256,8 @@ object HeadsetMic {
         }
     }
 
-    private class ScoRoute(private val context: Context, private val audio: AudioManager, ready: Ready) : Route(ready) {
+    private class ScoRoute(private val context: Context, private val audio: AudioManager, deviceId: Int, ready: Ready) :
+        Route(deviceId, ready) {
         private val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
@@ -184,8 +281,8 @@ object HeadsetMic {
             @Suppress("DEPRECATION")
             fun start(context: Context, audio: AudioManager, ready: Ready): Route? {
                 if (!audio.isBluetoothScoAvailableOffCall) return null
-                if (audio.getDevices(AudioManager.GET_DEVICES_INPUTS).none(::isHeadset)) return null
-                val route = ScoRoute(context, audio, ready)
+                val device = audio.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull(::isHeadset) ?: return null
+                val route = ScoRoute(context, audio, device.id, ready)
                 ContextCompat.registerReceiver(
                     context,
                     route.receiver,

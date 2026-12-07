@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.8.0-beta.4
+
+### Voice messages
+- With **Headset (if connected)** selected under Settings → Attachments → Microphone for voice
+  messages, the recorder follows Bluetooth headset connections and disconnections during a voice
+  message. This has been tested with simulated device events. Actual audio switching still needs
+  verification on a Bluetooth headset.
+
 ## 0.8.0-beta.3
 
 ### Interface

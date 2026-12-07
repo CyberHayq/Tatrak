@@ -53,7 +53,8 @@ class VoiceRecorder(private val context: Context) {
     }
 
     private fun record(): Boolean {
-        val next = VoiceStream.start(context) ?: return false
+        val next = VoiceStream.start(context, headset) ?: return false
+        headset = null
         session = next
         mutableState.value = VoiceRecording(true, SystemClock.elapsedRealtime(), next.plainFile)
         return true

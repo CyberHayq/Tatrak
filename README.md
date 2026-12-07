@@ -188,7 +188,7 @@ is still pending. Planned features have no committed release dates.
 | Waveform on voice messages, read from the audio file itself (the protocol carries none) | 🧪 In testing |
 | Ad-hoc commands (XEP-0050): a Commands button in chats that offer them, with a form screen | 🧪 In testing |
 | Calls to phone numbers through a gateway (JMP) from the system Phone app, incoming calls and dial pad tones included (beta) | 🧪 In testing |
-| Voice messages through a Bluetooth headset microphone, chosen in the attachment settings | 🧪 In testing |
+| Bluetooth headset microphone for voice messages in Attachment settings, with switching during recording | 🧪 In testing |
 | Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
 
 ### 🗺️ Roadmap
