@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Frosted and Clear floating bars now catch the light along their rounded edges.
+- Appearance hides the accent colour picker while dynamic colours are active and restores your
+  previous selection when you turn them off.
 
 ## 0.8.0-beta.4
 

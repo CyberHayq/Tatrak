@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -174,8 +173,10 @@ fun AppearanceScreen(
                     CallButtons.VIDEO to R.string.tatrak_call_buttons_video,
                     CallButtons.BOTH to R.string.tatrak_call_buttons_both,
                 )) RadioRow(stringResource(label), option == callButtons) { onCallButtons(option) }
-            Section(R.string.tatrak_appearance_accent)
-            AccentRow(accent, dynamicColors, onAccent)
+            if (!dynamic) {
+                Section(R.string.tatrak_appearance_accent)
+                AccentRow(accent, onAccent)
+            }
             Section(R.string.tatrak_wallpaper)
             WallpaperGrid(wallpaper, forChat = false, onPick = { it?.let(onWallpaper) }, onPhoto = onWallpaperPhoto)
         }
@@ -219,12 +220,11 @@ internal fun RadioRow(label: String, selected: Boolean, summary: String? = null,
 
 /** The nine accents as 48 dp touch targets (40 dp circles): one line where they fit, wrapping on a narrow phone. */
 @Composable
-private fun AccentRow(accent: Accent, dynamicColors: Boolean, onAccent: (Accent) -> Unit) {
+private fun AccentRow(accent: Accent, onAccent: (Accent) -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        // classic screens follow the system colours then; the accent would be half-applied
-        modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 16.dp, vertical = 8.dp).alpha(if (dynamicColors) 0.4f else 1f),
+        modifier = Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         for (option in Accent.entries) {
             val name = stringResource(option.label)
@@ -232,7 +232,7 @@ private fun AccentRow(accent: Accent, dynamicColors: Boolean, onAccent: (Accent)
                 contentAlignment = Alignment.Center,
                 modifier =
                     Modifier.size(48.dp)
-                        .selectable(selected = option == accent, enabled = !dynamicColors, role = Role.RadioButton) {
+                        .selectable(selected = option == accent, role = Role.RadioButton) {
                             onAccent(option)
                         }
                         .semantics { contentDescription = name },

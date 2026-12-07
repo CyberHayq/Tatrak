@@ -182,7 +182,9 @@ sources:
 - The Appearance picker shows the nine accents as 48 x 48 dp touch targets (40 dp circles, 4 dp
   apart) in a `FlowRow`: one line where it fits (about 500 dp), two lines on a phone (6 + 3 at
   360 dp); the selected circle with a ring and a check, radio role and label per target. "Night background" (three radio rows) follows the theme radios and the dynamic-colours
-  switch; it is hidden while dynamic colours are on. The style cards preview the chosen night.
+  switch. When dynamic colours are active, Appearance hides both the night background and the
+  accent picker. Their saved choices apply again when dynamic colours are turned off. The style
+  cards preview the chosen night.
 - Compose: `TatrakTheme(accent = rememberAccent())` reads the same overlay through
   `resolveAccent` (a `ContextThemeWrapper` with the wanted night mode) and updates live via a
   SharedPreferences listener. Accent slots change; neutrals follow the style and the night background

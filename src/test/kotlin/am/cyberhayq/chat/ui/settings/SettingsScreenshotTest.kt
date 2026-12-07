@@ -66,7 +66,15 @@ class SettingsScreenshotTest {
 
     /** The Appearance screen with fixed settings; [night] is the stored night background (shown only without dynamic colours). */
     @androidx.compose.runtime.Composable
-    private fun Appearance(style: TatrakStyle, accent: Accent, dark: Boolean, night: NightBackground, wallpaper: String? = null) {
+    private fun Appearance(
+        style: TatrakStyle,
+        accent: Accent,
+        dark: Boolean,
+        night: NightBackground,
+        wallpaper: String? = null,
+        dynamicColorsAvailable: Boolean = true,
+        dynamicColors: Boolean = false,
+    ) {
         TatrakTheme(darkTheme = dark, style = style, accent = accent, dynamicColors = false, nightBackground = night) {
             AppearanceScreen(
                 style = style,
@@ -74,8 +82,8 @@ class SettingsScreenshotTest {
                 themes = listOf("automatic" to "Automatic", "light" to "Light", "dark" to "Dark"),
                 theme = if (dark) "dark" else "light",
                 onTheme = {},
-                dynamicColorsAvailable = true,
-                dynamicColors = false,
+                dynamicColorsAvailable = dynamicColorsAvailable,
+                dynamicColors = dynamicColors,
                 onDynamicColors = {},
                 nightBackground = night,
                 onNightBackground = {},
@@ -183,6 +191,34 @@ class SettingsScreenshotTest {
     fun appearanceGoldLight() {
         compose.setContent { Appearance(TatrakStyle.TELEGRAM, Accent.GOLD, dark = false, NightBackground.BLUE_GREY, "preset:sunrise") }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_gold_light.png")
+    }
+
+    @Test
+    fun appearanceHidesAccentOnlyWhileDynamicColorsAreActive() {
+        var available by mutableStateOf(true)
+        var dynamic by mutableStateOf(false)
+        val resources = ApplicationProvider.getApplicationContext<Application>().resources
+        val header = compose.onNodeWithText(resources.getString(R.string.tatrak_appearance_accent))
+        val savedAccent = compose.onNodeWithContentDescription(resources.getString(R.string.tatrak_accent_gold))
+        compose.setContent {
+            Appearance(TatrakStyle.TELEGRAM, Accent.GOLD, dark = false, NightBackground.BLUE_GREY,
+                dynamicColorsAvailable = available, dynamicColors = dynamic)
+        }
+        header.assertExists()
+        savedAccent.assertIsSelected()
+
+        compose.runOnIdle { dynamic = true }
+        header.assertDoesNotExist()
+        savedAccent.assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(R.string.tatrak_wallpaper)).performScrollTo()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_dynamic_colors.png")
+
+        compose.runOnIdle { dynamic = false }
+        header.assertExists()
+        savedAccent.assertIsSelected()
+        compose.runOnIdle { available = false; dynamic = true }
+        header.assertExists()
+        savedAccent.assertIsSelected()
     }
 
     /** On a 360 dp phone every accent keeps a full 48 x 48 dp target (the row wraps), none overlapping, all on screen. */
