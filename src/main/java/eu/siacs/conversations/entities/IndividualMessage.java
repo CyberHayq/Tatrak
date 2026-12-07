@@ -176,6 +176,7 @@ public class IndividualMessage extends Message {
         // Tatrak: same as Message.fromCursor
         final int timeReceived = cursor.getColumnIndexOrThrow(TIME_RECEIVED);
         message.setTimeReceived(cursor.isNull(timeReceived) ? null : cursor.getLong(timeReceived));
+        message.setUnstyled(cursor.getInt(cursor.getColumnIndexOrThrow(UNSTYLED)) > 0);
         return message;
     }
 }

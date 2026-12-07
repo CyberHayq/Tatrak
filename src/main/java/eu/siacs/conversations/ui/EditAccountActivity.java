@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.ui.profile.ProfileTimeZone;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -885,6 +886,10 @@ public class EditAccountActivity extends OmemoActivity
     public boolean onCreateOptionsMenu(final Menu menu) {
         super.onCreateOptionsMenu(menu);
         getMenuInflater().inflate(R.menu.editaccount, menu);
+        // Tatrak profile fields are account-specific.
+        if (!mInitMode && mAccount != null && mAccount.isOnlineAndConnected()) {
+            getMenuInflater().inflate(R.menu.tatrak_profile_time_zone, menu);
+        }
         final MenuItem showBlocklist = menu.findItem(R.id.action_show_block_list);
         final MenuItem showMoreInfo = menu.findItem(R.id.action_server_info_show_more);
         final MenuItem changePassword = menu.findItem(R.id.action_change_password_on_server);
@@ -1134,6 +1139,11 @@ public class EditAccountActivity extends OmemoActivity
         if (itemId == android.R.id.home) {
             deleteAccountAndReturnIfNecessary();
             finish();
+            return true;
+        } else if (itemId == R.id.tatrak_action_profile_time_zone) {
+            if (mAccount != null && mAccount.isOnlineAndConnected()) {
+                ProfileTimeZone.edit(this, mAccount);
+            }
             return true;
         } else if (itemId == R.id.action_show_block_list) {
             final Intent showBlocklistIntent = new Intent(this, BlocklistActivity.class);

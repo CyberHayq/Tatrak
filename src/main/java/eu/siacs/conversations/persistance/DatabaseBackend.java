@@ -79,7 +79,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 60; // Tatrak: 60 adds Message.CAPTION and Message.TIME_RECEIVED
+    public static final int DATABASE_VERSION = 64; // Tatrak: 64 adds Message.SFS_SOURCE_ID
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -311,6 +311,29 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                     + "("
                     + Message.RELATIVE_FILE_PATH
                     + ")";
+    // Tatrak: further files of a message (XEP-0447), read by their parent's uuid
+    private static final String CREATE_MESSAGE_PARENT_INDEX =
+            "CREATE INDEX message_parent_index ON "
+                    + Message.TABLENAME
+                    + "("
+                    + Message.PARENT_UUID
+                    + ")";
+    // Tatrak: XEP-0393 <unstyled/>; existing rows read as styled, as they were shown before
+    static final String ADD_UNSTYLED =
+            "ALTER TABLE messages ADD COLUMN " + Message.UNSTYLED + " INTEGER DEFAULT 0";
+    // Tatrak: an album file (XEP-0447 announce and sources), found by its file-sharing id
+    static final String[] ADD_SFS_ID = {
+        "ALTER TABLE messages ADD COLUMN " + Message.SFS_ID + " TEXT",
+        "CREATE INDEX message_sfs_id_index ON " + Message.TABLENAME + "(" + Message.SFS_ID + ")"
+    };
+    // Tatrak: the source stanza can have a different id than the announced file.
+    static final String ADD_SFS_SOURCE_ID =
+            "ALTER TABLE messages ADD COLUMN " + Message.SFS_SOURCE_ID + " TEXT";
+    // Tatrak: a message's further files are read with it, never as messages of their own
+    static final String TOP_LEVEL = " AND " + Message.PARENT_UUID + " IS NULL";
+    // Tatrak: a message goes with its further files
+    static final String MESSAGE_AND_CHILDREN = Message.UUID + "=? OR " + Message.PARENT_UUID + "=?";
+
     private static final String CREATE_MESSAGE_TYPE_INDEX =
             "CREATE INDEX message_type_index ON " + Message.TABLENAME + "(" + Message.TYPE + ")";
 
@@ -572,6 +595,12 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         db.execSQL("ALTER TABLE messages ADD COLUMN tatrak_source_fingerprint TEXT");
         db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.CAPTION + " TEXT"); // Tatrak
         db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.TIME_RECEIVED + " INTEGER"); // Tatrak
+        db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.FILE_NAME + " TEXT"); // Tatrak
+        db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.PARENT_UUID + " TEXT"); // Tatrak
+        db.execSQL(CREATE_MESSAGE_PARENT_INDEX);
+        db.execSQL(ADD_UNSTYLED); // Tatrak
+        for (final String sql : ADD_SFS_ID) db.execSQL(sql); // Tatrak
+        db.execSQL(ADD_SFS_SOURCE_ID); // Tatrak
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1191,6 +1220,20 @@ public class DatabaseBackend extends SQLiteOpenHelper {
             // 2026-11-15); a database already at 60 lacks it and must be recreated
             db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.TIME_RECEIVED + " INTEGER");
         }
+        if (oldVersion < 61 && newVersion >= 61) {
+            db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.FILE_NAME + " TEXT"); // Tatrak
+            db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.PARENT_UUID + " TEXT"); // Tatrak
+            db.execSQL(CREATE_MESSAGE_PARENT_INDEX);
+        }
+        if (oldVersion < 62 && newVersion >= 62) {
+            db.execSQL(ADD_UNSTYLED); // Tatrak
+        }
+        if (oldVersion < 63 && newVersion >= 63) {
+            for (final String sql : ADD_SFS_ID) db.execSQL(sql); // Tatrak
+        }
+        if (oldVersion < 64 && newVersion >= 64) {
+            db.execSQL(ADD_SFS_SOURCE_ID); // Tatrak
+        }
     }
 
     private void canonicalizeJids(SQLiteDatabase db) {
@@ -1322,7 +1365,33 @@ public class DatabaseBackend extends SQLiteOpenHelper {
     public void createMessage(Message message) {
         stampTimeReceived(message, System.currentTimeMillis()); // Tatrak
         SQLiteDatabase db = this.getWritableDatabase();
-        db.insert(Message.TABLENAME, null, message.getContentValues());
+        // Tatrak: a message and its further files (XEP-0447) are stored together or not at all
+        db.beginTransaction();
+        try {
+            boolean stored = db.insert(Message.TABLENAME, null, message.getContentValues()) != -1;
+            for (final var child : message.getChildren()) {
+                stored &= db.insert(Message.TABLENAME, null, child.getContentValues()) != -1;
+            }
+            if (stored) db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /**
+     * Tatrak: stores an erased message (a retraction placeholder or a hidden row) and removes its
+     * further files' rows in one transaction; their files are the caller's to delete.
+     */
+    public void eraseMessage(final Message message) {
+        final var db = this.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            updateMessage(message, true);
+            db.delete(Message.TABLENAME, Message.PARENT_UUID + "=?", new String[] {message.getUuid()});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     /**
@@ -1459,7 +1528,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                     db.query(
                             Message.TABLENAME,
                             null,
-                            Message.CONVERSATION + "=?",
+                            Message.CONVERSATION + "=?" + TOP_LEVEL,
                             selectionArgs,
                             null,
                             null,
@@ -1471,7 +1540,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                     db.query(
                             Message.TABLENAME,
                             null,
-                            Message.CONVERSATION + "=? and " + Message.TIME_SENT + "<?",
+                            Message.CONVERSATION + "=? and " + Message.TIME_SENT + "<?" + TOP_LEVEL,
                             selectionArgs,
                             null,
                             null,
@@ -1487,7 +1556,39 @@ public class DatabaseBackend extends SQLiteOpenHelper {
             }
         }
         cursor.close();
+        loadChildren(list);
         return list;
+    }
+
+    /** Tatrak: reads the further files (XEP-0447) of these messages, in one query. */
+    public void loadChildren(final List<Message> messages) {
+        if (messages.isEmpty()) return;
+        final var args = new String[messages.size()];
+        for (int i = 0; i < args.length; ++i) args[i] = messages.get(i).getUuid();
+        try (final Cursor cursor = getReadableDatabase().rawQuery(childrenSql(args.length), args)) {
+            attachChildren(context, cursor, messages);
+        }
+    }
+
+    static String childrenSql(final int count) {
+        return "select * from messages where "
+                + Message.PARENT_UUID
+                + " in ("
+                + String.join(",", Collections.nCopies(count, "?"))
+                + ") order by rowid";
+    }
+
+    static void attachChildren(final Context context, final Cursor cursor, final List<Message> messages) {
+        final var byParent = new HashMap<String, List<Message>>();
+        final var parents = new HashMap<String, Message>();
+        for (final var message : messages) parents.put(message.getUuid(), message);
+        while (cursor.moveToNext()) {
+            final var parent = parents.get(cursor.getString(cursor.getColumnIndexOrThrow(Message.PARENT_UUID)));
+            if (parent == null) continue;
+            byParent.computeIfAbsent(parent.getUuid(), k -> new ArrayList<>())
+                    .add(Message.fromCursor(context, cursor, (Conversation) parent.getConversation()));
+        }
+        for (final var entry : byParent.entrySet()) parents.get(entry.getKey()).setChildren(entry.getValue());
     }
 
     public Cursor getMessageSearchCursor(final List<String> term, final String uuid) {
@@ -1553,7 +1654,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                         + Message.TYPE_TEXT
                         + ","
                         + Message.TYPE_PRIVATE
-                        + ") AND messages_index.body MATCH ?");
+                        + ")"
+                        + TOP_LEVEL
+                        + " AND messages_index.body MATCH ?");
         if (uuid != null) {
             selectionArgs = new String[] {FtsUtils.toMatchString(term), uuid};
             SQL.append(" AND " + Conversation.TABLENAME + '.' + Conversation.UUID + "=?");
@@ -1710,11 +1813,53 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return message;
     }
 
+    /** Tatrak: rows of a chat whose stored corrections (JSON) carry the id in that field. */
+    static String editIdSql(final boolean byServerId) {
+        // CASE: json_each fails the whole query on a row whose edits are not valid JSON
+        return "select * from messages where conversationUuid=? and case when json_valid("
+                + Message.EDITED
+                + ") then exists (select 1 from json_each(messages."
+                + Message.EDITED
+                + ") where json_extract(value, '$."
+                + (byServerId ? "server_msg_id" : "id")
+                + "') = ?) else 0 end";
+    }
+
+    /** Tatrak: the message one of whose XEP-0308 corrections has this id (XEP-0424 0.6.0). */
+    public Message getMessageWithEditId(
+            final Conversation conversation,
+            final String id,
+            final boolean byServerId,
+            final java.util.function.Predicate<Message> eligible) {
+        final String[] args = {conversation.getUuid(), id};
+        try (final Cursor cursor = getReadableDatabase().rawQuery(editIdSql(byServerId), args)) {
+            return withEditId(context, cursor, conversation, id, byServerId, eligible);
+        }
+    }
+
+    /** The first row that really carries the correction id and passes {@code eligible}. */
+    static Message withEditId(
+            final Context context,
+            final Cursor cursor,
+            final Conversation conversation,
+            final String id,
+            final boolean byServerId,
+            final java.util.function.Predicate<Message> eligible) {
+        while (cursor.moveToNext()) {
+            final var message = Message.fromCursor(context, cursor, conversation);
+            if (message.hasEditId(id, byServerId) && eligible.test(message)) {
+                return message;
+            }
+        }
+        return null;
+    }
+
     public Message getMessageWithUuidOrRemoteId(
             final Conversation conversation, final String messageId) {
         final var db = this.getReadableDatabase();
         final var sql =
                 "select * from messages where conversationUuid=? and (uuid=? OR remoteMsgId=?)"
+                        + TOP_LEVEL // Tatrak: a protocol id never names a further file
                         + " LIMIT 1";
         final String[] args = {conversation.getUuid(), messageId, messageId};
         final Message message;
@@ -1728,7 +1873,58 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return message;
     }
 
-    private Message getMessageWithUuid(final Conversation conversation, final String uuid) {
+    // Tatrak: a delayed source may name an announce outside the loaded message page.
+    static String albumAnnounceSql(final boolean groupChat) {
+        return "select * from messages where conversationUuid=? and " + Message.SFS_ID
+                + " IS NOT NULL" + TOP_LEVEL
+                + (groupChat ? " AND serverMsgId=?" : " AND (uuid=? OR remoteMsgId=?)");
+    }
+
+    public Message getAlbumAnnounce(
+            final Conversation conversation,
+            final String id,
+            final boolean groupChat,
+            final java.util.function.Predicate<Message> sameSender) {
+        final String[] args = groupChat
+                ? new String[] {conversation.getUuid(), id}
+                : new String[] {conversation.getUuid(), id, id};
+        try (final Cursor cursor = getReadableDatabase().rawQuery(albumAnnounceSql(groupChat), args)) {
+            while (cursor.moveToNext()) {
+                final var message = Message.fromCursor(context, cursor, conversation);
+                if (sameSender.test(message)) {
+                    loadChildren(List.of(message));
+                    return message;
+                }
+            }
+        }
+        return null;
+    }
+
+    // Tatrak: look up the sent parent by the actual acknowledgement id of any of its files.
+    static String sentAlbumSql() {
+        return "select p.* from messages f join messages p"
+                + " on p.uuid=coalesce(f." + Message.PARENT_UUID + ", f.uuid)"
+                + " where p.conversationUuid=? and f.conversationUuid=p.conversationUuid"
+                + " and p.status!=" + Message.STATUS_RECEIVED
+                + " and p." + Message.PARENT_UUID + " IS NULL"
+                + " and p." + Message.SFS_ID + " IS NOT NULL"
+                + " and coalesce(f." + Message.SFS_SOURCE_ID + ", f." + Message.SFS_ID + ")=? LIMIT 1";
+    }
+
+    public Message getSentAlbum(final Conversation conversation, final String id) {
+        final String[] args = {conversation.getUuid(), id};
+        try (final Cursor cursor = getReadableDatabase().rawQuery(sentAlbumSql(), args)) {
+            if (cursor.moveToFirst()) {
+                final var message = Message.fromCursor(context, cursor, conversation);
+                loadChildren(List.of(message));
+                return message;
+            }
+        }
+        return null;
+    }
+
+    // Tatrak: public for the media viewer (exact uuid, further files included)
+    public Message getMessageWithUuid(final Conversation conversation, final String uuid) {
         final var db = this.getReadableDatabase();
         final var sql = "select * from messages where conversationUuid=? and uuid=? LIMIT 1";
         final String[] args = {conversation.getUuid(), uuid};
@@ -2003,9 +2199,10 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     public boolean deleteMessage(String uuid) {
         final var db = this.getWritableDatabase();
-        final String[] args = {uuid};
-        final int rows = db.delete(Message.TABLENAME, Account.UUID + "=?", args);
-        return rows == 1;
+        final String[] args = {uuid, uuid};
+        // Tatrak: with its further files
+        final int rows = db.delete(Message.TABLENAME, MESSAGE_AND_CHILDREN, args);
+        return rows >= 1;
     }
 
     public Map<Jid, Contact> readRoster(final Account account) {
@@ -2118,7 +2315,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                         + " conversations.uuid=messages.conversationUuid where accounts.uuid=? and"
                         + " (messages.status=0 or messages.carbon=1 or messages.serverMsgId not"
                         + " null) and (conversations.mode=0 or (messages.serverMsgId not null and"
-                        + " messages.type=4)) order by messages.timesent desc limit 1";
+                        + " messages.type=4))"
+                        + TOP_LEVEL // Tatrak: a further file has no server id
+                        + " order by messages.timesent desc limit 1";
             String[] args = {account.getUuid()};
             cursor = db.rawQuery(sql, args);
             if (cursor.getCount() == 0) {

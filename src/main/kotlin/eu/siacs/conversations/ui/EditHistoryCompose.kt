@@ -32,6 +32,7 @@ internal class EditHistoryCompose(private val activity: EditHistoryActivity) {
                     info = preview.second,
                     meNick = if (!preview.second && message.hasMeCommand()) UIHelper.getMessageDisplayName(message) else null,
                     timestamp = message.timeSent,
+                    unstyled = message.isUnstyled,
                 )
             }
     }

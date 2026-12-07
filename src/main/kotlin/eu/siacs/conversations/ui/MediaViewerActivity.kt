@@ -202,7 +202,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
         return withContext(Dispatchers.IO) {
             val message =
                 if (chat == null) null
-                else chat.findMessageWithUuid(key) ?: runCatching { service?.databaseBackend?.getMessageWithUuidOrRemoteId(chat, key) }.getOrNull()
+                else chat.findMessageWithUuid(key) ?: runCatching { service?.databaseBackend?.getMessageWithUuid(chat, key) }.getOrNull()
             if (message != null) {
                 val sender = UIHelper.getMessageDisplayName(message)
                 val date = dateTime(message.timeSent)

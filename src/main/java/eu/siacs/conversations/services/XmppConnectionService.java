@@ -370,6 +370,15 @@ public class XmppConnectionService extends Service {
 
     public ListenableFuture<Void> attachFileToConversation(
             final Conversation conversation, final Uri uri, final String type) {
+        return Futures.transformAsync(
+                prepareFileMessage(conversation, uri, type),
+                this::encryptIfNeededAndSend,
+                MoreExecutors.directExecutor());
+    }
+
+    /** Tatrak: {@link #attachFileToConversation} without the send, for an album (XEP-0447). */
+    public ListenableFuture<Message> prepareFileMessage(
+            final Conversation conversation, final Uri uri, final String type) {
         final Message message;
         if (conversation.getNextEncryption() == Message.ENCRYPTION_PGP) {
             message = new Message(conversation, "", Message.ENCRYPTION_DECRYPTED);
@@ -381,8 +390,7 @@ public class XmppConnectionService extends Service {
             message.setType(Message.TYPE_FILE);
         }
         final var future = submitAttachToConversation(uri, type, message);
-        return Futures.transformAsync(
-                future, v -> encryptIfNeededAndSend(message), MoreExecutors.directExecutor());
+        return Futures.transform(future, v -> message, MoreExecutors.directExecutor());
     }
 
     private ListenableFuture<Void> submitAttachToConversation(
@@ -398,9 +406,18 @@ public class XmppConnectionService extends Service {
 
     public ListenableFuture<Void> attachImageToConversation(
             final Conversation conversation, final Uri uri, final String type) {
+        return Futures.transformAsync(
+                prepareImageMessage(conversation, uri, type),
+                this::encryptIfNeededAndSend,
+                MoreExecutors.directExecutor());
+    }
+
+    /** Tatrak: {@link #attachImageToConversation} without the send, for an album (XEP-0447). */
+    public ListenableFuture<Message> prepareImageMessage(
+            final Conversation conversation, final Uri uri, final String type) {
         final var messageUuid = FileBackend.getMessageUuid(this, uri);
         if (messageUuid.isPresent()) {
-            return attachFileToConversation(conversation, uri, type);
+            return prepareFileMessage(conversation, uri, type);
         }
         final String mimeType = MimeUtils.guessMimeTypeFromUriAndMime(this, uri, type);
         final String compressPictures = getCompressPicturesPreference();
@@ -412,7 +429,7 @@ public class XmppConnectionService extends Service {
                     Config.LOGTAG,
                     conversation.getAccount().getJid().asBareJid()
                             + ": not compressing picture. sending as file");
-            return attachFileToConversation(conversation, uri, mimeType);
+            return prepareFileMessage(conversation, uri, mimeType);
         }
         final Message message;
         if (conversation.getNextEncryption() == Message.ENCRYPTION_PGP) {
@@ -441,8 +458,7 @@ public class XmppConnectionService extends Service {
                             return submitAttachToConversation(uri, type, message);
                         },
                         MoreExecutors.directExecutor());
-        return Futures.transformAsync(
-                future, v -> encryptIfNeededAndSend(message), MoreExecutors.directExecutor());
+        return Futures.transform(future, v -> message, MoreExecutors.directExecutor());
     }
 
     public Conversation find(Bookmark bookmark) {
@@ -1660,6 +1676,9 @@ public class XmppConnectionService extends Service {
         }
 
         im.conversations.android.xmpp.model.stanza.Message packet = null;
+        // Tatrak: an album's source messages (XEP-0447), sent after its announce
+        List<im.conversations.android.xmpp.model.stanza.Message> albumSources = List.of();
+        boolean uploadAlbum = false;
         final boolean addToConversation = !message.edited();
         boolean saveInDb = addToConversation;
         message.setStatus(Message.STATUS_WAITING);
@@ -1680,7 +1699,20 @@ public class XmppConnectionService extends Service {
         if (account.isOnlineAndConnected() && !inProgressJoin) {
             switch (message.getEncryption()) {
                 case Message.ENCRYPTION_NONE:
-                    if (message.needsUploading()) {
+                    if (isSentAlbum(message)) { // Tatrak: every file uploaded first, then sent
+                        final var files = MessageGenerator.albumFiles(message);
+                        if (albumUploads.contains(message.getUuid())) {
+                            Log.d(Config.LOGTAG, "album uploads still run; the last one sends it");
+                        } else if (Iterables.any(files, Message::needsUploading)) {
+                            uploadAlbum = true;
+                        } else {
+                            packet = mMessageGenerator.generateAlbumAnnounce(message);
+                            albumSources = new ArrayList<>();
+                            for (final var file : files) {
+                                albumSources.add(mMessageGenerator.generateAlbumSource(message, file));
+                            }
+                        }
+                    } else if (message.needsUploading()) {
                         if (account.httpUploadAvailable(
                                         am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().length(fileBackend.getFile(message, false))) // Tatrak: plaintext length
                                 || conversation.getMode() == Conversation.MODE_MULTI
@@ -1810,7 +1842,115 @@ public class XmppConnectionService extends Service {
             }
             Log.d(Config.LOGTAG, StreamElementWriter.asStringUnchecked(packet));
             sendMessagePacket(account, packet);
+            for (final var source : albumSources) {
+                if (delay) {
+                    source.addExtension(new Delay(Instant.ofEpochMilli(message.getTimeSent())));
+                }
+                sendMessagePacket(account, source);
+            }
         }
+        if (uploadAlbum) { // Tatrak: after the rows are stored, as a single file's upload starts
+            uploadAlbum(message, delay);
+        }
+    }
+
+    /** Tatrak: starts the uploads an album still needs (a retry: only those); sent once all succeed. */
+    void uploadAlbum(final Message parent, final boolean delay) {
+        albumUploads.add(parent.getUuid());
+        for (final var file : MessageGenerator.albumFiles(parent)) {
+            if (!albumUploads.contains(parent.getUuid())) break; // one already failed
+            if (file.needsUploading()) {
+                getHttpConnectionManager().createNewUploadConnection(file, delay);
+            }
+        }
+    }
+
+    // Tatrak: albums (XEP-0447) whose uploads run; a uuid leaves once, so an album is sent or failed once
+    private final Set<String> albumUploads = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static boolean isSentAlbum(final Message message) {
+        return message.getSfsId() != null && !message.getChildren().isEmpty();
+    }
+
+    /**
+     * Tatrak: picked files prepared by {@link #prepareImageMessage} or {@link #prepareFileMessage}
+     * go out as one album (XEP-0447 announce and sources) in pick order; a single one as before.
+     */
+    public void sendAlbum(final List<Message> files) {
+        if (files.size() == 1) {
+            encryptIfNeededAndSend(files.get(0));
+        }
+        if (files.size() < 2) {
+            return;
+        }
+        final var parent = files.get(0);
+        final var children = files.subList(1, files.size());
+        final var to = parent.getConversation().getAddress().asBareJid();
+        for (final var file : files) {
+            file.setSfsId(java.util.UUID.randomUUID().toString());
+            file.setSfsSourceId(file.getSfsId()); // Tatrak: the wire id of a locally generated source
+            file.setCounterpart(to); // stored with the row: a URL kept over a restart still has its recipient
+        }
+        for (final var child : children) {
+            child.setParentUuid(parent.getUuid());
+            child.setTime(parent.getTimeSent());
+            child.setStatus(Message.STATUS_WAITING);
+        }
+        parent.setChildren(children);
+        sendMessage(parent);
+    }
+
+    private static Message albumParent(final Message file) {
+        return file.getParentUuid() == null
+                ? file
+                : ((Conversation) file.getConversation()).findMessageWithUuid(file.getParentUuid());
+    }
+
+    /** Tatrak: an album file has its URL; the album goes out once every file has one. */
+    public void albumFileUploaded(final Message file, final boolean delay) {
+        final var parent = albumParent(file);
+        if (parent == null
+                || Iterables.any(MessageGenerator.albumFiles(parent), Message::needsUploading)) {
+            return;
+        }
+        if (albumUploads.remove(parent.getUuid())) {
+            resendMessage(parent, delay);
+        }
+    }
+
+    /** Tatrak: one failed or cancelled upload fails the whole album; Retry uploads what is missing. */
+    public void albumFileFailed(final Message file, final String error) {
+        final var parent = albumParent(file);
+        if (parent == null || !albumUploads.remove(parent.getUuid())) {
+            return;
+        }
+        for (final var other : MessageGenerator.albumFiles(parent)) {
+            final var transferable = other.getTransferable();
+            if (other != file && transferable != null) {
+                transferable.cancel();
+            }
+        }
+        markMessage(parent, Message.STATUS_SEND_FAILED, error);
+    }
+
+    /** Tatrak: the sent album (ours, never a received row) one of whose source messages has this id. */
+    private Message findSentAlbum(final Conversation conversation, final String sourceId) {
+        final var messages = new ArrayList<Message>();
+        conversation.populateWithMessages(messages);
+        for (final var message : messages) {
+            if (message.getStatus() == Message.STATUS_RECEIVED || message.getSfsId() == null) {
+                continue;
+            }
+            for (final var file : MessageGenerator.albumFiles(message)) {
+                if (sourceId.equals(file.getSfsSourceIdOrFileId())) {
+                    return message;
+                }
+            }
+        }
+        final var stored = databaseBackend.getSentAlbum(conversation, sourceId);
+        if (stored == null) return null;
+        final var loaded = conversation.findMessageWithUuid(stored.getUuid());
+        return loaded == null ? stored : loaded;
     }
 
     public void sendUnsentMessages(final Conversation conversation) {
@@ -3390,8 +3530,11 @@ public class XmppConnectionService extends Service {
         for (final var conversation : getConversations()) {
             if (conversation.getAddress().asBareJid().equals(recipient)
                     && conversation.getAccount() == account) {
-                final Message message =
-                        conversation.findMessageWithUuidOrRemoteId(uuid, null, false);
+                Message message = conversation.findMessageWithUuidOrRemoteId(uuid, null, false);
+                if (message == null // Tatrak: a receipt or marker for a 1:1 album's source message
+                        && conversation.getMode() == Conversation.MODE_SINGLE) {
+                    message = findSentAlbum(conversation, uuid);
+                }
                 if (message != null) {
                     markMessage(message, status, errorMessage);
                 }

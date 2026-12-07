@@ -170,6 +170,7 @@ is still pending. Planned features have no committed release dates.
 | Chat folders (All, Personal, Groups, Unread), archive, pin, mute, select several chats | ✅ Verified |
 | Own chat folders: tabs of chosen chats, built-in folders hidden or reordered | 🧪 In testing |
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
+| Optional time zone in each account's profile, used in one-to-one night-time hints | 🧪 In testing |
 | Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |
 | Replies, reactions, editing, delete for everyone, sticker packs, search across conversations | 🧪 In testing |
 | Encrypted audio and video calls, call list | 🧪 In testing |

@@ -1177,7 +1177,7 @@ public class ImportBackupWorkerTest {
         db.execSQL("create table conversations (uuid text primary key, name text, accountUuid text)");
         db.execSQL("create table messages (uuid text primary key, conversationUuid text, type integer, status integer,"
                 + " body text, encryption integer, axolotl_fingerprint text, tatrak_source_encryption integer,"
-                + " tatrak_source_fingerprint text, tatrak_time_received integer)");
+                + " tatrak_source_fingerprint text, tatrak_time_received integer, tatrak_parent_uuid text)");
         db.execSQL("create table identities (account text, name text, ownkey integer, fingerprint text,"
                 + " certificate blob, trust text, active number, last_activation number, key text,"
                 + " unique (account, name, fingerprint) on conflict ignore)");

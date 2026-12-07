@@ -1277,9 +1277,13 @@ public class MultiUserChatManager extends AbstractManager {
                         }
                         if (throwable instanceof IqErrorException iqErrorException) {
                             final var condition = iqErrorException.getErrorCondition();
+                            // Tatrak: XEP-0410 1.1.0, an unreachable remote server says nothing
+                            // about the join, so the next self-ping decides (no rejoin)
                             if (condition instanceof Condition.ServiceUnavailable
                                     || condition instanceof Condition.FeatureNotImplemented
-                                    || condition instanceof Condition.ItemNotFound) {
+                                    || condition instanceof Condition.ItemNotFound
+                                    || condition instanceof Condition.RemoteServerNotFound
+                                    || condition instanceof Condition.RemoteServerTimeout) {
                                 Log.d(
                                         Config.LOGTAG,
                                         account.getJid().asBareJid()

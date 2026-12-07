@@ -1,7 +1,6 @@
 package eu.siacs.conversations.xmpp.manager;
 
 import androidx.annotation.Nullable;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -93,8 +92,37 @@ final class PendingRetractions {
             @Nullable final String occupantId,
             final boolean received,
             final long now) {
+        return take(conversation, serverMsgId, remoteMsgId, uuid, occupantId, received, false, now);
+    }
+
+    /**
+     * Tatrak: {@link #take} for a correction that a retraction named; an entry already taken
+     * matches too, so a correction replayed from the archive is dropped again.
+     */
+    @Nullable
+    synchronized Proof takeCorrection(
+            final String conversation,
+            @Nullable final String serverMsgId,
+            @Nullable final String remoteMsgId,
+            @Nullable final String uuid,
+            @Nullable final String occupantId,
+            final boolean received,
+            final long now) {
+        return take(conversation, serverMsgId, remoteMsgId, uuid, occupantId, received, true, now);
+    }
+
+    @Nullable
+    private Proof take(
+            final String conversation,
+            @Nullable final String serverMsgId,
+            @Nullable final String remoteMsgId,
+            @Nullable final String uuid,
+            @Nullable final String occupantId,
+            final boolean received,
+            final boolean includeTaken,
+            final long now) {
         final var key =
-                find(conversation, serverMsgId, remoteMsgId, uuid, occupantId, received, false, now);
+                find(conversation, serverMsgId, remoteMsgId, uuid, occupantId, received, includeTaken, now);
         if (key == null) {
             return null;
         }
@@ -120,6 +148,25 @@ final class PendingRetractions {
             final long now) {
         final var key = find(conversation, null, id, null, occupantId, received, true, now);
         return key == null ? null : entries.get(key).proof;
+    }
+
+    /**
+     * Tatrak: XEP-0424 0.6.0, a retraction that named a correction also retracts the corrected
+     * message, which has not arrived yet: kept under that message's sender id. The link is the
+     * unencrypted {@code <replace/>}, so it carries no OMEMO proof (an encrypted original is only
+     * marked), and a retraction already waiting for that message stays as it is.
+     *
+     * @param at when the retraction arrived
+     */
+    synchronized void carryOver(
+            final String conversation,
+            final String id,
+            @Nullable final String occupantId,
+            final boolean received,
+            final long at) {
+        entries.putIfAbsent(
+                new Key(conversation, id),
+                new Pending(false, occupantId, received, new Proof(null, false, at), false));
     }
 
     @Nullable
@@ -163,14 +210,7 @@ final class PendingRetractions {
     }
 
     private void expire(final long now) {
-        final Iterator<Pending> iterator = entries.values().iterator();
-        while (iterator.hasNext()) {
-            // insertion order is age order, so stop at the first fresh one
-            if (now - iterator.next().proof.at() > MAX_AGE_MILLIS) {
-                iterator.remove();
-            } else {
-                return;
-            }
-        }
+        // all entries: a carried-over one keeps its age behind fresher ones (at most MAX_ENTRIES)
+        entries.values().removeIf(entry -> now - entry.proof.at() > MAX_AGE_MILLIS);
     }
 }

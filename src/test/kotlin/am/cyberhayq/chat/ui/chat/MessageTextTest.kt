@@ -55,6 +55,32 @@ class MessageTextTest {
         assertEquals(8, faded.size)
     }
 
+    /** XEP-0393 1.1.1: the rest of a block's first line fades like the markers; unclosed runs to the end. */
+    @Test
+    fun blockMarkersFadeAndTheContentIsMonospace() {
+        val faded = { text: AnnotatedString -> text.styledText { it.color.alpha in 0.01f..0.99f } }
+        val closed = format("```kotlin\nval x = 1\n```")
+        assertEquals("```kotlin\nval x = 1\n```", closed.text)
+        assertEquals(listOf("\nval x = 1\n"), closed.styledText { it.fontFamily == FontFamily.Monospace })
+        assertEquals(listOf("```kotlin", "```"), faded(closed))
+        val unclosed = format("```\ncode *x*")
+        assertEquals(listOf("\ncode *x*"), unclosed.styledText { it.fontFamily == FontFamily.Monospace })
+        assertEquals(listOf("```"), faded(unclosed))
+    }
+
+    /** XEP-0393 `<unstyled/>`: no quote, no span; links stay. */
+    @Test
+    fun unstyledShowsTheBodyAsItIs() {
+        val body = "> quoted\n*not bold* https://example.com"
+        val styled = format(body)
+        assertTrue(styled.getStringAnnotations(QUOTE_TAG, 0, styled.length).isNotEmpty())
+        val text = MessageFormatter.format(body, Color.BLACK, Color.GRAY, unstyled = true).toAnnotatedString()
+        assertEquals(body, text.text)
+        assertTrue(text.spanStyles.isEmpty())
+        assertTrue(text.getStringAnnotations(QUOTE_TAG, 0, text.length).isEmpty())
+        assertEquals(1, text.getLinkAnnotations(0, text.length).size)
+    }
+
     @Test
     fun convertsLinks() {
         val text = format("see https://example.com/a?b=1 and xmpp:room@conference.example.org?join")
@@ -83,6 +109,31 @@ class MessageTextTest {
         assertTrue(text.paragraphStyles.isNotEmpty())
         val answer = text.text.indexOf("answer")
         assertTrue(text.paragraphStyles.none { answer in it.start until it.end })
+    }
+
+    @Test
+    fun parsesBeforeAddingPrivateLabelAndTrimming() {
+        val text = MessageFormatter.format(
+            "```lang\n> literal\n``` \nplain",
+            Color.BLACK,
+            Color.GRAY,
+            privateMarker = "To *Ani*",
+        ).toAnnotatedString()
+        assertEquals("To *Ani* ```lang\n> literal\n``` \nplain", text.text)
+        assertEquals(listOf("\n> literal\n``` \nplain"), text.styledText { it.fontFamily == FontFamily.Monospace })
+        assertEquals(listOf("To *Ani*"), text.styledText { it.fontWeight == FontWeight.Bold })
+        assertTrue(text.getStringAnnotations(QUOTE_TAG, 0, text.length).isEmpty())
+
+        assertEquals(
+            listOf("\ncode\n``` "),
+            format("```\ncode\n``` ").styledText { it.fontFamily == FontFamily.Monospace },
+        )
+        val indented = format(" ```lang\nplain")
+        assertEquals("```lang\nplain", indented.text)
+        assertTrue(indented.spanStyles.isEmpty())
+        val indentedQuote = format(" > literal")
+        assertEquals("> literal", indentedQuote.text)
+        assertTrue(indentedQuote.getStringAnnotations(QUOTE_TAG, 0, indentedQuote.length).isEmpty())
     }
 
     @Test

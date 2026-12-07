@@ -5,6 +5,7 @@ import am.cyberhayq.chat.ui.chatlist.chatTitle
 import am.cyberhayq.chat.ui.chatlist.styledChatTitle
 import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
 import am.cyberhayq.chat.ui.chatlist.hasThumbnail
+import am.cyberhayq.chat.ui.profile.ProfileTimeZone
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -246,6 +247,11 @@ data class MessageItem(
     /** Tatrak: text under the attachment (Message.CAPTION), whatever state the attachment is in. */
     val caption: AnnotatedString? = null,
     /**
+     * Tatrak: a message with further files (XEP-0447): each file's own item (its uuid as key, [media]
+     * or [file]), the message's own file first; empty otherwise.
+     */
+    val files: List<MessageItem> = emptyList(),
+    /**
      * Tatrak: epoch ms when this device stored a received message (Message.TIME_RECEIVED); null for
      * own messages and when unknown. Raw so only the open menu formats it, with [sentAt] beside it.
      */
@@ -288,7 +294,8 @@ internal fun fingerprintLines(fingerprint: String): String =
     fingerprint.substring(2).chunked(8).chunked(4).joinToString("\n") { it.joinToString(" ") }
 
 /**
- * [targetKey] is null when the answered message isn't loaded or no longer exists; [thumbnail]: its picture is
+ * [targetKey] is null when the answered message isn't loaded or no longer exists (a tap then looks for it in
+ * older history, [ChatActions.openReply]); [thumbnail]: its picture is
  * drawn beside the text (see [hasReplyThumbnail]).
  */
 @Immutable
@@ -556,7 +563,7 @@ object ChatSnapshot {
             generation = params.generation,
             header =
                 header(context, service, conversation, params.avatarSize, params.avatarsCachedOnly, params.showLastSeen, query = !params.preview),
-            items = withStatusRows(context, conversation, builder.items(messages, carried), query = !params.preview),
+            items = withStatusRows(context, service, conversation, builder.items(messages, carried), query = !params.preview),
             unreadCount = conversation.unreadCount(),
             banner = banner,
             blockMenu = if (banner == ChatBanner.STRANGER || banner == ChatBanner.ADD_BACK || banner == ChatBanner.ALLOW_SUBSCRIPTION) blockMenu(conversation) else null,
@@ -689,8 +696,8 @@ object ChatSnapshot {
     }
 
     /** ConversationFragment.updateStatusMessages: "Load more messages" above the oldest item, the contact's status row below the newest. */
-    private fun withStatusRows(context: Context, conversation: Conversation, items: List<ChatItem>, query: Boolean): List<ChatItem> {
-        val status = contactStatus(context, conversation, items.firstOrNull()?.day.orEmpty(), query)
+    private fun withStatusRows(context: Context, service: XmppConnectionService, conversation: Conversation, items: List<ChatItem>, query: Boolean): List<ChatItem> {
+        val status = contactStatus(context, service, conversation, items.firstOrNull()?.day.orEmpty(), query)
         val loadMore = showLoadMore(conversation)
         if (status == null && !loadMore) return items
         val all = ArrayList<ChatItem>(items.size + 2)
@@ -714,19 +721,16 @@ object ChatSnapshot {
     }
 
     /** The one-to-one part of ConversationFragment.updateStatusMessages without the typing rows (the header shows typing). */
-    private fun contactStatus(context: Context, conversation: Conversation, day: String, query: Boolean): ServiceItem? {
+    private fun contactStatus(context: Context, service: XmppConnectionService, conversation: Conversation, day: String, query: Boolean): ServiceItem? {
         if (conversation.mode != Conversational.MODE_SINGLE) return null
         val connection = conversation.account.xmppConnection ?: return null
         val state = connection.getManager(ChatStateManager::class.java).getIncoming(conversation.address)
-        // getZonedDateTime asks the contact's devices (XEP-0202) when nothing is cached
-        val time = if (query) connection.getManager(EntityTimeManager::class.java).getZonedDateTime(conversation.address) else null
         if (state == Composing::class.java || state == Paused::class.java) return null
         return contactStatusRow(
             context,
             conversation.name,
             conversation.contact.shownStatus == Presence.Availability.DND,
-            // as the classic getOrNull: only an answer that is already there
-            if (time != null && time.isDone) runCatching { time.get() }.getOrNull() else null,
+            if (query) ProfileTimeZone.contactTime(service, conversation) else null,
             EntityTimeManager.noRecentMessages(conversation),
             day,
         )
@@ -1101,16 +1105,64 @@ object ChatSnapshot {
                 )
             // Tatrak: after content(), so no attachment state (deleted, downloading, cancelled) hides it
             val caption = message.caption
-            return content(message, base).let {
+            val item = content(message, base).let {
                 if (caption.isNullOrBlank() || message.type == Message.TYPE_RETRACTED || message.type == Message.TYPE_HIDDEN) it
                 else it.copy(caption = text(message, outgoing, caption))
             }
+            val children = message.children
+            if (children.isEmpty() || message.type == Message.TYPE_RETRACTED || message.type == Message.TYPE_HIDDEN) return item
+            val files = listOf(filePart(message, base)) + children.map { filePart(it, base.copy(key = it.uuid, actions = actions(it))) }
+            return item.copy(
+                kind = if (files.any { it.media != null }) MessageKind.IMAGE else MessageKind.FILE,
+                text = EMPTY,
+                media = null,
+                file = null,
+                files = files,
+                // the menu acts on the whole message; each file's own actions are a tap on it
+                actions =
+                    base.actions.copy(
+                        canDelete = true,
+                        canDownload = false,
+                        canSave = false,
+                        canCancel = false,
+                        canOpenWith = false,
+                        canDeleteFile = false,
+                        canCopyUrl = false,
+                        canShare = false,
+                    ),
+            )
+        }
+
+        /** One file of a message with further files: a tile or a file row, never text or a voice player. */
+        private fun filePart(message: Message, base: MessageItem): MessageItem {
+            val part = content(message, base)
+            // a PDF has a preview size too, but only photos and videos are tiles (design: files are rows)
+            val visual = message.mimeType?.let { it.startsWith("image/") || it.startsWith("video/") } != false
+            if ((part.media != null && visual) || part.file != null) return part
+            val title = message.fileName ?: UIHelper.getFileDescriptionString(context, message)
+            val subtitle = part.text.text.ifEmpty { null } ?: message.fileParams.size?.let { UIHelper.filesizeToString(it) }
+            if (!message.isDeleted) return part.copy(kind = MessageKind.FILE, text = EMPTY, media = null, file = FileInfo(title, subtitle, FileState.LOCAL))
+            // a file gone from the device downloads again from its source; without one the row takes no tap (INFO)
+            val remote = message.hasFileOnRemoteHost()
+            return part.copy(
+                kind = if (remote) MessageKind.FILE else MessageKind.INFO,
+                text = EMPTY,
+                media = null,
+                file = FileInfo(title, subtitle, if (remote) FileState.REMOTE else FileState.LOCAL),
+            )
         }
 
         /** The branch order of MessageAdapter.render, so every message lands in the same kind. */
         private fun content(message: Message, base: MessageItem): MessageItem {
             if (message.type == Message.TYPE_RETRACTED) {
                 return info(base, context.getString(R.string.tatrak_message_deleted))
+            }
+            if (message.isAwaitingSource) {
+                // an announced file (XEP-0447) whose source has not come yet: nothing to open or download
+                val title = message.fileName ?: UIHelper.getFileDescriptionString(context, message)
+                val waiting = context.getString(R.string.tatrak_file_waiting_for_sender)
+                return info(base, context.getString(R.string.tatrak_file_waiting_for_sender_named, title))
+                    .copy(file = FileInfo(title, waiting, FileState.LOCAL))
             }
             if (message.encryption == Message.ENCRYPTION_IMPORTED_PQ_UNAVAILABLE ||
                 message.encryption == Message.ENCRYPTION_IMPORTED_PQ_FAILED) {
@@ -1129,19 +1181,21 @@ object ChatSnapshot {
                     (transferable != null && transferStatus != Transferable.STATUS_UPLOADING)
             ) {
                 val description = UIHelper.getFileDescriptionString(context, message)
+                // the name its sender announced (XEP-0446), else the kind of file
+                val title = message.fileName ?: description
                 val size = message.fileParams.size?.let { UIHelper.filesizeToString(it) }
                 return when {
                     unInitiatedButKnownSize || transferStatus == Transferable.STATUS_OFFER ->
                         base.copy(
                             kind = MessageKind.FILE,
-                            file = FileInfo(description, size, FileState.REMOTE),
+                            file = FileInfo(title, size, FileState.REMOTE),
                         )
                     transferStatus == Transferable.STATUS_OFFER_CHECK_FILESIZE ->
                         base.copy(
                             kind = MessageKind.FILE,
                             file =
                                 FileInfo(
-                                    description,
+                                    title,
                                     context.getString(R.string.check_x_filesize, description),
                                     FileState.CHECK_SIZE,
                                 ),
@@ -1152,7 +1206,7 @@ object ChatSnapshot {
                             kind = MessageKind.FILE,
                             file =
                                 FileInfo(
-                                    description,
+                                    title,
                                     UIHelper.getMessagePreview(context, message).first.toString(),
                                     FileState.DOWNLOADING,
                                     transferable.progress,
@@ -1190,7 +1244,7 @@ object ChatSnapshot {
                             kind = MessageKind.FILE,
                             file =
                                 FileInfo(
-                                    UIHelper.getFileDescriptionString(context, message),
+                                    message.fileName ?: UIHelper.getFileDescriptionString(context, message),
                                     params.size?.let { UIHelper.filesizeToString(it) },
                                     if (uploading) FileState.UPLOADING else FileState.LOCAL,
                                     progress,
@@ -1236,7 +1290,7 @@ object ChatSnapshot {
                                 kind = MessageKind.FILE,
                                 file =
                                     FileInfo(
-                                        description,
+                                        message.fileName ?: description,
                                         if (host != null) {
                                             context.getString(
                                                 R.string.check_x_filesize_on_host,
@@ -1326,7 +1380,7 @@ object ChatSnapshot {
             val key =
                 // the whole body, not its hash: an edit to a colliding text must not show the old one
                 "${message.uuid}|$outgoing|${palette.hashCode()}|$privateMarker|" +
-                    "${highlight?.pattern()}|$meNick|$body"
+                    "${highlight?.pattern()}|$meNick|${message.isUnstyled}|$body"
             return textCache.getOrPut(key) {
                 MessageFormatter.format(
                         body,
@@ -1335,6 +1389,7 @@ object ChatSnapshot {
                         meNick = meNick,
                         privateMarker = privateMarker,
                         highlightNick = highlight,
+                        unstyled = message.isUnstyled,
                     )
                     .toAnnotatedString(linkStyles)
             }
@@ -1761,3 +1816,8 @@ internal const val StickerMaxPx = 512
 
 /** Avatars an avatar read row or the menu line stacks before "+N". */
 internal const val MaxReaderAvatars = 3
+
+/** A loaded message of this chat or one of its further files (XEP-0447), by uuid: a file tile acts on its own uuid. */
+fun Conversation.findMessageOrChild(uuid: String): Message? =
+    findMessageWithUuid(uuid)
+        ?: ArrayList<Message>().also(::populateWithMessages).firstNotNullOfOrNull { m -> m.children.firstOrNull { it.uuid == uuid } }

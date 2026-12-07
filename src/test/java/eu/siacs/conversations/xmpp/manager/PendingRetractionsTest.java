@@ -34,6 +34,21 @@ public class PendingRetractionsTest {
     }
 
     @Test
+    public void aRetractedAlbumSourceAndItsReplayCannotFillAnAnnounce() {
+        final var pending = new PendingRetractions();
+        pending.add("c1", "adding-photo", false, null, true, null, false, NOW);
+        assertFalse(ModerationManager.isRetractedSource(pending, "c1", "photo.jpg", false, null, true, NOW));
+        assertFalse(ModerationManager.isRetractedSource(pending, "c1", "adding-photo", false, null, false, NOW));
+        assertTrue(ModerationManager.isRetractedSource(pending, "c1", "adding-photo", false, null, true, NOW));
+        assertTrue(ModerationManager.isRetractedSource(pending, "c1", "adding-photo", false, null, true, NOW));
+
+        pending.add("room", "room-source", true, "alice", true, null, false, NOW);
+        assertFalse(ModerationManager.isRetractedSource(pending, "room", "room-source", true, "bob", true, NOW));
+        assertFalse(ModerationManager.isRetractedSource(pending, "room", "room-source", false, "alice", true, NOW));
+        assertTrue(ModerationManager.isRetractedSource(pending, "room", "room-source", true, "alice", true, NOW));
+    }
+
+    @Test
     public void aCorrectionSeesThePendingRetractionWithoutConsumingIt() {
         final var pending = new PendingRetractions();
         pending.add("c1", "origin-1", false, null, true, "fp-a", false, NOW);
@@ -123,5 +138,34 @@ public class PendingRetractionsTest {
         assertTrue(ModerationManager.isVerified("fp-a", "fp-a", false));
         // our own message deleted from another of our trusted devices
         assertTrue(ModerationManager.isVerified("fp-a", "fp-own", true));
+    }
+
+    @Test
+    public void aRetractionOfACorrectionCarriesOverToTheOriginal() {
+        final var pending = new PendingRetractions();
+        // the room's stanza id of correction c-1, retracted before the correction came
+        pending.add("room", "s-c1", true, "occ-a", true, "fp-a", false, NOW);
+        final var proof = pending.takeCorrection("room", "s-c1", "c-1", "u1", "occ-a", true, NOW);
+        assertNotNull(proof);
+        // the same correction replayed from the archive is still covered
+        assertNotNull(pending.takeCorrection("room", "s-c1", "c-1", "u1", "occ-a", true, NOW));
+        pending.carryOver("room", "origin-1", "occ-a", true, proof.at());
+        // the original names its sender id; another occupant's message with that id is untouched
+        assertNull(pending.take("room", "s-o", "origin-1", "u2", "occ-b", true, NOW));
+        assertNull(pending.take("room", "origin-1", "x", "u2", "occ-a", true, NOW));
+        // the <replace/> link is not encrypted, so no OMEMO proof comes along
+        assertNull(pending.take("room", "s-o", "origin-1", "u2", "occ-a", true, NOW).fingerprint());
+    }
+
+    @Test
+    public void aCarriedOverRetractionNeitherReplacesNorOutlivesAnother() {
+        final var pending = new PendingRetractions();
+        pending.add("c1", "origin-1", false, null, true, "fp-a", false, NOW);
+        pending.carryOver("c1", "origin-1", null, true, NOW);
+        assertEquals("fp-a", pending.take("c1", null, "origin-1", "u", null, true, NOW).fingerprint());
+        // an old carried-over proof behind a fresh entry still expires
+        pending.add("c1", "fresh", false, null, true, null, false, NOW);
+        pending.carryOver("c1", "old", null, true, NOW - PendingRetractions.MAX_AGE_MILLIS);
+        assertNull(pending.take("c1", null, "old", "u", null, true, NOW + 1));
     }
 }

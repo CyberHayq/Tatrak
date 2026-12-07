@@ -71,17 +71,27 @@ public class StylingHelper {
 
     public static void format(
             final Spannable editable, int start, int end, @ColorInt int textColor) {
-        for (ImStyleParser.Style style : ImStyleParser.parse(editable, start, end)) {
-            final int keywordLength = style.getKeyword().length();
-            editable.setSpan(
-                    createSpanForStyle(style),
-                    style.getStart() + keywordLength,
-                    style.getEnd() - keywordLength + 1,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            makeKeywordOpaque(
-                    editable, style.getStart(), style.getStart() + keywordLength, textColor);
-            makeKeywordOpaque(
-                    editable, style.getEnd() - keywordLength + 1, style.getEnd() + 1, textColor);
+        format(editable, ImStyleParser.parse(editable, start, end), textColor);
+    }
+
+    // Tatrak: message bodies already have styles from the shared block pass.
+    public static void format(
+            final Spannable editable, final List<ImStyleParser.Style> styles, @ColorInt int textColor) {
+        for (ImStyleParser.Style style : styles) {
+            // Tatrak: a block's opening line and closing line may differ in length (or be absent)
+            final int contentStart = style.getStart() + style.getStartKeywordLength();
+            final int contentEnd = style.getEnd() - style.getEndKeywordLength() + 1;
+            if (contentStart < contentEnd) {
+                editable.setSpan(
+                        createSpanForStyle(style),
+                        contentStart,
+                        contentEnd,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            makeKeywordOpaque(editable, style.getStart(), contentStart, textColor);
+            if (contentEnd <= style.getEnd()) {
+                makeKeywordOpaque(editable, contentEnd, style.getEnd() + 1, textColor);
+            }
         }
     }
 

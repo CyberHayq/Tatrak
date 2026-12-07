@@ -44,6 +44,7 @@ data class EditVersion(
     /** The sender's name when the body starts with /me; [MessageFormatter] puts it in. */
     val meNick: String? = null,
     val timestamp: Long,
+    val unstyled: Boolean = false,
 )
 
 /** A message's versions, oldest first and scrolled to the newest at the bottom, as the classic list. */
@@ -70,7 +71,13 @@ private fun VersionRow(version: EditVersion) {
             if (version.info) {
                 AnnotatedString(version.text)
             } else {
-                MessageFormatter.format(version.text, colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), meNick = version.meNick)
+                MessageFormatter.format(
+                    version.text,
+                    colors.onSurface.toArgb(),
+                    colors.onSurfaceVariant.toArgb(),
+                    meNick = version.meNick,
+                    unstyled = version.unstyled,
+                )
                     .toAnnotatedString(TextLinkStyles(SpanStyle(color = colors.primary)))
             }
         }

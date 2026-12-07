@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Interface
+- Choose or remove your profile time zone from the account details menu. One-to-one chats can
+  use a contact's profile time zone for the night-time hint, with device time as a fallback.
 - While messages are selected, a long press on the text of a selected message selects part of
   it, with Copy and Select all, as in Telegram.
 
@@ -18,6 +20,43 @@
   start of the decrypted text, never what the sender wrote.
 - Opening a search result shows a message if the app could not jump to it in the chat.
 
+### Protocol
+- The published list of supported XEPs (`tatrak.doap`) declares 15 extensions the app already
+  used (among them XEP-0059, 0060, 0077, 0203, 0297, 0317, 0359 and 0455) and the current versions
+  of 34 others whose requirements the code already meets.
+- A group chat is no longer rejoined when the self-check fails only because a remote server cannot
+  be reached (XEP-0410 1.1.0).
+- Call relay servers announced without a port are used with the standard port (XEP-0215 1.0.0).
+- XEP-0424 Message Retraction is declared at 0.6.0 (partial: the reason and the max-age limit are
+  not supported, and an OMEMO message with an unencrypted delete marker is still shown).
+- A file shared with XEP-0447 alone (without the older OOB link) is shown as a file instead of
+  its fallback text. The size, the sender's file name and description are shown before the
+  download (unencrypted messages). A message with several shared files (up to 10) shows them in
+  one bubble: photos as a grid, other files as rows, the caption under them.
+- Several picked photos, videos and files go out as one album (up to 10 files each) in unencrypted
+  one-to-one chats with HTTP upload, in the XEP-0447 shape Dino uses: one message names the files,
+  then one message per file brings its link (with the link as the body, so older clients still see
+  every file). Every upload finishes before anything is sent; one failed upload fails the album and
+  Retry uploads only what is missing. Albums in that shape are received in chats and groups; a file
+  whose link has not come yet shows "Waiting for the sender". Encrypted chats, groups, voice
+  messages and locations keep one message per file.
+- Message Styling follows XEP-0393 1.1.1. Both chat views parse quotes and fenced code in source
+  order, so a fence inside a quote ends with that quote and a greater-than sign inside a code
+  block stays text. Private-message labels leave styling intact. Edit history honors the sender's
+  `<unstyled/>` setting for each saved version.
+- A file download that is cancelled, or whose message is deleted, while it waits to start no
+  longer runs later and saves the file.
+- A "delete for everyone" message carries its own message id, as XEP-0424 0.6.0 asks.
+- A "delete for everyone" that names an edited version of a message deletes the whole message
+  (XEP-0424 0.6.0); before, it was never applied. In a group chat a public "delete for everyone"
+  no longer deletes a private message, nor a private one a public message. An OMEMO message is
+  not deleted this way, since the link from an edit to its message is not encrypted.
+- A "delete for everyone" that came before the edit it names deletes the message when the edit
+  arrives.
+- A group moderation whose notice comes as plain text deletes the message instead of showing the
+  text; any other "delete" message that cannot be applied is no longer shown (XEP-0424), except
+  for OMEMO messages, whose unencrypted delete marker may have been added in transit.
+
 ### Test server
 - The test Prosody server loads `muc_moderation`; `muc_react.py` runs in the container, can
   moderate a message and creates a missing room persistent.
@@ -27,6 +66,8 @@
 0.8.0-beta.1 was tagged but not published; this beta carries its changes with the review fixes.
 
 ### Interface
+- A tap on a reply quote whose original is not loaded yet loads older history until it reaches
+  that message and shows it, the way opening a search result does; if it cannot, the app says so.
 - The contact chooser (inviting to a group, sharing with a new contact) is drawn in the new
   design: picked contacts show as chips under the top bar, each row has a round check mark, and
   the top bar counts the selection.

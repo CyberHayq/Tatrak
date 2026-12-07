@@ -30,8 +30,12 @@ class EditHistoryScreenshotTest {
 
     private val versions =
         listOf(
-            EditVersion("Meet at 6 near the Cascade", info = false, timestamp = start),
-            EditVersion("Meet at *7* near the Cascade\n> bring the tickets\nok?", info = false, timestamp = start + 60_000),
+            EditVersion("> *Meet at 6* near the Cascade", info = false, timestamp = start, unstyled = true),
+            EditVersion(
+                "Meet at *7* near the Cascade\n> ```\n> > bring the tickets\n*ok?*",
+                info = false,
+                timestamp = start + 60_000,
+            ),
             EditVersion("/me will be late, start without me", info = false, meNick = "Ani", timestamp = start + 300_000),
             EditVersion("Unable to decrypt OMEMO message", info = true, timestamp = start + 600_000),
         )
@@ -44,6 +48,7 @@ class EditHistoryScreenshotTest {
     @Test
     fun history() {
         show()
+        compose.onNodeWithText("> *Meet at 6* near the Cascade").assertExists()
         compose.onNodeWithText("Ani will be late, start without me").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/edit_history.png")
     }

@@ -71,7 +71,8 @@ public class DiscoManager extends AbstractManager {
                     Namespace.VERSION,
                     Namespace.CHAT_STATES,
                     Namespace.REACTIONS,
-                    Namespace.RETRACTION);
+                    Namespace.RETRACTION,
+                    Namespace.STYLING); // Tatrak: XEP-0393 1.1.1 asks for the feature
     private final List<String> MESSAGE_CONFIRMATION_FEATURES =
             Arrays.asList(Namespace.CHAT_MARKERS, Namespace.DELIVERY_RECEIPTS);
     private final List<String> MESSAGE_CORRECTION_FEATURES =

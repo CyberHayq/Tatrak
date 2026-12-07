@@ -244,9 +244,12 @@ public class UIHelper {
                         true);
             } else {
                 if (textColor != null) {
-                    return new Pair<>(getStyledBodyOneLine(body, textColor), false);
+                    return new Pair<>(
+                            getStyledBodyOneLine(body, textColor, message.isUnstyled()), false);
                 } else if (separator != null) {
-                    return new Pair<>(getBodyOmitQuotesAndBlocks(body, separator), false);
+                    return new Pair<>(
+                            getBodyOmitQuotesAndBlocks(body, separator, message.isUnstyled()),
+                            false);
                 } else {
                     throw new AssertionError("specify either separator or textColor");
                 }
@@ -255,32 +258,34 @@ public class UIHelper {
     }
 
     private static CharSequence getBodyOmitQuotesAndBlocks(
-            final String body, final char separator) {
+            final String body, final char separator, final boolean unstyled) {
         final var parts = Splitter.on('\n').trimResults().omitEmptyStrings().splitToList(body);
         final var filtered =
                 Collections2.filter(
                         parts,
                         line ->
-                                !QuoteHelper.isPositionQuoteCharacter(line, 0)
-                                        && !line.equals("```"));
+                                unstyled // Tatrak: XEP-0393 <unstyled/>, '>' and ``` are text
+                                        || (!QuoteHelper.isPositionQuoteCharacter(line, 0)
+                                                && !line.equals("```")));
         if (filtered.isEmpty()) {
             return body;
         }
         return Joiner.on(separator).join(filtered);
     }
 
-    private static CharSequence getStyledBodyOneLine(final String body, final int textColor) {
+    private static CharSequence getStyledBodyOneLine(
+            final String body, final int textColor, final boolean unstyled) {
         final var styledBody = new SpannableStringBuilder(body);
-        StylingHelper.format(styledBody, 0, styledBody.length() - 1, textColor);
+        if (!unstyled) { // Tatrak: XEP-0393 <unstyled/>
+            StylingHelper.format(styledBody, 0, styledBody.length() - 1, textColor);
+        }
         final var builder = new SpannableStringBuilder();
         for (final var l : CharSequences.split(styledBody, '\n')) {
             if (l.length() == 0) {
                 continue;
             }
-            if (l.toString().equals("```")) {
-                continue;
-            }
-            if (QuoteHelper.isPositionQuoteCharacter(l, 0)) {
+            if (!unstyled // Tatrak: XEP-0393 <unstyled/>, '>' and ``` are text
+                    && (l.toString().equals("```") || QuoteHelper.isPositionQuoteCharacter(l, 0))) {
                 continue;
             }
             final var trimmed = CharSequences.trim(l);

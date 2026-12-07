@@ -63,11 +63,14 @@ public class MessageEraseTest {
         message.setOob(true);
         message.setDeleted(false);
         assertFalse(message.acceptMessageCorrection());
-        // the same text message without a caption would take one
+        // without a caption a file offer of known size refuses one too (XEP-0447 review); plain
+        // text takes one
         final var plain = new Message(conversation, "https://up.example.com/a.jpg|1000|640|480",
                 Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED);
         plain.setOob(true);
-        assertTrue(plain.acceptMessageCorrection());
+        assertFalse(plain.acceptMessageCorrection());
+        assertTrue(new Message(conversation, "hello", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED)
+                .acceptMessageCorrection());
         // updateImageBounds() after a later download: a file again, the caption still its own
         message.setType(Message.TYPE_FILE);
         assertEquals("look", message.getCaption());

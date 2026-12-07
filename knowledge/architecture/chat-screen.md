@@ -480,6 +480,21 @@ cause of monocles' "slow first load of the global media gallery"). File rows end
 name; `ViewUtil.view(…, allChats = true)` makes `MediaViewerActivity` load the same list, and its
 top bar names the chat after the date when it differs from the sender's name.
 
+### Profile time zones
+
+The account details menu can publish or remove the account's profile time zone. Saving reads
+the current vCard4 and replaces only its `TZ` field. The editor shows the profile's visibility
+before publishing. A new profile uses presence-based access. Existing profiles keep their access
+model, and a failed publish precondition leaves that model alone. The mandatory formatted name
+on a new card is the account's XMPP address.
+
+Both one-to-one chat screens use a valid profile time zone first for the night-time hint when
+local-time sharing is enabled and the contact has a mutual presence subscription. When the
+profile is missing, unreadable or has no usable time zone, the chat uses the existing Entity Time
+lookup. An answer to a device-time request uses the device's system time zone. Chat previews
+make no time queries. [XEP-0292](https://xmpp.org/extensions/xep-0292.html) ·
+[XEP-0202](https://xmpp.org/extensions/xep-0202.html)
+
 ## Swipe-back (stage 6e)
 
 `ChatFragment` wraps its view in `SwipeBackLayout` (`ui/chat/SwipeBack.kt`). A rightward drag

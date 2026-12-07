@@ -194,6 +194,9 @@ interface ChatActions {
 
     fun reply(uuid: String)
 
+    /** The message [uuid] answers is not loaded: load older history until it is, then show it. */
+    fun openReply(uuid: String) {}
+
     fun cancelReply()
 
     fun edit(uuid: String)

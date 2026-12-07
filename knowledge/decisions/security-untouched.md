@@ -36,6 +36,9 @@ Out of scope for modification (the new UI may only *call* these or *open* their 
 Any change outside `ui/`, `res/` and `entities/Conversation.Attributes` requires the
 owner's agreement.[^plan]
 
+For issue #17, the vCard4 payload model is an approved exception. It edits the `TZ` field
+through existing XMPP and PEP APIs. See [profile time zones](../architecture/chat-screen.md#profile-time-zones).
+
 # The one allowed near-security change
 
 `ConversationFragment.trustKeysIfNeeded(int requestCode)` (declared at around line 1085)

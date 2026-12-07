@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.ui.chat.findMessageOrChild
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
 import android.graphics.Bitmap
 import android.util.Log
@@ -16,7 +17,7 @@ internal suspend fun loadMessageThumbnail(service: XmppConnectionService, conver
     // the shared bounded pool: a fling must not queue dozens of decodes ahead of the visible ones
     withContext(mediaDecodeDispatcher) {
         currentCoroutineContext().ensureActive()
-        val message = conversation.findMessageWithUuid(uuid) ?: return@withContext null
+        val message = conversation.findMessageOrChild(uuid) ?: return@withContext null
         try {
             service.fileBackend.getThumbnail(message, sizePx, false)
         } catch (e: IOException) {

@@ -1,0 +1,14 @@
+<resources>
+    <string name="tatrak_profile_time_zone">Profile time zone</string>
+    <string name="tatrak_profile_loading">Loading profile…</string>
+    <string name="tatrak_profile_time_zone_search">Search by city or enter a time zone</string>
+    <string name="tatrak_profile_time_zone_public">Anyone can read the time zone in your public profile.</string>
+    <string name="tatrak_profile_time_zone_contacts">Contacts who can see your presence can read your profile time zone.</string>
+    <string name="tatrak_profile_time_zone_restricted">Your profile’s current access rules determine who can read this time zone.</string>
+    <string name="tatrak_profile_time_zone_publish">Publish</string>
+    <string name="tatrak_profile_time_zone_remove">Remove</string>
+    <string name="tatrak_profile_time_zone_invalid">Choose a city or enter a time zone such as Asia/Yerevan.</string>
+    <string name="tatrak_profile_time_zone_saved">Profile updated.</string>
+    <string name="tatrak_profile_time_zone_load_failed">Could not load your profile or its visibility.</string>
+    <string name="tatrak_profile_time_zone_save_failed">Could not update your profile time zone.</string>
+</resources>

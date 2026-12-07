@@ -1,0 +1,5 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/tatrak_action_profile_time_zone"
+        android:title="@string/tatrak_profile_time_zone" />
+</menu>

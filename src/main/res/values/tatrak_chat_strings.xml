@@ -149,4 +149,7 @@
     <string name="tatrak_call_buttons_audio">Audio call</string>
     <string name="tatrak_call_buttons_video">Video call</string>
     <string name="tatrak_call_buttons_both">Both</string>
+    <!-- an announced album file (XEP-0447) whose source message has not come yet -->
+    <string name="tatrak_file_waiting_for_sender">Waiting for the sender</string>
+    <string name="tatrak_file_waiting_for_sender_named">%1$s: waiting for the sender</string>
 </resources>

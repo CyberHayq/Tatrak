@@ -55,7 +55,9 @@ public class HttpDownloadConnection implements Transferable {
     private int mStatus = Transferable.STATUS_UNKNOWN;
     private boolean acceptedAutomatically = false;
     private int mProgress = 0;
-    private Call mostRecentCall;
+    private volatile Call mostRecentCall; // Tatrak: volatile, read by cancel() on another thread
+    // Tatrak: set by cancel(); a queued or running worker then writes neither the file nor the row
+    private volatile boolean cancelled = false;
 
     HttpDownloadConnection(Message message, HttpConnectionManager manager) {
         this.message = message;
@@ -174,6 +176,9 @@ public class HttpDownloadConnection implements Transferable {
 
     @Override
     public void cancel() {
+        synchronized (this) { // Tatrak: waits for a row write in progress (see FileDownloader)
+            cancelled = true;
+        }
         final Call call = this.mostRecentCall;
         if (call != null && !call.isCanceled()) {
             call.cancel();
@@ -322,10 +327,12 @@ public class HttpDownloadConnection implements Transferable {
 
         @Override
         public void run() {
+            if (cancelled) return; // Tatrak: cancelled while it waited for a worker
             check();
         }
 
         private void retrieveFailed(@Nullable final Exception e) {
+            if (cancelled) return; // Tatrak: no toast or notification for a cancelled check
             changeStatus(STATUS_OFFER_CHECK_FILESIZE);
             if (interactive) {
                 showToastForException(e);
@@ -348,9 +355,13 @@ public class HttpDownloadConnection implements Transferable {
                 retrieveFailed(e);
                 return;
             }
-            persistFileSize(size);
-            message.setOob(true);
-            mXmppConnectionService.databaseBackend.updateMessage(message, true);
+            // Tatrak: not after cancel(): the row may be erased or gone by now
+            synchronized (HttpDownloadConnection.this) {
+                if (cancelled) return;
+                persistFileSize(size);
+                message.setOob(true);
+                mXmppConnectionService.databaseBackend.updateMessage(message, true);
+            }
             expectedSize = size;
             message.resetFileParams();
             final var autoAcceptFileSize =
@@ -384,6 +395,7 @@ public class HttpDownloadConnection implements Transferable {
                             .head()
                             .build();
             mostRecentCall = client.newCall(request);
+            if (cancelled) mostRecentCall.cancel(); // Tatrak: cancel() may have missed this call
             try (final Response response = mostRecentCall.execute()) {
                 throwOnInvalidCode(response);
                 final String contentLength = response.header("Content-Length");
@@ -441,7 +453,7 @@ public class HttpDownloadConnection implements Transferable {
         public void run() {
             // Tatrak: the claim taken in download(boolean) ends only after the partial file closed
             try {
-                downloadAndFinish();
+                if (!cancelled) downloadAndFinish(); // Tatrak: not when cancelled in the queue
             } finally {
                 mHttpConnectionManager.releaseDownloadWorker(HttpDownloadConnection.this);
             }
@@ -465,7 +477,17 @@ public class HttpDownloadConnection implements Transferable {
                 if (message.getEncryption() == Message.ENCRYPTION_DECRYPTED) {
                     message.setEncryption(Message.ENCRYPTION_PGP);
                 }
-                updateImageBounds();
+                // Tatrak: a file written after cancel() goes again, and the row is left as is
+                synchronized (HttpDownloadConnection.this) {
+                    if (cancelled) {
+                        // the file this download wrote (the .pgp in the cache for OpenPGP)
+                        if (HttpDownloadConnection.this.file.delete()) {
+                            Log.d(Config.LOGTAG, "deleted a file downloaded after cancel");
+                        }
+                        return;
+                    }
+                    updateImageBounds();
+                }
                 finish();
             } catch (final SSLHandshakeException e) {
                 changeStatus(STATUS_OFFER);
@@ -475,6 +497,7 @@ public class HttpDownloadConnection implements Transferable {
                         message.getConversation().getAccount().getJid().asBareJid()
                                 + ": unable to download file",
                         e);
+                if (cancelled) return; // Tatrak: no toast or notification for a cancelled download
                 if (interactive) {
                     showToastForException(e);
                 } else {
@@ -533,6 +556,7 @@ public class HttpDownloadConnection implements Transferable {
             }
             final Request request = requestBuilder.build();
             mostRecentCall = client.newCall(request);
+            if (cancelled) mostRecentCall.cancel(); // Tatrak: cancel() may have missed this call
             try (final Response response = mostRecentCall.execute()) {
                 throwOnInvalidCode(response);
                 final String contentRange = response.header("Content-Range");
@@ -572,7 +596,9 @@ public class HttpDownloadConnection implements Transferable {
                         Log.d(Config.LOGTAG, "no content-length in GET response (probably gzip)");
                     } else {
                         if (expected != size) {
-                            if (expected == 0) {
+                            // Tatrak: also a wrong size a file offer announced (XEP-0447), so the
+                            // next try expects the real one; a stored file keeps its dimensions
+                            if (expected == 0 || !message.isFileOrImage()) {
                                 // this means we got 0 (unknown) on HEAD. We won't download the file
                                 // but we update the file size so the user can try it again now that
                                 // the actual file size is known

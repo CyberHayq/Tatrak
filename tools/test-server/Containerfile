@@ -5,6 +5,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -
 COPY prosody.cfg.lua /etc/prosody/prosody.cfg.lua
 COPY start.sh /start.sh
 COPY send.py /send.py
+COPY send_sfs.py /send_sfs.py
 COPY muc_react.py /muc_react.py
 EXPOSE 5222 5281
 CMD ["sh", "/start.sh"]

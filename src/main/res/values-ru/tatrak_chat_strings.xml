@@ -154,4 +154,7 @@
     <string name="tatrak_call_buttons_audio">Аудиозвонок</string>
     <string name="tatrak_call_buttons_video">Видеозвонок</string>
     <string name="tatrak_call_buttons_both">Обе</string>
+    <!-- an announced album file (XEP-0447) whose source message has not come yet -->
+    <string name="tatrak_file_waiting_for_sender">Ожидание отправителя</string>
+    <string name="tatrak_file_waiting_for_sender_named">%1$s: ожидание отправителя</string>
 </resources>

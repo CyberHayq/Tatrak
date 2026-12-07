@@ -378,9 +378,23 @@ public class ImportBackupWorker extends Worker {
         try (final Cursor c = db.query("SELECT 1 FROM messages WHERE conversationUuid IS NULL LIMIT 1")) {
             if (c.moveToFirst()) throw new IOException("Missing message ownership");
         }
+        db.execSQL(DROP_UNLINKED_FILES); // Tatrak: after every row is in and the erased ones are known
         if (omemoImport == OmemoImport.FULL) restorePreKeyCounter(db);
         return writePreview(jid);
     }
+
+    /**
+     * Tatrak: a further file (XEP-0447) shows only inside a visible top-level message of its own
+     * conversation, and goes when that message goes: one whose parent link names anything else (an
+     * erased or left-out row, another conversation, another file) is dropped.
+     */
+    @VisibleForTesting
+    public static final String DROP_UNLINKED_FILES =
+            "DELETE FROM " + Message.TABLENAME + " WHERE " + Message.PARENT_UUID + " IS NOT NULL AND NOT EXISTS"
+                    + " (SELECT 1 FROM " + Message.TABLENAME + " p WHERE p." + Message.UUID + " = "
+                    + Message.TABLENAME + "." + Message.PARENT_UUID + " AND p." + Message.CONVERSATION + " = "
+                    + Message.TABLENAME + "." + Message.CONVERSATION + " AND p." + Message.PARENT_UUID + " IS NULL"
+                    + " AND p." + Message.TYPE + " NOT IN (" + Message.TYPE_RETRACTED + ", " + Message.TYPE_HIDDEN + "))";
 
     // libsignal's KeyHelper.generatePreKeys(start, n) numbers ((start - 1 + i) % (Medium.MAX_VALUE - 1)) + 1:
     // ids 1..16777214, after which it starts again at 1
@@ -1225,10 +1239,11 @@ public class ImportBackupWorker extends Worker {
             restoreEdits(contentValues);
             // a message its sender retracted becomes Tatrak's placeholder, as a retraction received now does
             if (!Strings.isNullOrEmpty(contentValues.getAsString("retractId"))) eraseRetracted(contentValues);
-            // an erased row keeps no caption, whatever a backup says (Message.eraseContent)
+            // an erased row keeps no caption or file name, whatever a backup says (Message.eraseContent)
             final Integer shown = contentValues.getAsInteger(Message.TYPE);
             if (shown != null && (shown == Message.TYPE_RETRACTED || shown == Message.TYPE_HIDDEN)) {
                 contentValues.putNull(Message.CAPTION);
+                contentValues.putNull(Message.FILE_NAME);
             }
             restoreReplyTo(contentValues);
             restoreFileBody(contentValues);

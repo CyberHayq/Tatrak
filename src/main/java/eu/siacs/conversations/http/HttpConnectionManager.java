@@ -132,7 +132,10 @@ public class HttpConnectionManager extends AbstractConnectionManager {
             }
             HttpUploadConnection connection = new HttpUploadConnection(message, this);
             connection.init(delay);
-            this.uploadConnections.add(connection);
+            // Tatrak: an album file whose upload failed inside init is already finished
+            if (message.getSfsId() == null || message.getTransferable() == connection) {
+                this.uploadConnections.add(connection);
+            }
         }
     }
 

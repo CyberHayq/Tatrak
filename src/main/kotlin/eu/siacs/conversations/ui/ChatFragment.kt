@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.xmpp.StatelessFileShare
 import am.cyberhayq.chat.storage.media.TemporaryMedia
 import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import am.cyberhayq.chat.ui.chatlist.SavedMessages
@@ -15,6 +16,7 @@ import am.cyberhayq.chat.ui.chat.ChatActions
 import am.cyberhayq.chat.ui.chat.ChatBanner
 import am.cyberhayq.chat.ui.chat.ChatScreen
 import am.cyberhayq.chat.ui.chat.ChatViewModel
+import am.cyberhayq.chat.ui.chat.findMessageOrChild
 import am.cyberhayq.chat.ui.chat.FrequentReactions
 import am.cyberhayq.chat.ui.chat.LocalSwipeBack
 import am.cyberhayq.chat.ui.media.SaveResult
@@ -92,6 +94,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
 import de.gultsch.common.Patterns
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.Config
@@ -1093,7 +1096,39 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         if (trustKeysIfNeeded(c, AfterTrust.Attachments(attachments, c.uuid))) return
         val callback =
             PresenceSelector.OnPresenceSelected {
-                for (attachment in attachments) {
+                // Tatrak: in an unencrypted chat with HTTP upload, picked photos, videos and files go out as
+                // albums of up to ten (XEP-0447); a file whose preparation fails is left out with its toast
+                val (album, single) =
+                    if (
+                        c.mode == Conversation.MODE_SINGLE &&
+                            c.nextEncryption == Message.ENCRYPTION_NONE &&
+                            c.account.httpUploadAvailable() &&
+                            FileBackend.allFilesUnderSize(activity, attachments, getMaxHttpUploadSize(c))
+                    ) {
+                        attachments.partition { it.type == Attachment.Type.IMAGE || it.type == Attachment.Type.FILE }
+                    } else {
+                        emptyList<Attachment>() to attachments
+                    }
+                if (album.size > 1) {
+                    val prepared =
+                        album.mapNotNull { attachment ->
+                            if (attachment.type == Attachment.Type.IMAGE) {
+                                attach(R.string.preparing_image, attachment.uri) {
+                                    service.prepareImageMessage(c, attachment.uri, attachment.mime)
+                                }
+                            } else {
+                                attach(R.string.preparing_file, attachment.uri) {
+                                    service.prepareFileMessage(c, attachment.uri, attachment.mime)
+                                }
+                            }
+                        }
+                    Futures.transform(
+                        Futures.successfulAsList(prepared),
+                        { files -> files.filterNotNull().chunked(StatelessFileShare.MAX_FILES).forEach(service::sendAlbum) },
+                        MoreExecutors.directExecutor(),
+                    )
+                }
+                for (attachment in if (album.size > 1) single else attachments) {
                     when (attachment.type) {
                         Attachment.Type.LOCATION ->
                             service.attachLocationToConversation(c, attachment.uri)
@@ -1125,19 +1160,20 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
     }
 
-    private fun attach(
+    private fun <T> attach(
         preparing: Int,
         uri: Uri,
-        start: () -> ListenableFuture<Void?>,
-    ) {
-        val activity = activity as? XmppActivity ?: return
+        start: () -> ListenableFuture<T>,
+    ): ListenableFuture<T>? {
+        val activity = activity as? XmppActivity ?: return null
         val toast = Toast.makeText(activity, preparing, Toast.LENGTH_LONG)
         toast.show()
         activity.delegateUriPermissionsToService(uri)
+        val future = start()
         Futures.addCallback(
-            start(),
-            object : FutureCallback<Void?> {
-                override fun onSuccess(result: Void?) {
+            future,
+            object : FutureCallback<T> {
+                override fun onSuccess(result: T) {
                     toast.cancel()
                 }
 
@@ -1154,6 +1190,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             },
             ContextCompat.getMainExecutor(activity),
         )
+        return future
     }
 
     private fun getMaxHttpUploadSize(c: Conversation): Long? {
@@ -1304,7 +1341,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     // --- message actions --------------------------------------------------------------------
 
-    private fun message(uuid: String): Message? = conversation?.findMessageWithUuid(uuid)
+    private fun message(uuid: String): Message? = conversation?.findMessageOrChild(uuid)
 
     override fun reply(uuid: String) {
         val c = conversation ?: return
@@ -2153,6 +2190,15 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             service.fileBackend.deleteFile(message)
         }
         service.notificationService.clear(message)
+        // its further files (XEP-0447) go with it; their rows in the same transaction as the message's
+        for (child in message.children) {
+            child.transferable?.cancel()
+            val file = child.relativeFilePath
+            if (child.isFileOrImage && file != null && !file.sharedStorage() &&
+                db.getMessagesWithFile(file.file()).none { it != child.uuid }) {
+                service.fileBackend.deleteFile(child)
+            }
+        }
         val unsent = message.status == Message.STATUS_UNSEND || message.status == Message.STATUS_WAITING ||
             message.status == Message.STATUS_SEND_FAILED || message.status == Message.STATUS_OFFERED
         if (unsent) {
@@ -2163,7 +2209,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             message.eraseContent()
             message.type = Message.TYPE_HIDDEN
             message.markRead()
-            db.updateMessage(message, true)
+            db.eraseMessage(message)
         }
         service.updateConversationUi()
         (activity as? ConversationsActivity)?.onConversationsListItemUpdated()
@@ -2402,15 +2448,27 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
      * Scrolls to [uuid] (a search result). Older history is loaded page by page, like scrolling
      * up would, until the message is there. Tell the user if the jump cannot reach it.
      */
-    private fun showMessage(c: Conversation, uuid: String) {
+    private fun showMessage(c: Conversation, uuid: String) = showMessage(c, uuid) { it.findMessageWithUuid(uuid) }
+
+    /** Like [showMessage], for the message whose quote was tapped; matched the way [ChatSnapshot] matches it. */
+    override fun openReply(uuid: String) {
+        val c = conversation ?: return
+        val message = message(uuid) ?: return
+        val id = message.replyTo?.id ?: return
+        val inRoom = c.mode == Conversational.MODE_MULTI && !message.isPrivateMessage
+        showMessage(c, id) { if (inRoom) it.findMessageWithServerMsgId(id) else it.findMessageWithUuidOrRemoteId(id, null, null) }
+    }
+
+    private fun showMessage(c: Conversation, wanted: String, find: (Conversation) -> Message?) {
         jumpJob?.cancel()
         viewModel.focus = null
         jumpJob =
             lifecycleScope.launch {
                 var pages = 0
                 while (conversation === c) {
-                    if (c.findMessageWithUuid(uuid) != null) {
-                        viewModel.focus = MessageFocus(uuid)
+                    val found = find(c)
+                    if (found != null) {
+                        viewModel.focus = MessageFocus(found.uuid)
                         refresh()
                         return@launch
                     }
@@ -2418,7 +2476,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     val loaded = loadOlderPage(c) ?: break
                     if (loaded == 0) break
                 }
-                Log.d(Config.LOGTAG, "search result $uuid not found in the history of ${c.uuid}")
+                Log.d(Config.LOGTAG, "message $wanted not found in the history of ${c.uuid}")
                 if (conversation === c) {
                     context?.let { Toast.makeText(it, R.string.tatrak_message_jump_failed, Toast.LENGTH_SHORT).show() }
                     refresh()

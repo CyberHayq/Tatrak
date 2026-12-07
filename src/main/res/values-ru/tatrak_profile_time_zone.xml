@@ -1,0 +1,14 @@
+<resources>
+    <string name="tatrak_profile_time_zone">Часовой пояс профиля</string>
+    <string name="tatrak_profile_loading">Загрузка профиля…</string>
+    <string name="tatrak_profile_time_zone_search">Найдите город или введите часовой пояс</string>
+    <string name="tatrak_profile_time_zone_public">Часовой пояс в открытом профиле виден всем.</string>
+    <string name="tatrak_profile_time_zone_contacts">Часовой пояс профиля виден контактам, которые видят ваш статус присутствия.</string>
+    <string name="tatrak_profile_time_zone_restricted">Часовой пояс виден согласно текущим правилам доступа к профилю.</string>
+    <string name="tatrak_profile_time_zone_publish">Опубликовать</string>
+    <string name="tatrak_profile_time_zone_remove">Удалить</string>
+    <string name="tatrak_profile_time_zone_invalid">Выберите город или введите часовой пояс, например Asia/Yerevan.</string>
+    <string name="tatrak_profile_time_zone_saved">Профиль обновлён.</string>
+    <string name="tatrak_profile_time_zone_load_failed">Не удалось загрузить профиль или проверить, кому он виден.</string>
+    <string name="tatrak_profile_time_zone_save_failed">Не удалось обновить часовой пояс профиля.</string>
+</resources>

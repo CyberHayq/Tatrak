@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.sp
 import de.gultsch.common.Linkify
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.entities.Message
-import eu.siacs.conversations.ui.util.QuoteHelper
 import eu.siacs.conversations.utils.Emoticons
+import eu.siacs.conversations.utils.ImStyleParser
 import eu.siacs.conversations.utils.StylingHelper
 import java.util.regex.Pattern
 
@@ -70,6 +70,7 @@ object MessageFormatter {
      * @param meNick replaces a leading "/me " when not null
      * @param privateMarker "Private message" / "to nick" prefix for MUC private messages
      * @param highlightNick own nick to highlight in received group messages
+     * @param unstyled the sender asked for no styling (XEP-0393 `<unstyled/>`): no quotes, no spans
      */
     fun format(
         rawBody: String,
@@ -78,21 +79,17 @@ object MessageFormatter {
         meNick: String? = null,
         privateMarker: String? = null,
         highlightNick: Pattern? = null,
+        unstyled: Boolean = false,
     ): SpannableStringBuilder {
-        val trimmed = rawBody.trim()
-        val body =
-            if (trimmed.length > Config.MAX_DISPLAY_MESSAGE_CHARS) {
-                SpannableStringBuilder(trimmed, 0, Config.MAX_DISPLAY_MESSAGE_CHARS).append("…")
-            } else {
-                SpannableStringBuilder(trimmed)
-            }
-        if (meNick != null && body.startsWith(Message.ME_COMMAND)) {
-            body.replace(0, Message.ME_COMMAND.length, "$meNick ")
+        val body = formatBody(rawBody, textColor, unstyled) { QuoteMark() }
+        val nick = meNick?.takeIf { body.startsWith(Message.ME_COMMAND) }
+        if (nick != null) {
+            body.replace(0, Message.ME_COMMAND.length, "$nick ")
         }
-        val startsWithQuote = markQuotes(body)
+        val startsWithQuote = body.getSpans(0, 0, QuoteMark::class.java).isNotEmpty()
         if (privateMarker == null) {
-            if (meNick != null) {
-                body.setSpan(StyleSpan(Typeface.BOLD_ITALIC), 0, meNick.length, EXCLUSIVE)
+            if (nick != null) {
+                body.setSpan(StyleSpan(Typeface.BOLD_ITALIC), 0, nick.length, EXCLUSIVE)
             }
         } else {
             body.insert(0, privateMarker)
@@ -100,11 +97,11 @@ object MessageFormatter {
             body.insert(markerEnd, if (startsWithQuote) "\n" else " ")
             body.setSpan(ForegroundColorSpan(secondaryColor), 0, markerEnd, EXCLUSIVE)
             body.setSpan(StyleSpan(Typeface.BOLD), 0, markerEnd, EXCLUSIVE)
-            if (meNick != null) {
+            if (nick != null) {
                 body.setSpan(
                     StyleSpan(Typeface.BOLD_ITALIC),
                     markerEnd + 1,
-                    markerEnd + 1 + meNick.length,
+                    markerEnd + 1 + nick.length,
                     EXCLUSIVE,
                 )
             }
@@ -121,61 +118,50 @@ object MessageFormatter {
                 body.setSpan(RelativeSizeSpan(1.2f), emoji.start(), emoji.end(), EXCLUSIVE)
             }
         }
-        StylingHelper.format(body, textColor)
         Linkify.addLinks(body)
         return body
     }
 
-    /**
-     * Same line walk as MessageAdapter.handleTextQuotes: strips one level of `>` per pass and
-     * marks the quoted lines. No divider lines are inserted; spacing is up to the renderer.
-     */
-    fun markQuotes(body: SpannableStringBuilder): Boolean {
-        var startsWithQuote = false
-        var depth = 1
-        while (QuoteHelper.bodyContainsQuoteStart(body) && depth <= Config.QUOTE_MAX_DEPTH) {
-            var previous = '\n'
-            var lineStart = -1
-            var lineTextStart = -1
-            var quoteStart = -1
-            var i = 0
-            while (i <= body.length) {
-                val current = if (i < body.length) body[i] else '\n'
-                if (lineStart == -1) {
-                    if (previous == '\n') {
-                        if (i < body.length && QuoteHelper.isPositionQuoteStart(body, i)) {
-                            lineStart = i
-                            if (quoteStart == -1) quoteStart = i
-                            if (i == 0) startsWithQuote = true
-                        } else if (quoteStart >= 0) {
-                            body.setSpan(QuoteMark(), quoteStart, i - 1, EXCLUSIVE)
-                            quoteStart = -1
-                        }
-                    }
-                } else {
-                    if (current != ' ' && lineTextStart == -1) {
-                        lineTextStart = i
-                    }
-                    if (current == '\n') {
-                        body.delete(lineStart, lineTextStart)
-                        i -= lineTextStart - lineStart
-                        if (i == lineStart) {
-                            // a span over an empty line would not be visible
-                            body.insert(i++, " ")
-                        }
-                        lineStart = -1
-                        lineTextStart = -1
-                    }
-                }
-                previous = current
-                i++
+    @JvmStatic
+    fun formatBody(
+        rawBody: String,
+        @ColorInt textColor: Int,
+        unstyled: Boolean,
+        quoteSpan: (Int) -> Any,
+    ): SpannableStringBuilder {
+        val first = rawBody.indexOfFirst { !it.isWhitespace() }
+        if (first < 0) return SpannableStringBuilder()
+        val trimmedEnd = rawBody.indexOfLast { !it.isWhitespace() } + 1
+        val maxEnd = first + Config.MAX_DISPLAY_MESSAGE_CHARS
+        if (unstyled) {
+            return SpannableStringBuilder(rawBody, first, minOf(trimmedEnd, maxEnd)).apply {
+                if (trimmedEnd > maxEnd) append("…")
             }
-            if (quoteStart >= 0) {
-                body.setSpan(QuoteMark(), quoteStart, body.length, EXCLUSIVE)
-            }
-            depth++
         }
-        return startsWithQuote
+
+        // Retain leading indentation for syntax recognition, even though the display trims it.
+        val start = if (first > 0 && rawBody[first - 1] != '\n') first - 1 else first
+        val truncated = trimmedEnd > maxEnd
+        val input = if (truncated) {
+            rawBody.substring(start, maxEnd) + "…"
+        } else {
+            rawBody.substring(start, minOf(rawBody.length, maxEnd + 1))
+        }
+        val parsed = ImStyleParser.parseMessage(input, Config.QUOTE_MAX_DEPTH)
+        val body = SpannableStringBuilder(parsed.text())
+        for (quote in parsed.quotes()) {
+            body.setSpan(quoteSpan(quote.depth()), quote.start(), quote.end(), EXCLUSIVE)
+        }
+        StylingHelper.format(body, parsed.styles(), textColor)
+        if (!parsed.endsInPreformattedBlock()) {
+            val end = maxOf(
+                body.indexOfLast { !it.isWhitespace() } + 1,
+                parsed.quotes().maxOfOrNull { it.end() } ?: 0,
+            )
+            body.delete(end, body.length)
+        }
+        if (start < first) body.delete(0, first - start)
+        return body
     }
 
     private const val EXCLUSIVE = Spannable.SPAN_EXCLUSIVE_EXCLUSIVE

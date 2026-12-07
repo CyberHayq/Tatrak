@@ -110,6 +110,17 @@ public class Message extends AbstractEntity
     public static final String CAPTION = "tatrak_caption";
     // Tatrak: epoch ms when this device first stored a received message; null if unknown or not received
     public static final String TIME_RECEIVED = "tatrak_time_received";
+    // Tatrak: the file name its sender announced (XEP-0446), shown only, never a local path; null if none
+    public static final String FILE_NAME = "tatrak_file_name";
+    // Tatrak: the uuid of the message this row is a further file of (XEP-0447); null for a message
+    public static final String PARENT_UUID = "tatrak_parent_uuid";
+    // Tatrak: 1 when the sender asked for no styling (XEP-0393 <unstyled/>); 0 otherwise
+    public static final String UNSTYLED = "tatrak_unstyled";
+    // Tatrak: a file of an album sent as XEP-0447 announce plus sources: our random id when sent,
+    // the sender's <file-sharing id> when received; null otherwise
+    public static final String SFS_ID = "tatrak_sfs_id";
+    // Tatrak: the attached source's own message id (room-assigned for public room messages).
+    public static final String SFS_SOURCE_ID = "tatrak_sfs_source_id";
     public static final String ME_COMMAND = "/me ";
 
     public static final String ERROR_MESSAGE_CANCELLED = "eu.siacs.conversations.cancelled";
@@ -146,6 +157,13 @@ public class Message extends AbstractEntity
     private long retractAttempt = 0;
     private String caption; // Tatrak: see CAPTION
     private Long timeReceived; // Tatrak: see TIME_RECEIVED
+    private String fileName; // Tatrak: see FILE_NAME
+    private String parentUuid; // Tatrak: see PARENT_UUID
+    private boolean unstyled = false; // Tatrak: see UNSTYLED
+    private String sfsId; // Tatrak: see SFS_ID
+    private String sfsSourceId; // Tatrak: see SFS_SOURCE_ID
+    // Tatrak: the further files of this message, in order; not stored in this row
+    private volatile List<Message> children = List.of();
 
     private Boolean isGeoUri = null;
     private Boolean isEmojisOnly = null;
@@ -314,6 +332,14 @@ public class Message extends AbstractEntity
         message.caption = cursor.getString(cursor.getColumnIndexOrThrow(CAPTION));
         final int timeReceived = cursor.getColumnIndexOrThrow(TIME_RECEIVED);
         message.timeReceived = cursor.isNull(timeReceived) ? null : cursor.getLong(timeReceived);
+        // the sender's text; cleaned again here as backup import writes it as it came
+        message.fileName =
+                am.cyberhayq.chat.xmpp.StatelessFileShare.cleanName(
+                        cursor.getString(cursor.getColumnIndexOrThrow(FILE_NAME)));
+        message.parentUuid = cursor.getString(cursor.getColumnIndexOrThrow(PARENT_UUID));
+        message.unstyled = cursor.getInt(cursor.getColumnIndexOrThrow(UNSTYLED)) > 0;
+        message.sfsId = cursor.getString(cursor.getColumnIndexOrThrow(SFS_ID));
+        message.sfsSourceId = cursor.getString(cursor.getColumnIndexOrThrow(SFS_SOURCE_ID));
         return message;
     }
 
@@ -405,6 +431,11 @@ public class Message extends AbstractEntity
         values.put(RETRACT_ATTEMPT, retractAttempt);
         values.put(CAPTION, caption);
         values.put(TIME_RECEIVED, timeReceived);
+        values.put(FILE_NAME, fileName);
+        values.put(PARENT_UUID, parentUuid);
+        values.put(UNSTYLED, unstyled ? 1 : 0);
+        values.put(SFS_ID, sfsId);
+        values.put(SFS_SOURCE_ID, sfsSourceId);
         return values;
     }
 
@@ -590,6 +621,11 @@ public class Message extends AbstractEntity
         this.replyTo = null;
         this.retractAttempt = 0;
         this.caption = null;
+        this.fileName = null;
+        this.unstyled = false;
+        this.sfsId = null;
+        this.sfsSourceId = null;
+        this.children = List.of();
         final var bare = new ImmutableList.Builder<Edit>();
         for (final Edit edit : this.edits) {
             bare.add(new Edit(edit.id(), edit.serverMsgId(), edit.sentAt(), null, null, null));
@@ -640,6 +676,7 @@ public class Message extends AbstractEntity
         this.setBody(body.body);
         this.encryption = body.encryption;
         this.axolotlFingerprint = body.fingerprint;
+        this.unstyled = body.unstyled; // Tatrak: the row tracks the current edit.
         return true;
     }
 
@@ -654,7 +691,9 @@ public class Message extends AbstractEntity
         if (withoutLegacy.isEmpty()) {
             final var id = getMessageId();
             return Collections.singletonList(
-                    new Edit(id, serverMsgId, getSentAt(), body, encryption, axolotlFingerprint));
+                    new Edit(
+                            id, serverMsgId, getSentAt(), body, encryption, axolotlFingerprint,
+                            unstyled ? Boolean.TRUE : null));
         } else {
             final var body = BodyVersion.of(this);
             return ImmutableList.copyOf(
@@ -707,6 +746,16 @@ public class Message extends AbstractEntity
 
     public boolean edited() {
         return !this.edits.isEmpty();
+    }
+
+    /**
+     * Tatrak: one of this message's XEP-0308 corrections has this id, the room's stanza id when
+     * {@code serverId}, else the sender's id; XEP-0424 0.6.0 lets a retraction name either.
+     */
+    public boolean hasEditId(final String id, final boolean serverId) {
+        return serverId
+                ? Edit.wasPreviouslyEditedServerMsgId(this.edits, id)
+                : Edit.wasPreviouslyEditedRemoteMsgId(this.edits, id);
     }
 
     public void setTrueCounterpart(Jid trueCounterpart) {
@@ -776,7 +825,10 @@ public class Message extends AbstractEntity
             return false;
         } else {
             String body, otherBody;
-            if (this.hasFileOnRemoteHost()) {
+            // Tatrak: also a file offer whose announced size made the body url|size (XEP-0447), so
+            // its copy from the archive (a bare URL) is still found
+            if (this.hasFileOnRemoteHost()
+                    || (oob && getFileParams().url != null && getFileParams().size != null)) {
                 body = getFileParams().url;
                 otherBody = message.body == null ? null : message.body.trim();
             } else {
@@ -853,6 +905,12 @@ public class Message extends AbstractEntity
         if (encryption >= 8 && encryption <= 10) return false;
         // Tatrak: a captioned attachment stays one, also as text while its re-download runs or after it was cancelled
         if (caption != null) return false;
+        // Tatrak: nor a message with further files: a correction changes the uuid they name
+        if (!children.isEmpty()) return false;
+        // Tatrak: nor an album file (XEP-0447), whose sources name it by its id
+        if (sfsId != null) return false;
+        // Tatrak: nor does a file offer of known size (url|size), which is not downloadable text
+        if (oob && getFileParams().url != null && getFileParams().size != null) return false;
         return type == Message.TYPE_TEXT && !this.isGeoUri() && !this.treatAsDownloadable();
     }
 
@@ -923,6 +981,69 @@ public class Message extends AbstractEntity
 
     public void setCaption(final String caption) {
         this.caption = caption;
+    }
+
+    /** Tatrak: see {@link #FILE_NAME}. */
+    public String getFileName() {
+        return fileName;
+    }
+
+    public void setFileName(final String fileName) {
+        this.fileName = fileName;
+    }
+
+    /** Tatrak: see {@link #UNSTYLED}. */
+    public boolean isUnstyled() {
+        return unstyled;
+    }
+
+    public void setUnstyled(final boolean unstyled) {
+        this.unstyled = unstyled;
+    }
+
+    /** Tatrak: see {@link #PARENT_UUID}. */
+    public String getParentUuid() {
+        return parentUuid;
+    }
+
+    public void setParentUuid(final String parentUuid) {
+        this.parentUuid = parentUuid;
+    }
+
+    /** Tatrak: see {@link #SFS_ID}. */
+    public String getSfsId() {
+        return sfsId;
+    }
+
+    public void setSfsId(final String sfsId) {
+        this.sfsId = sfsId;
+    }
+
+    public String getSfsSourceId() {
+        return sfsSourceId;
+    }
+
+    public void setSfsSourceId(final String sfsSourceId) {
+        this.sfsSourceId = sfsSourceId;
+    }
+
+    /** Tatrak: older 1:1 albums kept only the file id, which is also the id Tatrak sends. */
+    public String getSfsSourceIdOrFileId() {
+        return sfsSourceId == null ? sfsId : sfsSourceId;
+    }
+
+    /** Tatrak: an announced album file (XEP-0447) whose source has not arrived yet. */
+    public boolean isAwaitingSource() {
+        return sfsId != null && isTypeText() && getFileParams().url == null;
+    }
+
+    /** Tatrak: the rows naming this message in {@link #PARENT_UUID}, once loaded. */
+    public List<Message> getChildren() {
+        return children;
+    }
+
+    public void setChildren(final List<Message> children) {
+        this.children = List.copyOf(children);
     }
 
     /** Tatrak: see {@link #TIME_RECEIVED}. */
@@ -1306,9 +1427,15 @@ public class Message extends AbstractEntity
 
     public record Thumbnail(byte[] thumbnail, String mediaType, Long width, Long height) {}
 
-    public record BodyVersion(String body, int encryption, String fingerprint) {
+    // Tatrak: keep XEP-0393 styling with the body it applies to.
+    public record BodyVersion(String body, int encryption, String fingerprint, boolean unstyled) {
+        public BodyVersion(String body, int encryption, String fingerprint) {
+            this(body, encryption, fingerprint, false);
+        }
+
         public static BodyVersion of(final Message m) {
-            return new BodyVersion(m.getBody(), m.getEncryption(), m.getFingerprint());
+            return new BodyVersion(
+                    m.getBody(), m.getEncryption(), m.getFingerprint(), m.isUnstyled());
         }
     }
 
@@ -1355,6 +1482,7 @@ public class Message extends AbstractEntity
                     null,
                     occupantId,
                     Collections.emptySet());
+            this.setUnstyled(body.unstyled()); // Tatrak: history reuses the message renderers.
         }
     }
 }

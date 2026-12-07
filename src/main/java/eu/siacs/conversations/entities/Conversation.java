@@ -216,12 +216,20 @@ public class Conversation extends AbstractEntity
             for (final Message message : this.messages) {
                 final int s = message.getStatus();
                 if ((s == Message.STATUS_UNSEND || s == Message.STATUS_WAITING)
-                        && message.getUuid().equals(uuid)) {
+                        && ackedId(message).equals(uuid)) {
                     return message;
                 }
             }
         }
         return null;
+    }
+
+    // Tatrak: an album (XEP-0447) is sent once its last source is acked, not its announce
+    private static String ackedId(final Message message) {
+        final var children = message.getChildren();
+        return message.getSfsId() == null || children.isEmpty()
+                ? message.getUuid()
+                : children.get(children.size() - 1).getSfsId();
     }
 
     public void findWaitingMessages(OnMessageFound onMessageFound) {
@@ -392,6 +400,24 @@ public class Conversation extends AbstractEntity
                         received == null
                                 || (message.getStatus() == Message.STATUS_RECEIVED) == received;
                 if (idMatch && occupantIdMatch && directionMatch) {
+                    return message;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tatrak: a message one of whose XEP-0308 corrections has this id (XEP-0424 0.6.0) and that
+     * passes {@code eligible}; correction ids are chosen by their sender.
+     */
+    public Message findMessageWithEditId(
+            final String id,
+            final boolean byServerId,
+            final java.util.function.Predicate<Message> eligible) {
+        synchronized (this.messages) {
+            for (final var message : this.messages) {
+                if (message.hasEditId(id, byServerId) && eligible.test(message)) {
                     return message;
                 }
             }

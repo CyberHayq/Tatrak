@@ -64,7 +64,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0045.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.32.0</xmpp:version>
+            <xmpp:version>1.35.6</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -78,7 +78,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0048.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.1</xmpp:version>
+            <xmpp:version>1.2</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -100,8 +100,24 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0054.html"/>
             <xmpp:status>partial</xmpp:status>
-            <xmpp:version>1.2</xmpp:version>
+            <xmpp:version>1.3.0</xmpp:version>
             <xmpp:note xml:lang='en'>Avatars only</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0059.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>1.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Used for paging MAM and other queries</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0060.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>1.30.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Used for PEP, avatars, bookmarks and OMEMO device lists; no subscription management</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -113,9 +129,25 @@
     </implements>
     <implements>
         <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0066.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>1.6</xmpp:version>
+            <xmpp:note xml:lang='en'>Sending and receiving file links; registration redirect URLs</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0077.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>2.4</xmpp:version>
+            <xmpp:note xml:lang='en'>Account registration, password change and account removal</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0084.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.1.3</xmpp:version>
+            <xmpp:version>1.1.5</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -150,7 +182,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0115.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.5.1</xmpp:version>
+            <xmpp:version>1.6.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -165,7 +197,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0153.html"/>
             <xmpp:status>partial</xmpp:status>
-            <xmpp:version>1.1</xmpp:version>
+            <xmpp:version>1.1.1</xmpp:version>
             <xmpp:note xml:lang='en'>Read only. Publication via XEP-0398</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
@@ -173,7 +205,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0163.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.2.1</xmpp:version>
+            <xmpp:version>1.2.2</xmpp:version>
             <xmpp:note>Avatar, Nick, OMEMO</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
@@ -189,7 +221,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0167.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.2.1</xmpp:version>
+            <xmpp:version>1.2.3</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -204,7 +236,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0176.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.1</xmpp:version>
+            <xmpp:version>1.1.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -225,7 +257,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0198.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.6</xmpp:version>
+            <xmpp:version>1.6.3</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -244,16 +276,24 @@
     </implements>
     <implements>
         <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0203.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>2.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Timestamps of archived, MUC history and resent messages</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0215.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.7</xmpp:version>
+            <xmpp:version>1.0.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0223.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.1</xmpp:version>
+            <xmpp:version>1.1.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -302,28 +342,44 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0280.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.13.1</xmpp:version>
+            <xmpp:version>1.0.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0293.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.0.1</xmpp:version>
+            <xmpp:version>1.0.2</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0294.html"/>
             <xmpp:status>complete</xmpp:status>
+            <xmpp:version>1.1.2</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0297.html"/>
+            <xmpp:status>complete</xmpp:status>
             <xmpp:version>1.0</xmpp:version>
+            <xmpp:note xml:lang='en'>For Message Carbons and MAM results</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0300.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>1.0.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Jingle file transfer checksums and Entity Capabilities 2.0</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0308.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.2.0</xmpp:version>
+            <xmpp:version>1.2.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -331,6 +387,14 @@
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0313.html"/>
             <xmpp:status>complete</xmpp:status>
             <xmpp:version>0.6.3</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0317.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>0.3.1</xmpp:version>
+            <xmpp:note xml:lang='en'>Read only. A management interface is currently not provided.</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -352,28 +416,44 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0333.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.3</xmpp:version>
+            <xmpp:version>1.0.0</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0334.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>1.0.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Sent only; not evaluated on receipt</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0338.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.0.0</xmpp:version>
+            <xmpp:version>1.1.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0339.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.0.0</xmpp:version>
+            <xmpp:version>1.0.1</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0343.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>0.3.1</xmpp:version>
+            <xmpp:note xml:lang='en'>Used as Jingle file transfer transport with the namespace urn:xmpp:jingle:transports:webrtc-datachannel:1 (as in Conversations); the published version still uses :0</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0352.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.3.0</xmpp:version>
+            <xmpp:version>1.0.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -385,9 +465,25 @@
     </implements>
     <implements>
         <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0359.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>0.7.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Used to trust server-assigned message ids</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0363.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.0.0</xmpp:version>
+            <xmpp:version>1.2.0</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0367.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>0.3</xmpp:version>
+            <xmpp:note>Only to attach the sources of an XEP-0447 album to its announce</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -401,7 +497,23 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0377.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.3.1</xmpp:version>
+            <xmpp:version>0.4.1</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0379.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>0.3.3</xmpp:version>
+            <xmpp:note xml:lang='en'>Pre-authenticated subscriptions from invite links</xmpp:note>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0380.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>0.4.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Sent with OMEMO and OpenPGP messages; not evaluated on receipt</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -415,14 +527,14 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0386.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.4.0</xmpp:version>
+            <xmpp:version>1.1.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0388.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.4.0</xmpp:version>
+            <xmpp:version>1.0.4</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -443,64 +555,73 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0392.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.6.0</xmpp:version>
+            <xmpp:version>1.0.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0393.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.1.4</xmpp:version>
+            <xmpp:version>1.1.1</xmpp:version>
+            <xmpp:note>Both chat views parse quotes and fenced code together; edit history honors per-version unstyled flags</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0396.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.1</xmpp:version>
+            <xmpp:version>0.2.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0398.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.2.1</xmpp:version>
+            <xmpp:version>1.0.0</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0401.html"/>
+            <xmpp:status>partial</xmpp:status>
+            <xmpp:version>0.6.0</xmpp:version>
+            <xmpp:note xml:lang='en'>Without the expire field</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0402.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.1.3</xmpp:version>
+            <xmpp:version>1.2.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0410.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>1.0.1</xmpp:version>
+            <xmpp:version>1.1.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0411.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.2.0</xmpp:version>
+            <xmpp:version>1.1.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0421.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.2.0</xmpp:version>
+            <xmpp:version>1.0.1</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0424.html"/>
             <xmpp:status>partial</xmpp:status>
-            <xmpp:version>0.4.2</xmpp:version>
-            <xmpp:note>Sending and receiving retractions in chats, channels and private messages</xmpp:note>
+            <xmpp:version>0.6.0</xmpp:version>
+            <xmpp:note>Sending and receiving retractions in chats, channels and private messages; a retraction of any correction retracts the message. Not supported: showing the reason, the max-age limit. An OMEMO message is treated as a retraction only when its encrypted content is one, so one with an outer retract is still shown</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -521,7 +642,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0440.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.4.0</xmpp:version>
+            <xmpp:version>1.0.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -536,6 +657,7 @@
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0446.html"/>
             <xmpp:status>partial</xmpp:status>
             <xmpp:version>0.2.0</xmpp:version>
+            <xmpp:note>Sent: name, media type, size and dimensions. Read: name, size and description</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -543,6 +665,7 @@
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0447.html"/>
             <xmpp:status>partial</xmpp:status>
             <xmpp:version>0.3.1</xmpp:version>
+            <xmpp:note>Up to 10 files per album sent in unencrypted one-to-one chats, as an announce followed by attached sources; up to 10 files per message or per announce received, over HTTP in unencrypted messages. Not supported: hashes, encrypted sources (XEP-0448)</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -550,6 +673,13 @@
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0454.html"/>
             <xmpp:status>complete</xmpp:status>
             <xmpp:version>0.1.0</xmpp:version>
+        </xmpp:SupportedXep>
+    </implements>
+    <implements>
+        <xmpp:SupportedXep>
+            <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0455.html"/>
+            <xmpp:status>complete</xmpp:status>
+            <xmpp:version>0.4.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -563,14 +693,14 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0474.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.4.0</xmpp:version>
+            <xmpp:version>0.5.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0484.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.1.0</xmpp:version>
+            <xmpp:version>0.2.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>
@@ -584,7 +714,7 @@
         <xmpp:SupportedXep>
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0490.html"/>
             <xmpp:status>complete</xmpp:status>
-            <xmpp:version>0.1.0</xmpp:version>
+            <xmpp:version>1.1.0</xmpp:version>
         </xmpp:SupportedXep>
     </implements>
     <implements>

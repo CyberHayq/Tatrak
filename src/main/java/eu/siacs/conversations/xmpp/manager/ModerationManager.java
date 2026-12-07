@@ -156,13 +156,8 @@ public class ModerationManager extends AbstractManager {
             return;
         }
         final var conversation = mucOptions.getConversation();
-        final eu.siacs.conversations.entities.Message retractedMessage;
-        final var inMemoryMessage = conversation.findMessageWithServerMsgId(stanzaId);
-        if (inMemoryMessage != null) {
-            retractedMessage = inMemoryMessage;
-        } else {
-            retractedMessage = getDatabase().getMessageWithServerMsgId(conversation, stanzaId);
-        }
+        // the room assigns stanza ids, so a correction's one cannot be forged by an occupant
+        final var retractedMessage = findTarget(conversation, stanzaId, true, null, m -> true);
         if (retractedMessage == null) {
             Log.d(Config.LOGTAG, "received retraction for " + stanzaId + ". Message not found.");
             return;
@@ -209,19 +204,44 @@ public class ModerationManager extends AbstractManager {
         if (to == null || Strings.isNullOrEmpty(id)) {
             return false;
         }
+        final var packet = retractionPacket(groupChat, to, id);
+        if (message.getEncryption() == eu.siacs.conversations.entities.Message.ENCRYPTION_AXOLOTL) {
+            sendEncrypted(conversation, message, packet, id);
+        } else {
+            this.connection.sendMessagePacket(packet);
+            // Tatrak: an album's source messages (XEP-0447) are messages of their own elsewhere
+            if (message.getSfsId() != null) {
+                children(message); // loaded, so albumFiles lists them
+                for (final var file :
+                        eu.siacs.conversations.generator.MessageGenerator.albumFiles(message)) {
+                    final var sourceId = sourceRetractionId(file, groupChat);
+                    if (!Strings.isNullOrEmpty(sourceId) && !id.equals(sourceId)) {
+                        this.connection.sendMessagePacket(
+                                retractionPacket(groupChat, to, sourceId));
+                    }
+                }
+            }
+        }
+        delete(conversation, message);
+        return true;
+    }
+
+    // Tatrak: a public room retraction must use the id assigned by that room.
+    static String sourceRetractionId(
+            final eu.siacs.conversations.entities.Message file, final boolean groupChat) {
+        return groupChat ? file.getSfsSourceId() : file.getSfsSourceIdOrFileId();
+    }
+
+    /** Tatrak: XEP-0424 0.6.0 asks for a globally unique id on every message, retractions too. */
+    static Message retractionPacket(final boolean groupChat, final Jid to, final String id) {
         final var packet = new Message(groupChat ? Message.Type.GROUPCHAT : Message.Type.CHAT);
+        packet.setId(java.util.UUID.randomUUID().toString());
         packet.setTo(to);
         packet.addExtension(new Retract(id));
         packet.addExtension(new Fallback(Namespace.RETRACTION));
         packet.setBody(RETRACTION_FALLBACK);
         packet.addExtension(new Store());
-        if (message.getEncryption() == eu.siacs.conversations.entities.Message.ENCRYPTION_AXOLOTL) {
-            sendEncrypted(conversation, message, packet, id);
-        } else {
-            this.connection.sendMessagePacket(packet);
-        }
-        delete(conversation, message);
-        return true;
+        return packet;
     }
 
     /**
@@ -321,30 +341,27 @@ public class ModerationManager extends AbstractManager {
                 return;
             }
             retractingOccupant = occupantId;
-            if (groupchat) {
-                final var inMemory = conversation.findMessageWithServerMsgId(id);
-                target =
-                        inMemory != null
-                                ? inMemory
-                                : getDatabase().getMessageWithServerMsgId(conversation, id);
-            } else {
-                final var inMemory = conversation.findMessageWithUuidOrRemoteId(id, null, null);
-                target =
-                        inMemory != null
-                                ? inMemory
-                                : getDatabase().getMessageWithUuidOrRemoteId(conversation, id);
-            }
-            if (target != null && !occupantId.equals(target.getOccupantId())) {
-                Log.d(Config.LOGTAG, "retraction by a different occupant. ignoring");
+            // Tatrak: a private retraction reaches only private messages, a public one only public
+            final java.util.function.Predicate<eu.siacs.conversations.entities.Message> eligible =
+                    m -> occupantId.equals(m.getOccupantId()) && m.isPrivateMessage() != groupchat;
+            target = findTarget(conversation, id, groupchat, null, eligible);
+            if (target != null && !eligible.test(target)) {
+                Log.d(Config.LOGTAG, "retraction by a different occupant or in another scope. ignoring");
                 return;
             }
         } else {
             final boolean received = !packet.fromAccount(account);
-            final var inMemory = conversation.findMessageWithUuidOrRemoteId(id, null, received);
             final var candidate =
-                    inMemory != null
-                            ? inMemory
-                            : getDatabase().getMessageWithUuidOrRemoteId(conversation, id);
+                    findTarget(
+                            conversation,
+                            id,
+                            false,
+                            received,
+                            m ->
+                                    (m.getStatus()
+                                                    == eu.siacs.conversations.entities.Message
+                                                            .STATUS_RECEIVED)
+                                            == received);
             final boolean sameSide =
                     candidate != null
                             && (candidate.getStatus()
@@ -375,6 +392,45 @@ public class ModerationManager extends AbstractManager {
         } else {
             markAttempt(target, System.currentTimeMillis());
         }
+    }
+
+    /**
+     * The message a retraction names: by its own id (in memory, then in the database) as before,
+     * else (XEP-0424 0.6.0) by the id of one of its corrections. Correction ids are the sender's
+     * choice, so they are tried last and only on messages that pass {@code eligible}.
+     *
+     * @param received filters only the in-memory lookup by sender's id, as before
+     */
+    @Nullable
+    private eu.siacs.conversations.entities.Message findTarget(
+            final Conversation conversation,
+            final String id,
+            final boolean byServerId,
+            @Nullable final Boolean received,
+            final java.util.function.Predicate<eu.siacs.conversations.entities.Message> eligible) {
+        final var inMemory =
+                byServerId
+                        ? conversation.findMessageWithServerMsgId(id)
+                        : conversation.findMessageWithUuidOrRemoteId(id, null, received);
+        if (inMemory != null) {
+            return inMemory;
+        }
+        final var database = getDatabase();
+        final var stored =
+                byServerId
+                        ? database.getMessageWithServerMsgId(conversation, id)
+                        : database.getMessageWithUuidOrRemoteId(conversation, id);
+        if (stored != null) {
+            return stored;
+        }
+        // the link from a correction to its original is the unencrypted <replace/>, so a
+        // correction id never reaches an OMEMO message
+        final java.util.function.Predicate<eu.siacs.conversations.entities.Message> plain =
+                m -> m.getFingerprint() == null && eligible.test(m);
+        final var edited = conversation.findMessageWithEditId(id, byServerId, plain);
+        return edited != null
+                ? edited
+                : database.getMessageWithEditId(conversation, id, byServerId, plain);
     }
 
     /**
@@ -451,6 +507,32 @@ public class ModerationManager extends AbstractManager {
         return true;
     }
 
+    /** Tatrak: a plain album source is folded into another row, so check before storing its URL. */
+    public boolean isRetractedSource(
+            final Conversation conversation,
+            final String id,
+            final boolean groupChat,
+            final String occupantId,
+            final boolean received) {
+        return isRetractedSource(
+                pendingRetractions, conversation.getUuid(), id, groupChat, occupantId, received,
+                System.currentTimeMillis());
+    }
+
+    static boolean isRetractedSource(
+            final PendingRetractions pending,
+            final String conversation,
+            final String id,
+            final boolean groupChat,
+            final String occupantId,
+            final boolean received,
+            final long now) {
+        // A replay must also see a retraction that already blocked this source.
+        return id != null && pending.takeCorrection(
+                conversation, groupChat ? id : null, groupChat ? null : id, null, occupantId,
+                received, now) != null;
+    }
+
     /**
      * Tatrak: called by the parser for every correction (XEP-0308), whatever the correction
      * setting: true when it is aimed at a retracted or hidden message, or at one whose retraction
@@ -475,6 +557,56 @@ public class ModerationManager extends AbstractManager {
             Log.d(Config.LOGTAG, "dropping correction of " + replacementId + ", it was retracted");
         }
         return retracted;
+    }
+
+    /**
+     * Tatrak: XEP-0424 0.6.0, called by the parser for every correction: true when a retraction
+     * that named this correction came before it. The corrected message is then retracted, or,
+     * when it has not arrived yet, dropped on arrival; the correction must be dropped.
+     *
+     * @param replaced the corrected message as the parser looked it up (same sender), or null
+     */
+    public boolean isRetractedCorrection(
+            final Conversation conversation,
+            final eu.siacs.conversations.entities.Message correction,
+            final String replacementId,
+            @Nullable final eu.siacs.conversations.entities.Message replaced) {
+        final var occupantId =
+                conversation.getMode() == Conversational.MODE_MULTI
+                        ? correction.getOccupantId()
+                        : null;
+        final boolean received =
+                correction.getStatus() == eu.siacs.conversations.entities.Message.STATUS_RECEIVED;
+        final var proof =
+                pendingRetractions.takeCorrection(
+                        conversation.getUuid(),
+                        correction.getServerMsgId(),
+                        correction.getRemoteMsgId(),
+                        correction.getUuid(),
+                        occupantId,
+                        received,
+                        System.currentTimeMillis());
+        if (proof == null) {
+            return false;
+        }
+        // the link to the original is the unencrypted <replace/>: it proves nothing for an OMEMO
+        // original, which is only marked; the correction itself is checked against its own key
+        if (replaced == null) {
+            pendingRetractions.carryOver(
+                    conversation.getUuid(), replacementId, occupantId, received, proof.at());
+        } else if (replaced.isPrivateMessage() == correction.isPrivateMessage()) {
+            if (replaced.getFingerprint() == null) {
+                tombstone(conversation, replaced);
+                return true;
+            }
+            markAttempt(replaced, proof.at());
+        }
+        if (isVerified(correction.getFingerprint(), proof.fingerprint(), proof.ownTrustedDevice())) {
+            Log.d(Config.LOGTAG, "dropping correction " + correction.getRemoteMsgId() + ", it was retracted");
+            return true;
+        }
+        correction.setRetractAttempt(proof.at());
+        return false;
     }
 
     static boolean isCorrectionOfRetracted(
@@ -524,15 +656,30 @@ public class ModerationManager extends AbstractManager {
         if (transferable != null) transferable.cancel();
         final var location = message.getRelativeFilePath();
         final boolean hadFile = message.isFileOrImage();
+        // Tatrak: the further files (XEP-0447) go with it
+        final var children = children(message);
+        for (final var child : children) {
+            final var running = child.getTransferable();
+            if (running != null) running.cancel();
+        }
         message.eraseContent();
-        // with the body, so the text and its search index entry are gone from disk too
-        getDatabase().updateMessage(message, true);
+        // with the body, so the text and its search index entry are gone from disk too; Tatrak:
+        // the further files' rows in the same transaction
+        getDatabase().eraseMessage(message);
         this.service.getNotificationService().clear(message);
         // Tatrak: a file outside the app's store (sharedStorage, from an imported backup) is not ours to delete
         if (hadFile && location != null && !location.sharedStorage()) {
             deleteUnusedFile(location.file());
         }
+        for (final var child : children) deleteAssociatedFile(child);
         this.service.updateConversationUi();
+    }
+
+    /** Tatrak: a message found in the database only has its further files not loaded yet. */
+    private java.util.List<eu.siacs.conversations.entities.Message> children(
+            final eu.siacs.conversations.entities.Message message) {
+        if (message.getChildren().isEmpty()) getDatabase().loadChildren(java.util.List.of(message));
+        return message.getChildren();
     }
 
     private void delete(
@@ -540,8 +687,15 @@ public class ModerationManager extends AbstractManager {
             final eu.siacs.conversations.entities.Message message) {
         conversation.remove(message);
         this.service.getNotificationService().clear(message);
+        final var children = children(message);
+        for (final var child : children) {
+            final var running = child.getTransferable();
+            if (running != null) running.cancel();
+        }
+        // Tatrak: removes the further files' rows too
         if (getDatabase().deleteMessage(message.getUuid())) {
             deleteAssociatedFile(message);
+            for (final var child : children) deleteAssociatedFile(child);
         }
         this.service.updateConversationUi();
     }

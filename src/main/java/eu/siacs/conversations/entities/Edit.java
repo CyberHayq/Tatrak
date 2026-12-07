@@ -17,7 +17,14 @@ public record Edit(
         Instant sentAt,
         String body,
         Integer encryption,
-        String fingerprint) {
+        String fingerprint,
+        @SerializedName("tatrak_unstyled") Boolean unstyled) { // Tatrak: omit the flag for styled bodies.
+
+    public Edit(
+            String id, String serverMsgId, Instant sentAt, String body, Integer encryption,
+            String fingerprint) {
+        this(id, serverMsgId, sentAt, body, encryption, fingerprint, null);
+    }
 
     static boolean wasPreviouslyEditedRemoteMsgId(
             final List<Edit> edits, final String remoteMsgId) {
@@ -53,7 +60,10 @@ public record Edit(
 
     public Message.BodyVersion asBodyVersion() {
         return new Message.BodyVersion(
-                body, encryption == null ? Message.ENCRYPTION_NONE : encryption, fingerprint);
+                body,
+                encryption == null ? Message.ENCRYPTION_NONE : encryption,
+                fingerprint,
+                Boolean.TRUE.equals(unstyled));
     }
 
     public Edit withBody(final Message.BodyVersion body) {
@@ -63,6 +73,7 @@ public record Edit(
                 this.sentAt,
                 body.body(),
                 body.encryption(),
-                body.fingerprint());
+                body.fingerprint(),
+                body.unstyled() ? Boolean.TRUE : null);
     }
 }

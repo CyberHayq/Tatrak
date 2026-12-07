@@ -36,12 +36,15 @@ public class Services extends Extension {
             final String transport = service.getAttribute("transport");
             final String username = service.getAttribute("username");
             final String password = service.getAttribute("password");
-            if (Strings.isNullOrEmpty(host) || port == null) {
+            // Tatrak: XEP-0215 1.0.0, the port is optional; WebRTC then uses the default port
+            if (Strings.isNullOrEmpty(host) || (sport != null && port == null)) {
                 continue;
             }
-            if (port < 0 || port > 65535) {
+            if (port != null && (port < 0 || port > 65535)) {
                 continue;
             }
+            final String address =
+                    port == null ? IP.wrapIPv6(host) : IP.wrapIPv6(host) + ":" + port;
 
             if (Arrays.asList("stun", "stuns", "turn", "turns").contains(type)
                     && Arrays.asList("udp", "tcp").contains(transport)) {
@@ -55,12 +58,11 @@ public class Services extends Extension {
                 // STUN URLs do not support a query section since M110
                 final String uri;
                 if (Arrays.asList("stun", "stuns").contains(type)) {
-                    uri = String.format("%s:%s:%s", type, IP.wrapIPv6(host), port);
+                    uri = String.format("%s:%s", type, address);
                 } else {
                     uri =
                             String.format(
-                                    "%s:%s:%s?transport=%s",
-                                    type, IP.wrapIPv6(host), port, transport);
+                                    "%s:%s?transport=%s", type, address, transport);
                 }
 
                 final PeerConnection.IceServer.Builder iceServerBuilder =

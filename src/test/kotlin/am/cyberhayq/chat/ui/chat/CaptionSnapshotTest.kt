@@ -9,6 +9,7 @@ import eu.siacs.conversations.entities.Transferable
 import eu.siacs.conversations.entities.TransferablePlaceholder
 import eu.siacs.conversations.services.XmppConnectionService
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,6 +71,38 @@ class CaptionSnapshotTest {
         }
         assertEquals(MessageKind.IMAGE, items.getValue("shown").kind)
         assertNull(items.getValue("plain").caption)
+    }
+
+    @Test
+    fun aPdfWithAPreviewIsAFileRowInAnAlbum() {
+        val pdf = Message(conversation, "https://up.example.com/doc.pdf|2000|595|842", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+            uuid = "pdf"
+            type = Message.TYPE_FILE
+            // downloaded: the type comes from the stored file's name
+            setRelativeFilePath(Message.StorageLocation(java.io.File("doc.pdf"), false))
+        }
+        val album = attachment("album").apply { setChildren(listOf(pdf)) }
+        val files = items(album).getValue("album").files
+        assertNotNull(files[0].media)
+        assertNull(files[1].media)
+        assertNotNull(files[1].file)
+    }
+
+    @Test
+    fun anAnnouncedFileWaitsForItsSenderWithoutATap() {
+        // XEP-0447 example 7: the announce named the file, its source has not come yet
+        val pending = Message(conversation, "", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+            uuid = "pending"
+            sfsId = "f2"
+            fileName = "contract.pdf"
+        }
+        val album = attachment("album", caption = null).apply { setChildren(listOf(pending)) }
+        val row = items(album).getValue("album").files[1]
+        assertEquals(MessageKind.INFO, row.kind)
+        assertEquals("contract.pdf", row.file?.title)
+        assertEquals("Waiting for the sender", row.file?.subtitle)
+        // alone it reads as a line of text
+        assertEquals("contract.pdf: waiting for the sender", items(pending).getValue("pending").text.text)
     }
 
     @Test

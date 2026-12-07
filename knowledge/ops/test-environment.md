@@ -147,6 +147,16 @@ not reach Prosody ("Connection refused", 2026-11-27). A webp or png of at most 5
 The app does not fetch it from an unknown contact by itself: tap the download button once
 (it checks the size), then once more to download. `send.py` is copied into the image at build time;
 after editing it, `podman cp tools/test-server/send.py tatrak-prosody:/send.py` or rebuild.
+XEP-0447 file shares (2026-12-07): `tools/test-server/send_sfs.py` sends one message with several
+files and no OOB link, each uploaded like `--file`, with XEP-0446 name, size, type and an optional
+description, the URLs as body under a XEP-0428 fallback, and an optional caption:
+`podman exec tatrak-prosody python3 /send_sfs.py friend tester --caption "text" /tmp/a.jpg /tmp/r.pdf=Q3`.
+It imports `send.py`, so both must be in the container (`podman cp` both into `/` on an older image).
+With `--attach` it sends the Dino shape (XEP-0447 example 7, 2026-12-07): a body-less announce
+with one `<file-sharing id>` per file and no sources, then one message per file with `<attach-to>`, a
+top-level `<sources id>`, a whole-body fallback, the URL as body and OOB; `--delay 10` holds the
+sources back ten seconds, so the files show "Waiting for the sender" first:
+`podman exec tatrak-prosody python3 /send_sfs.py friend tester --attach --delay 10 /tmp/a.jpg /tmp/r.pdf`.
 Group chats and reactions (2026-11-28): `tools/test-server/muc_react.py` runs in the container
 (`podman exec tatrak-prosody python3 /muc_react.py <user> <room> <nick> <action>...`; it is
 copied into the image at build time) as one user in one room on `conference.10.0.2.2` and

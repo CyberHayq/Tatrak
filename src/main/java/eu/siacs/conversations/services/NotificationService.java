@@ -599,6 +599,8 @@ public class NotificationService {
     }
 
     public void push(final Message message) {
+        // Tatrak: a message's further file (XEP-0447, e.g. its download offer) is announced by the message
+        if (message.getParentUuid() != null) return;
         synchronized (CATCHUP_LOCK) {
             final XmppConnection connection =
                     message.getConversation().getAccount().getXmppConnection();

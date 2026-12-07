@@ -10,6 +10,7 @@ import static eu.siacs.conversations.utils.PermissionUtils.getFirstDenied;
 import static eu.siacs.conversations.utils.PermissionUtils.writeGranted;
 
 import am.cyberhayq.chat.storage.media.TemporaryMedia;
+import am.cyberhayq.chat.ui.profile.ProfileTimeZone;
 import am.cyberhayq.chat.ui.storage.MediaPrompts;
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -83,7 +84,6 @@ import com.google.common.collect.Sets;
 import com.google.common.primitives.Ints;
 import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
-import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
 import de.gultsch.common.Linkify;
 import de.gultsch.common.MiniUri;
@@ -168,7 +168,6 @@ import im.conversations.android.xmpp.model.state.Composing;
 import im.conversations.android.xmpp.model.state.Paused;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -179,7 +178,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ConversationFragment extends XmppFragment
@@ -3500,11 +3498,10 @@ public class ConversationFragment extends XmppFragment
                     connection
                             .getManager(ChatStateManager.class)
                             .getIncoming(conversation.getAddress());
-            final var zonedDateTimeFuture =
-                    connection
-                            .getManager(EntityTimeManager.class)
-                            .getZonedDateTime(conversation.getAddress());
-            final var zonedDateTime = getOrNull(zonedDateTimeFuture);
+            // Tatrak shares profile and device time lookup between both chat screens.
+            final var zonedDateTime =
+                    ProfileTimeZone.contactTime(
+                            requireXmppActivity().xmppConnectionService, conversation);
             if (Objects.equals(state, Composing.class)) {
                 this.messageList.add(
                         Message.createStatusMessage(
@@ -3647,17 +3644,6 @@ public class ConversationFragment extends XmppFragment
             }
             this.messageList.add(statusMessage);
         }
-    }
-
-    private static ZonedDateTime getOrNull(final ListenableFuture<ZonedDateTime> future) {
-        if (future.isDone()) {
-            try {
-                return future.get();
-            } catch (final ExecutionException | InterruptedException ignored) {
-                return null;
-            }
-        }
-        return null;
     }
 
     private void stopScrolling() {

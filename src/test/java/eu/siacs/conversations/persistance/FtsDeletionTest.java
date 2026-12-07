@@ -34,6 +34,9 @@ public class FtsDeletionTest {
             db.execSQL("WITH RECURSIVE newer(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM newer WHERE i < ?)"
                     + " INSERT INTO messages SELECT 'b-' || i, 'needle', 'chat-b', i, 0, 0 FROM newer",
                     new Object[] {Config.MAX_SEARCH_RESULTS + 1});
+            db.execSQL("ALTER TABLE messages ADD COLUMN " + eu.siacs.conversations.entities.Message.PARENT_UUID + " TEXT");
+            // a message's further file is found through its message only
+            db.execSQL("INSERT INTO messages VALUES('child','needle','chat-a',0,0,0,'old')");
 
             final var global = DatabaseBackend.messageSearchQuery(List.of("needle"), null, null);
             try (var cursor = db.rawQuery(global.first, global.second)) {

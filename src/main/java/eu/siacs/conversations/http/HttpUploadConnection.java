@@ -91,19 +91,33 @@ public class HttpUploadConnection
             call.cancel();
             Log.d(Config.LOGTAG, "cancelled HTTP request");
         }
+        // Tatrak: an album file lets go at once, so a Retry starts a fresh upload; the late
+        // callbacks of this one are then stale and ignored
+        if (message.getSfsId() != null && message.getTransferable() == this) {
+            finish();
+            mXmppConnectionService.albumFileFailed(message, Message.ERROR_MESSAGE_CANCELLED);
+        }
+    }
+
+    // Tatrak: a callback of an album file's previous attempt; it must not fail or send the new one
+    private boolean stale() {
+        return message.getSfsId() != null && message.getTransferable() != this;
     }
 
     private void fail(String errorMessage) {
+        if (stale()) return;
         finish();
         final Call call = this.mostRecentCall;
         final Future<HttpUploadManager.Slot> slotFuture = this.slotFuture;
         final boolean cancelled =
                 (call != null && call.isCanceled())
                         || (slotFuture != null && slotFuture.isCancelled());
-        mXmppConnectionService.markMessage(
-                message,
-                Message.STATUS_SEND_FAILED,
-                cancelled ? Message.ERROR_MESSAGE_CANCELLED : errorMessage);
+        final String error = cancelled ? Message.ERROR_MESSAGE_CANCELLED : errorMessage;
+        if (message.getSfsId() != null) { // Tatrak: an album file fails its album (XEP-0447)
+            mXmppConnectionService.albumFileFailed(message, error);
+            return;
+        }
+        mXmppConnectionService.markMessage(message, Message.STATUS_SEND_FAILED, error);
     }
 
     private void finish() {
@@ -137,6 +151,9 @@ public class HttpUploadConnection
         final long totalSize = originalFileSize + (transportSecurity != null ? 16 : 0);
         this.upload = new Upload(file, totalSize, mime, transportSecurity);
         message.resetFileParams();
+        // Tatrak: an album file is set before an inline slot failure can fail it, and its album
+        // stays WAITING through the uploads, so a restart sends it again
+        if (message.getSfsId() != null) message.setTransferable(this);
         // Tatrak: the slot is asked for under the message id's name, never the stored name
         this.slotFuture =
                 connection
@@ -167,8 +184,10 @@ public class HttpUploadConnection
                     }
                 },
                 MoreExecutors.directExecutor());
-        message.setTransferable(this);
-        mXmppConnectionService.markMessage(message, Message.STATUS_UNSEND);
+        if (message.getSfsId() == null) {
+            message.setTransferable(this);
+            mXmppConnectionService.markMessage(message, Message.STATUS_UNSEND);
+        }
     }
 
     private void upload() {
@@ -192,6 +211,7 @@ public class HttpUploadConnection
                     @Override
                     public void onResponse(@NonNull Call call, @NonNull Response response) {
                         final int code = response.code();
+                        if (stale()) return;
                         if (code == 200 || code == 201) {
                             final var file = upload.file;
                             final var transportSecurity = upload.transportSecurity();
@@ -218,7 +238,11 @@ public class HttpUploadConnection
                                 message.setCounterpart(
                                         message.getConversation().getAddress().asBareJid());
                             }
-                            mXmppConnectionService.resendMessage(message, delayed);
+                            if (message.getSfsId() != null) { // Tatrak: an album waits for every file
+                                mXmppConnectionService.albumFileUploaded(message, delayed);
+                            } else {
+                                mXmppConnectionService.resendMessage(message, delayed);
+                            }
                         } else {
                             Log.d(
                                     Config.LOGTAG,

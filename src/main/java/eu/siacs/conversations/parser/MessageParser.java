@@ -2,6 +2,7 @@ package eu.siacs.conversations.parser;
 
 import android.util.Log;
 import android.util.Pair;
+import am.cyberhayq.chat.xmpp.StatelessFileShare;
 import com.google.common.base.Strings;
 import eu.siacs.conversations.AppSettings;
 import eu.siacs.conversations.Config;
@@ -19,6 +20,8 @@ import eu.siacs.conversations.entities.ReplyTo;
 import eu.siacs.conversations.http.HttpConnectionManager;
 import eu.siacs.conversations.services.XmppConnectionService;
 import eu.siacs.conversations.utils.CryptoHelper;
+import eu.siacs.conversations.generator.MessageGenerator;
+import eu.siacs.conversations.utils.MessageUtils;
 import eu.siacs.conversations.xml.Element;
 import eu.siacs.conversations.xml.LocalizedContent;
 import eu.siacs.conversations.xml.Namespace;
@@ -60,6 +63,8 @@ import im.conversations.android.xmpp.model.pubsub.event.Event;
 import im.conversations.android.xmpp.model.reactions.Reactions;
 import im.conversations.android.xmpp.model.reply.Reply;
 import im.conversations.android.xmpp.model.retraction.Retract;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -288,11 +293,35 @@ public class MessageParser extends AbstractParser
                 packet.getOnlyExtension(im.conversations.android.xmpp.model.pgp.Encrypted.class);
         final String pgpEncrypted = encrypted == null ? null : encrypted.getContent();
 
+        final var axolotlEncrypted = packet.getOnlyExtension(Encrypted.class);
         final var oob = packet.getExtension(OutOfBandData.class);
-        final String oobUrl = oob != null ? oob.getURL() : null;
+        // Tatrak: XEP-0447, the HTTP file shares of an unencrypted message; when OOB names another
+        // file, OOB wins as before
+        final List<StatelessFileShare> shares =
+                axolotlEncrypted == null && pgpEncrypted == null
+                        ? StatelessFileShare.all(packet)
+                        : List.of();
+        final String oobElementUrl = oob != null ? oob.getURL() : null;
+        final var sharedFiles = StatelessFileShare.files(shares, oobElementUrl);
+        final var sharedFile = sharedFiles.isEmpty() ? null : sharedFiles.get(0);
+        final String oobUrl =
+                oobElementUrl != null
+                        ? oobElementUrl
+                        : sharedFile != null ? sharedFile.getUrl() : null;
+        // Tatrak: a body-less XEP-0447 announce (example 7), its sources to follow in messages of
+        // their own
+        final List<StatelessFileShare.Announced> announced =
+                axolotlEncrypted == null && pgpEncrypted == null && body == null && oob == null
+                        ? StatelessFileShare.announced(packet)
+                        : List.of();
+        // Tatrak: XEP-0447 example 7, the source of a file an earlier announce named; it may come
+        // without a body or OOB
+        final var attached =
+                pgpEncrypted == null && axolotlEncrypted == null && !packet.hasExtension(Retract.class)
+                        ? StatelessFileShare.attachedSource(packet)
+                        : null;
         final var replace = packet.getExtension(Replace.class);
         final var replacementId = replace == null ? null : replace.getId();
-        final var axolotlEncrypted = packet.getOnlyExtension(Encrypted.class);
         // TODO this can probably be refactored to be final
         int status;
         final Jid counterpart;
@@ -363,6 +392,14 @@ public class MessageParser extends AbstractParser
         } else {
             bodyIsFallback = false;
         }
+        // Tatrak: a body that is only the file share's fallback (XEP-0428) is not shown; text of
+        // the sender's own becomes the file's caption
+        final String shareText =
+                !shares.isEmpty() && body != null
+                        // shares that OOB overrules hide the body only through explicit fallback spans
+                        ? StatelessFileShare.text(packet, body.content, sharedFiles)
+                        : null;
+        final boolean bodyIsFileFallback = !shares.isEmpty() && body != null && shareText == null;
 
         // Tatrak: an OMEMO reaction's payload is only a fallback (Cheogram 3f4589d sends
         // "> quote\n\n👍" encrypted, without fallback markers); Cheogram's parser drops every body
@@ -378,7 +415,9 @@ public class MessageParser extends AbstractParser
                         || pgpEncrypted != null
                         || (axolotlEncrypted != null
                                 && axolotlEncrypted.hasExtension(Payload.class))
-                        || oobUrl != null)) {
+                        || oobUrl != null
+                        || !announced.isEmpty()
+                        || attached != null)) { // Tatrak
             final boolean conversationIsProbablyMuc =
                     isTypeGroupChat
                             || mucUserElement != null
@@ -401,6 +440,27 @@ public class MessageParser extends AbstractParser
                                 .get(packet, isTypeGroupChat, conversation);
             }
 
+            // Tatrak: the source is a separate stanza even though its URL goes on the album row.
+            final String sourceId;
+            final String sourceOccupantId;
+            if (attached == null) {
+                sourceId = null;
+                sourceOccupantId = null;
+            } else {
+                sourceId = sourceStanzaId(packet.getId(), remoteMsgId, serverMsgId, isTypeGroupChat);
+                final var occupant = conversationMultiMode
+                                && getManager(MultiUserChatManager.class)
+                                        .getOrCreateState(conversation).occupantId()
+                        ? packet.getOnlyExtension(OccupantId.class)
+                        : null;
+                sourceOccupantId = occupant == null ? null : occupant.getId();
+                if (getManager(ModerationManager.class).isRetractedSource(
+                        conversation, sourceId, isTypeGroupChat, sourceOccupantId,
+                        status == Message.STATUS_RECEIVED)) {
+                    return;
+                }
+            }
+
             if (selfAddressed) {
                 // don’t store serverMsgId on reflections for edits
                 final var reflectedServerMsgId =
@@ -410,6 +470,13 @@ public class MessageParser extends AbstractParser
                         remoteMsgId,
                         Message.STATUS_SEND_RECEIVED,
                         reflectedServerMsgId)) {
+                    return;
+                }
+                // Tatrak: a source of our own album, sent to ourselves, matches it while still ours
+                if (attached != null
+                        && fillAnnouncedFile(conversation, attached, isTypeGroupChat, status,
+                                        sourceOccupantId, sourceId)
+                                != null) {
                     return;
                 }
                 status = Message.STATUS_RECEIVED;
@@ -457,6 +524,25 @@ public class MessageParser extends AbstractParser
                         status = Message.STATUS_RECEIVED;
                     }
                 }
+            }
+            // Tatrak: the source fills the announced file's row; the source message is not stored
+            final var announce =
+                    attached == null
+                            ? null
+                            : fillAnnouncedFile(conversation, attached, isTypeGroupChat, status,
+                                    sourceOccupantId, sourceId);
+            if (announce != null) {
+                if (status == Message.STATUS_RECEIVED
+                        && (announce.trusted() || announce.isPrivateMessage())
+                        && remoteMsgId != null
+                        && !selfAddressed
+                        && !isTypeGroupChat) {
+                    getManager(DeliveryReceiptManager.class).processRequest(packet, query);
+                }
+                return;
+            }
+            if (attached != null && body == null && oobUrl == null) {
+                return; // Tatrak: a source of no known announce, nothing else to show
             }
             final Message message;
             if (pgpEncrypted != null) {
@@ -517,12 +603,15 @@ public class MessageParser extends AbstractParser
                 if (conversationMultiMode) {
                     message.setTrueCounterpart(origin);
                 }
-            } else if (body == null && oobUrl != null) {
+            } else if ((body == null || bodyIsFileFallback || sharedFile != null)
+                    && oobUrl != null) {
                 message = new Message(conversation, oobUrl, Message.ENCRYPTION_NONE, status);
                 message.setOob(true);
                 if (CryptoHelper.isPgpEncryptedUrl(oobUrl)) {
                     message.setEncryption(Message.ENCRYPTION_DECRYPTED);
                 }
+            } else if (body == null) { // Tatrak: an announce, its files wait for their sources
+                message = new Message(conversation, "", Message.ENCRYPTION_NONE, status);
             } else {
                 message = new Message(conversation, body.content, Message.ENCRYPTION_NONE, status);
                 if (body.count > 1) {
@@ -544,6 +633,8 @@ public class MessageParser extends AbstractParser
                 }
             }
             message.markable = packet.hasExtension(Markable.class);
+            // Tatrak: XEP-0393, read outside the encryption like <markable/>: a forged one only shows the text plain
+            message.setUnstyled(isUnstyled(packet));
             if (conversationMultiMode) {
                 final var mucOptions =
                         getManager(MultiUserChatManager.class).getOrCreateState(conversation);
@@ -580,29 +671,49 @@ public class MessageParser extends AbstractParser
                                 retractionFingerprint == null ? null : message.getBody());
                 return;
             }
+            // Tatrak: XEP-0424 0.5.0+, the body of a <retract/> is never shown: the room's own
+            // moderation is applied, anything else dropped, except the OMEMO case above
+            if (isRoomModeration(packet, originalFrom)) {
+                getManager(ModerationManager.class).handleRetraction(packet);
+                return;
+            }
+            if (packet.hasExtension(Retract.class) && !decryptedOmemo) {
+                Log.d(Config.LOGTAG, "dropping a retraction that was not applied, from " + counterpart);
+                return;
+            }
 
             // Tatrak: the fallback range travels outside the OMEMO encryption, so it may hide only
             // quoted lines of the decrypted text, never the text itself
+            // Tatrak: nor for a shared file (XEP-0447), whose caption is already without it and
+            // whose body is the URL
             final ReplyTo replyTo = replyTo(packet);
             message.setReplyTo(
-                    decryptedOmemo && replyTo != null && !replyTo.coversQuote(message.getBody())
+                    replyTo != null
+                                    && (sharedFile != null
+                                            || (decryptedOmemo
+                                                    && !replyTo.coversQuote(message.getBody())))
                             ? new ReplyTo(replyTo.id, replyTo.to, -1, -1)
                             : replyTo);
 
             // Tatrak: whatever the correction setting, a correction never brings back a retracted
             // or hidden message; same sender lookup as below
-            if (replacementId != null
-                    && getManager(ModerationManager.class)
-                            .isCorrectionOfRetracted(
-                                    conversation,
-                                    message,
+            final Message replaced =
+                    replacementId == null
+                            ? null
+                            : conversation.findMessageWithUuidOrRemoteId(
                                     replacementId,
-                                    conversation.findMessageWithUuidOrRemoteId(
-                                            replacementId,
-                                            conversationMultiMode
-                                                    ? Strings.nullToEmpty(message.getOccupantId())
-                                                    : null,
-                                            message.getStatus() == Message.STATUS_RECEIVED))) {
+                                    conversationMultiMode
+                                            ? Strings.nullToEmpty(message.getOccupantId())
+                                            : null,
+                                    message.getStatus() == Message.STATUS_RECEIVED);
+            if (replacementId != null
+                    && (getManager(ModerationManager.class)
+                                    .isCorrectionOfRetracted(
+                                            conversation, message, replacementId, replaced)
+                            // XEP-0424 0.6.0: a retraction that named this correction came first
+                            || getManager(ModerationManager.class)
+                                    .isRetractedCorrection(
+                                            conversation, message, replacementId, replaced))) {
                 return;
             }
 
@@ -640,6 +751,7 @@ public class MessageParser extends AbstractParser
                             replacedMessage.setReplyTo(
                                     new ReplyTo(previousReply.id, previousReply.to, -1, -1));
                         }
+                        replacedMessage.setUnstyled(message.isUnstyled()); // Tatrak: the new body's
                         final String uuid = replacedMessage.getUuid();
                         replacedMessage.setUuid(UUID.randomUUID().toString());
                         replacedMessage.setEncryption(message.getEncryption());
@@ -730,6 +842,47 @@ public class MessageParser extends AbstractParser
                 return;
             }
 
+            // Tatrak: XEP-0447/0446, the announced size, name and description of the file; set
+            // after the duplicate check, which compares the body as OOB alone left it
+            if (sharedFile != null && message.isOOb()) {
+                // a private room message keeps the bare URL: url|size is read for TYPE_TEXT only
+                if (message.getType() == Message.TYPE_TEXT) message.setBody(sharedFile.getBody());
+                message.setFileName(sharedFile.getName());
+                message.setCaption(shareText != null ? shareText : sharedFile.getDesc());
+                // each further file is a row of its own that names this message (built after the
+                // duplicate check, so a replayed message never adds files)
+                final var children = new ArrayList<Message>();
+                for (final var file : sharedFiles.subList(1, sharedFiles.size())) {
+                    final var child =
+                            new Message(
+                                    conversation,
+                                    message.getType() == Message.TYPE_TEXT
+                                            ? file.getBody()
+                                            : file.getUrl(),
+                                    Message.ENCRYPTION_NONE,
+                                    status);
+                    child.setType(message.getType());
+                    child.setOob(true);
+                    child.setCounterpart(message.getCounterpart());
+                    child.setTrueCounterpart(message.getTrueCounterpart());
+                    child.setCarbon(message.isCarbon());
+                    child.setTime(message.getTimeSent());
+                    child.setFileName(file.getName());
+                    child.setParentUuid(message.getUuid());
+                    children.add(child);
+                }
+                message.setChildren(children);
+            }
+            // Tatrak: an announce's files, each waiting for its source (no URL yet); a replayed
+            // announce whose files were filled no longer matches the duplicate check above
+            if (!announced.isEmpty()) {
+                if (remoteMsgId != null
+                        && conversation.findMessageWithRemoteId(remoteMsgId, counterpart) != null) {
+                    return;
+                }
+                setAnnouncedFiles(message, announced);
+            }
+
             if (query != null
                     && query.getPagingOrder() == MessageArchiveManager.PagingOrder.REVERSE) {
                 conversation.prepend(query.getActualInThisQuery(), message);
@@ -776,13 +929,15 @@ public class MessageParser extends AbstractParser
                 getManager(DeliveryReceiptManager.class).processRequest(packet, query);
             }
 
-            mXmppConnectionService.databaseBackend.createMessage(message);
+            mXmppConnectionService.databaseBackend.createMessage(message); // Tatrak: with its further files
             final HttpConnectionManager manager =
                     this.mXmppConnectionService.getHttpConnectionManager();
             final var autoAcceptFileSize =
                     new AppSettings(mXmppConnectionService).getAutoAcceptFileSize();
+            // Tatrak: with an announced size the body is url|size (XEP-0447)
             if (message.trusted()
-                    && message.treatAsDownloadable()
+                    && (message.treatAsDownloadable()
+                            || MessageUtils.unInitiatedButKnownSize(message))
                     && autoAcceptFileSize.isPresent()) {
                 manager.createNewDownloadConnection(message);
             } else if (notify) {
@@ -790,6 +945,15 @@ public class MessageParser extends AbstractParser
                     mXmppConnectionService.getNotificationService().pushFromBacklog(message);
                 } else {
                     mXmppConnectionService.getNotificationService().push(message);
+                }
+            }
+            // Tatrak: further files download under the message's own rule
+            for (final var child : message.getChildren()) {
+                if (message.trusted()
+                        && (child.treatAsDownloadable()
+                                || MessageUtils.unInitiatedButKnownSize(child))
+                        && autoAcceptFileSize.isPresent()) {
+                    manager.createNewDownloadConnection(child);
                 }
             }
             this.mXmppConnectionService.updateConversationUi();
@@ -883,10 +1047,7 @@ public class MessageParser extends AbstractParser
 
             // Tatrak: read the retraction from the unwrapped packet, so a moderation found in the
             // room's own archive applies too; only the room itself may send one
-            if (packet.hasExtension(Retract.class)
-                    && originalFrom != null
-                    && originalFrom.isBareJid()
-                    && originalFrom.equals(packet.getFrom())) {
+            if (isRoomModeration(packet, originalFrom)) {
                 getManager(ModerationManager.class).handleRetraction(packet);
             } else if (isUserRetraction(packet)) {
                 // no body, so nothing encrypted: proves nothing for an encrypted target
@@ -949,10 +1110,152 @@ public class MessageParser extends AbstractParser
         return null;
     }
 
+    /** Tatrak: a retraction only the room itself may send (live, or found in its archive). */
+    static boolean isRoomModeration(
+            final im.conversations.android.xmpp.model.stanza.Message packet,
+            final Jid originalFrom) {
+        return packet.hasExtension(Retract.class)
+                && packet.getType() == im.conversations.android.xmpp.model.stanza.Message.Type.GROUPCHAT
+                && originalFrom != null
+                && originalFrom.isBareJid()
+                && originalFrom.equals(packet.getFrom());
+    }
+
     private static boolean isUserRetraction(
             final im.conversations.android.xmpp.model.stanza.Message packet) {
         final var retract = packet.getExtension(Retract.class);
         return retract != null && retract.getModerated() == null;
+    }
+
+    /** Tatrak: the announce's files (XEP-0447), each without a URL until its source comes. */
+    static void setAnnouncedFiles(
+            final Message message, final List<StatelessFileShare.Announced> announced) {
+        message.setSfsId(announced.get(0).getId());
+        message.setFileName(announced.get(0).getName());
+        final var children = new ArrayList<Message>();
+        for (final var file : announced.subList(1, announced.size())) {
+            final var child =
+                    new Message(
+                            message.getConversation(),
+                            "",
+                            Message.ENCRYPTION_NONE,
+                            message.getStatus());
+            child.setType(message.getType());
+            child.setCounterpart(message.getCounterpart());
+            child.setTrueCounterpart(message.getTrueCounterpart());
+            child.setCarbon(message.isCarbon());
+            child.setTime(message.getTimeSent());
+            child.setParentUuid(message.getUuid());
+            child.setSfsId(file.getId());
+            child.setFileName(file.getName());
+            children.add(child);
+        }
+        message.setChildren(children);
+    }
+
+    /**
+     * Tatrak: the announce (XEP-0447) a source message names, when the same sender sent it: in a
+     * chat the conversation is the peer, so the direction makes the sender; in a room the occupant
+     * id, and no match without one. A room names messages by the stanza id it assigned.
+     */
+    static Message sourceAnnounce(
+            final Conversation conversation,
+            final String announceId,
+            final boolean isTypeGroupChat,
+            final int status,
+            final String occupantId) {
+        final boolean multi = conversation.getMode() == Conversation.MODE_MULTI;
+        if (multi && occupantId == null) return null;
+        final var announce =
+                isTypeGroupChat
+                        ? conversation.findMessageWithServerMsgId(announceId)
+                        : conversation.findMessageWithUuidOrRemoteId(
+                                announceId, occupantId, status == Message.STATUS_RECEIVED);
+        return isSourceAnnounce(announce, multi, isTypeGroupChat, status, occupantId)
+                ? announce : null;
+    }
+
+    static boolean isSourceAnnounce(
+            final Message announce,
+            final boolean multi,
+            final boolean groupChat,
+            final int status,
+            final String occupantId) {
+        return announce != null
+                && announce.getSfsId() != null
+                && (!multi || (occupantId != null && occupantId.equals(announce.getOccupantId())
+                        && announce.isPrivateMessage() != groupChat))
+                && (groupChat || (announce.getStatus() == Message.STATUS_RECEIVED)
+                        == (status == Message.STATUS_RECEIVED));
+    }
+
+    // Tatrak: use the room's trusted id in public rooms and the sender's <message id> elsewhere.
+    static String sourceStanzaId(
+            final String packetId, final String remoteId, final String serverId,
+            final boolean groupChat) {
+        if (groupChat) return Strings.emptyToNull(serverId);
+        return Strings.emptyToNull(Strings.isNullOrEmpty(packetId) ? remoteId : packetId);
+    }
+
+    /**
+     * Tatrak: the file of {@code announce} this source is for; the caller drops the source when
+     * the file already has a URL (a reflection, replay or second source). Null for no such file.
+     */
+    static Message sourceFile(
+            final Message announce, final StatelessFileShare.AttachedSource source) {
+        for (final var file : MessageGenerator.albumFiles(announce)) {
+            if (source.getFileId().equals(file.getSfsId())) {
+                return file;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tatrak: fills the file row an earlier XEP-0447 announce of the same sender named with this
+     * source's URL and returns the announce; also returns it, unchanged, when that row already has
+     * a URL. Null when the source belongs to no known announce file.
+     */
+    private Message fillAnnouncedFile(
+            final Conversation conversation,
+            final StatelessFileShare.AttachedSource source,
+            final boolean isTypeGroupChat,
+            final int status,
+            final String occupantId,
+            final String sourceId) {
+        final boolean multi = conversation.getMode() == Conversation.MODE_MULTI;
+        if (multi && occupantId == null) return null;
+        var announce = sourceAnnounce(
+                conversation, source.getAnnounceId(), isTypeGroupChat, status, occupantId);
+        if (announce == null) {
+            announce = mXmppConnectionService.databaseBackend.getAlbumAnnounce(
+                    conversation, source.getAnnounceId(), isTypeGroupChat,
+                    candidate -> isSourceAnnounce(candidate, multi, isTypeGroupChat, status, occupantId));
+            if (announce == null) return null;
+        } else if (announce.getChildren().isEmpty()) {
+            mXmppConnectionService.databaseBackend.loadChildren(List.of(announce));
+        }
+        final var file = sourceFile(announce, source);
+        if (file == null) return null;
+        if (file.getFileParams().url != null) return announce;
+        final var share = source.getShare();
+        // a private room message keeps the bare URL: url|size is read for TYPE_TEXT only
+        file.setBody(file.getType() == Message.TYPE_TEXT ? share.getBody() : share.getUrl());
+        file.setOob(true);
+        file.setSfsSourceId(sourceId);
+        mXmppConnectionService.databaseBackend.updateMessage(file, true);
+        if (announce.trusted()
+                && (file.treatAsDownloadable() || MessageUtils.unInitiatedButKnownSize(file))
+                && new AppSettings(mXmppConnectionService).getAutoAcceptFileSize().isPresent()) {
+            mXmppConnectionService.getHttpConnectionManager().createNewDownloadConnection(file);
+        }
+        mXmppConnectionService.updateConversationUi();
+        return announce;
+    }
+
+    /** Tatrak: XEP-0393, the sender asked for the body not to be styled. */
+    static boolean isUnstyled(final im.conversations.android.xmpp.model.stanza.Message packet) {
+        return packet.hasChild("unstyled", Namespace.STYLING);
     }
 
     private static ReplyTo replyTo(final im.conversations.android.xmpp.model.stanza.Message packet) {

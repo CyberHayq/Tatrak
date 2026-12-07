@@ -455,7 +455,8 @@ private suspend fun PointerInputScope.childLongPress(chipPress: ChipPress, onLon
 }
 
 private fun primaryAction(item: MessageItem, actions: ChatActions): (() -> Unit)? =
-    when (item.kind) {
+    if (item.files.isNotEmpty()) null // each file takes its own tap
+    else when (item.kind) {
         MessageKind.IMAGE,
         MessageKind.STICKER -> { { actions.openMedia(item.key) } }
         MessageKind.LOCATION -> { { actions.openLocation(item.key) } }
@@ -573,8 +574,8 @@ fun Bubble(
                     modifier = headerPadding.padding(bottom = 1.dp),
                 )
             }
-            item.reply?.let { ReplyQuote(it, item.isOutgoing, actions, headerPadding) }
-            BubbleContent(item, actions, voice, stretch)
+            item.reply?.let { ReplyQuote(it, item.key, item.isOutgoing, actions, headerPadding) }
+            BubbleContent(item, actions, voice, stretch, selecting)
             if (showInlineRetry && item.hasInlineRetry) {
                 // Keep the row's height stable during drag selection; its own tap selects it.
                 TextButton(
@@ -637,7 +638,7 @@ private val LocalChipPress = staticCompositionLocalOf { ChipPress() }
 internal val LocalOpenMessage = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 @Composable
-private fun ReplyQuote(reply: ReplyHeader, outgoing: Boolean, actions: ChatActions, modifier: Modifier) {
+private fun ReplyQuote(reply: ReplyHeader, messageKey: String, outgoing: Boolean, actions: ChatActions, modifier: Modifier) {
     val accent =
         if (reply.color != 0) {
             ChatScreenTheme.colors.senderName(Color(reply.color))
@@ -653,13 +654,10 @@ private fun ReplyQuote(reply: ReplyHeader, outgoing: Boolean, actions: ChatActio
             .padding(bottom = 4.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(accent.copy(alpha = 0.12f))
-            .then(
-                if (reply.targetKey != null) {
-                    Modifier.clickable(onClickLabel = stringResource(R.string.tatrak_reply)) { open(reply.targetKey) }
-                } else {
-                    Modifier
-                }
-            )
+            // an answered message that isn't loaded is looked for in older history
+            .clickable(onClickLabel = stringResource(R.string.tatrak_reply)) {
+                if (reply.targetKey != null) open(reply.targetKey) else actions.openReply(messageKey)
+            }
             .height(IntrinsicSize.Min)
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(accent))
@@ -732,12 +730,19 @@ private fun RetractUnverified(outgoing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun BubbleContent(item: MessageItem, actions: ChatActions, voice: StateFlow<VoicePlayback>, stretch: Boolean) {
+private fun BubbleContent(
+    item: MessageItem,
+    actions: ChatActions,
+    voice: StateFlow<VoicePlayback>,
+    stretch: Boolean,
+    selecting: Boolean,
+) {
     val chatColors = TatrakTheme.chatColors
     val textColor = if (item.isOutgoing) chatColors.textOutgoing else chatColors.textIncoming
     val secondary = if (item.isOutgoing) chatColors.timeOutgoing else chatColors.timeIncoming
     val showMetaHere = item.reactions.isEmpty() && item.caption == null
-    when (item.kind) {
+    if (item.files.isNotEmpty()) AlbumContent(item, actions, textColor, secondary, showMetaHere, selecting)
+    else when (item.kind) {
         MessageKind.TEXT,
         MessageKind.EMOJI,
         MessageKind.INFO -> {
@@ -991,10 +996,58 @@ private fun mediaSize(width: Int, height: Int): Pair<Dp, Dp> {
     return w to h
 }
 
+/**
+ * Tatrak: a message with several files (XEP-0447): photos and videos as a grid (one full width, else
+ * rows of two, an odd last one full width), then the other files as rows. A tap acts on that file.
+ */
 @Composable
-private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Boolean) {
+private fun AlbumContent(
+    item: MessageItem,
+    actions: ChatActions,
+    textColor: Color,
+    secondary: Color,
+    showMeta: Boolean,
+    selecting: Boolean,
+) {
+    val tiles = item.files.filter { it.media != null }
+    val rows = item.files.filter { it.media == null }
+    val gap = 2.dp
+    val half = (MediaMaxWidth - gap) / 2
+    // while selecting, a tap selects the message (the bubble's own handler)
+    fun Modifier.open(part: MessageItem): Modifier {
+        val open = primaryAction(part, actions)
+        return if (selecting || open == null) this else clickable(interactionSource = null, indication = null, onClick = open)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        val pairs = tiles.chunked(2)
+        pairs.forEachIndexed { i, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                pair.forEachIndexed { j, part ->
+                    val size =
+                        when {
+                            tiles.size == 1 -> null
+                            pair.size == 1 -> MediaMaxWidth to MediaMaxWidth / 2
+                            else -> half to half
+                        }
+                    val last = rows.isEmpty() && i == pairs.lastIndex && j == pair.lastIndex
+                    // a file's own state (its thumbnail) stays with it when a download changes the order
+                    key(part.key) { Box(Modifier.open(part)) { MediaContent(part, actions, showMeta && last, size) } }
+                }
+            }
+        }
+        rows.forEachIndexed { i, part ->
+            val padding = if (tiles.isEmpty()) Modifier else Modifier.padding(start = 7.dp, end = 6.dp, top = 4.dp, bottom = 2.dp)
+            Box(Modifier.open(part).then(padding)) {
+                FileContent(part, textColor, secondary, showMeta && i == rows.lastIndex)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Boolean, size: Pair<Dp, Dp>? = null) {
     val media = item.media ?: return
-    val (width, height) = remember(media.width, media.height) { mediaSize(media.width, media.height) }
+    val (width, height) = size ?: remember(media.width, media.height) { mediaSize(media.width, media.height) }
     val sizePx = with(LocalDensity.current) { MediaMaxWidth.roundToPx() }
     val thumbnail by
         produceState(actions.cachedThumbnail(item.key), item.key) {

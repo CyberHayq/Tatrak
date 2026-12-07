@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui.adapter;
 
+import am.cyberhayq.chat.ui.chat.MessageFormatter;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -79,7 +80,6 @@ import eu.siacs.conversations.ui.text.FixedURLSpan;
 import eu.siacs.conversations.ui.text.QuoteSpan;
 import eu.siacs.conversations.ui.util.Attachment;
 import eu.siacs.conversations.ui.util.AvatarWorkerTask;
-import eu.siacs.conversations.ui.util.QuoteHelper;
 import eu.siacs.conversations.ui.util.ViewUtil;
 import eu.siacs.conversations.ui.widget.ClickableMovementMethod;
 import eu.siacs.conversations.utils.CryptoHelper;
@@ -406,12 +406,8 @@ public class MessageAdapter extends ArrayAdapter<Message> {
         viewHolder.messageBody().setText(span);
     }
 
-    private void applyQuoteSpan(
-            final TextView textView,
-            SpannableStringBuilder body,
-            int start,
-            int end,
-            final BubbleColor bubbleColor) {
+    // Tatrak: keep the classic quote padding around ranges marked by the shared parser.
+    private void padQuote(SpannableStringBuilder body, int start, int end) {
         if (start > 1 && !"\n\n".equals(body.subSequence(start - 2, start).toString())) {
             body.insert(start++, "\n");
             body.setSpan(
@@ -422,70 +418,6 @@ public class MessageAdapter extends ArrayAdapter<Message> {
             body.insert(end, "\n");
             body.setSpan(new DividerSpan(false), end, end + 2, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        final DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
-        body.setSpan(
-                new QuoteSpan(bubbleToOnSurfaceVariant(textView, bubbleColor), metrics),
-                start,
-                end,
-                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-    }
-
-    /**
-     * Applies QuoteSpan to group of lines which starts with > or » characters. Appends likebreaks
-     * and applies DividerSpan to them to show a padding between quote and text.
-     */
-    private boolean handleTextQuotes(
-            final TextView textView,
-            final SpannableStringBuilder body,
-            final BubbleColor bubbleColor) {
-        boolean startsWithQuote = false;
-        int quoteDepth = 1;
-        while (QuoteHelper.bodyContainsQuoteStart(body) && quoteDepth <= Config.QUOTE_MAX_DEPTH) {
-            char previous = '\n';
-            int lineStart = -1;
-            int lineTextStart = -1;
-            int quoteStart = -1;
-            for (int i = 0; i <= body.length(); i++) {
-                char current = body.length() > i ? body.charAt(i) : '\n';
-                if (lineStart == -1) {
-                    if (previous == '\n') {
-                        if (i < body.length() && QuoteHelper.isPositionQuoteStart(body, i)) {
-                            // Line start with quote
-                            lineStart = i;
-                            if (quoteStart == -1) quoteStart = i;
-                            if (i == 0) startsWithQuote = true;
-                        } else if (quoteStart >= 0) {
-                            // Line start without quote, apply spans there
-                            applyQuoteSpan(textView, body, quoteStart, i - 1, bubbleColor);
-                            quoteStart = -1;
-                        }
-                    }
-                } else {
-                    // Remove extra spaces between > and first character in the line
-                    // > character will be removed too
-                    if (current != ' ' && lineTextStart == -1) {
-                        lineTextStart = i;
-                    }
-                    if (current == '\n') {
-                        body.delete(lineStart, lineTextStart);
-                        i -= lineTextStart - lineStart;
-                        if (i == lineStart) {
-                            // Avoid empty lines because span over empty line can be hidden
-                            body.insert(i++, " ");
-                        }
-                        lineStart = -1;
-                        lineTextStart = -1;
-                    }
-                }
-                previous = current;
-            }
-            if (quoteStart >= 0) {
-                // Apply spans to finishing open quote
-                applyQuoteSpan(textView, body, quoteStart, body.length(), bubbleColor);
-            }
-            quoteDepth++;
-        }
-        return startsWithQuote;
     }
 
     private void displayTextMessage(
@@ -506,19 +438,24 @@ public class MessageAdapter extends ArrayAdapter<Message> {
             return;
         }
         final String nick = UIHelper.getMessageDisplayName(message);
-        final boolean hasMeCommand = message.hasMeCommand();
-        final var trimmedBody = rawBody.trim();
-        final SpannableStringBuilder body;
-        if (trimmedBody.length() > Config.MAX_DISPLAY_MESSAGE_CHARS) {
-            body = new SpannableStringBuilder(trimmedBody, 0, Config.MAX_DISPLAY_MESSAGE_CHARS);
-            body.append("…");
-        } else {
-            body = new SpannableStringBuilder(trimmedBody);
-        }
+        final int quoteColor = bubbleToOnSurfaceVariant(viewHolder.messageBody(), bubbleColor);
+        final DisplayMetrics metrics = getContext().getResources().getDisplayMetrics();
+        // Tatrak: resolve XEP-0393 blocks before adding any display labels.
+        final var body =
+                MessageFormatter.formatBody(
+                        rawBody,
+                        viewHolder.messageBody().getCurrentTextColor(),
+                        message.isUnstyled(),
+                        depth -> new QuoteSpan(quoteColor, metrics));
+        final boolean hasMeCommand =
+                message.hasMeCommand() && body.length() >= Message.ME_COMMAND.length();
         if (hasMeCommand) {
             body.replace(0, Message.ME_COMMAND.length(), String.format("%s ", nick));
         }
-        boolean startsWithQuote = handleTextQuotes(viewHolder.messageBody(), body, bubbleColor);
+        final boolean startsWithQuote = body.getSpans(0, 0, QuoteSpan.class).length > 0;
+        for (final var quote : body.getSpans(0, body.length(), QuoteSpan.class)) {
+            padQuote(body, body.getSpanStart(quote), body.getSpanEnd(quote));
+        }
         if (!message.isPrivateMessage()) {
             if (hasMeCommand) {
                 body.setSpan(
@@ -551,8 +488,7 @@ public class MessageAdapter extends ArrayAdapter<Message> {
                 body.insert(privateMarkerIndex, " ");
             }
             body.setSpan(
-                    new ForegroundColorSpan(
-                            bubbleToOnSurfaceVariant(viewHolder.messageBody(), bubbleColor)),
+                    new ForegroundColorSpan(quoteColor),
                     0,
                     privateMarkerIndex,
                     Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -595,8 +531,6 @@ public class MessageAdapter extends ArrayAdapter<Message> {
                         Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
-
-        StylingHelper.format(body, viewHolder.messageBody().getCurrentTextColor());
         Linkify.addLinks(body);
         FixedURLSpan.fix(body);
         if (highlightedTerm != null) {

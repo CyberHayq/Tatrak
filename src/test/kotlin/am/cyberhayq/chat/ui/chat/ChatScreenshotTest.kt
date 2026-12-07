@@ -314,6 +314,31 @@ class ChatScreenshotTest {
     @Config(qualifiers = "+night")
     fun chatCaptionsDark() = capture("chat_captions_dark", darkTheme = true) { captionChat(it) }
 
+    /** Tatrak: one received message with three photos, a file and a caption (XEP-0447); a tap acts on that file. */
+    @Test fun chatAlbum() {
+        val downloads = mutableListOf<String>()
+        val actions = object : NoChatActions() {
+            override suspend fun loadThumbnail(uuid: String, sizePx: Int): Bitmap =
+                gradient(sizePx, mapOf("a1" to 0xFF4A90C2, "a2" to 0xFFC27A4A, "a3" to 0xFF5DAA68)[uuid]?.toInt() ?: 0xFF888888.toInt())
+
+            override fun download(uuid: String) {
+                downloads += uuid
+            }
+        }
+        capture("chat_album", darkTheme = false, actions = actions) { albumChat(it) }
+        compose.onNodeWithText("contract.pdf", useUnmergedTree = true).performClick()
+        assertEquals(listOf("a4"), downloads)
+    }
+
+    /** Tatrak: an album (XEP-0447 example 7) whose last file's source has not come yet: an inert row. */
+    @Test fun chatAlbumPending() {
+        val actions = object : NoChatActions() {
+            override suspend fun loadThumbnail(uuid: String, sizePx: Int): Bitmap =
+                gradient(sizePx, mapOf("a1" to 0xFF4A90C2, "a2" to 0xFFC27A4A)[uuid]?.toInt() ?: 0xFF888888.toInt())
+        }
+        capture("chat_album_pending", darkTheme = false, actions = actions) { albumPendingChat(it) }
+    }
+
     /** RTL: under a wider reply quote the short text starts at the right edge and the time sits at the left one. */
     @Test
     fun chatRtl() = capture("chat_rtl", darkTheme = false, rtl = true) { privateChat(it) }
@@ -2262,6 +2287,42 @@ class ChatScreenshotTest {
             items = items,
             composer = ComposerInfo(hint = "Send encrypted message"),
         )
+    }
+
+    private fun albumChat(s: Samples): ChatState {
+        fun photo(key: String, w: Int, h: Int) =
+            s.base(key, false, GroupPosition.SINGLE, "11:00").copy(kind = MessageKind.IMAGE, media = MediaInfo(w, h, false))
+        val album =
+            s.base("a1", false, GroupPosition.SINGLE, "11:00").copy(
+                kind = MessageKind.IMAGE,
+                files =
+                    listOf(
+                        photo("a1", 1600, 1200),
+                        photo("a2", 1200, 1600),
+                        photo("a3", 1600, 900),
+                        s.base("a4", false, GroupPosition.SINGLE, "11:00")
+                            .copy(kind = MessageKind.FILE, file = FileInfo("contract.pdf", "2.4 MB", FileState.REMOTE)),
+                    ),
+                caption = s.text("x", false, GroupPosition.SINGLE, "Photos from Dilijan and the contract", "").text,
+            )
+        return ChatState(
+            loaded = true,
+            conversationUuid = "c3",
+            header = ChatHeader("Davit", "online", avatar = letterAvatar("Davit", 0xFFFAA774.toInt())),
+            items = listOf(album, s.date("Today")),
+            composer = ComposerInfo(hint = "Send encrypted message"),
+        )
+    }
+
+    private fun albumPendingChat(s: Samples): ChatState {
+        val album = albumChat(s).items.first() as MessageItem
+        // ChatSnapshot's row for a file still waiting for its source: INFO, so it takes no tap
+        val pending =
+            s.base("a4", false, GroupPosition.SINGLE, "11:00").copy(
+                kind = MessageKind.INFO,
+                file = FileInfo("contract.pdf", "Waiting for the sender", FileState.LOCAL),
+            )
+        return albumChat(s).copy(items = listOf(album.copy(files = album.files.take(2) + pending, caption = null), s.date("Today")))
     }
 
     class Samples(private val palette: TextPalette) {

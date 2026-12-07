@@ -213,11 +213,15 @@ public class HttpDownloadPartialTest {
 
     /** One download attempt: a new connection whose worker runs on this thread. */
     private void attempt(final Message message, final String url, final long expected) throws Exception {
-        final var connection = connection(message, url, expected);
-        final var type = Class.forName(HttpDownloadConnection.class.getName() + "$FileDownloader");
+        worker(connection(message, url, expected), "FileDownloader").run();
+    }
+
+    /** A connection's FileDownloader or FileSizeChecker, to run on the test's thread. */
+    private static Runnable worker(final HttpDownloadConnection connection, final String name) throws Exception {
+        final var type = Class.forName(HttpDownloadConnection.class.getName() + "$" + name);
         final var constructor = type.getDeclaredConstructor(HttpDownloadConnection.class, boolean.class);
         constructor.setAccessible(true);
-        ((Runnable) constructor.newInstance(connection, true)).run();
+        return (Runnable) constructor.newInstance(connection, true);
     }
 
     private byte[] stored(final Message message) throws IOException {
@@ -413,6 +417,22 @@ public class HttpDownloadPartialTest {
         for (int i = 0; i < 100 && !service.getFileBackend().getFile(message).exists(); ++i) Thread.sleep(50);
         Thread.sleep(200);
         assertArrayEquals(plain, stored(message));
+    }
+
+    @Test
+    public void aWorkerCancelledInTheQueueFetchesAndWritesNothing() throws Exception {
+        final byte[] plain = pattern(5000, 1);
+        final var message = message(Message.ENCRYPTION_NONE, null);
+        reply = object(plain, null, Integer.MAX_VALUE);
+        final var connection = connection(message, url(false), plain.length);
+        final var download = worker(connection, "FileDownloader");
+        final var check = worker(connection, "FileSizeChecker");
+        connection.cancel(); // the message was deleted while both waited for a worker
+        download.run();
+        check.run();
+        assertTrue(requests.isEmpty());
+        assertFalse(service.getFileBackend().getFile(message).exists());
+        assertEquals("", message.getBody());
     }
 
     @Test
