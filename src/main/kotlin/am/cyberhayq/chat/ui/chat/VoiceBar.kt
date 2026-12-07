@@ -5,7 +5,7 @@ import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakTheme
-import am.cyberhayq.chat.ui.theme.backdropBlur
+import am.cyberhayq.chat.ui.theme.glassBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -105,7 +105,7 @@ fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop:
                 Modifier.pointerInput(Unit) {}
                     .padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset)
                     .fillMaxWidth()
-                    .backdropBlur(backdrop, PillShape),
+                    .glassBackdrop(backdrop, PillShape),
         ) { VoiceBarContent(shown, actions) }
     } else {
         val colors = TatrakTheme.chatColors

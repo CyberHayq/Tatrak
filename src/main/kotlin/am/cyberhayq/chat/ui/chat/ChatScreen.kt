@@ -13,7 +13,7 @@ import am.cyberhayq.chat.ui.theme.LocalAvatarDotOffset
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
-import am.cyberhayq.chat.ui.theme.backdropBlur
+import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.fadeUnderBars
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
@@ -1409,7 +1409,7 @@ private fun ChatBannerBar(banner: ChatBanner, blockMenu: BlockMenu?, actions: Ch
         color = if (floating) floatingPill(backdrop?.mode ?: BarBlur.OFF) else MaterialTheme.colorScheme.surface,
         shape = if (floating) BannerShape else RectangleShape,
         shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth().backdropBlur(backdrop, BannerShape),
+        modifier = modifier.fillMaxWidth().glassBackdrop(backdrop, BannerShape),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

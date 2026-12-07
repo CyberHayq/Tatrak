@@ -11,6 +11,8 @@ import am.cyberhayq.chat.ui.theme.LocalBarBlur
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.theme.glassBackdrop
+import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -23,6 +25,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -844,6 +855,30 @@ class ChatListScreenshotTest {
     @Test
     @Config(sdk = [35], qualifiers = "+night")
     fun chatListFloatingFrostedDark() = blurred(BarBlur.FROSTED, dark = true, "chat_list_floating_frosted_dark")
+
+    @Test
+    fun glassRimLightsTheTopAndShadesTheBottom() {
+        var mode by mutableStateOf(BarBlur.FROSTED)
+        val fill = Color(0xFF808080)
+        compose.setContent {
+            TatrakTheme(darkTheme = false, floatingBars = true, barBlur = mode) {
+                Box(Modifier.size(80.dp, 40.dp).testTag("glass")
+                    .glassBackdrop(rememberBarBackdrop(), CircleShape).background(fill, CircleShape))
+            }
+        }
+        val pill = compose.onNodeWithTag("glass")
+        val frosted = pill.captureToImage().toPixelMap()
+        val centerX = frosted.width / 2
+        assertTrue(frosted[centerX, 0].red > fill.red)
+        assertTrue(frosted[centerX, frosted.height - 1].red < fill.red)
+        assertEquals(fill, frosted[centerX, frosted.height / 2])
+        assertEquals(fill, frosted[1, frosted.height / 2])
+
+        compose.runOnIdle { mode = BarBlur.OFF }
+        val off = pill.captureToImage().toPixelMap()
+        assertEquals(fill, off[centerX, 0])
+        assertEquals(fill, off[centerX, off.height - 1])
+    }
 
     /** Clear (Telegram's thin glass, every pill at 0.72). */
     @Test

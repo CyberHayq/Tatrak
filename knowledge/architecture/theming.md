@@ -142,6 +142,8 @@ sources:
   Material dialogs and sheets get the same surfaces as Compose (before 2026-11-15 they inherited
   Material's `2B2930`); `NightOverlayTest` compares the resolved attributes with `neutralsOf`. With dynamic colours the setting is hidden in Appearance and not applied (its
   value is kept), as the elegant switch was.
+- Frosted and Clear floating bars on Android 12 and later draw a light upper crescent and a shaded
+  lower crescent over the fill. The rim follows the bar's shape and stays at its edge.
 - Contrast (2026-11-15, `python3 art/tatrak/check_contrast.py`, `-v` for every pair; exit 1 on a
   failure): 9 accents x {Telegram, Slate and Sea} x {day, blue-grey, graphite, AMOLED}, 1541
   pairs, all pass; since 2026-11-19 also Glass, Warm Glass and Tinted Glass (below), 4365 pairs, and the floating

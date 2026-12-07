@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
@@ -134,7 +135,7 @@ fun barAlpha(
 
 /**
  * Blur under floating bars: the content under them is drawn once into [layer] ([backdropSource]) and each bar draws that
- * layer again, blurred, behind itself ([backdropBlur]). Null (see [rememberBarBackdrop]) while blur or floating bars are off.
+ * layer again, blurred, behind itself ([glassBackdrop]). Null (see [rememberBarBackdrop]) while blur or floating bars are off.
  */
 class BarBackdrop internal constructor(internal val layer: GraphicsLayer, val mode: BarBlur) {
     internal var source: LayoutCoordinates? = null
@@ -157,9 +158,29 @@ fun Modifier.backdropSource(backdrop: BarBackdrop?): Modifier =
         drawLayer(backdrop.layer)
     }
 
-/** Behind a floating bar of this [shape]: the [backdrop]'s content under it, blurred, clipped to the shape. Nothing when null. */
-fun Modifier.backdropBlur(backdrop: BarBackdrop?, shape: Shape): Modifier =
-    if (backdrop == null) this else this then BackdropBlurElement(backdrop, shape)
+/** Blurs the content behind a bar and draws a rim over its fill when a [backdrop] is available. */
+fun Modifier.glassBackdrop(backdrop: BarBackdrop?, shape: Shape): Modifier {
+    if (backdrop == null) return this
+    return this.then(BackdropBlurElement(backdrop, shape)).drawWithCache {
+        if (size.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val face = Path().apply { addOutline(outline) }
+        // Telegram's GlassRim makes each crescent by subtracting a vertically shifted copy.
+        val width = 0.75.dp.toPx()
+        val shifted = Path().apply {
+            addOutline(outline)
+            translate(Offset(0f, width))
+        }
+        val top = Path.combine(PathOperation.Difference, face, shifted)
+        shifted.translate(Offset(0f, -2 * width))
+        val bottom = Path.combine(PathOperation.Difference, face, shifted)
+        onDrawWithContent {
+            drawContent()
+            drawPath(top, Color.White, alpha = 0.24f)
+            drawPath(bottom, Color.Black, alpha = 0.12f)
+        }
+    }
+}
 
 /** Telegram's frosted bars; the bar's layer is recorded this much larger on every side, so its edges blur real content. */
 private val BlurRadius = 24.dp

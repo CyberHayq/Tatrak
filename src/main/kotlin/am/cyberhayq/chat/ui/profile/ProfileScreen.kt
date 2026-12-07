@@ -8,7 +8,7 @@ import am.cyberhayq.chat.ui.chatlist.FloatingTopMargin
 import am.cyberhayq.chat.ui.chatlist.floatingBar
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.theme.BarBackdrop
-import am.cyberhayq.chat.ui.theme.backdropBlur
+import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.StatusBarIcons
 import android.graphics.Bitmap
@@ -310,13 +310,13 @@ private fun FloatingProfileButtons(actions: ProfileActions, backdrop: BarBackdro
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(start = 6.dp, end = 6.dp, top = FloatingTopMargin)
     ) {
-        Surface(shape = CircleShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.backdropBlur(backdrop, CircleShape)) {
+        Surface(shape = CircleShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.glassBackdrop(backdrop, CircleShape)) {
             IconButton(onClick = actions::back) {
                 Icon(painterResource(R.drawable.ic_arrow_back_24dp), stringResource(R.string.tatrak_chat_back))
             }
         }
         Spacer(Modifier.weight(1f))
-        Surface(shape = CircleShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.backdropBlur(backdrop, CircleShape)) {
+        Surface(shape = CircleShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.glassBackdrop(backdrop, CircleShape)) {
             Row { ProfileMenu(actions) }
         }
     }

@@ -4,7 +4,7 @@ import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalChatColors
 import am.cyberhayq.chat.ui.theme.TatrakTheme
-import am.cyberhayq.chat.ui.theme.backdropBlur
+import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
@@ -197,7 +197,7 @@ internal fun FloatingTopBar(
         }
         if (tabs != null) {
             // 4 dp above and below: the tab indicator stays clear of the round ends
-            Box(Modifier.padding(start = 11.dp, end = 11.dp, top = 7.dp - PieceInset).shadow(3.dp, CircleShape).backdropBlur(backdrop, CircleShape).background(fill).padding(vertical = 4.dp)) {
+            Box(Modifier.padding(start = 11.dp, end = 11.dp, top = 7.dp - PieceInset).shadow(3.dp, CircleShape).glassBackdrop(backdrop, CircleShape).background(fill).padding(vertical = 4.dp)) {
                 CompositionLocalProvider(LocalChatColors provides clear, content = tabs)
             }
         }
@@ -284,7 +284,7 @@ internal fun TatrakAppBar(
 private fun HeaderPiece(pills: HeaderPills, content: @Composable () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         // empty (no actions): zero wide, so it draws nothing
-        Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, CircleShape).backdropBlur(pills.backdrop, CircleShape).background(pills.fill))
+        Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, CircleShape).glassBackdrop(pills.backdrop, CircleShape).background(pills.fill))
         content()
     }
 }
@@ -323,7 +323,7 @@ internal fun FloatingBottomBar(
                     .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                     .height(IntrinsicSize.Min),
         ) {
-            Row(Modifier.weight(1f).pageDock().shadow(3.dp, CircleShape).backdropBlur(backdrop, CircleShape).background(bar).padding(4.dp)) {
+            Row(Modifier.weight(1f).pageDock().shadow(3.dp, CircleShape).glassBackdrop(backdrop, CircleShape).background(bar).padding(4.dp)) {
                 mainTabOrder(floating = true).forEach { TabItem(it, selected, onTab, floating = true, avatar = account?.avatar, all = account?.all == true) }
             }
             // Chats' own, as Telegram's search: it slides with the page while the tabs switch
@@ -335,7 +335,7 @@ internal fun FloatingBottomBar(
                 color = bar,
                 contentColor = colors.onTopBar,
                 shadowElevation = 3.dp,
-                modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).backdropBlur(backdrop, CircleShape),
+                modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).glassBackdrop(backdrop, CircleShape),
             ) {
                 Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_search_24dp), stringResource(R.string.search)) }
             }

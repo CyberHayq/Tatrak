@@ -9,7 +9,7 @@ import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.frostedContent
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
-import am.cyberhayq.chat.ui.theme.backdropBlur
+import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -368,7 +368,7 @@ private fun SlateComposer(
                 color = fill,
                 shape = block,
                 shadowElevation = 3.dp,
-                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp).backdropBlur(backdrop, block),
+                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp).glassBackdrop(backdrop, block),
                 content = contextPanel,
             )
         }
@@ -376,7 +376,7 @@ private fun SlateComposer(
             color = fill,
             shape = inputShape,
             shadowElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = if (floating) 9.dp else 8.dp).backdropBlur(backdrop, inputShape),
+            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = if (floating) 9.dp else 8.dp).glassBackdrop(backdrop, inputShape),
         ) {
             when {
                 composer.requiresClassic -> Notice(stringResource(R.string.tatrak_chat_pgp_notice), actions)
