@@ -8,7 +8,7 @@
     <string name="tatrak_close_search">Close search</string>
     <string name="tatrak_no_chats">No chats yet</string>
     <string name="tatrak_no_chats_hint">Tap the pencil button to start a new chat</string>
-    <string name="tatrak_no_chats_hint_menu">Open Contacts from the menu to start a new chat</string>
+    <string name="tatrak_no_chats_hint_menu">Choose New chat in the menu to start a chat</string>
     <string name="tatrak_nothing_found">Nothing found</string>
     <string name="tatrak_connecting">Connecting…</string>
     <string name="tatrak_archive">Archive</string>

@@ -219,6 +219,22 @@ class SavedMessagesFlowsTest {
         assertEquals(MainTab.CHATS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
     }
 
+    /** The drawer's Contacts opens the contacts-only screen, its New chat (button hidden) the full one. */
+    @Test
+    fun theDrawersContactsAndNewChatOpenTheirModes() {
+        // with the button hidden, as when the drawer offers both items
+        am.cyberhayq.chat.ui.chatlist.NewChatFab.set(activity, false)
+        val list = main as ChatListFragment
+        list.openContacts()
+        val contacts = shadowOf(activity).nextStartedActivity
+        assertEquals(StartConversationActivity::class.java.name, contacts.component?.className)
+        assertTrue(contacts.getBooleanExtra(NewChatCompose.EXTRA_CONTACTS, false))
+        list.newChat()
+        val newChat = shadowOf(activity).nextStartedActivity
+        assertEquals(StartConversationActivity::class.java.name, newChat.component?.className)
+        assertFalse(newChat.hasExtra(NewChatCompose.EXTRA_CONTACTS))
+    }
+
     @Test
     fun theFloatingBarsProfileItemUnderAllAccountsOpensTheAccountList() {
         selectTab(MainTab.PROFILE, floating = true)

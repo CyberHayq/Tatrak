@@ -8,7 +8,7 @@
     <string name="tatrak_close_search">Փակել որոնումը</string>
     <string name="tatrak_no_chats">Դեռ զրոյցներ չկան</string>
     <string name="tatrak_no_chats_hint">Սեղմէք մատիտի կոճակը՝ նոր զրոյց սկսելու համար</string>
-    <string name="tatrak_no_chats_hint_menu">Բացէք «Կապեր»-ը ընտրացանկում՝ նոր զրոյց սկսելու համար</string>
+    <string name="tatrak_no_chats_hint_menu">Բացէք «Նոր զրոյց»-ը ընտրացանկում՝ զրոյց սկսելու համար</string>
     <string name="tatrak_nothing_found">Ոչինչ չի գտնուել</string>
     <string name="tatrak_connecting">Միանում է…</string>
     <string name="tatrak_archive">Արխիւ</string>

@@ -8,7 +8,7 @@
     <string name="tatrak_close_search">Закрыть поиск</string>
     <string name="tatrak_no_chats">Чатов пока нет</string>
     <string name="tatrak_no_chats_hint">Нажмите на карандаш, чтобы начать новый чат</string>
-    <string name="tatrak_no_chats_hint_menu">Откройте «Контакты» в меню, чтобы начать новый чат</string>
+    <string name="tatrak_no_chats_hint_menu">Выберите «Новый чат» в меню, чтобы начать чат</string>
     <string name="tatrak_nothing_found">Ничего не найдено</string>
     <string name="tatrak_connecting">Соединение…</string>
     <string name="tatrak_archive">Архив</string>

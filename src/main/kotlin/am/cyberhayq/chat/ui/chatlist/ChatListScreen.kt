@@ -50,6 +50,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
@@ -1417,71 +1418,83 @@ internal fun ChatListDrawer(
     }
     val drawerWidth = drawerWidth(LocalConfiguration.current.screenWidthDp.dp)
     ModalDrawerSheet(modifier = Modifier.width(drawerWidth), drawerShape = RectangleShape, windowInsets = WindowInsets(0)) {
-        Box(
-            Modifier.fillMaxWidth()
-                // the theme's own colour, darker towards the bottom right
-                .background(Brush.linearGradient(listOf(header, lerp(header, Color.Black, 0.35f))))
-                .statusBarsPadding()
-        ) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
-                ChatAvatar(account?.avatar, online = false, size = 56.dp)
-                Spacer(Modifier.height(12.dp))
-                Text(account?.name.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Text(account?.address.orEmpty(), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1)
+        // scrolls when a short window (landscape, small tablet) cannot fit every item above the version
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Box(
+                Modifier.fillMaxWidth()
+                    // the theme's own colour, darker towards the bottom right
+                    .background(Brush.linearGradient(listOf(header, lerp(header, Color.Black, 0.35f))))
+                    .statusBarsPadding()
+            ) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 14.dp)) {
+                    ChatAvatar(account?.avatar, online = false, size = 56.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(account?.name.orEmpty(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text(account?.address.orEmpty(), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1)
+                }
+                // day / night in one tap, as in Telegram's drawer
+                IconButton(onClick = actions::toggleNightMode, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                    Icon(
+                        painterResource(if (dark) R.drawable.tatrak_ic_light_mode_24dp else R.drawable.ic_dark_mode_24dp),
+                        contentDescription = stringResource(R.string.tatrak_drawer_toggle_theme),
+                        tint = Color.White,
+                    )
+                }
             }
-            // day / night in one tap, as in Telegram's drawer
-            IconButton(onClick = actions::toggleNightMode, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                Icon(
-                    painterResource(if (dark) R.drawable.tatrak_ic_light_mode_24dp else R.drawable.ic_dark_mode_24dp),
-                    contentDescription = stringResource(R.string.tatrak_drawer_toggle_theme),
-                    tint = Color.White,
-                )
+            Spacer(Modifier.height(8.dp))
+            // without the new chat button the menu is the way to groups and channels
+            if (!NewChatFab.remember()) {
+                DrawerItem(R.drawable.ic_edit_24dp, stringResource(R.string.tatrak_new_chat)) {
+                    close()
+                    actions.newChat()
+                }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        DrawerItem(R.drawable.ic_contacts_24dp, stringResource(R.string.contacts)) {
-            close()
-            actions.openContacts()
-        }
-        if (onArchive != null) {
-            DrawerItem(R.drawable.ic_archive_24dp, stringResource(R.string.tatrak_archive)) {
+            // with tabs, Contacts is the dock's tab
+            if (!hasMainTabs()) {
+                DrawerItem(R.drawable.ic_contacts_24dp, stringResource(R.string.contacts)) {
+                    close()
+                    actions.openContacts()
+                }
+            }
+            if (onArchive != null) {
+                DrawerItem(R.drawable.ic_archive_24dp, stringResource(R.string.tatrak_archive)) {
+                    close()
+                    onArchive()
+                }
+            }
+            DrawerItem(R.drawable.ic_call_24dp, stringResource(R.string.tatrak_calls)) {
                 close()
-                onArchive()
+                actions.openCalls()
             }
-        }
-        DrawerItem(R.drawable.ic_call_24dp, stringResource(R.string.tatrak_calls)) {
-            close()
-            actions.openCalls()
-        }
-        DrawerItem(R.drawable.ic_image_24dp, stringResource(R.string.tatrak_media_tab_media)) {
-            close()
-            actions.openMedia()
-        }
-        DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {
-            close()
-            actions.openSavedMessages()
-        }
-        DrawerDivider()
-        DrawerItem(R.drawable.ic_person_24dp, stringResource(R.string.action_accounts)) {
-            close()
-            actions.manageAccounts()
-        }
-        DrawerItem(R.drawable.ic_qr_code_scanner_24dp, stringResource(R.string.scan_qr_code)) {
-            close()
-            actions.scanQrCode()
-        }
-        if (canInvite) {
-            DrawerItem(R.drawable.ic_join_24dp, stringResource(R.string.server_invite)) {
+            DrawerItem(R.drawable.ic_image_24dp, stringResource(R.string.tatrak_media_tab_media)) {
                 close()
-                actions.inviteToServer()
+                actions.openMedia()
+            }
+            DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {
+                close()
+                actions.openSavedMessages()
+            }
+            DrawerDivider()
+            DrawerItem(R.drawable.ic_person_24dp, stringResource(R.string.action_accounts)) {
+                close()
+                actions.manageAccounts()
+            }
+            DrawerItem(R.drawable.ic_qr_code_scanner_24dp, stringResource(R.string.scan_qr_code)) {
+                close()
+                actions.scanQrCode()
+            }
+            if (canInvite) {
+                DrawerItem(R.drawable.ic_join_24dp, stringResource(R.string.server_invite)) {
+                    close()
+                    actions.inviteToServer()
+                }
+            }
+            DrawerDivider()
+            DrawerItem(R.drawable.ic_settings_24dp, stringResource(R.string.action_settings)) {
+                close()
+                actions.openSettings()
             }
         }
-        DrawerDivider()
-        DrawerItem(R.drawable.ic_settings_24dp, stringResource(R.string.action_settings)) {
-            close()
-            actions.openSettings()
-        }
-        Spacer(Modifier.weight(1f))
         Text(
             stringResource(R.string.app_name) + if (version.isEmpty()) "" else " $version",
             color = MaterialTheme.colorScheme.onSurfaceVariant,

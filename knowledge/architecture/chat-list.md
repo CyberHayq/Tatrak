@@ -115,11 +115,13 @@ while it is being swiped.
 
 # UI (stage 1, implemented)
 
-- Side menu (`DrawerHost`) with account header and items: Contacts, Archive, Calls, Media (files of all chats, 2026-12-03), Saved messages, Accounts, Scan QR
+- Side menu (`DrawerHost`) with account header and items: New chat (only with the new chat button
+  hidden), Contacts (only in layouts without tabs, 2026-12-08), Archive, Calls, Media (files of all chats, 2026-12-03), Saved messages, Accounts, Scan QR
   code, Invite to server (2026-11-19; shown when `AccountPickerDialog.EasyInvite.hasAnyAccounts()`,
-  opens `EasyOnboardingInviteActivity` as the classic overview menu did), Settings (new chat is the pencil FAB only). The day / night toggle in the header recreates
+  opens `EasyOnboardingInviteActivity` as the classic overview menu did), Settings. The day / night toggle in the header recreates
   the activity; the open state is saved (`rememberDrawerController`), so the menu stays open. The
-  drawer width is 80% of the window width, capped at 320 dp.[^screen]
+  drawer width is 80% of the window width, capped at 320 dp; the items scroll above the pinned
+  version line when the window is too short for them (2026-12-08).[^screen]
 - A left-to-right drag opens the menu only on the first folder. A drag that starts on the folder
   row while the row can still scroll back scrolls the row instead (2026-12-03; Telegram's
   `ActionBarLayout.findScrollingChild`): the row marks a finger held on it in the Initial pass and
@@ -136,9 +138,12 @@ while it is being swiped.
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in
   every layout: the FAB, the floating bars' FAB (and the list's room for it, `FabClearance`) and
   Slate's round button beside the search pill, which then takes the whole row. With it off the
-  drawer's Contacts (`ChatListFragment.openContacts`) opens the full new chat screen instead of the
-  contacts-only one, so groups and channels stay reachable (the Contacts tab's `ContactsTab` model
-  has no group rows), and the empty list's hint names the menu (`tatrak_no_chats_hint_menu`).
+  drawer gets a New chat item (`actions.newChat`, the full screen), so groups and channels stay
+  reachable in every layout (the Contacts tab's `ContactsTab` model has no group rows), and the
+  empty list's hint names that item (`tatrak_no_chats_hint_menu`). Until 2026-12-08 the drawer's
+  Contacts opened the full screen instead; the owner chose to drop that item where the dock has a
+  Contacts tab, and Codex's consultation (`gpt-6.2-sol`, high) found that the full screen then
+  needed its own way in.
 - Tapping a row calls `OnConversationSelected.onConversationSelected(conversation)` on the
   activity, so the existing navigation and two-pane logic open the chat.[^fragment]
 
@@ -354,7 +359,11 @@ own.
   animation. Profile in the floating bar opens the account's own profile since 2026-12-04 (owner):
   `XmppActivity.switchToAccount` (as upstream's `AccountUtils.launchManageAccount`) for the
   filtered account or the only one, `manageAccounts()` under "All accounts".
-- The drawer's Contacts, Calls and Settings still open their activities (deeper screens); a long
+- The drawer has no Contacts in a layout with tabs (2026-12-08, owner): the tab is the one way
+  there (`hasMainTabs`, shared with `ChatListFragment`); without tabs the drawer's Contacts opens
+  `StartConversationActivity` in contacts-only mode (`EXTRA_CONTACTS`), as Telegram's
+  `ContactsActivity` is one screen with a New message and a Contacts mode. The drawer's Calls and
+  Settings still open their activities (deeper screens); a long
   press on the floating bar's Profile opens the account switcher (below).
 
 | Old action of the screen | Where it is now |

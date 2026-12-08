@@ -84,7 +84,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   falls back to `chat_outSentCheck`). The icons have accessible descriptions. Group echoes and self-chat reflections
   show as sent, not proof of delivery to another participant. Receipts and markers depend on
   the other client and its privacy settings.
-- The drawer's Contacts screen reuses the new-chat roster and search but shows contacts only.
+- The drawer's Contacts screen (layouts without tabs only, since 2026-12-08) reuses the new-chat
+  roster and search but shows contacts only.
   Tapping a contact opens the chat, as in New message and in Telegram (until 2026-11-16 it opened
   the details screen, which has no way to the chat); the details screen is in the long-press menu;
   the call button uses `RtpCallStarter` and creates a conversation if necessary, as the existing

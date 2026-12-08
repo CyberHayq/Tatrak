@@ -32,9 +32,9 @@ import am.cyberhayq.chat.ui.chatlist.ChatListActions
 import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import am.cyberhayq.chat.ui.chatlist.ChatFoldersActivity
 import am.cyberhayq.chat.ui.chatlist.FolderSetup
-import am.cyberhayq.chat.ui.chatlist.NewChatFab
 import am.cyberhayq.chat.ui.chatlist.MainTab
 import am.cyberhayq.chat.ui.chatlist.MainTabs
+import am.cyberhayq.chat.ui.chatlist.hasMainTabs
 import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.mainTabOrder
 import am.cyberhayq.chat.ui.chatlist.showArchiveUndo
@@ -42,8 +42,6 @@ import am.cyberhayq.chat.ui.newchat.NewChatScreen
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
-import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
-import am.cyberhayq.chat.ui.theme.TatrakStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -187,8 +185,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     val messages by messageResults.state.collectAsStateWithLifecycle()
                     val floating = LocalFloatingBars.current
-                    // Telegram's style without floating bars has no dock, so no tabs
-                    val docked = floating || LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
+                    val docked = hasMainTabs()
                     val onTab = { selected: MainTab -> selectTab(selected, floating) }
                     val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop) } }
                     // ItemOptions' blur of the screen under the account switcher
@@ -463,10 +460,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     override fun newChat() = StartConversationActivity.launch(requireContext())
 
+    // only the drawer of a layout without tabs offers it; with the new chat button hidden the drawer has New chat too
     override fun openContacts() {
-        // with the new chat button hidden, the drawer's Contacts is the way to groups and channels: the full screen
-        val contactsOnly = NewChatFab.isOn(requireContext())
-        startActivity(Intent(requireContext(), StartConversationActivity::class.java).putExtra(NewChatCompose.EXTRA_CONTACTS, contactsOnly))
+        startActivity(Intent(requireContext(), StartConversationActivity::class.java).putExtra(NewChatCompose.EXTRA_CONTACTS, true))
     }
 
     /** ConversationsOverviewFragment.selectAccountToStartEasyInvite. */

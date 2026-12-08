@@ -138,6 +138,23 @@ class ChatListScreenshotTest {
     @Config(qualifiers = "w800dp-h1000dp-xxhdpi")
     fun chatListDrawerWide() = drawer(darkTheme = false, Accent.BLUE, "chat_list_drawer_wide")
 
+    /** A landscape phone: with every item shown the drawer scrolls, so Settings stays reachable. */
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land-xxhdpi")
+    fun shortDrawerScrollsToSettings() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        compose.runOnIdle { NewChatFab.set(app, false) }
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = false) {
+                ChatListDrawer(AccountHeader("Test", "test@example.am", null), NoListActions, onArchive = {}, canInvite = true) {}
+            }
+        }
+        compose.onNodeWithText("Settings").assertIsNotDisplayed()
+        compose.onNodeWithText("Settings").performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_drawer_short_scrolled.png")
+        compose.runOnIdle { NewChatFab.set(app, true) }
+    }
+
     private fun drawer(darkTheme: Boolean, accent: Accent, name: String, night: NightBackground = NightBackground.BLUE_GREY) {
         compose.setContent {
             TatrakTheme(darkTheme = darkTheme, accent = accent, dynamicColors = false, nightBackground = night) {
@@ -638,7 +655,7 @@ class ChatListScreenshotTest {
         }
     }
 
-    /** No chats and the button hidden: the hint points to the menu's Contacts, not to a pencil that is not there. */
+    /** No chats and the button hidden: the hint points to the menu's New chat, not to a pencil that is not there. */
     @Test
     fun emptyListHintFollowsTheNewChatButton() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
@@ -647,7 +664,44 @@ class ChatListScreenshotTest {
         }
         compose.onNodeWithText("Tap the pencil button to start a new chat").assertIsDisplayed()
         compose.runOnIdle { NewChatFab.set(app, false) }
-        compose.onNodeWithText("Open Contacts from the menu to start a new chat").assertIsDisplayed()
+        compose.onNodeWithText("Choose New chat in the menu to start a chat").assertIsDisplayed()
+    }
+
+    /**
+     * The drawer's Contacts only where the dock has no Contacts tab (Telegram's style without floating bars); its New chat
+     * only with the new chat button hidden, so groups and channels stay reachable in every layout.
+     */
+    @Test
+    fun drawerContactsAndNewChatFollowTheLayout() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        val calls = mutableListOf<String>()
+        val actions =
+            object : ChatListActions by NoListActions {
+                override fun newChat() { calls += "new" }
+                override fun openContacts() { calls += "contacts" }
+            }
+        var style by mutableStateOf(TatrakStyle.TELEGRAM)
+        var floating by mutableStateOf(false)
+        compose.runOnIdle { NewChatFab.set(app, true) }
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = style, floatingBars = floating) { ChatListDrawer(null, actions, canInvite = false) {} }
+        }
+        compose.onNodeWithText("Contacts").performClick()
+        compose.onNodeWithText("New chat").assertDoesNotExist()
+        for ((option, float) in listOf(TatrakStyle.SLATE_SEA to false, TatrakStyle.GLASS to true, TatrakStyle.TELEGRAM to true)) {
+            compose.runOnIdle { style = option; floating = float }
+            compose.onNodeWithText("Contacts").assertDoesNotExist()
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_drawer_docked.png")
+        compose.runOnIdle { NewChatFab.set(app, false) }
+        compose.onNodeWithText("New chat").performClick()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_drawer_docked_no_fab.png")
+        compose.runOnIdle { style = TatrakStyle.TELEGRAM; floating = false }
+        compose.onNodeWithText("Contacts").assertIsDisplayed()
+        compose.onNodeWithText("New chat").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_drawer_no_fab.png")
+        compose.runOnIdle { NewChatFab.set(app, true) }
+        assertEquals(listOf("contacts", "new"), calls)
     }
 
     // ---- account switcher ----

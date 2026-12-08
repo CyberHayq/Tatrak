@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The side menu no longer lists Contacts when the bottom bar already has a Contacts tab. With the
+  new chat button turned off, the menu offers New chat, so groups and channels stay reachable.
+- The side menu scrolls when the window is too short to show all of its items.
+
 ## 0.8.0-beta.5
 
 - Frosted and Clear floating bars now catch the light along their rounded edges.

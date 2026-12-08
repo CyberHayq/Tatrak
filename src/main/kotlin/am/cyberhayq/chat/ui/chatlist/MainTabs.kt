@@ -21,6 +21,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import am.cyberhayq.chat.ui.theme.BarBackdrop
+import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
+import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import androidx.compose.ui.draw.clipToBounds
@@ -47,6 +50,10 @@ enum class MainTab {
 internal fun mainTabOrder(floating: Boolean): List<MainTab> =
     if (floating) listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.PROFILE)
     else listOf(MainTab.CHATS, MainTab.CALLS, MainTab.CONTACTS, MainTab.PROFILE)
+
+/** Whether the layout has a dock and so the main tabs: Telegram's style without floating bars has neither. */
+@Composable
+internal fun hasMainTabs(): Boolean = LocalFloatingBars.current || LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
 
 /** Telegram's tab switch (`ViewPagerActivity.getManualScrollDuration`), with `EASE_OUT_QUINT`. */
 internal const val TAB_SWITCH_MS = 320
