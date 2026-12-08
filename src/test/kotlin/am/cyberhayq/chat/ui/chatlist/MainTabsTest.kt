@@ -13,7 +13,6 @@ import am.cyberhayq.chat.ui.newchat.NewChatScreen
 import am.cyberhayq.chat.ui.newchat.NewChatState
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
-import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
@@ -22,11 +21,18 @@ import org.robolectric.Shadows.shadowOf
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.test.core.app.ApplicationProvider
+import androidx.preference.PreferenceManager
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.SemanticsMatcher
@@ -194,11 +200,64 @@ class MainTabsTest {
     fun floatingTabsDark() = tabs(TatrakStyle.GLASS, dark = true, "floating", listOf("Chats", "Contacts", "Calls"))
 
     @Test
-    fun slateTabsLight() = tabs(TatrakStyle.SLATE_SEA, dark = false, "slate", listOf("Chats", "Calls", "Contacts"))
+    fun slateTabsLight() = tabs(TatrakStyle.SLATE_SEA, dark = false, "slate", listOf("Chats", "Contacts", "Calls"))
 
     @Test
     @Config(qualifiers = "+night")
-    fun slateTabsDark() = tabs(TatrakStyle.SLATE_SEA, dark = true, "slate", listOf("Chats", "Calls", "Contacts"))
+    fun slateTabsDark() = tabs(TatrakStyle.SLATE_SEA, dark = true, "slate", listOf("Chats", "Contacts", "Calls"))
+
+    /** A Settings item of its own frees the classic bar's Profile slot: both show, nothing is hidden (owner, 2026-12-08). */
+    @Test
+    fun theClassicBarShowsProfileBesideASettingsItem() {
+        DockItems.set(ApplicationProvider.getApplicationContext(), listOf(MainTab.CHATS, MainTab.SETTINGS, MainTab.PROFILE))
+        show(TatrakStyle.SLATE_SEA)
+        dockItem("Settings").assertIsDisplayed()
+        dockItem("Profile").assertIsDisplayed()
+    }
+
+    /** Five items without labels: Telegram's icon-only bar, the long press opening the item's menu. */
+    @Test
+    fun fiveItemsWithoutLabels() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        DockItems.set(context, listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.SAVED, MainTab.PROFILE))
+        DockLabels.set(context, false)
+        var editor = 0
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) {
+                CompositionLocalProvider(LocalDockEditor provides { editor++ }) { Tabs(MainTab.CHATS) }
+            }
+        }
+        // no text, TalkBack still reads the name
+        compose.onNodeWithText("Saved messages").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Saved messages").assertIsDisplayed().performTouchInput { longClick() }
+        compose.onNodeWithText("Remove from bar").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/main_tabs_five_icons_menu.png")
+        compose.onNodeWithText("Remove from bar").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.PROFILE), DockItems.parse(PreferenceManager.getDefaultSharedPreferences(context).getString(DockItems.KEY, null)))
+        // Chats cannot go: the editor at once
+        compose.onNodeWithContentDescription("Chats").performTouchInput { longClick() }
+        assertEquals(1, editor)
+    }
+
+    /** The editor over the list: the bar's items with remove and drag handles, then what can be added. */
+    @Test
+    fun editorSheet() {
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) { DockEditorSheet(floating = true) {} } }
+        compose.onNodeWithText("Bottom bar").assertIsDisplayed()
+        compose.onNodeWithText("Media").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_editor_sheet.png")
+        compose.onAllNodesWithContentDescription("Add")[0].performClick()
+        compose.waitForIdle()
+        val stored = PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext()).getString(DockItems.KEY, null)
+        assertEquals("CHATS,CONTACTS,CALLS,SETTINGS,PROFILE", stored)
+        // TalkBack: the moves sit on the node that reads the name, only those possible from there
+        fun moves(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Move down"), moves("Chats").map { it.label })
+        compose.runOnIdle { moves("Contacts").first { it.label == "Move down" }.action() }
+        compose.waitForIdle()
+        assertEquals("CHATS,CALLS,CONTACTS,SETTINGS,PROFILE", PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext()).getString(DockItems.KEY, null))
+    }
 
     /** Each page of a dock style, in its order (Profile and Settings open a screen of their own); on the other tabs the dock is the same, only the selection moves. */
     private fun tabs(style: TatrakStyle, dark: Boolean, name: String, labels: List<String>) {
@@ -226,13 +285,13 @@ class MainTabsTest {
         var top by remember { mutableIntStateOf(0) }
         val select: (MainTab) -> Unit = { if (it == tab) top++ else tab = it }
         val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, null, select, backdrop) } }
-        MainTabs(tab, mainTabOrder(LocalFloatingBars.current), onBack = { tab = MainTab.CHATS }, dock = { t, b -> TabDock(t, null, select, b) }) { page ->
+        MainTabs(tab, DockItems.remember(), onBack = { tab = MainTab.CHATS }, dock = { t, b -> TabDock(t, null, select, b) }) { page ->
             remember { composed.merge(page, 1, Int::plus) }
             when (page) {
                 MainTab.CHATS -> ChatListScreen(chats, NoListActions, onTab = select)
                 MainTab.CONTACTS -> NewChatScreen(contacts, NoNewChat, contactsOnly = true, dock = dock(page), scrollToTop = top)
                 MainTab.CALLS -> CallsScreen(calls, NoCalls, dock = dock(page), scrollToTop = top)
-                MainTab.PROFILE -> Unit
+                else -> Unit
             }
         }
     }

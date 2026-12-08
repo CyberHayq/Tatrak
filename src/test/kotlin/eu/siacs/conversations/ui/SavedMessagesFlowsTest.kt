@@ -210,6 +210,14 @@ class SavedMessagesFlowsTest {
     }
 
     @Test
+    fun theClassicBarsProfileBesideASettingsItemOpensTheProfile() {
+        am.cyberhayq.chat.ui.chatlist.DockItems.set(activity, listOf(MainTab.CHATS, MainTab.SETTINGS, MainTab.PROFILE))
+        AccountFilter.select(activity, service.b.uuid)
+        selectTab(MainTab.PROFILE, floating = false)
+        assertEquals(EditAccountActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+    }
+
+    @Test
     fun theFloatingBarsProfileItemOpensTheFilteredAccountsProfile() {
         AccountFilter.select(activity, service.b.uuid)
         selectTab(MainTab.PROFILE, floating = true)

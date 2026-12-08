@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.getValue
@@ -29,26 +30,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -153,7 +152,7 @@ internal fun ChatListBottomBar(
                         .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                         .padding(horizontal = 4.dp, vertical = 6.dp)
             ) {
-                mainTabOrder(floating = false).forEach { TabItem(it, selected, onTab, floating = false, avatar = null) }
+                DockItems.remember().forEach { TabItem(it, selected, onTab, floating = false, avatar = null) }
             }
         }
     }
@@ -290,10 +289,9 @@ private fun HeaderPiece(pills: HeaderPills, content: @Composable () -> Unit) {
 }
 
 /**
- * Floating bars' bottom bar, as in Telegram 13: a pill with the main tabs Chats / Contacts / Calls / Profile ([MainTabs]:
- * a tap on the current one scrolls it to the top) and, on Chats ([onSearch] set), a round search button; other tabs keep
- * its room, so the pill does not move. With [SearchOnTop] the search is in the top bar and the pill takes the whole
- * width on every tab. Profile shows the drawer's account.
+ * Floating bars' bottom bar, as in Telegram 13: a pill with the main tabs ([DockItems]; [MainTabs]: a tap on the current
+ * one scrolls it to the top), the whole width on every tab. Chats' search button sits above it, under the compose
+ * button ([ChatListScreen]). Profile shows the drawer's account.
  */
 @Composable
 internal fun FloatingBottomBar(
@@ -301,7 +299,6 @@ internal fun FloatingBottomBar(
     selected: MainTab,
     account: AccountHeader?,
     onTab: (MainTab) -> Unit,
-    onSearch: (() -> Unit)?,
     backdrop: BarBackdrop? = null,
 ) {
     AnimatedVisibility(
@@ -309,37 +306,36 @@ internal fun FloatingBottomBar(
         enter = fadeIn() + slideInVertically { it },
         exit = fadeOut() + slideOutVertically { it },
     ) {
-        val colors = TatrakTheme.chatColors
         val bar = floatingBar(backdrop)
         val sides = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
-        val searchOnTop = SearchOnTop.remember()
-        // 16 dp sides: the Scaffold's FAB sits right above the search button
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier =
-                Modifier.fillMaxWidth()
-                    .pointerInput(Unit) {}
-                    .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
-                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                    .height(IntrinsicSize.Min),
+            Modifier.fillMaxWidth()
+                .pointerInput(Unit) {}
+                .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                .pageDock()
+                .shadow(3.dp, CircleShape)
+                .glassBackdrop(backdrop, CircleShape)
+                .background(bar)
+                .padding(4.dp)
         ) {
-            Row(Modifier.weight(1f).pageDock().shadow(3.dp, CircleShape).glassBackdrop(backdrop, CircleShape).background(bar).padding(4.dp)) {
-                mainTabOrder(floating = true).forEach { TabItem(it, selected, onTab, floating = true, avatar = account?.avatar, all = account?.all == true) }
-            }
-            // Chats' own, as Telegram's search: it slides with the page while the tabs switch
-            if (searchOnTop) Unit
-            else if (onSearch == null) Spacer(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
-            else Surface(
-                onClick = onSearch,
-                shape = CircleShape,
-                color = bar,
-                contentColor = colors.onTopBar,
-                shadowElevation = 3.dp,
-                modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).glassBackdrop(backdrop, CircleShape),
-            ) {
-                Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_search_24dp), stringResource(R.string.search)) }
-            }
+            DockItems.remember().forEach { TabItem(it, selected, onTab, floating = true, avatar = account?.avatar, all = account?.all == true) }
         }
+    }
+}
+
+/** Chats' round glass search button over the floating bar, under the compose button (owner, 2026-12-08). */
+@Composable
+internal fun FloatingSearchButton(onClick: () -> Unit, backdrop: BarBackdrop?, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = floatingBar(backdrop),
+        contentColor = TatrakTheme.chatColors.onTopBar,
+        shadowElevation = 3.dp,
+        modifier = modifier.size(48.dp).glassBackdrop(backdrop, CircleShape),
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_search_24dp), stringResource(R.string.search)) }
     }
 }
 
@@ -349,23 +345,56 @@ internal fun FloatingBottomBar(
  */
 @Composable
 internal fun TabDock(selected: MainTab, account: AccountHeader?, onTab: (MainTab) -> Unit, backdrop: BarBackdrop?) {
-    if (LocalFloatingBars.current) FloatingBottomBar(true, selected, account, onTab, onSearch = null, backdrop = backdrop)
+    if (LocalFloatingBars.current) FloatingBottomBar(true, selected, account, onTab, backdrop = backdrop)
     else ChatListBottomBar(true, selected, onTab)
 }
 
+/** A dock item's icon and name; Profile can stand for Settings ([profileIsSettings]). */
+internal fun dockIcon(tab: MainTab, profileIsSettings: Boolean): Pair<Int, Int> =
+    when (tab) {
+        MainTab.CHATS -> R.drawable.ic_chat_24dp to R.string.tatrak_dock_chats
+        MainTab.CONTACTS -> R.drawable.ic_contacts_24dp to R.string.contacts
+        MainTab.CALLS -> R.drawable.ic_call_24dp to R.string.tatrak_calls
+        MainTab.PROFILE -> if (profileIsSettings) R.drawable.ic_settings_24dp to R.string.action_settings else R.drawable.ic_person_24dp to R.string.tatrak_tab_profile
+        MainTab.SETTINGS -> R.drawable.ic_settings_24dp to R.string.action_settings
+        MainTab.SAVED -> R.drawable.tatrak_ic_bookmark_24dp to R.string.tatrak_saved_messages
+        MainTab.MEDIA -> R.drawable.ic_image_24dp to R.string.tatrak_media_tab_media
+    }
+
 @Composable
 internal fun RowScope.TabItem(tab: MainTab, selected: MainTab, onTab: (MainTab) -> Unit, floating: Boolean, avatar: Bitmap?, all: Boolean = false) {
-    val (icon, label) =
-        when (tab) {
-            MainTab.CHATS -> R.drawable.ic_chat_24dp to R.string.tatrak_dock_chats
-            MainTab.CONTACTS -> R.drawable.ic_contacts_24dp to R.string.contacts
-            MainTab.CALLS -> R.drawable.ic_call_24dp to R.string.tatrak_calls
-            // the floating bar's Profile shows the account; Slate's classic bar keeps Settings
-            MainTab.PROFILE -> if (floating) R.drawable.ic_person_24dp to R.string.tatrak_tab_profile else R.drawable.ic_settings_24dp to R.string.action_settings
-        }
+    val items = DockItems.remember()
+    val (icon, label) = dockIcon(tab, profileIsSettings(floating, items))
     // Telegram: a long press on the floating bar's Profile opens the account switcher
     val switcher = if (floating && tab == MainTab.PROFILE) LocalAccountSwitcher.current else null
-    DockItem(icon, stringResource(label), selected = tab == selected, onClick = { onTab(tab) }, avatar = if (tab == MainTab.PROFILE) avatar else null, all = all && tab == MainTab.PROFILE, capsule = floating, onLongClick = switcher)
+    // any other item's: Telegram's "Hide tab" menu, here with the bar's editor; Chats and Profile cannot go, so the editor at once
+    val editor = LocalDockEditor.current
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val onLongClick: ((Rect) -> Unit)? =
+        switcher ?: editor?.let { open -> { _: Rect -> if (tab in DockItems.FIXED) open() else menu = true } }
+    DockItem(
+        icon,
+        stringResource(label),
+        selected = tab == selected,
+        onClick = { onTab(tab) },
+        avatar = if (tab == MainTab.PROFILE) avatar else null,
+        all = all && tab == MainTab.PROFILE,
+        capsule = floating,
+        onLongClick = onLongClick,
+        longClickLabel = stringResource(if (switcher != null) R.string.tatrak_switch_account else R.string.tatrak_dock_customize),
+    ) {
+        if (editor != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            MenuItem(R.string.tatrak_dock_remove, R.drawable.ic_close_24dp) {
+                menu = false
+                DockItems.set(context, items - tab)
+            }
+            MenuItem(R.string.tatrak_dock_customize, R.drawable.ic_edit_24dp) {
+                menu = false
+                editor()
+            }
+        }
+    }
 }
 
 /** Opens the account switcher over the dock's Profile item, given the item's bounds in the root; null: no switcher. */
@@ -382,7 +411,11 @@ private fun RowScope.DockItem(
     all: Boolean = false,
     capsule: Boolean = false,
     onLongClick: ((Rect) -> Unit)? = null,
+    longClickLabel: String? = null,
+    /** Shown over the item: its long press menu. */
+    menu: @Composable () -> Unit = {},
 ) {
+    val labels = DockLabels.remember()
     // read only in the long press, so moving recomposes nothing
     var bounds by remember { mutableStateOf(Rect.Zero) }
     // link: the accent fitted to read on the bar (gen_accents.py); primary is only 3:1 there for light accents
@@ -398,10 +431,13 @@ private fun RowScope.DockItem(
                 .combinedClickable(
                     role = Role.Button,
                     onClick = onClick,
-                    onLongClickLabel = if (onLongClick != null) stringResource(R.string.tatrak_switch_account) else null,
+                    onLongClickLabel = if (onLongClick != null) longClickLabel else null,
                     onLongClick = onLongClick?.let { { it(bounds) } },
                 )
-                .semantics { this.selected = selected }
+                .semantics {
+                    this.selected = selected
+                    if (!labels) contentDescription = label
+                }
                 .padding(vertical = 4.dp),
     ) {
         // [capsule]: Telegram 13's 48 dp tab in its 56 dp bar (MAIN_TABS_HEIGHT), the 12 sp label from 28 dp down
@@ -411,12 +447,25 @@ private fun RowScope.DockItem(
                 Modifier.height(if (capsule) 24.dp else 30.dp)
                     .clip(RoundedCornerShape(15.dp))
                     .background(if (capsule) Color.Transparent else mark)
-                    .padding(horizontal = 18.dp),
+                    // the floating bar's selection is the whole tab: no room taken from five narrow tabs
+                    .padding(horizontal = if (capsule) 0.dp else 18.dp),
         ) {
             if (all) AllAccountsIcon(24.dp)
             else if (avatar != null) ChatAvatar(avatar, online = false, size = 24.dp) else Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(if (capsule) 24.dp else 22.dp))
         }
-        if (capsule) Text(label, color = color, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        else Text(label, color = color, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // a label too long for a narrow tab shrinks down to 9 sp before it is cut
+        val size = if (capsule) 12.sp else 11.sp
+        if (labels) {
+            Text(
+                label,
+                color = color,
+                fontSize = size,
+                lineHeight = if (capsule) 16.sp else TextUnit.Unspecified,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = size, stepSize = 0.5.sp),
+            )
+        }
+        menu()
     }
 }

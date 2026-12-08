@@ -22,4 +22,15 @@
     <string name="tatrak_all_accounts">Բոլոր հաշիւները</string>
     <string name="tatrak_switch_account">Փոխել հաշիւը</string>
     <string name="tatrak_account_disabled">Անջատուած</string>
+    <string name="tatrak_dock_editor">Ներքեւի վահանակ</string>
+    <string name="tatrak_dock_editor_summary">Կէտեր, հերթականութիւն եւ անուանումներ</string>
+    <string name="tatrak_dock_labels">Ցոյց տալ անուանումները</string>
+    <string name="tatrak_dock_in_bar">Վահանակում</string>
+    <string name="tatrak_dock_more">Այլ կէտեր</string>
+    <string name="tatrak_dock_remove">Հեռացնել վահանակից</string>
+    <string name="tatrak_dock_customize">Կարգաւորել վահանակը…</string>
+    <string name="tatrak_dock_move_up">Տեղափոխել վերեւ</string>
+    <string name="tatrak_dock_move_down">Տեղափոխել ներքեւ</string>
+    <string name="tatrak_dock_full">Վահանակում կարող է լինել առաւելագոյնը 5 կէտ․ հեռացրէք մէկը՝ մէկ այլ աւելացնելու համար։</string>
+    <string name="tatrak_dock_hint">Պահեք կէտը եւ քաշեք՝ այն տեղափոխելու համար։</string>
 </resources>

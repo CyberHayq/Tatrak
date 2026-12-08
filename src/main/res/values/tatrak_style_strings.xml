@@ -15,7 +15,7 @@
     <string name="tatrak_floating_bars">Floating bars</string>
     <string name="tatrak_floating_bars_summary">Bars float over the chat list, which fades out under them</string>
     <string name="tatrak_search_on_top">Search at the top</string>
-    <string name="tatrak_search_on_top_summary">The search button sits in the top bar instead of the floating bottom bar</string>
+    <string name="tatrak_search_on_top_summary">The search button sits in the top bar instead of above the floating bottom bar</string>
     <string name="tatrak_new_chat_fab">New chat button</string>
     <string name="tatrak_new_chat_fab_summary">Round button on the chat list; a new chat can also be started from Contacts</string>
     <string name="tatrak_tab_profile">Profile</string>
@@ -28,4 +28,15 @@
     <string name="tatrak_all_accounts">All accounts</string>
     <string name="tatrak_account_disabled">Disabled</string>
     <string name="tatrak_switch_account">Switch account</string>
+    <string name="tatrak_dock_editor">Bottom bar</string>
+    <string name="tatrak_dock_editor_summary">Items, order and labels</string>
+    <string name="tatrak_dock_labels">Show labels</string>
+    <string name="tatrak_dock_in_bar">In the bar</string>
+    <string name="tatrak_dock_more">More items</string>
+    <string name="tatrak_dock_remove">Remove from bar</string>
+    <string name="tatrak_dock_customize">Customize bar…</string>
+    <string name="tatrak_dock_move_up">Move up</string>
+    <string name="tatrak_dock_move_down">Move down</string>
+    <string name="tatrak_dock_full">The bar holds up to 5 items: remove one to add another.</string>
+    <string name="tatrak_dock_hint">Hold an item and drag it to move it.</string>
 </resources>

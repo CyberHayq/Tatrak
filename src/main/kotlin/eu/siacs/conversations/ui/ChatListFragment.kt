@@ -13,6 +13,9 @@ import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.calls.CallsScreen
 import am.cyberhayq.chat.ui.chatlist.AccountSwitcher
 import am.cyberhayq.chat.ui.chatlist.LocalAccountSwitcher
+import am.cyberhayq.chat.ui.chatlist.LocalDockEditor
+import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
+import am.cyberhayq.chat.ui.chatlist.DockItems
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalBarBlur
 import androidx.compose.animation.core.animateDpAsState
@@ -36,7 +39,7 @@ import am.cyberhayq.chat.ui.chatlist.MainTab
 import am.cyberhayq.chat.ui.chatlist.MainTabs
 import am.cyberhayq.chat.ui.chatlist.hasMainTabs
 import am.cyberhayq.chat.ui.chatlist.TabDock
-import am.cyberhayq.chat.ui.chatlist.mainTabOrder
+import am.cyberhayq.chat.ui.chatlist.profileIsSettings
 import am.cyberhayq.chat.ui.chatlist.showArchiveUndo
 import am.cyberhayq.chat.ui.newchat.NewChatScreen
 import am.cyberhayq.chat.ui.settings.appLanguageContext
@@ -149,7 +152,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         am.cyberhayq.chat.dialer.DialerSetup.prepare(activity)
         callList = CallList(activity, calls, lifecycleScope) { selectTab(MainTab.CHATS) }
         contactsTab = ContactsTab(activity, calls)
-        savedInstanceState?.getString(STATE_TAB)?.let { tab = MainTab.valueOf(it) }
+        // a tab taken out of the dock meanwhile is not restored: onStart would ask for its permission behind Chats
+        savedInstanceState?.getString(STATE_TAB)?.let { MainTab.valueOf(it) }?.takeIf { it in DockItems.get(activity) }?.let { tab = it }
         parentFragmentManager.addOnBackStackChangedListener(handOffs)
         // The chat applies the write before closing. The tab host offers Undo as soon as it is visible.
         parentFragmentManager.setFragmentResultListener(ARCHIVE_FROM_CHAT, this) { _, result ->
@@ -186,6 +190,10 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val messages by messageResults.state.collectAsStateWithLifecycle()
                     val floating = LocalFloatingBars.current
                     val docked = hasMainTabs()
+                    val order = DockItems.remember()
+                    // a tab taken out of the dock while shown (or before a restore) leaves for Chats
+                    LaunchedEffect(order) { if (tab !in order) tab = MainTab.CHATS }
+                    val shown = if (docked && tab in order) tab else MainTab.CHATS
                     val onTab = { selected: MainTab -> selectTab(selected, floating) }
                     val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop) } }
                     // ItemOptions' blur of the screen under the account switcher
@@ -194,13 +202,19 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val chatShown by VoiceSession.chatShown.collectAsStateWithLifecycle()
                     val voiceBar = if (chatShown != null && ConversationsActivity.isTabletView(requireActivity())) NoVoiceBar else VoiceSession.bar
                     val voiceBarActions = remember { VoiceSession.barActions(requireActivity()) }
-                    CompositionLocalProvider(LocalAccountSwitcher provides { switcher = it }, LocalAccountMark provides AccountMark.remember()) {
+                    var editingDock by remember { mutableStateOf(false) }
+                    if (editingDock) DockEditorSheet(floating) { editingDock = false }
+                    CompositionLocalProvider(
+                        LocalAccountSwitcher provides { switcher = it },
+                        LocalAccountMark provides AccountMark.remember(),
+                        LocalDockEditor provides { editingDock = true },
+                    ) {
                         PreviewCovered(previewing != null) {
                             // blur(0) would still add a clipping layer
                             Box(Modifier.fillMaxSize().then(if (blur > 0.dp) Modifier.blur(blur) else Modifier)) {
                                 MainTabs(
-                                    if (docked) tab else MainTab.CHATS,
-                                    mainTabOrder(floating),
+                                    shown,
+                                    order,
                                     onBack = { selectTab(MainTab.CHATS) },
                                     dock = { selected, backdrop -> TabDock(selected, state.account, onTab, backdrop) },
                                 ) { page ->
@@ -226,11 +240,11 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             val calls by callList.state.collectAsStateWithLifecycle()
                                             CallsScreen(calls, callList, dock = dock(page), scrollToTop = scrollToTop, voiceBar = voiceBar, voiceBarActions = voiceBarActions)
                                         }
-                                        // opens the profile or the settings screen instead (selectTab)
-                                        MainTab.PROFILE -> Unit
+                                        // open their screens instead (selectTab)
+                                        MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA -> Unit
                                     }
                                 }
-                                if (docked && tab != MainTab.CHATS) {
+                                if (shown != MainTab.CHATS) {
                                     SnackbarHost(
                                         snackbar,
                                         Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp),
@@ -241,7 +255,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                 switcher,
                                 state.accounts,
                                 state.selectedAccount,
-                                if (docked) tab else MainTab.CHATS,
+                                shown,
                                 state.account?.avatar,
                                 onDismiss = { switcher = null },
                                 onAdd = ::addAccount,
@@ -318,24 +332,26 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             MainTab.CHATS -> Unit
             MainTab.CONTACTS -> contactsTab.filter()
             MainTab.CALLS -> callList.invalidate()
-            MainTab.PROFILE -> Unit
+            MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA -> Unit
         }
     }
 
     /** A dock tap: another tab slides in ([MainTabs]); the current one scrolls to the top. */
     private fun selectTab(selected: MainTab, floating: Boolean = false) {
-        // the floating bar's Profile: the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
-        if (selected == MainTab.PROFILE && floating) {
+        // Profile: the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
+        val profileIsSettings = profileIsSettings(floating, DockItems.get(requireContext()))
+        if (selected == MainTab.PROFILE && !profileIsSettings) {
             val service = xmppConnectionService ?: return
             val account = AccountFilter.selected(service) ?: service.accounts.singleOrNull()
             if (account != null) requireXmppActivity().switchToAccount(account) else manageAccounts()
             return
         }
-        // the classic bar's Settings: the drawer's settings screen, sliding up over the list (owner's choice: one settings screen, its own animation)
-        if (selected == MainTab.PROFILE) {
-            val slideUp = ActivityOptionsCompat.makeCustomAnimation(requireContext(), R.anim.tatrak_settings_enter, R.anim.tatrak_hold)
-            startActivity(Intent(requireContext(), SettingsActivity::class.java), slideUp.toBundle())
-            return
+        // the dock's Saved messages and Media: the drawer's screens
+        if (selected == MainTab.SAVED) return openSavedMessages()
+        if (selected == MainTab.MEDIA) return openMedia()
+        // the classic bar's Settings and the dock's own: the drawer's settings screen, sliding up over the list (owner's choice: one settings screen, its own animation)
+        if (selected == MainTab.PROFILE || selected == MainTab.SETTINGS) {
+            return openSettings(ActivityOptionsCompat.makeCustomAnimation(requireContext(), R.anim.tatrak_settings_enter, R.anim.tatrak_hold).toBundle())
         }
         if (selected == tab) {
             requestContactsPermissionIfVisible()
@@ -481,7 +497,10 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         (activity as? QrCodeScanningActivity)?.requestPermissionAndScanQrCode()
     }
 
-    override fun openSettings() = startActivity(Intent(requireContext(), SettingsActivity::class.java))
+    override fun openSettings() = openSettings(null)
+
+    /** The drawer's and the dock's one way to Settings; the dock passes its slide-up [options]. */
+    private fun openSettings(options: Bundle?) = startActivity(Intent(requireContext(), SettingsActivity::class.java), options)
 
     /** Same two calls as the Appearance screen's theme choice. */
     override fun toggleNightMode() {

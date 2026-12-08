@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The bottom bar is editable: choose up to five items (Chats and Profile, plus any of Contacts,
+  Calls, Settings, Saved messages and Media) and their order under Settings → Appearance → Bottom
+  bar, or with a long press on a bar item. A switch hides the labels. The side menu no longer
+  repeats what the bar holds. With the classic Slate bar, Contacts now comes before Calls, and
+  adding Settings to the bar shows Profile and Settings side by side.
+- The floating search button sits above the bottom bar, under the new chat button, so the bar
+  uses the full width.
 - The side menu no longer lists Contacts when the bottom bar already has a Contacts tab. With the
   new chat button turned off, the menu offers New chat, so groups and channels stay reachable.
 - The side menu scrolls when the window is too short to show all of its items.

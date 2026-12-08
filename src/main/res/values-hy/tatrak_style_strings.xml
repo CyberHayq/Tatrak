@@ -22,4 +22,15 @@
     <string name="tatrak_all_accounts">Բոլոր հաշիվները</string>
     <string name="tatrak_switch_account">Փոխել հաշիվը</string>
     <string name="tatrak_account_disabled">Անջատված</string>
+    <string name="tatrak_dock_editor">Ներքևի վահանակ</string>
+    <string name="tatrak_dock_editor_summary">Կետեր, հերթականություն և անվանումներ</string>
+    <string name="tatrak_dock_labels">Ցույց տալ անվանումները</string>
+    <string name="tatrak_dock_in_bar">Վահանակում</string>
+    <string name="tatrak_dock_more">Այլ կետեր</string>
+    <string name="tatrak_dock_remove">Հեռացնել վահանակից</string>
+    <string name="tatrak_dock_customize">Կարգավորել վահանակը…</string>
+    <string name="tatrak_dock_move_up">Տեղափոխել վերև</string>
+    <string name="tatrak_dock_move_down">Տեղափոխել ներքև</string>
+    <string name="tatrak_dock_full">Վահանակում կարող է լինել առավելագույնը 5 կետ․ հեռացրեք մեկը՝ մեկ այլ ավելացնելու համար։</string>
+    <string name="tatrak_dock_hint">Պահեք կետը և քաշեք՝ այն տեղափոխելու համար։</string>
 </resources>

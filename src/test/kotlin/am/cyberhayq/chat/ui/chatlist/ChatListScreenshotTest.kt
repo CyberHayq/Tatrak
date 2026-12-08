@@ -1047,7 +1047,7 @@ class ChatListScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_search.png")
     }
 
-    /** "Search at the top": the search button moves to the top bar and the tab pill takes the bottom bar's whole width. */
+    /** "Search at the top": the search button leaves its place above the bottom bar for the top bar; the tab pill keeps its width. */
     @Test
     fun floatingSearchCanSitAtTheTop() = searchOnTop(TatrakStyle.GLASS, "chat_list_floating_search_on_top")
 
@@ -1070,7 +1070,7 @@ class ChatListScreenshotTest {
         compose.waitForIdle()
         compose.onAllNodesWithContentDescription("Search").assertCountEquals(1)
         assertTrue(compose.onNodeWithContentDescription("Search").getUnclippedBoundsInRoot().bottom < height / 2)
-        assertTrue(compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().right > pillEnd)
+        assertEquals(pillEnd, compose.onNodeWithText("Profile").getUnclippedBoundsInRoot().right)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
         compose.runOnIdle { SearchOnTop.set(app, false) }
     }

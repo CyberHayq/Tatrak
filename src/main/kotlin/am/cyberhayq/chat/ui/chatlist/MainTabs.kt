@@ -25,6 +25,9 @@ import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.backdropSource
+import am.cyberhayq.chat.ui.theme.rememberPreference
+import android.content.Context
+import androidx.preference.PreferenceManager
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,18 +41,59 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.rememberLifecycleOwner
 
-/** Telegram's main tabs (`MainTabsActivity`): the chat list and the screens its dock switches to, all one level. */
+/**
+ * Telegram's main tabs (`MainTabsActivity`): the chat list and the screens its dock switches to, all one level.
+ * [SETTINGS], [SAVED] and [MEDIA] are dock items without a page: they open their screens over the list, as the drawer does.
+ */
 enum class MainTab {
     CHATS,
     CONTACTS,
     CALLS,
     PROFILE,
+    SETTINGS,
+    SAVED,
+    MEDIA,
 }
 
-/** The dock's order: the floating bar's (Telegram 13) or Slate and Sea's classic bar's. */
-internal fun mainTabOrder(floating: Boolean): List<MainTab> =
-    if (floating) listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.PROFILE)
-    else listOf(MainTab.CHATS, MainTab.CALLS, MainTab.CONTACTS, MainTab.PROFILE)
+/**
+ * Settings → Appearance → Bottom bar: the dock's items in order, one list for the floating and the classic bar. Chats
+ * and Profile are always in it; nothing stored means [DEFAULT].
+ */
+object DockItems {
+    const val KEY = "tatrak_dock_items"
+    /** Five fit a 320 dp screen with their labels shrunk. */
+    const val MAX = 5
+    val DEFAULT = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.PROFILE)
+    val FIXED = setOf(MainTab.CHATS, MainTab.PROFILE)
+
+    /** The stored order made valid: known items once each, Chats and Profile always, at most [MAX]. */
+    fun parse(stored: String?): List<MainTab> {
+        if (stored == null) return DEFAULT
+        val items = stored.split(',').mapNotNull { name -> MainTab.entries.find { it.name == name } }.distinct()
+        var room = MAX - FIXED.size
+        return (items + FIXED.filter { it !in items }).filter { it in FIXED || room-- > 0 }
+    }
+
+    fun get(context: Context): List<MainTab> = parse(PreferenceManager.getDefaultSharedPreferences(context).getString(KEY, null))
+
+    fun set(context: Context, items: List<MainTab>) =
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putString(KEY, items.joinToString(",") { it.name }).apply()
+
+    @Composable fun remember(): List<MainTab> = rememberPreference(KEY) { parse(it.getString(KEY, null)) }
+}
+
+/** Settings → Appearance → Bottom bar → Labels: off leaves the dock's icons alone (TalkBack still reads the names). */
+object DockLabels {
+    const val KEY = "tatrak_dock_labels"
+
+    fun set(context: Context, on: Boolean) =
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
+
+    @Composable fun remember(): Boolean = rememberPreference(KEY) { it.getBoolean(KEY, true) }
+}
+
+/** The classic bar's Profile is Settings while the list has no Settings of its own (owner, 2026-12-08: nothing hidden). */
+internal fun profileIsSettings(floating: Boolean, items: List<MainTab>) = !floating && MainTab.SETTINGS !in items
 
 /** Whether the layout has a dock and so the main tabs: Telegram's style without floating bars has neither. */
 @Composable

@@ -493,7 +493,7 @@ fun ChatListScreen(
                 bottomBar = {
                     val tab: (MainTab) -> Unit = { if (it == MainTab.CHATS) scrollToTop++ else onTab(it) }
                     if (floating) {
-                        FloatingBottomBar(dock, MainTab.CHATS, state.account, tab, onSearch = { searching = true }, backdrop)
+                        FloatingBottomBar(dock, MainTab.CHATS, state.account, tab, backdrop)
                     } else if (slate) {
                         ChatListBottomBar(
                             visible = dock,
@@ -524,16 +524,17 @@ fun ChatListScreen(
                     }
                 },
                 floatingActionButton = {
-                    if (floating && fab) {
+                    if (floating && (fab || !searchOnTop)) {
                         // above the bottom bar, following it in and out
                         AnimatedVisibility(dock, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
-                            // clear of a side navigation bar or cutout, as the bottom pill is; Telegram 13's 48 dp button, 20 dp from the side
-                            NewChatButton(
-                                actions::newChat,
-                                Modifier.windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.End))
-                                    .padding(end = 4.dp)
-                                    .size(48.dp),
-                            )
+                            // clear of a side navigation bar or cutout, as the bottom pill is; Telegram 13's 48 dp buttons, 20 dp from the side
+                            Column(
+                                Modifier.windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.End)).padding(end = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                if (fab) NewChatButton(actions::newChat, Modifier.size(48.dp))
+                                if (!searchOnTop) FloatingSearchButton({ searching = true }, backdrop)
+                            }
                         }
                     } else if (fab && !slate && !searching && !inArchive && !selectionMode) {
                         NewChatButton(actions::newChat, Modifier.navigationBarsPadding())
@@ -546,7 +547,7 @@ fun ChatListScreen(
                     if (!floating) null
                     else PaddingValues(
                         top = padding.calculateTopPadding(),
-                        bottom = maxOf(padding.calculateBottomPadding(), nav) + if (dock && fab) FabClearance else 0.dp,
+                        bottom = maxOf(padding.calculateBottomPadding(), nav) + if (dock) FabClearance * ((if (fab) 1 else 0) + (if (searchOnTop) 0 else 1)) else 0.dp,
                     )
                 val listModifier = if (floating) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)
                 Box(
@@ -929,7 +930,7 @@ object NewChatFab {
     @Composable fun remember(): Boolean = rememberPreference(KEY) { it.getBoolean(KEY, true) }
 }
 
-/** Floating bars: room under the last row for the FAB above the bottom bar (48 dp and the Scaffold's 16 dp spacing). */
+/** Floating bars: room under the last row for each round button above the bottom bar (48 dp and 16 dp spacing). */
 private val FabClearance = 64.dp
 
 @Composable
@@ -1105,12 +1106,12 @@ private fun FolderTabs(
 }
 
 @Composable
-private fun MenuItem(label: Int, icon: Int, danger: Boolean = false, onClick: () -> Unit) =
+internal fun MenuItem(label: Int, icon: Int, danger: Boolean = false, onClick: () -> Unit) =
     MenuItem(stringResource(label), icon, danger, onClick = onClick)
 
 /** A menu line; [checked] adds the trailing check mark of a toggled entry. */
 @Composable
-private fun MenuItem(label: String, icon: Int, danger: Boolean = false, checked: Boolean? = null, onClick: () -> Unit) {
+internal fun MenuItem(label: String, icon: Int, danger: Boolean = false, checked: Boolean? = null, onClick: () -> Unit) {
     val error = MaterialTheme.colorScheme.error
     DropdownMenuItem(
         text = { Text(label, color = if (danger) error else Color.Unspecified, maxLines = 1) },
@@ -1449,8 +1450,10 @@ internal fun ChatListDrawer(
                     actions.newChat()
                 }
             }
-            // with tabs, Contacts is the dock's tab
-            if (!hasMainTabs()) {
+            // what the dock holds stays out of the menu (owner, 2026-12-08)
+            val floating = LocalFloatingBars.current
+            val docked = if (hasMainTabs()) DockItems.remember() else emptyList()
+            if (MainTab.CONTACTS !in docked) {
                 DrawerItem(R.drawable.ic_contacts_24dp, stringResource(R.string.contacts)) {
                     close()
                     actions.openContacts()
@@ -1462,17 +1465,23 @@ internal fun ChatListDrawer(
                     onArchive()
                 }
             }
-            DrawerItem(R.drawable.ic_call_24dp, stringResource(R.string.tatrak_calls)) {
-                close()
-                actions.openCalls()
+            if (MainTab.CALLS !in docked) {
+                DrawerItem(R.drawable.ic_call_24dp, stringResource(R.string.tatrak_calls)) {
+                    close()
+                    actions.openCalls()
+                }
             }
-            DrawerItem(R.drawable.ic_image_24dp, stringResource(R.string.tatrak_media_tab_media)) {
-                close()
-                actions.openMedia()
+            if (MainTab.MEDIA !in docked) {
+                DrawerItem(R.drawable.ic_image_24dp, stringResource(R.string.tatrak_media_tab_media)) {
+                    close()
+                    actions.openMedia()
+                }
             }
-            DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {
-                close()
-                actions.openSavedMessages()
+            if (MainTab.SAVED !in docked) {
+                DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {
+                    close()
+                    actions.openSavedMessages()
+                }
             }
             DrawerDivider()
             DrawerItem(R.drawable.ic_person_24dp, stringResource(R.string.action_accounts)) {
@@ -1489,10 +1498,13 @@ internal fun ChatListDrawer(
                     actions.inviteToServer()
                 }
             }
-            DrawerDivider()
-            DrawerItem(R.drawable.ic_settings_24dp, stringResource(R.string.action_settings)) {
-                close()
-                actions.openSettings()
+            // the classic bar's Profile is Settings
+            if (MainTab.SETTINGS !in docked && (floating || MainTab.PROFILE !in docked)) {
+                DrawerDivider()
+                DrawerItem(R.drawable.ic_settings_24dp, stringResource(R.string.action_settings)) {
+                    close()
+                    actions.openSettings()
+                }
             }
         }
         Text(

@@ -15,7 +15,7 @@
     <string name="tatrak_floating_bars">Плавающие панели</string>
     <string name="tatrak_floating_bars_summary">Панели парят над списком чатов, который плавно уходит под них</string>
     <string name="tatrak_search_on_top">Поиск сверху</string>
-    <string name="tatrak_search_on_top_summary">Кнопка поиска в верхней панели, а не в нижней плавающей</string>
+    <string name="tatrak_search_on_top_summary">Кнопка поиска в верхней панели, а не над нижней плавающей</string>
     <string name="tatrak_new_chat_fab">Кнопка нового чата</string>
     <string name="tatrak_new_chat_fab_summary">Круглая кнопка в списке чатов; новый чат можно начать и из «Контактов»</string>
     <string name="tatrak_tab_profile">Профиль</string>
@@ -28,4 +28,15 @@
     <string name="tatrak_all_accounts">Все аккаунты</string>
     <string name="tatrak_account_disabled">Отключён</string>
     <string name="tatrak_switch_account">Сменить аккаунт</string>
+    <string name="tatrak_dock_editor">Нижняя панель</string>
+    <string name="tatrak_dock_editor_summary">Пункты, порядок и подписи</string>
+    <string name="tatrak_dock_labels">Показывать подписи</string>
+    <string name="tatrak_dock_in_bar">На панели</string>
+    <string name="tatrak_dock_more">Другие пункты</string>
+    <string name="tatrak_dock_remove">Убрать с панели</string>
+    <string name="tatrak_dock_customize">Настроить панель…</string>
+    <string name="tatrak_dock_move_up">Переместить выше</string>
+    <string name="tatrak_dock_move_down">Переместить ниже</string>
+    <string name="tatrak_dock_full">На панели не больше 5 пунктов: уберите один, чтобы добавить другой.</string>
+    <string name="tatrak_dock_hint">Удерживайте пункт и перетащите его, чтобы переставить.</string>
 </resources>

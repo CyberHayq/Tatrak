@@ -45,6 +45,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,6 +121,15 @@ fun AppearanceScreen(
             }
             SwitchRow(R.string.tatrak_floating_bars, R.string.tatrak_floating_bars_summary, floatingBars, onFloatingBars)
             if (floatingBars) SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop)
+            // the bottom bar: floating, or Slate's classic one
+            if (floatingBars || style == TatrakStyle.SLATE_SEA) {
+                var editing by remember { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().clickable { editing = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Text(stringResource(R.string.tatrak_dock_editor), fontSize = 16.sp)
+                    Text(stringResource(R.string.tatrak_dock_editor_summary), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (editing) DockEditorSheet(floatingBars) { editing = false }
+            }
             // the blur needs API 31 (RenderEffect); below it the bars always fade
             if (floatingBars && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Section(R.string.tatrak_bar_blur)

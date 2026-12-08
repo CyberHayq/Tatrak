@@ -75,7 +75,8 @@ sources:
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListState.kt` | `ChatListItem`, `AccountHeader`, `ChatListState`, `OutgoingStatus`, `ChatListSnapshot.build` |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListScreen.kt` | `ChatListScreen` scaffold: top bars (normal / search / archive / selection), folder tabs + pager, drawer, mute and delete dialogs, snackbar |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatRows.kt` | `SwipeableChatRow`, `ChatRow`, `ArchiveRow`, avatars with online/selected marks, unread badges |
-| `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/MainTabs.kt` | `MainTab`, `MainTabs`: Chats, Contacts, Calls and Profile as tabs of the list pane (see "Main tabs") |
+| `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/MainTabs.kt` | `MainTab`, `MainTabs`, `DockItems`, `DockLabels`: the dock's items as tabs of the list pane (see "Main tabs") |
+| `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/DockEditor.kt` | `DockEditorSheet`: the dock's item editor (see "Editable dock") |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListDock.kt` | The docks (floating bar, Slate and Sea bar), `TabDock`, the floating top bar pieces |
 | `src/main/java/eu/siacs/conversations/ui/ContactFlows.java` | `StartConversationActivity`'s contact flows, shared with the Contacts tab |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatSuggestions.kt` | First non-archived chat for the tablet second pane |
@@ -305,8 +306,9 @@ The owner's decisions and what was taken from Telegram are in the plan.[^folders
 
 Chats, Contacts, Calls and Profile are one level, as in Telegram's `MainTabsActivity`:[^telegram]
 tabs of the list pane of `ConversationsActivity` (also in two panes, where the chat stays in the
-second pane). Only the dock styles have tabs (floating bars in any style: Chats, Contacts,
-Calls, Profile; Slate and Sea's classic bar: Chats, Calls, Contacts, Settings); Telegram's style
+second pane). Only the dock styles have tabs (floating bars in any style; Slate and Sea's classic
+bar), both with the user's list of items (below, by default Chats, Contacts, Calls, Profile, which
+the classic bar shows as Settings); Telegram's style
 without floating bars has no dock and stays on Chats.[^tabs] Sizes in the floating style follow Telegram 13
 (`21f7d10`): the folder tab pill is 36 dp (`DialogsActivity.FILTER_TABS_HEIGHT`) with 14 sp titles,
 the tab bar 56 dp (`MAIN_TABS_HEIGHT`: a 48 dp tab, its 12 sp label from 28 dp down as in
@@ -320,9 +322,9 @@ own.
   pages' own tab bars hide and `MainTabs` draws one dock over both, in place, blurring both
   pages (`backdropSource` on the pages' box), so only the selection moves. What else the dock
   carries on Chats (the floating search button, Slate's search pill and compose button, the
-  floating compose button) belongs to the Chats page and slides with it; on the other tabs the
-  floating bar keeps the search button's room empty, so the pill does not move ("Search at the
-  top" in Appearance moves the search to the top bar and lets the pill fill the row).[^tabs]
+  floating compose button) belongs to the Chats page and slides with it. Since 2026-12-08 the
+  floating search button sits above the bar, under the compose button (owner), so the pill fills
+  the row on every tab; "Search at the top" in Appearance moves it to the top bar.[^tabs]
 - **State.** The tab lives in `ChatListFragment` and is saved in its instance state. The host
   reuses the restored list fragment in both pane layouts. A page once shown stays composed, as
   Telegram keeps a visited tab's fragment (`ViewPagerActivity.fragmentsArr`): a return costs no
@@ -362,9 +364,31 @@ own.
 - The drawer has no Contacts in a layout with tabs (2026-12-08, owner): the tab is the one way
   there (`hasMainTabs`, shared with `ChatListFragment`); without tabs the drawer's Contacts opens
   `StartConversationActivity` in contacts-only mode (`EXTRA_CONTACTS`), as Telegram's
-  `ContactsActivity` is one screen with a New message and a Contacts mode. The drawer's Calls and
-  Settings still open their activities (deeper screens); a long
-  press on the floating bar's Profile opens the account switcher (below).
+  `ContactsActivity` is one screen with a New message and a Contacts mode. Since the dock became
+  editable the drawer repeats nothing the dock holds (owner): Contacts, Calls, Media, Saved
+  messages, and Settings when the dock has Settings (or, in the classic bar, Profile shown as
+  Settings). A long press on the floating bar's Profile opens the account switcher (below).
+- **Editable dock (2026-12-08, owner, not yet verified on a device).** `DockItems`
+  (`tatrak_dock_items`, a comma list of `MainTab` names; `MainTabs.kt`) holds one list for both
+  bars: Chats and Profile always, plus any of Contacts, Calls, Settings, Saved messages and Media,
+  five at most, in any order (Chats and Profile move too). `parse` drops unknown and repeated
+  names, adds a missing Chats or Profile back at the end and cuts the rest to five. Both bars show
+  the whole list (owner: nothing hidden, so no edit drops an unseen item): the classic bar's Profile
+  stands for Settings only while the list has no Settings item (`profileIsSettings`); with one it is
+  Profile and opens the account, as on the floating bar. Dock Settings and the drawer's go through
+  the fragment's one `openSettings`, the dock passing its slide-up animation. Settings, Saved messages and Media have no page:
+  `selectTab` opens their screens over the list as the drawer does. `DockLabels`
+  (`tatrak_dock_labels`, on by default) hides the labels; the item's name stays its content
+  description. Labels shrink from 12 sp (11 sp classic) to 9 sp before they are cut
+  (`TextAutoSize`). The editor, `DockEditorSheet` (`DockEditor.kt`), is a bottom sheet opened from
+  Appearance → Bottom bar and from a dock item's long press: "Remove from bar" (not for Chats) and
+  "Customize bar…"; the long press of Chats, and of the classic bar's Profile (or the Settings it stands for),
+  opens the editor at once; the floating bar's Profile keeps the account switcher. In the sheet rows reorder by long press and drag (the folder list's gesture), TalkBack
+  gets Move up / Move down actions, "−" removes and "+" adds before a trailing Profile. A removed
+  item that is the shown tab sends the list back to Chats, and a restored state does not bring it
+  back (`onStart` would ask for the contacts permission behind Chats). Classic Slate users see Contacts and
+  Calls swap places after the update (one default for both bars). Telegram 13 only offers hiding
+  its Calls tab; monocles has a show/hide toggle for its bottom bar; neither has an editor.
 
 | Old action of the screen | Where it is now |
 |---|---|
