@@ -4,7 +4,7 @@ title: Offline last seen (XEP-0012)
 description: How Tatrak shows when an offline contact was last online, what the server must support and how to check it.
 tags: [protocol, xep-0012, last-seen, privacy, prosody]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-04T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T19:00:00Z }
 sources:
   - id: manager
     resource: ../../src/main/java/eu/siacs/conversations/xmpp/manager/LastActivityManager.java
@@ -12,6 +12,18 @@ sources:
   - id: snapshot
     resource: ../../src/main/kotlin/am/cyberhayq/chat/ui/chat/ChatSnapshot.kt
     title: Chat header (subtitle)
+  - id: xep0012
+    resource: https://xmpp.org/extensions/xep-0012.html
+    title: XEP-0012 Last Activity
+  - id: xep0319
+    resource: https://xmpp.org/extensions/xep-0319.html
+    title: XEP-0319 Last User Interaction in Presence
+  - id: prosody
+    resource: https://hg.prosody.im/trunk/file/50f60840ba7b/plugins/mod_lastactivity.lua
+    title: Prosody mod_lastactivity (trunk 50f60840ba7b)
+  - id: ejabberd
+    resource: https://github.com/processone/ejabberd/blob/a7736c6de9/src/mod_last.erl
+    title: ejabberd mod_last (a7736c6de9)
 ---
 
 # Behaviour
@@ -50,3 +62,56 @@ raw IQs, or the app.
 
 `tools/test-server/prosody.cfg.lua` enables `lastactivity`. `lastlog2` is not shipped in the
 container image (Prosody 13.0.1) and was not used.
+
+# Reciprocity (owner's decision, 2026-12-08)
+
+Tatrak keeps Conversations' rule: with "Show last seen" off you see no one's time, neither the
+XEP-0319 idle time nor the XEP-0012 answer (the query is not even sent). Other options weighed:
+Telegram's approximate "recently / within a week" without sharing (its `CustomHelp` string), and
+no reciprocity at all (rejected: you would see the time of those who share while hiding yours).
+The online / away / offline status stays visible either way, as before.
+
+What the setting does and does not cover:
+
+- It only decides whether **this client** adds `<idle since=…>` to its presence when it goes to
+  the background (`XmppConnectionService.switchToBackground`, `PresenceManager.available`).
+- Incoming idle times arrive and are parsed whatever the setting (`Presence.getLastUserInteraction`);
+  the reciprocity is only in what the UI shows (`ChatViewModel`, `ProfileActivity`).
+- It cannot stop **the user's own server** from answering XEP-0012 queries about the last logout:
+  no server surveyed below has a per-user switch. The setting's summary ("Let your contacts see
+  the time you were last active in the app") is therefore narrower than it may read; rewording it
+  is an open question for the owner.
+
+# What servers do (survey, 2026-12-08)
+
+Read from source, not tested on live servers.
+
+| Server | Module, default | Who may ask | Per-user opt-out |
+|---|---|---|---|
+| Prosody (trunk `50f60840ba7b`) | `mod_lastactivity`, **not** in the default `prosody.cfg.lua.dist` | subscription `from`/`both` (`is_contact_subscribed`); blocked JIDs bounced earlier by `mod_blocklist` | none; prosody-modules has none either |
+| ejabberd (`a7736c6de9`) | `mod_last`, **on** in `ejabberd.yml.example` | `from`/`both`, then the privacy-list check (blocking applies) | none; only removing the module |
+| MongooseIM, Tigase, Openfire | `mod_last` / `LastActivity` / `IQLastActivityHandler` | `from`/`both` or "can probe presence" | none found |
+
+- Prosody keeps the logout time in memory only (lost on restart) and answers `seconds="0"` when it
+  has none, hence the "0 is unknown" rule above. On trunk, `mod_presence` sends a synthetic
+  `unavailable` when a session closes, so a dropped connection is recorded too; the 13.0.1 test
+  server's behaviour noted above was observed before this survey and was not re-checked.
+- ejabberd stores the time in its database and answers `seconds="0"` while any resource is
+  online, `service-unavailable` when it has no entry.
+
+# Why the standards never solved it
+
+- XEP-0012 (2002, Final 2008) treats the last logout as part of presence: whoever may see your
+  presence may see it, narrowed only by privacy lists (XEP-0016) or blocking (XEP-0191). Its only
+  "MUST let the user disable" covers the reply from the client's full JID, not the server's answer
+  for the bare JID.
+- Client-side idle (XEP-0256, then XEP-0319) was added as a separate signal the client controls and
+  described as revealing nothing new. XEP-0319 says the "last online" case "is handled by XEP-0312",
+  but XEP-0312 was repurposed ("PubSub Since", Deferred), so that case has no owner.
+- XEP-0016, the only tool that could hide the IQ alone, is deprecated; XEP-0191 blocks a JID
+  entirely. No proposal for user control of the server's answer was found in `xsf/xeps` issues and
+  pull requests; the standards@ archive search returned nothing, which is weak evidence (the
+  archive search is unreliable), and the wiki and summit notes were not read.
+- In practice a user can hide the logout time from a contact only by blocking them or removing
+  their `from` subscription, both of which also hide presence. Conversations, Gajim and Dino do not
+  send XEP-0012 queries to contacts at all; Tatrak does, under the reciprocity rule above.
