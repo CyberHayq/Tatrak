@@ -7,6 +7,9 @@
   bar, or with a long press on a bar item. A switch hides the labels. The side menu no longer
   repeats what the bar holds. With the classic Slate bar, Contacts now comes before Calls, and
   adding Settings to the bar shows Profile and Settings side by side.
+- Swipe sideways to switch between the bottom bar's pages (Chats, Contacts, Calls), as in
+  Telegram: on Chats the swipe turns the folders first and moves on from the last folder.
+- In the floating folder tabs the selected folder's line no longer touches the unread counter.
 - The call screen's background follows your accent colour (or the wallpaper colours when dynamic
   colours are on) instead of one fixed blue-violet gradient.
 - The floating search button sits above the bottom bar, under the new chat button, so the bar

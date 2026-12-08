@@ -1,5 +1,8 @@
 package am.cyberhayq.chat.ui.calls
 
+import androidx.compose.foundation.rememberScrollState
+import am.cyberhayq.chat.ui.chatlist.trackTouch
+import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.chat.LetterAvatar
 import am.cyberhayq.chat.ui.common.AVATAR_SIZE
 import am.cyberhayq.chat.ui.common.EmptyText
@@ -130,6 +133,13 @@ fun CallsScreen(
     voiceBarActions: VoiceBarActions = NoVoiceBarActions,
 ) {
     val pager = rememberPagerState { CallsTab.entries.size }
+    val strip = rememberScrollState()
+    val onStrip = remember { booleanArrayOf(false) }
+    // the main tabs' swipe only past the first and the last calls tab, and not while the tab strip can scroll under the finger
+    SwipeGate { forward ->
+        !(if (forward) pager.canScrollForward else pager.canScrollBackward) &&
+            !(onStrip[0] && if (forward) strip.canScrollForward else strip.canScrollBackward)
+    }
     val scope = rememberCoroutineScope()
     val time = rememberCallTimeFormatter()
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -142,7 +152,13 @@ fun CallsScreen(
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
                 // scrollable: four Russian labels do not fit equal widths
-                PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, containerColor = tabFill, edgePadding = 0.dp) {
+                PrimaryScrollableTabRow(
+                    selectedTabIndex = pager.currentPage,
+                    modifier = Modifier.trackTouch(onStrip),
+                    scrollState = strip,
+                    containerColor = tabFill,
+                    edgePadding = 0.dp,
+                ) {
                     CallsTab.entries.forEach { t ->
                         Tab(
                             selected = t.ordinal == pager.currentPage,

@@ -491,10 +491,27 @@ internal fun DrawerHost(
     }
 }
 
+/** Keeps [touched][0] true while a finger that went down on the element is held, seen in the Initial pass on the way down. */
+internal fun Modifier.trackTouch(touched: BooleanArray): Modifier =
+    pointerInput(touched) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            touched[0] = true
+            try {
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+            } finally {
+                touched[0] = false
+            }
+        }
+    }
+
 /**
  * Claims a mostly horizontal drag once it passes the touch slop, if [canClaim] agrees with its direction
  * (total movement so far); vertical drags, drags after a long press and unclaimed ones are left to the children untouched.
- * [onEnd] gets the velocity (dp per second) and the total horizontal movement.
+ * [onEnd] gets the velocity (dp per second) and the total horizontal movement. A cancelled touch (Compose's
+ * consumed synthetic up, or the pointer gone) calls [onCancel] instead when given.
  */
 @Composable
 internal fun Modifier.claimHorizontalDrag(
@@ -502,19 +519,27 @@ internal fun Modifier.claimHorizontalDrag(
     onStart: () -> Unit = {},
     onDrag: (dx: Float) -> Unit = {},
     onEnd: (velocityDpPerSecond: Float, totalDx: Float) -> Unit,
+    onCancel: (() -> Unit)? = null,
 ): Modifier {
     val claim by rememberUpdatedState(canClaim)
     val start by rememberUpdatedState(onStart)
     val drag by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onEnd)
+    val cancel by rememberUpdatedState(onCancel)
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val tracker = VelocityTracker().also { it.addPosition(down.uptimeMillis, down.position) }
             var total = Offset.Zero
             var claimed = false
+            var cancelled = false
             while (true) {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                // first in the Initial pass, so an up already consumed is the cancel's
+                if (change == null || (!change.pressed && change.isConsumed)) {
+                    cancelled = true
+                    break
+                }
                 tracker.addPosition(change.uptimeMillis, change.position)
                 val delta = change.positionChange()
                 total += delta
@@ -534,7 +559,9 @@ internal fun Modifier.claimHorizontalDrag(
                 change.consume()
                 if (!change.pressed) break
             }
-            if (claimed) end(tracker.calculateVelocity().x / density, total.x)
+            val onCancel = cancel
+            if (claimed && cancelled && onCancel != null) onCancel()
+            else if (claimed) end(tracker.calculateVelocity().x / density, total.x)
         }
     }
 }

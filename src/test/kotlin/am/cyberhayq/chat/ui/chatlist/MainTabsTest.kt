@@ -44,9 +44,13 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
@@ -73,6 +77,8 @@ class MainTabsTest {
 
     /** How often each page was composed from scratch. */
     private val composed = mutableMapOf<MainTab, Int>()
+    // the host's selections from a swipe: the page docks select their own page, so they cannot tell
+    private val swiped = mutableListOf<MainTab>()
 
     /** A dock item: clickable and selectable, unlike a page title of the same text. */
     private fun dockItem(label: String) =
@@ -121,6 +127,80 @@ class MainTabsTest {
         compose.waitForIdle()
         compose.onNodeWithText("Saved Messages").assertDoesNotExist()
         assertEquals(dockTop, dockItem("Calls").getUnclippedBoundsInRoot().top)
+    }
+
+    /**
+     * Telegram's swipe between the main tabs: on Chats it turns the folders first and goes on to Contacts only from the
+     * last one; Calls goes back to Contacts from its own first tab (a swipe on to its other tabs is its pager's).
+     */
+    @Test
+    fun aSwipeSwitchesToTheNeighbourTab() {
+        show()
+        var swipes = 0
+        while (swipes < 6) {
+            compose.onRoot().performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+            swipes++
+            if (compose.onAllNodesWithText("Bob").fetchSemanticsNodes().isNotEmpty()) break
+        }
+        // the three swipes before turn the built-in folders
+        assertEquals(4, swipes)
+        assertEquals(listOf(MainTab.CONTACTS), swiped)
+        compose.onNodeWithText("Saved Messages").assertDoesNotExist()
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals(listOf(MainTab.CONTACTS, MainTab.CALLS), swiped)
+        // from the second calls tab a swipe back is the calls pager's, from the first the main tabs'
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertEquals(listOf(MainTab.CONTACTS, MainTab.CALLS), swiped)
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertEquals(listOf(MainTab.CONTACTS, MainTab.CALLS, MainTab.CONTACTS), swiped)
+        dockItem("Contacts").assertIsSelected()
+    }
+
+    /** A slow swipe under a third of the width springs back; the tab stays. */
+    @Test
+    fun aShortSwipeStaysOnTheTab() {
+        show(start = MainTab.CONTACTS)
+        val left = compose.onNodeWithText("Bob").getUnclippedBoundsInRoot().left
+        slowDrag()
+        assertTrue("the page follows the finger", compose.onNodeWithText("Bob").getUnclippedBoundsInRoot().left < left)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(emptyList<MainTab>(), swiped)
+        dockItem("Contacts").assertIsSelected()
+        assertEquals(left, compose.onNodeWithText("Bob").getUnclippedBoundsInRoot().left)
+        compose.onNodeWithText("Call 0").assertDoesNotExist()
+    }
+
+    /** A tap on the swipe's own target while the pages spring back: the tap wins, not the spring back. */
+    @Test
+    fun aTapDuringTheSpringBackWins() {
+        show(start = MainTab.CONTACTS)
+        slowDrag()
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { up() }
+        frames(3)
+        // the dock held in place over the sliding pages, composed after them
+        compose.onAllNodes(hasText("Calls") and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onLast().performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        dockItem("Calls").assertIsSelected()
+        compose.onNodeWithText("Davit").assertIsDisplayed()
+        compose.onNodeWithText("Bob").assertDoesNotExist()
+    }
+
+    /** A fifth of the width to the left, slowly enough not to fling; the finger stays down. */
+    private fun slowDrag() {
+        compose.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-width / 50f, 0f), delayMillis = 100) }
+        }
+        compose.waitForIdle()
     }
 
     /** Back to an earlier tab: the pages move the other way. */
@@ -285,7 +365,7 @@ class MainTabsTest {
         var top by remember { mutableIntStateOf(0) }
         val select: (MainTab) -> Unit = { if (it == tab) top++ else tab = it }
         val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, null, select, backdrop) } }
-        MainTabs(tab, DockItems.remember(), onBack = { tab = MainTab.CHATS }, dock = { t, b -> TabDock(t, null, select, b) }) { page ->
+        MainTabs(tab, DockItems.remember(), onBack = { tab = MainTab.CHATS }, dock = { t, b -> TabDock(t, null, select, b) }, onSwipe = { swiped += it; select(it) }) { page ->
             remember { composed.merge(page, 1, Int::plus) }
             when (page) {
                 MainTab.CHATS -> ChatListScreen(chats, NoListActions, onTab = select)

@@ -217,6 +217,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                     order,
                                     onBack = { selectTab(MainTab.CHATS) },
                                     dock = { selected, backdrop -> TabDock(selected, state.account, onTab, backdrop) },
+                                    onSwipe = if (docked) onTab else null,
                                 ) { page ->
                                     when (page) {
                                         MainTab.CHATS ->

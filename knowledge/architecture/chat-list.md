@@ -310,15 +310,27 @@ second pane). Only the dock styles have tabs (floating bars in any style; Slate 
 bar), both with the user's list of items (below, by default Chats, Contacts, Calls, Profile, which
 the classic bar shows as Settings); Telegram's style
 without floating bars has no dock and stays on Chats.[^tabs] Sizes in the floating style follow Telegram 13
-(`21f7d10`): the folder tab pill is 36 dp (`DialogsActivity.FILTER_TABS_HEIGHT`) with 14 sp titles,
+(`21f7d10`): the folder tab pill is 36 dp (`DialogsActivity.FILTER_TABS_HEIGHT`) with 14 sp titles
+(since 2026-12-08 about 6 dp taller, so the 22 dp unread badge clears the 3 dp indicator; owner),
 the tab bar 56 dp (`MAIN_TABS_HEIGHT`: a 48 dp tab, its 12 sp label from 28 dp down as in
 `GlassTabView`), the header pieces 46 dp (`ActionBar`'s glass buttons); Slate and Sea keep their
 own.
 
 - **Switch.** A tap on another tab slides the old and the new page side by side a full width,
   the new one from the side its tab lies on, 320 ms `EaseOutQuint` (Telegram's
-  `ViewPagerActivity.getManualScrollDuration`). Tap only: no swipe between tabs (it would
-  compete with the folder pager, row swipes and the system back edge). During the switch the
+  `ViewPagerActivity.getManualScrollDuration`). Since 2026-12-08 a sideways swipe on a page
+  switches too (owner), as Telegram's `ViewPagerFixed`: `MainTabs` claims a mostly horizontal
+  drag past the touch slop (`claimHorizontalDrag`, the drawer's), the next page follows the
+  finger, and a fling or a third of the width switches (`drawerOpensOnRelease`, Telegram's
+  `width / 3`), else it springs back. The swipe passes over dock items without a page (Profile,
+  Settings, Saved, Media). A page decides whether a swipe may leave it (`SwipeGate`, Telegram's
+  `canParentTabsSlide`): Chats only forward and only from the last folder, with no search,
+  archive, selection or open menu (back stays the menu's and the folders'); Calls only from its
+  first or last tab and not while its tab strip can scroll under the finger; Contacts unless
+  searching. A tap or Back during a swipe aborts it first, a cancelled touch springs back, and
+  until the swipe settles its target is only drawn (CREATED, no semantics), so Back and TalkBack
+  stay with the selected tab. Nothing else claims the drag first: there are no row
+  swipes, and edge swipes are the system's back gesture. During the switch the
   pages' own tab bars hide and `MainTabs` draws one dock over both, in place, blurring both
   pages (`backdropSource` on the pages' box), so only the selection moves. What else the dock
   carries on Chats (the floating search button, Slate's search pill and compose button, the

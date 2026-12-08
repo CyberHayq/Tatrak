@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.newchat
 
+import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.chatlist.inErrorColor
 import am.cyberhayq.chat.ui.common.ScrollToTopOn
 import am.cyberhayq.chat.ui.common.listBottom
@@ -162,6 +163,8 @@ fun NewChatScreen(
         actions.search("")
     }
     BackHandler(enabled = searching) { closeSearch() }
+    // the search field keeps its sideways drags (text selection), as Chats does while searching
+    SwipeGate { !searching }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         TatrakScaffold(
             topBar = {

@@ -362,6 +362,11 @@ fun ChatListScreen(
     val currentArchiveHidden by rememberUpdatedState(archiveHidden)
     val toggleArchiveHidden = remember { { setArchiveHidden(context, !currentArchiveHidden) } }
 
+    // Telegram's DialogsActivity.canParentTabsSlide: on to the next main tab from the last folder only; back is the menu's and the folders'
+    SwipeGate { forward ->
+        forward && state.loaded && !searching && !showArchive && !selectionMode && !drawer.isOpen &&
+            !pagerState.canScrollForward && !(onTabs[0] && tabScroll.canScrollForward)
+    }
     // left-to-right on the All tab opens the menu; other tabs keep it for the pager (previous tab)
     DrawerHost(
         controller = drawer,
@@ -985,8 +990,9 @@ private fun FolderTabs(
     fun Label(index: Int, active: Boolean, modifier: Modifier = Modifier) =
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            // Telegram's 24 dp per tab (TAB_PADDING_WIDTH); floating: its 36 dp tab pill (FILTER_TABS_HEIGHT) with 14 sp titles, the 22 dp badge setting the height
-            modifier = modifier.padding(horizontal = 12.dp, vertical = if (floating) 3.dp else 12.dp),
+            // Telegram's 24 dp per tab (TAB_PADDING_WIDTH); floating: a pill near its 36 dp (FILTER_TABS_HEIGHT) with 14 sp
+            // titles, the 22 dp badge setting the height and 3 dp clear of the 3 dp indicator (owner, 2026-12-08: they touched)
+            modifier = modifier.padding(horizontal = 12.dp, vertical = if (floating) 6.dp else 12.dp),
         ) {
             Text(
                 tabs[index].label(),
@@ -1082,20 +1088,8 @@ private fun FolderTabs(
 
     // Telegram's FilterTabsView: tabs that fit share the leftover width equally, so few folders fill the row; too many scroll
     SubcomposeLayout(
-        // seen in the Initial pass on the way down, before the menu's drag decides (it reads [touched])
-        Modifier.pointerInput(touched) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                touched[0] = true
-                try {
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                    } while (event.changes.any { it.pressed })
-                } finally {
-                    touched[0] = false
-                }
-            }
-        }
+        // before the menu's and the main tabs' drags decide (they read [touched])
+        Modifier.trackTouch(touched)
     ) { constraints ->
         val natural = subcompose("natural") { tabs.indices.forEach { Label(it, active = false, Modifier.clearAndSetSemantics {}) } }.sumOf { it.maxIntrinsicWidth(constraints.maxHeight) }
         val free = if (constraints.hasBoundedWidth) constraints.maxWidth - 2 * edgePadding.roundToPx() - natural else 0
