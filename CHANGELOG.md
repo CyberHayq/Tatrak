@@ -7,6 +7,8 @@
   bar, or with a long press on a bar item. A switch hides the labels. The side menu no longer
   repeats what the bar holds. With the classic Slate bar, Contacts now comes before Calls, and
   adding Settings to the bar shows Profile and Settings side by side.
+- The call screen's background follows your accent colour (or the wallpaper colours when dynamic
+  colours are on) instead of one fixed blue-violet gradient.
 - The floating search button sits above the bottom bar, under the new chat button, so the bar
   uses the full width.
 - The side menu no longer lists Contacts when the bottom bar already has a Contacts tab. With the

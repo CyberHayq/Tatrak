@@ -40,6 +40,12 @@ sources:
 - XML screens: `BaseActivity.onCreate` applies the overlays before `super` unless dynamic
   colours are on, and recreates in `onStart` when the accent, style or night background changed
   (like night mode).
+- Call screen (owner, 2026-12-08): `CallScreenStyle.gradient` builds `RtpSessionActivity`'s
+  background from the activity theme's `colorPrimary` (the accent overlay, or dynamic colours):
+  the accent's hue with 35 degrees either side, as the former fixed teal-blue-violet sweep around
+  blue, at fixed lightness (0.28 / 0.31 / 0.33) and capped saturation, the same in light and dark.
+  A test keeps white text at 4.5:1 or more on every stop of every accent.
+  `drawable/tatrak_call_background.xml` (the old sweep) is only what the layout shows before that.
 - Wallpapers (`ui/chat/ChatWallpaper.kt`, `Wallpapers`): spec `default`, `preset:<id>` (nine
   presets, solid or two-colour gradient, each with a hand-picked night variant) or
   `photo:<file>` (picked picture scaled to ≤ 1920 px JPEG in `files/wallpapers`, dimmed at

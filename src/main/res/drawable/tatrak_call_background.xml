@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tatrak: Telegram-style call screen background, the same in light and dark mode. -->
+<!-- Tatrak: call screen background before CallScreenStyle replaces it with the accent's gradient (previews, tests). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:angle="315"

@@ -2,7 +2,12 @@ package am.cyberhayq.chat.ui.call
 
 import android.app.Activity
 import android.app.Application
+import android.graphics.drawable.GradientDrawable
 import android.view.View
+import am.cyberhayq.chat.ui.theme.Accent
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
+import eu.siacs.conversations.ui.CallScreenStyle
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import eu.siacs.conversations.databinding.ActivityRtpSessionBinding
@@ -34,6 +39,24 @@ class CallScreenScreenshotTest {
         binding.verified.visibility = View.GONE
         binding.usingAccount.visibility = View.GONE
         return binding
+    }
+
+    /** Every accent's gradient keeps white text at WCAG AA contrast, its dark and its light end alike. */
+    @Test
+    fun theAccentGradientKeepsWhiteTextReadable() {
+        for (accent in Accent.entries) for (color in CallScreenStyle.gradient(accent.swatch.toArgb())) {
+            val contrast = ColorUtils.calculateContrast(android.graphics.Color.WHITE, color)
+            assertTrue("$accent ${Integer.toHexString(color)}: $contrast", contrast >= 4.5)
+        }
+    }
+
+    /** The gradient CallScreenStyle sets in the activity, here from the pink accent. */
+    @Test
+    fun accentGradient() {
+        val b = screen()
+        b.root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, CallScreenStyle.gradient(Accent.PINK.swatch.toArgb()))
+        b.duration.text = "00:42"
+        b.root.captureRoboImage("build/outputs/roborazzi/call_accent_pink.png")
     }
 
     @Test
