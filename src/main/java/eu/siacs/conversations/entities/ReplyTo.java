@@ -51,12 +51,15 @@ public final class ReplyTo {
                 || fallbackEnd > body.codePointCount(0, body.length())) {
             return false;
         }
-        final String quote = body.substring(0, body.offsetByCodePoints(0, fallbackEnd));
-        final String range = quote.replaceAll("\n+$", "");
-        if (range.isEmpty() || range.length() == quote.length()) {
+        final int quoteEnd = body.offsetByCodePoints(0, fallbackEnd);
+        int contentEnd = quoteEnd;
+        while (contentEnd > 0 && body.charAt(contentEnd - 1) == '\n') {
+            contentEnd--;
+        }
+        if (contentEnd == 0 || contentEnd == quoteEnd) {
             return false;
         }
-        for (final String line : range.split("\n", -1)) {
+        for (final String line : body.substring(0, contentEnd).split("\n", -1)) {
             if (!line.startsWith(">")) {
                 return false;
             }

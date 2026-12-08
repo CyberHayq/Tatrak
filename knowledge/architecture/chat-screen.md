@@ -142,6 +142,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   the parent is looked up only in the same conversation, and tapping the header scrolls to it.
   Without a parent the header shows the quote's first line. Edits keep the quote; copy and edit
   use `Message.getBodyWithoutReplyFallback`.
+  For a received OMEMO reply, `ReplyTo.coversQuote` checks that the fallback starts at zero and
+  covers complete quoted lines. It scans trailing line feeds directly and requires an actual
+  line feed at the range end before allowing the client to hide the quote.
   A parent that is a local photo or video (`hasReplyThumbnail`: the chat list's
   `previewIsFileDescription` and `hasThumbnail`, stickers excluded as in Telegram) adds a square
   thumbnail left of the name, in the bubble header (33 dp, 4 dp corners, Telegram's

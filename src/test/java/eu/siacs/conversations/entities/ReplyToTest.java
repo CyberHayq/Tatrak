@@ -38,6 +38,13 @@ public class ReplyToTest {
     }
 
     @Test
+    public void requiresQuotedContentAndAnActualLfAtTheEnd() {
+        assertFalse(new ReplyTo("id1", null, 0, 2).coversQuote("\n\nreply"));
+        assertFalse(new ReplyTo("id1", null, 0, 5).coversQuote("> a\n\u2028reply"));
+        assertTrue(new ReplyTo("id1", null, 0, 5).coversQuote("> a\r\nreply"));
+    }
+
+    @Test
     public void survivesTheDatabaseRoundTrip() {
         final var reply = ReplyTo.fromString(ReplyTo.toString(new ReplyTo("id1", "r@c/nick", 0, 7)));
         assertEquals("id1", reply.id);
