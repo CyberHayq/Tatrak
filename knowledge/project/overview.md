@@ -1,7 +1,7 @@
 ---
 type: Project
 title: Tatrak
-description: Tatrak is a fork of the Android XMPP client Conversations that adds Telegram-like UI and smoothness and keeps Conversations' protocol and encryption code unchanged.
+description: Tatrak is a fork of the Android XMPP client Conversations that adds Telegram-like UI and smoothness and keeps Conversations' protocol and encryption code, with minimal changes and added hardening.
 tags: [project, android, xmpp, conversations-fork, compose]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-10-28T20:29:14Z }

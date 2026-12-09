@@ -57,6 +57,20 @@ your own server.
 chats are not end-to-end encrypted.
 ² Only "secret chats", which are one-to-one and not the default.
 
+## 🧩 Tatrak and other XMPP apps
+
+Tatrak is built on Conversations and keeps its protocol and encryption code, with minimal changes
+and added hardening. On top of it, Tatrak adds:
+
+- **A Telegram-style interface:** chat folders, an archive, swipe to reply, swipe back to the chat
+  list, wallpapers and accent colours.
+- **Encryption on the phone:** the message database and every attachment, voice messages
+  included. Conversations stores both unencrypted.
+- **Replies, delete for everyone and sticker packs**, which Conversations does not offer.
+
+The [comparison with other XMPP apps](docs/messenger-comparison.md#xmpp-client-comparison) also
+covers Cheogram, monocles chat, Prav and Axichat.
+
 ## ✨ Features
 
 - 🔒 **Encrypted local storage.** Message history is stored in a SQLCipher database. Attachments,
@@ -73,11 +87,14 @@ chats are not end-to-end encrypted.
   server, and communicate with people on other servers.
 - 🔔 **UnifiedPush notifications.** Push notification support without a Google account; Tatrak
   can also wake other apps as a UnifiedPush distributor and lists the apps registered with it.
+- 💬 **Everyday messaging.** Replies, reactions, read marks in groups, editing, delete for
+  everyone, sticker packs, search across conversations, and encrypted audio and video calls.
+- 💾 **Backups.** Back up your chats, or bring them over from a Conversations or monocles chat
+  backup.
 
-Replies, reactions, read marks in groups, message editing, delete for everyone, sticker packs, conversation search,
-audio and video calls, and backups are implemented with validation still in progress. See the
-[development status](#-development-status) below for details. Feature availability also depends
-on your XMPP server and the clients used by other participants.
+Some of these features are still being tested; the [development status](#-development-status)
+shows which. What works also depends on your XMPP server and on the apps the people you talk to
+use.
 
 ## 🚀 Get started
 
@@ -105,6 +122,11 @@ for testing.
 
 You will need an XMPP account to use Tatrak. Choose an XMPP provider or use your own server.
 
+**Updates.** Tatrak checks its GitHub releases for a new version once a day and checks the
+release signature before it installs one. The check is on by default; turn it off, or opt in to
+beta versions, under Settings → Updates. GitHub sees your IP address and the app version; there
+is no check while Tor is on.
+
 ### Verify an APK
 
 The release signing certificate has the following SHA-256 fingerprint:
@@ -128,8 +150,8 @@ reproducible and signed with one key; the build process is documented in the
 ### Messages in transit
 
 End-to-end encryption uses OMEMO and OpenPGP; connections use TLS, SASL and DNSSEC. This
-protocol and encryption code is taken unchanged from a long-established XMPP client; Tatrak's
-interface only calls it.
+protocol and encryption code comes from Conversations, a long-established XMPP client, with
+minimal changes and added hardening.
 
 ### Data on your phone
 
@@ -163,6 +185,9 @@ Tatrak is under active development. **Verified** means implemented and checked o
 **In testing** means implemented with validation still open. Broad testing on physical devices
 is still pending. Planned features have no committed release dates.
 
+<details>
+<summary><b>Feature status: what is verified and what is in testing</b></summary>
+
 | Feature | Status |
 |---|---|
 | Encrypted message database on the device (SQLCipher) | ✅ Verified |
@@ -193,7 +218,12 @@ is still pending. Planned features have no committed release dates.
 | Bluetooth headset microphone for voice messages in Attachment settings, with switching during recording | 🧪 In testing |
 | Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
 
+</details>
+
 ### 🗺️ Roadmap
+
+<details>
+<summary><b>Planned: app lock, simple sign-up, OMEMO 2 and more</b></summary>
 
 | Feature | Status |
 |---|---|
@@ -207,6 +237,8 @@ is still pending. Planned features have no committed release dates.
 | OMEMO 2 | 🗓️ Planned |
 | Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |
 | Post-quantum OMEMO | ❓ Under assessment |
+
+</details>
 
 For implementation notes and planned work, see the [roadmap](knowledge/project/roadmap.md).
 

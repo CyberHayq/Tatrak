@@ -6,7 +6,7 @@ Encrypted on the device:
 * The key is random and protected by the Android Keystore
 * There is no app passcode yet: the encryption protects the stored data, not an unlocked phone in someone else's hands
 
-End-to-end encryption with OMEMO and OpenPGP comes from Conversations unchanged.
+End-to-end encryption with OMEMO and OpenPGP comes from Conversations, with minimal changes and added hardening.
 
 Also a familiar, Telegram-like interface:
 * Chat folders: All, Personal, Groups and Unread; archive, pin, mute and select several chats at once
