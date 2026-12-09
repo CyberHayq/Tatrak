@@ -1328,7 +1328,10 @@ object ChatSnapshot {
                 }
             if (parent == null) {
                 // the quote the sender put in the body is all we know
-                val name = reply.to?.let { Jid.ofOrInvalid(it) }?.let { it.resource ?: it.local }
+                // reply@to is peer text: an invalid JID's accessors throw AssertionError
+                val name =
+                    reply.to?.let { Jid.Invalid.getNullForInvalid(Jid.ofOrInvalid(it)) }
+                        ?.let { it.resource ?: it.local }
                 return ReplyHeader(
                     name ?: context.getString(R.string.tatrak_reply),
                     fallbackQuote(message, reply),

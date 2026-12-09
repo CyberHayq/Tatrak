@@ -112,6 +112,19 @@ class CaptionSnapshotTest {
     }
 
     @Test
+    fun aReplyToAnInvalidJidFallsBackToTheReplyLabel() {
+        fun reply(uuid: String, to: String) =
+            Message(conversation, "> quoted\nanswer", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+                this.uuid = uuid
+                replyTo = eu.siacs.conversations.entities.ReplyTo("missing-parent", to, 0, 9)
+            }
+        val result = items(reply("invalid", "@@@"), reply("valid", "room@conference.example.com/Bob"))
+        assertEquals("Reply", result.getValue("invalid").reply?.name)
+        assertEquals("quoted", result.getValue("invalid").reply?.text)
+        assertEquals("Bob", result.getValue("valid").reply?.name)
+    }
+
+    @Test
     fun inlineRetryUsesSnapshotEligibilityAndOnlySafeFailureText() {
         val failed = Message(conversation, "hello", Message.ENCRYPTION_NONE, Message.STATUS_SEND_FAILED).apply {
             uuid = "failed"

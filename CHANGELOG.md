@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Fixed a crash when a message contained a malformed location link such as `geo://x`.
+- Fixed a crash when opening a chat with a reply whose quoted sender address is malformed.
 
 ## 0.8.0-beta.6
 
