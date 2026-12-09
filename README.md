@@ -184,7 +184,8 @@ is still pending. Planned features have no committed release dates.
 | Updates from GitHub releases inside the app (beta versions optional), release signature checked | 🧪 In testing |
 | Private messages to a group participant from the chat (text and replies) | 🧪 In testing |
 | App language chosen in the settings, on every Android version | ✅ Verified |
-| "Saved messages" always in the side menu, pinned for every new account | ✅ Verified |
+| "Saved messages" in the side menu, pinned for every new account | ✅ Verified |
+| Editable bottom bar (up to five items, Saved messages and Media included) and sideways swipes between its pages | 🧪 In testing |
 | Voice messages keep playing outside the chat and in the background: a mini bar, a notification and the system media controls | 🧪 In testing |
 | Waveform on voice messages, read from the audio file itself (the protocol carries none) | 🧪 In testing |
 | Ad-hoc commands (XEP-0050): a Commands button in chats that offer them, with a form screen | 🧪 In testing |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0-beta.6
+
 - Fixed crashes on a malformed sticker pack (deeply nested JSON) and on a malformed reply from
   the public channel directory.
 - OMEMO: a contact's fingerprint you verified (by QR code or an `xmpp:` link) before you ever
