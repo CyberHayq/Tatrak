@@ -4188,13 +4188,17 @@ public class XmppConnectionService extends Service {
             final Contact contact, final Collection<String> fingerprints) {
         final var performedVerification = new AtomicBoolean(false);
         final AxolotlService axolotlService = contact.getAccount().getAxolotlService();
+        // Tatrak: verify the key for this contact only, in the form preVerifyFingerprint stores
+        final String name = contact.getAddress().asBareJid().toString();
         for (final var fp : fingerprints) {
             final String fingerprint = "05" + fp.replaceAll("\\s", "");
-            FingerprintStatus fingerprintStatus = axolotlService.getFingerprintTrust(fingerprint);
+            FingerprintStatus fingerprintStatus =
+                    axolotlService.getFingerprintTrust(name, fingerprint);
             if (fingerprintStatus != null) {
                 if (!fingerprintStatus.isVerified()) {
                     performedVerification.set(true);
-                    axolotlService.setFingerprintTrust(fingerprint, fingerprintStatus.toVerified());
+                    axolotlService.setFingerprintTrust(
+                            name, fingerprint, fingerprintStatus.toVerified());
                 }
             } else {
                 axolotlService.preVerifyFingerprint(contact, fingerprint);
@@ -4207,13 +4211,17 @@ public class XmppConnectionService extends Service {
             final Account account, final Collection<String> fingerprints) {
         final AxolotlService axolotlService = account.getAxolotlService();
         final var verifiedSomething = new AtomicBoolean(false);
+        // Tatrak: own keys are stored under the account's bare JID
+        final String name = account.getJid().asBareJid().toString();
         for (final var fp : fingerprints) {
             final String fingerprint = "05" + fp.replaceAll("\\s", "");
             Log.d(Config.LOGTAG, "trying to verify own fp=" + fingerprint);
-            FingerprintStatus fingerprintStatus = axolotlService.getFingerprintTrust(fingerprint);
+            FingerprintStatus fingerprintStatus =
+                    axolotlService.getFingerprintTrust(name, fingerprint);
             if (fingerprintStatus != null) {
                 if (!fingerprintStatus.isVerified()) {
-                    axolotlService.setFingerprintTrust(fingerprint, fingerprintStatus.toVerified());
+                    axolotlService.setFingerprintTrust(
+                            name, fingerprint, fingerprintStatus.toVerified());
                     verifiedSomething.set(true);
                 }
             } else {

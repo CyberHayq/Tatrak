@@ -75,12 +75,13 @@ public class XmppAxolotlSession implements Comparable<XmppAxolotlSession> {
 		this.fresh = false;
 	}
 
+	// Tatrak: trust of this key for this contact only, not for every JID that lists it
 	protected void setTrust(FingerprintStatus status) {
-		sqLiteAxolotlStore.setFingerprintStatus(getFingerprint(), status);
+		sqLiteAxolotlStore.setFingerprintStatus(remoteAddress.getName(), getFingerprint(), status);
 	}
 
 	public FingerprintStatus getTrust() {
-		FingerprintStatus status = sqLiteAxolotlStore.getFingerprintStatus(getFingerprint());
+		FingerprintStatus status = sqLiteAxolotlStore.getFingerprintStatus(remoteAddress.getName(), getFingerprint());
 		return (status == null) ? FingerprintStatus.createActiveUndecided() : status;
 	}
 

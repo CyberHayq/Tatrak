@@ -47,7 +47,7 @@ public class FingerprintStatus implements Comparable<FingerprintStatus> {
         final FingerprintStatus status = new FingerprintStatus();
         try {
             status.trust = Trust.valueOf(cursor.getString(cursor.getColumnIndex(SQLiteAxolotlStore.TRUST)));
-        } catch(IllegalArgumentException e) {
+        } catch(IllegalArgumentException | NullPointerException e) { // Tatrak: NULL trust too
             status.trust = Trust.UNTRUSTED;
         }
         status.active = cursor.getInt(cursor.getColumnIndex(SQLiteAxolotlStore.ACTIVE)) > 0;

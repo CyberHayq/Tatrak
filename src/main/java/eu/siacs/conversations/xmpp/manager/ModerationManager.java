@@ -459,8 +459,8 @@ public class ModerationManager extends AbstractManager {
         }
         for (final var session : axolotl.findOwnSessions()) {
             if (fingerprint.equals(session.getFingerprint())) {
-                final var status = axolotl.getFingerprintTrust(fingerprint);
-                return status != null && status.isTrustedAndActive();
+                // Tatrak: the own device's row, not another contact's row of the same key
+                return session.getTrust().isTrustedAndActive();
             }
         }
         return false;

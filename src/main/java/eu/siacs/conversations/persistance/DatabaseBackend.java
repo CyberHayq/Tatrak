@@ -2700,15 +2700,6 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return getIdentityKeyCursor(db, account, name, own, null);
     }
 
-    private Cursor getIdentityKeyCursor(Account account, String fingerprint) {
-        final SQLiteDatabase db = this.getReadableDatabase();
-        return getIdentityKeyCursor(db, account, fingerprint);
-    }
-
-    private Cursor getIdentityKeyCursor(SQLiteDatabase db, Account account, String fingerprint) {
-        return getIdentityKeyCursor(db, account, null, null, fingerprint);
-    }
-
     private Cursor getIdentityKeyCursor(
             SQLiteDatabase db, Account account, String name, Boolean own, String fingerprint) {
         String[] columns = {
@@ -2922,37 +2913,123 @@ public class DatabaseBackend extends SQLiteOpenHelper {
     }
 
     public FingerprintStatus getFingerprintStatus(Account account, String fingerprint) {
-        Cursor cursor = getIdentityKeyCursor(account, fingerprint);
-        final FingerprintStatus status;
-        if (cursor.getCount() > 0) {
-            cursor.moveToFirst();
-            status = FingerprintStatus.fromCursor(cursor);
-        } else {
-            status = null;
+        return getFingerprintStatus(account, null, fingerprint);
+    }
+
+    // Tatrak: trust is per (contact, key) row; without a contact, a key listed under several JIDs
+    // shows its least trusted row, so another JID's trust never makes it look better
+    public FingerprintStatus getFingerprintStatus(
+            Account account, String name, String fingerprint) {
+        try (Cursor cursor =
+                getReadableDatabase()
+                        .rawQuery(
+                                name == null
+                                        ? FINGERPRINT_STATUS_SQL
+                                        : CONTACT_FINGERPRINT_STATUS_SQL,
+                                fingerprintStatusArgs(account, name, fingerprint))) {
+            return cursor.moveToFirst() ? FingerprintStatus.fromCursor(cursor) : null;
         }
-        cursor.close();
-        return status;
+    }
+
+    private static final String FINGERPRINT_STATUS_SELECT =
+            "select "
+                    + SQLiteAxolotlStore.TRUST
+                    + ", "
+                    + SQLiteAxolotlStore.ACTIVE
+                    + ", "
+                    + SQLiteAxolotlStore.LAST_ACTIVATION
+                    + " from "
+                    + SQLiteAxolotlStore.IDENTITIES_TABLENAME
+                    + " where "
+                    + SQLiteAxolotlStore.ACCOUNT
+                    + "=? and "
+                    + SQLiteAxolotlStore.FINGERPRINT
+                    + "=?";
+
+    // least trusted first (unknown values count as UNTRUSTED, as in FingerprintStatus.fromCursor),
+    // an inactive row first on a tie
+    private static final String LEAST_TRUSTED_FIRST =
+            " order by case "
+                    + SQLiteAxolotlStore.TRUST
+                    + " when '"
+                    + FingerprintStatus.Trust.COMPROMISED
+                    + "' then 0 when '"
+                    + FingerprintStatus.Trust.UNDECIDED
+                    + "' then 2 when '"
+                    + FingerprintStatus.Trust.TRUSTED
+                    + "' then 3 when '"
+                    + FingerprintStatus.Trust.VERIFIED
+                    + "' then 4 when '"
+                    + FingerprintStatus.Trust.VERIFIED_X509
+                    + "' then 4 else 1 end, "
+                    + SQLiteAxolotlStore.ACTIVE
+                    + " limit 1";
+
+    static final String FINGERPRINT_STATUS_SQL = FINGERPRINT_STATUS_SELECT + LEAST_TRUSTED_FIRST;
+
+    static final String CONTACT_FINGERPRINT_STATUS_SQL =
+            FINGERPRINT_STATUS_SELECT + " and " + SQLiteAxolotlStore.NAME + "=?" + LEAST_TRUSTED_FIRST;
+
+    static String[] fingerprintStatusArgs(
+            final Account account, final String name, final String fingerprint) {
+        return name == null
+                ? new String[] {account.getUuid(), fingerprint}
+                : new String[] {account.getUuid(), fingerprint, name};
+    }
+
+    // Tatrak: a trust decision changes only that contact's row of the key, not other JIDs listing it
+    static final String CONTACT_FINGERPRINT_WHERE =
+            SQLiteAxolotlStore.ACCOUNT
+                    + " = ? AND "
+                    + SQLiteAxolotlStore.NAME
+                    + " = ? AND "
+                    + SQLiteAxolotlStore.FINGERPRINT
+                    + " = ?";
+
+    static String[] contactFingerprintArgs(
+            final Account account, final String name, final String fingerprint) {
+        return new String[] {account.getUuid(), name, fingerprint};
     }
 
     public boolean setIdentityKeyTrust(
-            Account account, String fingerprint, FingerprintStatus fingerprintStatus) {
-        SQLiteDatabase db = this.getWritableDatabase();
-        return setIdentityKeyTrust(db, account, fingerprint, fingerprintStatus);
+            Account account, String name, String fingerprint, FingerprintStatus status) {
+        return getWritableDatabase()
+                        .update(
+                                SQLiteAxolotlStore.IDENTITIES_TABLENAME,
+                                status.toContentValues(),
+                                CONTACT_FINGERPRINT_WHERE,
+                                contactFingerprintArgs(account, name, fingerprint))
+                > 0;
     }
 
-    private boolean setIdentityKeyTrust(
-            SQLiteDatabase db, Account account, String fingerprint, FingerprintStatus status) {
-        String[] selectionArgs = {account.getUuid(), fingerprint};
-        int rows =
-                db.update(
+    // Tatrak: only the trust column changes, so each row keeps its active flag and COMPROMISED stays
+    static final String DISTRUST_WHERE =
+            SQLiteAxolotlStore.ACCOUNT
+                    + " = ? AND "
+                    + SQLiteAxolotlStore.FINGERPRINT
+                    + " = ? AND "
+                    + SQLiteAxolotlStore.TRUST
+                    + " IS NOT ?";
+
+    static String[] distrustArgs(final Account account, final String fingerprint) {
+        return new String[] {
+            account.getUuid(), fingerprint, FingerprintStatus.Trust.COMPROMISED.toString()
+        };
+    }
+
+    static ContentValues distrustValues() {
+        final ContentValues values = new ContentValues();
+        values.put(SQLiteAxolotlStore.TRUST, FingerprintStatus.Trust.UNTRUSTED.toString());
+        return values;
+    }
+
+    public void distrustIdentityKey(Account account, String fingerprint) {
+        getWritableDatabase()
+                .update(
                         SQLiteAxolotlStore.IDENTITIES_TABLENAME,
-                        status.toContentValues(),
-                        SQLiteAxolotlStore.ACCOUNT
-                                + " = ? AND "
-                                + SQLiteAxolotlStore.FINGERPRINT
-                                + " = ? ",
-                        selectionArgs);
-        return rows == 1;
+                        distrustValues(),
+                        DISTRUST_WHERE,
+                        distrustArgs(account, fingerprint));
     }
 
     public boolean setIdentityKeyCertificate(

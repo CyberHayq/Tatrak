@@ -122,3 +122,20 @@ verification still applies to a contact, also reads the stored identities
 VERIFIED or VERIFIED_X509, active or not, with or without a key). Before, it read only the open
 sessions, so a fingerprint verified before the first session did not count. Trust states, their
 storage, `saveIdentity` and the protocol stay as they are; no schema change.
+
+## Owner-authorized per-contact trust (2026-12-09)
+
+The owner allowed ("fix it now") making OMEMO trust per contact. Before, a key's trust was read
+by account and fingerprint and written to every contact's row of that fingerprint, so a key
+trusted for one JID was accepted for another without a prompt. Now:
+- `DatabaseBackend.getFingerprintStatus(account, name, fp)` and
+  `setIdentityKeyTrust(account, name, fp, status)` work on one contact's row; the read without a
+  contact (display only: message, call and chat badges) returns the least trusted row.
+- `saveIdentity`, `XmppAxolotlSession.getTrust/setTrust`, the x.509 and post-build checks in
+  `AxolotlService`, `verifyFingerprints`, `TrustKeysActivity` and `OmemoActivity` pass the
+  contact's bare JID; `ModerationManager` asks the own session's trust.
+- Distrust (`distrustIdentityKey`) still lowers every row of the key, changing only the trust
+  column and leaving COMPROMISED rows.
+- `SQLiteAxolotlStore`'s trust reads and writes are `synchronized`, so a cache fill cannot put
+  back a status a write just replaced.
+No schema change and no migration; stored rows keep their values.

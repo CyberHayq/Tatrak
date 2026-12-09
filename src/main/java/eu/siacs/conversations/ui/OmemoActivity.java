@@ -116,9 +116,12 @@ public abstract class OmemoActivity extends QrCodeScanningActivity {
             LinearLayout keys, final XmppAxolotlSession session, boolean highlight) {
         final Account account = session.getAccount();
         final String fingerprint = session.getFingerprint();
+        // Tatrak: trust decisions apply to the session's contact only
+        final String name = session.getRemoteAddress().getName();
         addFingerprintRowWithListeners(
                 keys,
                 session.getAccount(),
+                name,
                 fingerprint,
                 highlight,
                 session.getTrust(),
@@ -127,12 +130,15 @@ public abstract class OmemoActivity extends QrCodeScanningActivity {
                 (buttonView, isChecked) ->
                         account.getAxolotlService()
                                 .setFingerprintTrust(
-                                        fingerprint, FingerprintStatus.createActive(isChecked)));
+                                        name,
+                                        fingerprint,
+                                        FingerprintStatus.createActive(isChecked)));
     }
 
     protected void addFingerprintRowWithListeners(
             LinearLayout keys,
             final Account account,
+            final String name,
             final String fingerprint,
             boolean highlight,
             FingerprintStatus status,
@@ -178,7 +184,7 @@ public abstract class OmemoActivity extends QrCodeScanningActivity {
                     binding.buttonEnableDevice.setOnClickListener(v -> {
                         account.getAxolotlService()
                                 .setFingerprintTrust(
-                                        fingerprint, FingerprintStatus.createActive(false));
+                                        name, fingerprint, FingerprintStatus.createActive(false));
                         binding.buttonEnableDevice.setVisibility(View.GONE);
                         binding.tglTrust.setVisibility(View.VISIBLE);
                     });

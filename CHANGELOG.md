@@ -6,6 +6,10 @@
   exchanged encrypted messages now turns off blind trust for that contact, as a verification made
   later does. New devices of that contact need your confirmation instead of being trusted
   automatically.
+- OMEMO: trust in a device key now belongs to one contact. A key you trust or verified for one
+  contact is no longer trusted automatically when it shows up under another contact, and
+  verifying it for one contact no longer changes it for the others. Message and call badges of a
+  key listed under several contacts show its lowest trust.
 - The bottom bar is editable: choose up to five items (Chats and Profile, plus any of Contacts,
   Calls, Settings, Saved messages and Media) and their order under Settings → Appearance → Bottom
   bar, or with a long press on a bar item. A switch hides the labels. The side menu no longer

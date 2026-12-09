@@ -401,9 +401,7 @@ public class AxolotlService implements OnAdvancedStreamFeaturesLoaded {
     }
 
     public void distrustFingerprint(final String fingerprint) {
-        final String fp = fingerprint.replaceAll("\\s", "");
-        final FingerprintStatus fingerprintStatus = axolotlStore.getFingerprintStatus(fp);
-        axolotlStore.setFingerprintStatus(fp, fingerprintStatus.toUntrusted());
+        axolotlStore.distrustFingerprint(fingerprint.replaceAll("\\s", ""));
     }
 
     private void publishOwnDeviceIdIfNeeded() {
@@ -976,15 +974,18 @@ public class AxolotlService implements OnAdvancedStreamFeaturesLoaded {
         return axolotlStore.getFingerprintStatus(fingerprint);
     }
 
+    // Tatrak: trust of a key for one contact (bare JID); the unscoped getter is for display
+    public FingerprintStatus getFingerprintTrust(final String name, final String fingerprint) {
+        return axolotlStore.getFingerprintStatus(name, fingerprint);
+    }
+
     public X509Certificate getFingerprintCertificate(String fingerprint) {
         return axolotlStore.getFingerprintCertificate(fingerprint);
     }
 
-    public void setFingerprintTrust(final String fingerprint, final FingerprintStatus status) {
-        axolotlStore.setFingerprintStatus(fingerprint, status);
-        // TODO we decided to call this after a fingerprint gets toggled to update the 'your contact
-        //  is using unverified devices text'; however this means the entire screen gets redrawn
-        //  after a toggle which might be annoying or cause other weird UI glitches
+    public void setFingerprintTrust(
+            final String name, final String fingerprint, final FingerprintStatus status) {
+        axolotlStore.setFingerprintStatus(name, fingerprint, status);
         mXmppConnectionService.updateAccountUi();
     }
 
@@ -1032,7 +1033,9 @@ public class AxolotlService implements OnAdvancedStreamFeaturesLoaded {
                                             "verified session with x.509 signature. fingerprint"
                                                     + " was: "
                                                     + fingerprint);
+                                    // Tatrak: verify the key for this session's contact only
                                     setFingerprintTrust(
+                                            address.getName(),
                                             fingerprint,
                                             FingerprintStatus.createActiveVerified(true));
                                     axolotlStore.setFingerprintCertificate(
@@ -1306,12 +1309,8 @@ public class AxolotlService implements OnAdvancedStreamFeaturesLoaded {
                                                 session)); // TODO; maybe inject callback in here
                                 // too
                             } else {
-                                FingerprintStatus status =
-                                        getFingerprintTrust(
-                                                CryptoHelper.bytesToHex(
-                                                        bundle.getIdentityKey()
-                                                                .getPublicKey()
-                                                                .serialize()));
+                                // Tatrak: trust of the bundle's key for this contact only
+                                FingerprintStatus status = session.getTrust();
                                 FetchStatus fetchStatus;
                                 if (status != null && status.isVerified()) {
                                     fetchStatus = FetchStatus.SUCCESS_VERIFIED;

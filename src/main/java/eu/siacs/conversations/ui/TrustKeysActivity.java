@@ -196,6 +196,7 @@ public class TrustKeysActivity extends OmemoActivity implements OnKeyStatusUpdat
             addFingerprintRowWithListeners(
                     binding.ownKeysDetails,
                     mAccount,
+                    mAccount.getJid().asBareJid().toString(),
                     fingerprint,
                     false,
                     FingerprintStatus.createActive(ownKeysToTrust.get(fingerprint)),
@@ -225,6 +226,7 @@ public class TrustKeysActivity extends OmemoActivity implements OnKeyStatusUpdat
                     addFingerprintRowWithListeners(
                             keysCardBinding.foreignKeysDetails,
                             mAccount,
+                            jid.asBareJid().toString(),
                             fingerprint,
                             false,
                             FingerprintStatus.createActive(fingerprints.get(fingerprint)),
@@ -480,9 +482,12 @@ public class TrustKeysActivity extends OmemoActivity implements OnKeyStatusUpdat
     }
 
     private void commitTrusts() {
+        // Tatrak: each decision applies to the contact whose key it is
+        final String ownName = mAccount.getJid().asBareJid().toString();
         for (final String fingerprint : ownKeysToTrust.keySet()) {
             mAccount.getAxolotlService()
                     .setFingerprintTrust(
+                            ownName,
                             fingerprint,
                             FingerprintStatus.createActive(ownKeysToTrust.get(fingerprint)));
         }
@@ -498,6 +503,7 @@ public class TrustKeysActivity extends OmemoActivity implements OnKeyStatusUpdat
                 for (final String fingerprint : value.keySet()) {
                     mAccount.getAxolotlService()
                             .setFingerprintTrust(
+                                    jid.asBareJid().toString(),
                                     fingerprint,
                                     FingerprintStatus.createActive(value.get(fingerprint)));
                 }

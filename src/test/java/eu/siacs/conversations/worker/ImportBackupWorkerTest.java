@@ -1343,6 +1343,16 @@ public class ImportBackupWorkerTest {
         }
 
         @org.robolectric.annotation.Implementation
+        public eu.siacs.conversations.crypto.axolotl.FingerprintStatus getFingerprintStatus(
+                final eu.siacs.conversations.entities.Account account, final String name, final String fingerprint) {
+            try (final var cursor = stage.rawQuery(
+                    "select trust, active, last_activation from identities where name = ? and fingerprint = ?",
+                    new String[] {name, fingerprint})) {
+                return cursor.moveToFirst() ? eu.siacs.conversations.crypto.axolotl.FingerprintStatus.fromCursor(cursor) : null;
+            }
+        }
+
+        @org.robolectric.annotation.Implementation
         public java.util.Set<org.whispersystems.libsignal.IdentityKey> loadIdentityKeys(
                 final eu.siacs.conversations.entities.Account account, final String name) throws Exception {
             final var keys = new java.util.HashSet<org.whispersystems.libsignal.IdentityKey>();

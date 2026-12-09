@@ -53,9 +53,14 @@ public class SQLiteAxolotlStore implements SignalProtocolStore {
     private final LruCache<String, FingerprintStatus> trustCache =
             new LruCache<String, FingerprintStatus>(NUM_TRUSTS_TO_CACHE) {
                 @Override
-                protected FingerprintStatus create(String fingerprint) {
-                    return mXmppConnectionService.databaseBackend.getFingerprintStatus(
-                            account, fingerprint);
+                protected FingerprintStatus create(String key) {
+                    // Tatrak: key is "fingerprint" or "name fingerprint" (a bare JID has no space)
+                    final int space = key.indexOf(' ');
+                    return space < 0
+                            ? mXmppConnectionService.databaseBackend.getFingerprintStatus(
+                                    account, key)
+                            : mXmppConnectionService.databaseBackend.getFingerprintStatus(
+                                    account, key.substring(0, space), key.substring(space + 1));
                 }
             };
 
@@ -168,15 +173,17 @@ public class SQLiteAxolotlStore implements SignalProtocolStore {
      * @param identityKey The remote client's identity key.
      * @return true on success
      */
+    // Tatrak: synchronized like the other trust methods, so a cache fill cannot outlive a write
     @Override
-    public boolean saveIdentity(
+    public synchronized boolean saveIdentity(
             final SignalProtocolAddress address, final IdentityKey identityKey) {
         if (!mXmppConnectionService
                 .databaseBackend
                 .loadIdentityKeys(account, address.getName())
                 .contains(identityKey)) {
             String fingerprint = CryptoHelper.bytesToHex(identityKey.getPublicKey().serialize());
-            FingerprintStatus status = getFingerprintStatus(fingerprint);
+            // Tatrak: only this contact's row counts; another JID's trust of the key must not carry over
+            FingerprintStatus status = getFingerprintStatus(address.getName(), fingerprint);
             if (status == null) {
                 if (mXmppConnectionService.getAppSettings().isBTBVEnabled()
                         && !account.getAxolotlService().hasVerifiedKeys(address.getName())) {
@@ -196,7 +203,7 @@ public class SQLiteAxolotlStore implements SignalProtocolStore {
             }
             mXmppConnectionService.databaseBackend.storeIdentityKey(
                     account, address.getName(), identityKey, status);
-            trustCache.remove(fingerprint);
+            trustCache.evictAll();
         }
         return true;
     }
@@ -219,13 +226,25 @@ public class SQLiteAxolotlStore implements SignalProtocolStore {
         return true;
     }
 
-    public FingerprintStatus getFingerprintStatus(String fingerprint) {
+    public synchronized FingerprintStatus getFingerprintStatus(String fingerprint) {
         return (fingerprint == null) ? null : trustCache.get(fingerprint);
     }
 
-    public void setFingerprintStatus(String fingerprint, FingerprintStatus status) {
-        mXmppConnectionService.databaseBackend.setIdentityKeyTrust(account, fingerprint, status);
-        trustCache.remove(fingerprint);
+    public synchronized FingerprintStatus getFingerprintStatus(String name, String fingerprint) {
+        return (fingerprint == null) ? null : trustCache.get(name + " " + fingerprint);
+    }
+
+    // Tatrak: distrust lowers every contact's row of the key, keeping their active flags and
+    // a compromised mark; a write changes cached entries of both key forms, and writes are rare
+    public synchronized void distrustFingerprint(String fingerprint) {
+        mXmppConnectionService.databaseBackend.distrustIdentityKey(account, fingerprint);
+        trustCache.evictAll();
+    }
+
+    public synchronized void setFingerprintStatus(String name, String fingerprint, FingerprintStatus status) {
+        mXmppConnectionService.databaseBackend.setIdentityKeyTrust(
+                account, name, fingerprint, status);
+        trustCache.evictAll();
     }
 
     public void setFingerprintCertificate(String fingerprint, X509Certificate x509Certificate) {
@@ -462,8 +481,9 @@ public class SQLiteAxolotlStore implements SignalProtocolStore {
         mXmppConnectionService.databaseBackend.deleteSignedPreKey(account, signedPreKeyId);
     }
 
-    public void preVerifyFingerprint(Account account, String name, String fingerprint) {
+    public synchronized void preVerifyFingerprint(Account account, String name, String fingerprint) {
         mXmppConnectionService.databaseBackend.storePreVerification(
                 account, name, fingerprint, FingerprintStatus.createInactiveVerified());
+        trustCache.evictAll();
     }
 }
