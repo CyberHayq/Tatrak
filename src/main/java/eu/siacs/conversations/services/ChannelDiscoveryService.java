@@ -111,7 +111,8 @@ public class ChannelDiscoveryService {
                             @NonNull Call<MuclumbusService.Rooms> call,
                             @NonNull Response<MuclumbusService.Rooms> response) {
                         final MuclumbusService.Rooms body = response.body();
-                        if (body == null) {
+                        // Tatrak: a 200 reply without "items" must not reach the cache or the UI
+                        if (body == null || body.items == null) {
                             listener.onChannelSearchResultsFound(Collections.emptyList());
                             logError(response);
                             return;
@@ -150,7 +151,8 @@ public class ChannelDiscoveryService {
                             @NonNull Call<MuclumbusService.SearchResult> call,
                             @NonNull Response<MuclumbusService.SearchResult> response) {
                         final MuclumbusService.SearchResult body = response.body();
-                        if (body == null) {
+                        // Tatrak: a 200 reply without "result.items" must not reach the cache or the UI
+                        if (body == null || body.result == null || body.result.items == null) {
                             listener.onChannelSearchResultsFound(Collections.emptyList());
                             logError(response);
                             return;

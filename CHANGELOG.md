@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed crashes on a malformed sticker pack (deeply nested JSON) and on a malformed reply from
+  the public channel directory.
 - OMEMO: a contact's fingerprint you verified (by QR code or an `xmpp:` link) before you ever
   exchanged encrypted messages now turns off blind trust for that contact, as a verification made
   later does. New devices of that contact need your confirmation instead of being trusted

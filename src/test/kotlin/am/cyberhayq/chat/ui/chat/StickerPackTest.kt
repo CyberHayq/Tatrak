@@ -34,6 +34,11 @@ class StickerPackTest {
     }
 
     @Test
+    fun deeplyNestedJsonIsNotAPack() {
+        assertNull(StickerStore.parsePack("[".repeat(262144)))
+    }
+
+    @Test
     fun recognisesPackLinks() {
         assertTrue(isStickerPack("https://up.example/x/y/tatrak-stickers.json".toHttpUrl()))
         assertTrue(isStickerPack("https://stickers.cheogram.com/index.json".toHttpUrl()))

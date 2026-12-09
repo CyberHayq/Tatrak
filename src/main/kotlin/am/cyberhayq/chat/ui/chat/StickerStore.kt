@@ -199,6 +199,9 @@ object StickerStore {
             if (urls.isEmpty()) null else name to urls
         } catch (e: JSONException) {
             null
+        } catch (e: StackOverflowError) {
+            // a peer-hosted file of nested "[" overflows org.json's recursive parser
+            null
         }
 
     /** Writes each sticker as `[folder]<hash>.webp` through the media store; returns how many were written. */
