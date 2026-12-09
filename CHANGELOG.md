@@ -13,16 +13,7 @@
 
 ## 0.8.0-beta.6
 
-- Fixed crashes on a malformed sticker pack (deeply nested JSON) and on a malformed reply from
-  the public channel directory.
-- OMEMO: a contact's fingerprint you verified (by QR code or an `xmpp:` link) before you ever
-  exchanged encrypted messages now turns off blind trust for that contact, as a verification made
-  later does. New devices of that contact need your confirmation instead of being trusted
-  automatically.
-- OMEMO: trust in a device key now belongs to one contact. A key you trust or verified for one
-  contact is no longer trusted automatically when it shows up under another contact, and
-  verifying it for one contact no longer changes it for the others. Message and call badges of a
-  key listed under several contacts show its lowest trust.
+### Interface
 - The bottom bar is editable: choose up to five items (Chats and Profile, plus any of Contacts,
   Calls, Settings, Saved messages and Media) and their order under Settings → Appearance → Bottom
   bar, or with a long press on a bar item. A switch hides the labels. The side menu no longer
@@ -31,9 +22,6 @@
 - Swipe sideways to switch between the bottom bar's pages (Chats, Contacts, Calls), as in
   Telegram: on Chats the swipe turns the folders first and moves on from the last folder.
 - Tapping the current bottom tab or pressing Back on Chats cancels a swipe that is still settling.
-- Contact online indicators clear when your account disconnects. The last-seen setting takes effect
-  when you return to an open chat, and the last-activity query runs only when the contact has no presence.
-- In the floating folder tabs the selected folder's line no longer touches the unread counter.
 - The call screen's background follows your accent colour (or the wallpaper colours when dynamic
   colours are on) instead of one fixed blue-violet gradient.
 - The floating search button sits above the bottom bar, under the new chat button, so the bar
@@ -41,6 +29,23 @@
 - The side menu no longer lists Contacts when the bottom bar already has a Contacts tab. With the
   new chat button turned off, the menu offers New chat, so groups and channels stay reachable.
 - The side menu scrolls when the window is too short to show all of its items.
+
+### Security
+- OMEMO: a contact's fingerprint you verified (by QR code or an `xmpp:` link) before you ever
+  exchanged encrypted messages now turns off blind trust for that contact, as a verification made
+  later does. New devices of that contact need your confirmation instead of being trusted
+  automatically.
+- OMEMO: trust in a device key now belongs to one contact. A key you trust or verified for one
+  contact is no longer trusted automatically when it shows up under another contact, and
+  verifying it for one contact no longer changes it for the others. Message and call badges of a
+  key listed under several contacts show its lowest trust.
+
+### Fixes
+- Fixed crashes on a malformed sticker pack (deeply nested JSON) and on a malformed reply from
+  the public channel directory.
+- Contact online indicators clear when your account disconnects. The last-seen setting takes effect
+  when you return to an open chat, and the last-activity query runs only when the contact has no presence.
+- In the floating folder tabs the selected folder's line no longer touches the unread counter.
 
 ## 0.8.0-beta.5
 
