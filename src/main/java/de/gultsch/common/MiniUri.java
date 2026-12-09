@@ -542,7 +542,9 @@ public class MiniUri {
 
         private Geo(final String uri) {
             super(uri);
-            final var pathComponents = Splitter.on(';').splitToList(getPath());
+            // Tatrak: geo://x has no path; reject it as malformed instead of throwing an NPE
+            final var pathComponents =
+                    Splitter.on(';').splitToList(Strings.nullToEmpty(getPath()));
             final var coordinates =
                     Splitter.on(',')
                             .splitToList(

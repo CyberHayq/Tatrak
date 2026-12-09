@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed a crash when a message contained a malformed location link such as `geo://x`.
+
 ## 0.8.0-beta.6
 
 - Fixed crashes on a malformed sticker pack (deeply nested JSON) and on a malformed reply from

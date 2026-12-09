@@ -258,6 +258,15 @@ public class MiniUriTest {
     }
 
     @Test
+    public void authorityOnlyGeoUriIsRejected() {
+        for (final var body : new String[] {"geo://x", "geo://x?", "geo://a@b"}) {
+            Assert.assertNull(body, MiniUri.getOrNull(body));
+        }
+        Assert.assertTrue(Linkify.getLinks("see geo://x ok").isEmpty());
+        Assert.assertEquals(1, Linkify.getLinks("see geo://x or geo:1,2").size());
+    }
+
+    @Test
     public void geoUriIssue916() {
         final var uri =
                 MiniUri.asMiniUri("geo:48.87052,2.35289?z=22&q=48.87052,2.35289(Le+Saint-Denis)");
