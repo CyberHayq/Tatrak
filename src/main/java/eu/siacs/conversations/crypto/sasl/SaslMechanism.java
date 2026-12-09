@@ -147,9 +147,14 @@ public abstract class SaslMechanism {
                 final Collection<String> mechanisms,
                 final Collection<ChannelBinding> bindings,
                 final Version version,
-                final SSLSockets.Version sslVersion) {
+                final SSLSockets.Version sslVersion,
+                final boolean requireChannelBinding) {
             final HashedToken fastMechanism = account.getFastMechanism();
-            if (version == Version.SASL_2 && fastMechanism != null) {
+            // Tatrak: an unbound (HT-*-NONE) token is skipped, and kept, while binding is required
+            if (version == Version.SASL_2
+                    && fastMechanism != null
+                    && !(requireChannelBinding
+                            && fastMechanism.getChannelBinding() == ChannelBinding.NONE)) {
                 return fastMechanism;
             }
             final ChannelBinding channelBinding = ChannelBinding.best(bindings, sslVersion);
@@ -167,6 +172,11 @@ public abstract class SaslMechanism {
             final boolean requireChannelBinding) {
         if (mechanism instanceof ChannelBindingMechanism) {
             final ChannelBinding cb = ((ChannelBindingMechanism) mechanism).getChannelBinding();
+            // Tatrak: an HT-*-NONE token is a ChannelBindingMechanism without a binding
+            if (requireChannelBinding && cb == ChannelBinding.NONE) {
+                Log.d(Config.LOGTAG, "pinned mechanism did not provide channel binding");
+                return null;
+            }
             if (ChannelBinding.isAvailable(cb, sslVersion)) {
                 return mechanism;
             } else {

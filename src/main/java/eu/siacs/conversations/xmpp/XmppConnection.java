@@ -1775,8 +1775,14 @@ public class XmppConnection implements Runnable {
         final var cbExtension = this.streamFeatures.getExtension(SaslChannelBinding.class);
         final Collection<ChannelBinding> channelBindings = ChannelBinding.of(cbExtension);
         final SaslMechanism.Factory factory = new SaslMechanism.Factory(account);
+        // Tatrak: the policy flag makes the factory skip an unbound FAST token
         final SaslMechanism saslMechanism =
-                factory.of(mechanisms, channelBindings, version, SSLSockets.version(this.socket));
+                factory.of(
+                        mechanisms,
+                        channelBindings,
+                        version,
+                        SSLSockets.version(this.socket),
+                        isRequireChannelBinding());
         this.validate(saslMechanism, mechanisms);
         final DowngradeProtection downgradeProtection;
         if (cbExtension != null) {

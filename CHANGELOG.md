@@ -8,6 +8,8 @@
   the global Tor setting is off, like the rest of that account's traffic.
 - Fixed a crash when a DNS server answering over TCP or TLS closed the connection in the middle
   of a reply.
+- With "Require channel binding" on, a saved fast-login token without channel binding is no
+  longer used; the account signs in with a channel-bound method or reports that binding is missing.
 
 ## 0.8.0-beta.6
 
