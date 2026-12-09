@@ -940,7 +940,7 @@ public class XmppConnectionService extends Service {
         }
         Log.d(Config.LOGTAG, account.getJid().asBareJid() + ": fetching service outage " + url);
         Futures.addCallback(
-                ServiceOutageStatus.fetch(getApplicationContext(), url),
+                ServiceOutageStatus.fetch(getApplicationContext(), account, url),
                 new FutureCallback<>() {
                     @Override
                     public void onSuccess(final ServiceOutageStatus sos) {

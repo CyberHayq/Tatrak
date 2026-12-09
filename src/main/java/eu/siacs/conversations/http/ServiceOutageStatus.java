@@ -67,10 +67,11 @@ public class ServiceOutageStatus {
     }
 
     public static ListenableFuture<ServiceOutageStatus> fetch(
-            final Context context, final HttpUrl url) {
+            final Context context, final Account account, final HttpUrl url) {
         final var appSettings = new AppSettings(context);
         final var builder = HttpConnectionManager.okHttpClient(context).newBuilder();
-        if (appSettings.isUseTor()) {
+        // Tatrak: an onion account goes through Tor like its connection (buildHttpClient's rule)
+        if (appSettings.isUseTor() || account.isOnion() || url.host().endsWith(".onion")) {
             builder.proxy(HttpConnectionManager.getProxy());
         }
 
