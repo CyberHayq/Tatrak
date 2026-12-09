@@ -6,6 +6,8 @@
 - Fixed a crash when opening a chat with a reply whose quoted sender address is malformed.
 - An account on a `.onion` server now fetches its server's outage status through Tor even when
   the global Tor setting is off, like the rest of that account's traffic.
+- Fixed a crash when a DNS server answering over TCP or TLS closed the connection in the middle
+  of a reply.
 
 ## 0.8.0-beta.6
 

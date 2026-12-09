@@ -162,10 +162,8 @@ final class DNSSocket implements Closeable {
     private DnsMessage readDNSMessage() throws IOException {
         final int length = this.dataInputStream.readUnsignedShort();
         byte[] data = new byte[length];
-        int read = 0;
-        while (read < length) {
-            read += this.dataInputStream.read(data, read, length - read);
-        }
+        // Tatrak: a frame cut short is an EOFException, not a negative offset
+        this.dataInputStream.readFully(data);
         return NetworkDataSource.readDNSMessage(data);
     }
 
