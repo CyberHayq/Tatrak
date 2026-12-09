@@ -607,12 +607,13 @@ object ChatSnapshot {
                 context.getString(R.string.tatrak_typing)
             } else if (showLastSeen) {
                 val contact = conversation.contact
-                var interaction = contact.lastUserInteraction
-                if (interaction is LastUserInteraction.None && query) {
+                val account = contact.account
+                var interaction = if (account.isOnlineAndConnected) contact.lastUserInteraction else LastUserInteraction.none()
+                val connection = account.xmppConnection
+                if (interaction is LastUserInteraction.None && query && connection != null && contact.presences.isEmpty()) {
                     // offline: ask the contact's server (XEP-0012), cached; nothing if it can't tell
-                    contact.account.xmppConnection
-                        ?.getManager(LastActivityManager::class.java)
-                        ?.lastSeen(contact)
+                    connection.getManager(LastActivityManager::class.java)
+                        .lastSeen(contact)
                         ?.let { interaction = LastUserInteraction.idle(it) }
                 }
                 active = interaction is LastUserInteraction.Online

@@ -37,7 +37,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val conversation: Conversation,
         val generation: Int,
         val unreadAnchorUuid: String?,
-        val showLastSeen: Boolean,
         val mentions: MentionTracker = MentionTracker(),
     )
 
@@ -51,6 +50,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             val replyUuid = reply?.uuid
             val readMarks = ReadMarks.get(application) // read per build: back from Settings, onStart rebuilds
+            val showLastSeen = AppSettings(application).isBroadcastLastActivity
             fun params(cachedOnly: Boolean) =
                 SnapshotParams(
                     palette = palette,
@@ -58,7 +58,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     avatarSize = avatarSize,
                     avatarsCachedOnly = cachedOnly,
                     generation = binding.generation,
-                    showLastSeen = binding.showLastSeen,
+                    showLastSeen = showLastSeen,
                     mentions = binding.mentions,
                     preview = preview,
                     replyUuid = replyUuid,
@@ -122,10 +122,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val current = binding
         if (fresh || current == null || current.conversation !== conversation) {
             val unreadAnchor = conversation.firstUnreadMessage?.uuid
-            val showLastSeen = AppSettings(getApplication()).isBroadcastLastActivity
             synchronized(switchLock) {
                 generation++
-                binding = Binding(conversation, generation, unreadAnchor, showLastSeen)
+                binding = Binding(conversation, generation, unreadAnchor)
                 notice = null
                 // drop the previous chat's messages at once instead of showing them under the new chat
                 if (current != null) source.reset(ChatState(generation = generation))

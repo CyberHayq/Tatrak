@@ -35,6 +35,8 @@ The chat header subtitle is, in order: typing, "online" / idle time from the con
 - Only for contacts we are subscribed to (`Contact.Options.TO`), account connected, not over Tor.
 - One query per contact per 10 minutes, per connection; a failed query is not retried for that time.
 - Any error, a missing or negative `seconds`, or `seconds="0"` shows nothing.
+- A contact who has presence with Away or Do Not Disturb stays on the presence path, including
+  when their client omits an idle timestamp.
 - Still gated by the existing "broadcast last activity" setting (see monocles' `last_activity`):
   you see others' last seen if you share your own.
 - The contact is not told about the query: the contact's server answers by itself and applies its
@@ -69,7 +71,12 @@ Tatrak keeps Conversations' rule: with "Show last seen" off you see no one's tim
 XEP-0319 idle time nor the XEP-0012 answer (the query is not even sent). Other options weighed:
 Telegram's approximate "recently / within a week" without sharing (its `CustomHelp` string), and
 no reciprocity at all (rejected: you would see the time of those who share while hiding yours).
-The online / away / offline status stays visible either way, as before.
+The online dot in the list and chat header is independent of this setting. The current chat
+and profile subtitles hide the online text as well as the last-seen time with the setting off.
+The open chat rereads the setting when its snapshot refreshes after returning from Settings.
+
+Current online indicators are shown only while the local account is connected. The presence
+cache remains available for XMPP stream resumption.
 
 What the setting does and does not cover:
 

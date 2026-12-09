@@ -1,12 +1,19 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.ui.accounts.AccountFilter
-import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
+import am.cyberhayq.chat.ui.chat.ChatViewModel
+import am.cyberhayq.chat.ui.chat.TextPalette
+import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import android.app.Application
+import androidx.lifecycle.viewModelScope
+import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
+import com.google.common.util.concurrent.Futures
+import eu.siacs.conversations.AppSettings
+import eu.siacs.conversations.R
 import eu.siacs.conversations.android.AbstractPhoneContact
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Contact
@@ -15,14 +22,20 @@ import eu.siacs.conversations.entities.Conversational
 import eu.siacs.conversations.entities.ListItem
 import eu.siacs.conversations.entities.Message
 import eu.siacs.conversations.entities.Roster
-import im.conversations.android.xmpp.model.stanza.Presence
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.xmpp.Jid
+import eu.siacs.conversations.xmpp.XmppConnection
+import im.conversations.android.xmpp.model.stanza.Iq
+import im.conversations.android.xmpp.model.stanza.Presence
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,12 +47,13 @@ import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
-@Config(application = Application::class, sdk = [35])
+@Config(application = ReviewFlowsTest.TestApp::class, sdk = [35], shadows = [ReviewFlowsTest.NoAxolotlStore::class])
 class AccountFilterTest {
 
     private val context: Application = ApplicationProvider.getApplicationContext()
-    /** An account without a connection: its roster and its contacts' presence are kept here. */
+    /** An in-memory roster for snapshot tests. */
     private class TestAccount(jid: String) : Account(Jid.of(jid), "secret") {
+        var presence: List<Presence> = emptyList()
         private val byJid = LinkedHashMap<Jid, Contact>()
         private val roster =
             object : Roster {
@@ -50,7 +64,7 @@ class AccountFilterTest {
                 override fun getContact(jid: Jid): Contact =
                     byJid.getOrPut(jid.asBareJid()) {
                         object : Contact(jid.asBareJid()) {
-                            override fun getShownStatus() = Presence.Availability.OFFLINE
+                            override fun getPresences() = presence
                         }.also { it.setAccount(this@TestAccount) }
                     }
 
@@ -146,6 +160,69 @@ class AccountFilterTest {
         assertNull(header(Service()).account)
         AccountFilter.select(context, null)
         assertNull(header(Service(listOf(a))).account)
+    }
+
+    @Test
+    fun retainedPresenceDoesNotShowOnlineAfterTheAccountDisconnects() {
+        val service = Service()
+        a.xmppConnection = XmppConnection(a, service)
+        a.presence = listOf(Presence())
+        fun header() = ChatSnapshot.header(context, service, a1, 48, cachedOnly = true, showLastSeen = true, query = false)
+
+        a.setStatus(Account.State.ONLINE)
+        assertTrue(snapshot(service).chats.first { it.uuid == a1.uuid }.isOnline)
+        assertTrue(header().isOnline)
+        assertEquals(context.getString(R.string.presence_online), header().subtitle)
+
+        a.setStatus(Account.State.OFFLINE)
+        assertFalse(snapshot(service).chats.first { it.uuid == a1.uuid }.isOnline)
+        assertFalse(header().isOnline)
+        assertNull(header().subtitle)
+    }
+
+    @Test
+    fun lastActivityIsQueriedOnlyWhenTheContactHasNoPresence() {
+        val service = Service()
+        val queries = mutableListOf<Iq>()
+        a.xmppConnection = object : XmppConnection(a, service) {
+            override fun sendIqPacket(request: Iq) = Futures.immediateFuture(Iq.TIMEOUT).also { queries += request }
+        }
+        a.setStatus(Account.State.ONLINE)
+        a1.contact.setOption(Contact.Options.TO)
+        a.presence = listOf(Presence().apply { setAvailability(Presence.Availability.AWAY) })
+        fun header() = ChatSnapshot.header(context, service, a1, 48, cachedOnly = true, showLastSeen = true)
+
+        assertNull(header().subtitle)
+        assertTrue(queries.isEmpty())
+
+        a.presence = emptyList()
+        header()
+        assertEquals(1, queries.size)
+    }
+
+    @Test
+    fun refreshingTheSameChatUsesTheCurrentLastSeenSetting() = runBlocking {
+        val service = Service()
+        a.xmppConnection = XmppConnection(a, service)
+        a.setStatus(Account.State.ONLINE)
+        a.presence = listOf(Presence())
+        a1.setNextEncryption(Message.ENCRYPTION_NONE)
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        preferences.edit().putBoolean(AppSettings.BROADCAST_LAST_ACTIVITY, true).apply()
+        val viewModel = ChatViewModel(context).apply { preview = true }
+        try {
+            viewModel.setPalette(TextPalette(0, 0, 0, 0, 0))
+            viewModel.bind(a1, service)
+            val online = context.getString(R.string.presence_online)
+            withTimeout(5_000) { viewModel.state.first { it.header.subtitle == online } }
+
+            preferences.edit().putBoolean(AppSettings.BROADCAST_LAST_ACTIVITY, false).apply()
+            viewModel.bind(a1, service)
+            withTimeout(5_000) { viewModel.state.first { it.loaded && it.header.subtitle == null } }
+            assertTrue(viewModel.state.value.header.isOnline)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
     }
 
     @Test

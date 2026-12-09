@@ -91,6 +91,7 @@ import java.util.function.Consumer;
 
 public class StartConversationActivity extends XmppActivity
         implements XmppConnectionService.OnConversationUpdate,
+                XmppConnectionService.OnAccountUpdate,
                 OnRosterUpdate,
                 OnUpdateBlocklist,
                 CreatePrivateGroupChatDialog.CreateConferenceDialogListener,
@@ -261,6 +262,12 @@ public class StartConversationActivity extends XmppActivity
 
     @Override
     public void onRosterUpdate() {
+        this.refreshUi();
+    }
+
+    @Override
+    public void onAccountUpdate() {
+        // Tatrak: the Compose contact rows hide presence when the local account disconnects.
         this.refreshUi();
     }
 

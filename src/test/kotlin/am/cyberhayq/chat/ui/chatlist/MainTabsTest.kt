@@ -194,11 +194,46 @@ class MainTabsTest {
         compose.onNodeWithText("Bob").assertDoesNotExist()
     }
 
-    /** A fifth of the width to the left, slowly enough not to fling; the finger stays down. */
-    private fun slowDrag() {
+    @Test
+    fun tappingTheCurrentTabCancelsAForwardSettle() {
+        show(start = MainTab.CONTACTS)
+        beginForwardSettle()
+        compose.onAllNodes(hasText("Contacts") and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onLast().performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(swiped.isEmpty())
+        dockItem("Contacts").assertIsSelected()
+    }
+
+    @Test
+    fun backOnChatsCancelsAForwardSettle() {
+        show()
+        repeat(3) {
+            compose.onRoot().performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+        }
+        beginForwardSettle()
+        compose.runOnIdle {
+            assertTrue(back!!.hasEnabledCallbacks())
+            back!!.onBackPressed()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(swiped.isEmpty())
+        dockItem("Chats").assertIsSelected()
+    }
+
+    private fun beginForwardSettle() {
+        slowDrag(fraction = 0.44f)
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { up() }
+        frames(3)
+    }
+
+    private fun slowDrag(fraction: Float = 0.2f) {
         compose.onRoot().performTouchInput {
             down(center)
-            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-width / 50f, 0f), delayMillis = 100) }
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-width * fraction / 10f, 0f), delayMillis = 100) }
         }
         compose.waitForIdle()
     }
@@ -365,7 +400,21 @@ class MainTabsTest {
         var top by remember { mutableIntStateOf(0) }
         val select: (MainTab) -> Unit = { if (it == tab) top++ else tab = it }
         val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, null, select, backdrop) } }
-        MainTabs(tab, DockItems.remember(), onBack = { tab = MainTab.CHATS }, dock = { t, b -> TabDock(t, null, select, b) }, onSwipe = { swiped += it; select(it) }) { page ->
+        MainTabs(
+            tab,
+            DockItems.remember(),
+            onBack = { tab = MainTab.CHATS },
+            dock = { selected, backdrop, cancelSwipe ->
+                TabDock(selected, null, { item ->
+                    cancelSwipe()
+                    select(item)
+                }, backdrop)
+            },
+            onSwipe = {
+                swiped += it
+                select(it)
+            },
+        ) { page ->
             remember { composed.merge(page, 1, Int::plus) }
             when (page) {
                 MainTab.CHATS -> ChatListScreen(chats, NoListActions, onTab = select)

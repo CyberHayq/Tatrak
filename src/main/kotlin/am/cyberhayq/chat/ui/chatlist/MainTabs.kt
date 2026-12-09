@@ -156,12 +156,10 @@ fun MainTabs(
     tab: MainTab,
     order: List<MainTab>,
     onBack: () -> Unit,
-    dock: @Composable (MainTab, BarBackdrop?) -> Unit,
+    dock: @Composable (MainTab, BarBackdrop?, cancelSwipe: () -> Unit) -> Unit,
     onSwipe: ((MainTab) -> Unit)? = null,
     page: @Composable (MainTab) -> Unit,
 ) {
-    // composed before the pages, so their handlers win
-    BackHandler(enabled = tab != MainTab.CHATS, onBack = onBack)
     val holder = rememberSaveableStateHolder()
     var shown by remember { mutableStateOf(tab) }
     var visited by remember { mutableStateOf(setOf(tab)) }
@@ -188,8 +186,12 @@ fun MainTabs(
         from = null
         swiping = false
     }
+    // Composed before the pages, so their handlers win.
+    BackHandler(enabled = tab != MainTab.CHATS || swiping) {
+        abortSwipe()
+        if (tab != MainTab.CHATS) onBack()
+    }
     LaunchedEffect(tab) {
-        // first: the tapped tab may be the swipe's own target, which is not committed yet
         abortSwipe()
         if (tab == shown) return@LaunchedEffect
         // a page left is no longer disposed, so its focused field (search) would keep the keyboard
@@ -292,6 +294,6 @@ fun MainTabs(
                 }
             }
         }
-        if (from != null) Box(Modifier.align(Alignment.BottomCenter)) { dock(dockTab, backdrop) }
+        if (from != null) Box(Modifier.align(Alignment.BottomCenter)) { dock(dockTab, backdrop, ::abortSwipe) }
     }
 }

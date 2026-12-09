@@ -9,6 +9,9 @@
   adding Settings to the bar shows Profile and Settings side by side.
 - Swipe sideways to switch between the bottom bar's pages (Chats, Contacts, Calls), as in
   Telegram: on Chats the swipe turns the folders first and moves on from the last folder.
+- Tapping the current bottom tab or pressing Back on Chats cancels a swipe that is still settling.
+- Contact online indicators clear when your account disconnects. The last-seen setting takes effect
+  when you return to an open chat, and the last-activity query runs only when the contact has no presence.
 - In the floating folder tabs the selected folder's line no longer touches the unread counter.
 - The call screen's background follows your accent colour (or the wallpaper colours when dynamic
   colours are on) instead of one fixed blue-violet gradient.

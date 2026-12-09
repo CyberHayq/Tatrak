@@ -54,18 +54,18 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 - The header uses the same Telegram-style colours as the chat list.
 - A private chat's avatar shows the same online dot as the chat list, based on the contact's
   presence independently of the last-seen setting and typing subtitle; groups have no dot.
-  The dot means the contact's shown presence is `CHAT` or `ONLINE`; it does not establish that
-  a person is looking at the app or this conversation. Presence may be unavailable or withheld.
+  The dot requires a connected local account and a contact presence of `CHAT` or `ONLINE`.
+  It indicates availability. Presence may be unavailable or withheld.
   The UI also displays typing from XEP-0085 `composing` when the other client sends it. Do not
   label XEP-0085 `active` as "in this chat": clients may not send it and the state can be stale.
   XEP-0352 client state is sent to the user's server and is not a general signal to contacts.
   Decision with the owner: keep the online and typing indicators for now; do not add an
   app-open or chat-open indicator. References: [XEP-0085](https://xmpp.org/extensions/xep-0085.html)
   and [XEP-0352](https://xmpp.org/extensions/xep-0352.html).
-  The existing last-seen subtitle uses `Contact.lastUserInteraction` and the owner's
-  `last_activity` setting. It can display an idle time reported by a present resource, but the
-  existing API returns no interaction when there are no presences; offline last seen is not
-  guaranteed. Typing takes precedence over the subtitle.
+  The last-seen subtitle uses `Contact.lastUserInteraction` and reads the owner's `last_activity`
+  setting on each snapshot, including when an open chat resumes after Settings. It can display
+  an idle time reported by a present resource or a [last-activity reply](../protocol/last-seen.md)
+  when the contact has no presence. Typing takes precedence over the subtitle.
 - With more than one account and "All accounts" chosen (as the chat list's rows; an account
   picked in the switcher hides it, 2026-11-29) the subtitle starts with the chat's account in the muted colour
   ("Work · online"; the account alone when there is no status), so a reply does not go out from

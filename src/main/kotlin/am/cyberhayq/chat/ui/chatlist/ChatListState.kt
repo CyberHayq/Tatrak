@@ -399,7 +399,7 @@ object ChatListSnapshot {
             ?.isPresent == true
 
     internal fun isOnline(conversation: Conversation): Boolean =
-        when (conversation.contact.shownStatus) {
+        conversation.account.isOnlineAndConnected && when (conversation.contact.shownStatus) {
             Presence.Availability.CHAT,
             Presence.Availability.ONLINE -> true
             else -> false

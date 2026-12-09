@@ -48,6 +48,7 @@ import kotlin.math.roundToInt
 class ProfileActivity :
     XmppActivity(),
     ProfileActions,
+    XmppConnectionService.OnAccountUpdate,
     XmppConnectionService.OnConversationUpdate,
     XmppConnectionService.OnRosterUpdate,
     XmppConnectionService.OnMucRosterUpdate,
@@ -115,6 +116,8 @@ class ProfileActivity :
         }
         source.invalidate(service)
     }
+
+    override fun onAccountUpdate() = refreshUi()
 
     override fun onConversationUpdate() = refreshUi()
 

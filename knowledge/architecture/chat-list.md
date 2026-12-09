@@ -327,7 +327,9 @@ own.
   `canParentTabsSlide`): Chats only forward and only from the last folder, with no search,
   archive, selection or open menu (back stays the menu's and the folders'); Calls only from its
   first or last tab and not while its tab strip can scroll under the finger; Contacts unless
-  searching. A tap or Back during a swipe aborts it first, a cancelled touch springs back, and
+  searching. A tap on the dock during a swipe aborts it before handling the tap, including when
+  the current tab is tapped. Back on Chats aborts an active swipe and keeps Chats open.
+  A cancelled touch springs back, and
   until the swipe settles its target is only drawn (CREATED, no semantics), so Back and TalkBack
   stay with the selected tab. Nothing else claims the drag first: there are no row
   swipes, and edge swipes are the system's back gesture. During the switch the

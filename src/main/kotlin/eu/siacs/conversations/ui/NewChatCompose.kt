@@ -76,15 +76,17 @@ internal abstract class NewChatModel(
         // ListItemAdapter.refreshSettings / getView: "Blocked" always, the other tags with the setting on
         val showDynamicTags = PreferenceManager.getDefaultSharedPreferences(activity).getBoolean(AppSettings.SHOW_DYNAMIC_TAGS, false)
         // Blocked first: the subtitle line is ellipsized, a long roster group must not hide it
-        fun tags(item: ListItem) =
+        fun tags(item: ListItem, showPresence: Boolean = true) =
             item.tags.takeIf { Contact.isNoteworthy(it) || showDynamicTags }.orEmpty()
+                .filterNot { !showPresence && it is DynamicTag.Status }
                 .sortedByDescending { it is DynamicTag.Blocked }.map { tagLabel(activity, it) }
         val contactsByKey = LinkedHashMap<String, Contact>()
         val contactEntries =
             contactItems.filterIsInstance<Contact>().map { contact ->
                 val key = key(contact.account.uuid, contact.address.toString())
                 contactsByKey[key] = contact
-                val interaction = contact.lastUserInteraction
+                val connected = contact.account.isOnlineAndConnected
+                val interaction = if (connected) contact.lastUserInteraction else LastUserInteraction.none()
                 val online = interaction is LastUserInteraction.Online
                 val address = styledAddress(activity, contact.address.asBareJid())
                 NewChatEntry(
@@ -94,7 +96,7 @@ internal abstract class NewChatModel(
                         // an address with marked look-alike characters is shown even for an online contact
                         if (online && address.spanStyles.isEmpty()) AnnotatedString(UIHelper.lastUserInteraction(activity, interaction))
                         else address,
-                    tags = tags(contact),
+                    tags = tags(contact, showPresence = connected),
                     online = online,
                     menu = contactMenu(contact),
                 )
