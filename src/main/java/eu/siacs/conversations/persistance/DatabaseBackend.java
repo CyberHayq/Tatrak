@@ -2849,6 +2849,37 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                 args);
     }
 
+    // Tatrak: BTBV must see verified fingerprints that have no session, e.g. pre-verified ones
+    static final String HAS_VERIFIED_IDENTITY_SQL =
+            "select 1 from "
+                    + SQLiteAxolotlStore.IDENTITIES_TABLENAME
+                    + " where "
+                    + SQLiteAxolotlStore.ACCOUNT
+                    + "=? and "
+                    + SQLiteAxolotlStore.NAME
+                    + "=? and "
+                    + SQLiteAxolotlStore.OWN
+                    + "=0 and "
+                    + SQLiteAxolotlStore.TRUST
+                    + " in (?,?) limit 1";
+
+    static String[] hasVerifiedIdentityArgs(final Account account, final String name) {
+        return new String[] {
+            account.getUuid(),
+            name,
+            FingerprintStatus.Trust.VERIFIED.toString(),
+            FingerprintStatus.Trust.VERIFIED_X509.toString()
+        };
+    }
+
+    public boolean hasVerifiedIdentity(final Account account, final String name) {
+        try (Cursor cursor =
+                getReadableDatabase()
+                        .rawQuery(HAS_VERIFIED_IDENTITY_SQL, hasVerifiedIdentityArgs(account, name))) {
+            return cursor.moveToFirst();
+        }
+    }
+
     private void storeIdentityKey(
             Account account,
             String name,

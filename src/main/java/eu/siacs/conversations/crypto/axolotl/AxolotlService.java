@@ -181,7 +181,8 @@ public class AxolotlService implements OnAdvancedStreamFeaturesLoaded {
                 return true;
             }
         }
-        return false;
+        // Tatrak: a fingerprint verified before any session (QR, xmpp: URI) has no session yet
+        return mXmppConnectionService.databaseBackend.hasVerifiedIdentity(account, name);
     }
 
     public String getOwnFingerprint() {

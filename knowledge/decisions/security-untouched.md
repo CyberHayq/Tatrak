@@ -112,3 +112,13 @@ kept in `services/CallIntegration` (shared by a proposal and its call) and `setu
 to the new tracks, then marks them created (`CallIntegration.markLocalTracksCreated`), after which a
 choice on the proposal is refused. A missing video track (no camera source) is left alone. No
 signalling, SDP, DTLS/SRTP or stanza handling changes.
+
+## Owner-authorized blind-trust check (2026-12-09)
+
+The owner allowed (one question, answered "yes") a logic change in
+`crypto/axolotl/AxolotlService.java`: `hasVerifiedKeys`, which decides whether blind trust before
+verification still applies to a contact, also reads the stored identities
+(`DatabaseBackend.hasVerifiedIdentity`: a contact row for that account and bare JID with trust
+VERIFIED or VERIFIED_X509, active or not, with or without a key). Before, it read only the open
+sessions, so a fingerprint verified before the first session did not count. Trust states, their
+storage, `saveIdentity` and the protocol stay as they are; no schema change.
