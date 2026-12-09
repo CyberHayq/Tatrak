@@ -1,6 +1,7 @@
 package eu.siacs.conversations.crypto.sasl;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -30,18 +31,22 @@ public class FastChannelBindingTest {
     }
 
     private static SaslMechanism login(final Account account, final boolean require) {
+        return login(account, SSLSockets.Version.TLS_1_3, require);
+    }
+
+    private static SaslMechanism login(
+            final Account account, final SSLSockets.Version tls, final boolean require) {
         return new SaslMechanism.Factory(account)
-                .of(
-                        MECHANISMS,
-                        BINDINGS,
-                        SaslMechanism.Version.SASL_2,
-                        SSLSockets.Version.TLS_1_3,
-                        require);
+                .of(MECHANISMS, BINDINGS, SaslMechanism.Version.SASL_2, tls, require);
     }
 
     private static SaslMechanism quickStart(final Account account, final boolean require) {
-        return SaslMechanism.ensureAvailable(
-                account.getQuickStartMechanism(), SSLSockets.Version.TLS_1_3, require);
+        return quickStart(account, SSLSockets.Version.TLS_1_3, require);
+    }
+
+    private static SaslMechanism quickStart(
+            final Account account, final SSLSockets.Version tls, final boolean require) {
+        return SaslMechanism.ensureAvailable(account.getQuickStartMechanism(), tls, require);
     }
 
     @Test
@@ -60,5 +65,28 @@ public class FastChannelBindingTest {
         final var account = withToken("HT-SHA-256-EXPR");
         assertTrue(login(account, true) instanceof HashedToken);
         assertNotNull(quickStart(account, true));
+    }
+
+    @Test
+    public void boundTokenIsSkippedWhereItsBindingIsUnavailable() {
+        final var account = withToken("HT-SHA-256-EXPR");
+        // tls-exporter needs TLS 1.3; a plain stream (onion without TLS) has no binding at all
+        for (final var tls : List.of(SSLSockets.Version.TLS_1_2, SSLSockets.Version.NONE)) {
+            assertFalse(login(account, tls, true) instanceof HashedToken);
+            assertNull(quickStart(account, tls, true));
+            assertTrue(login(account, tls, false) instanceof HashedToken);
+        }
+        assertEquals("token", account.getFastToken());
+    }
+
+    @Test
+    public void unboundTokenIsNeitherRequestedNorReliedOnWhileBindingIsRequired() {
+        // the request and the OAuth bearer rule in XmppConnection use this check
+        final var none = ChannelBinding.NONE;
+        assertTrue(SaslMechanism.skipsFastToken(none, SSLSockets.Version.TLS_1_3, true));
+        assertFalse(SaslMechanism.skipsFastToken(none, SSLSockets.Version.TLS_1_3, false));
+        assertFalse(
+                SaslMechanism.skipsFastToken(
+                        ChannelBinding.TLS_EXPORTER, SSLSockets.Version.TLS_1_3, true));
     }
 }

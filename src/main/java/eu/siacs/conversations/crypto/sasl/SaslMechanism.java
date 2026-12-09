@@ -150,11 +150,11 @@ public abstract class SaslMechanism {
                 final SSLSockets.Version sslVersion,
                 final boolean requireChannelBinding) {
             final HashedToken fastMechanism = account.getFastMechanism();
-            // Tatrak: an unbound (HT-*-NONE) token is skipped, and kept, while binding is required
+            // Tatrak: a token the binding policy skips is kept, not used
             if (version == Version.SASL_2
                     && fastMechanism != null
-                    && !(requireChannelBinding
-                            && fastMechanism.getChannelBinding() == ChannelBinding.NONE)) {
+                    && !skipsFastToken(
+                            fastMechanism.getChannelBinding(), sslVersion, requireChannelBinding)) {
                 return fastMechanism;
             }
             final ChannelBinding channelBinding = ChannelBinding.best(bindings, sslVersion);
@@ -164,6 +164,19 @@ public abstract class SaslMechanism {
         public SaslMechanism of(final String mechanism, final ChannelBinding channelBinding) {
             return of(Collections.singleton(mechanism), channelBinding);
         }
+    }
+
+    /**
+     * Tatrak: while binding is required, a FAST token is not used, requested or relied on unless
+     * its binding is one this connection provides (HT-*-NONE never is).
+     */
+    public static boolean skipsFastToken(
+            final ChannelBinding channelBinding,
+            final SSLSockets.Version sslVersion,
+            final boolean requireChannelBinding) {
+        return requireChannelBinding
+                && (channelBinding == ChannelBinding.NONE
+                        || !ChannelBinding.isAvailable(channelBinding, sslVersion));
     }
 
     public static SaslMechanism ensureAvailable(

@@ -1001,7 +1001,13 @@ public class XmppConnection implements Runnable {
                 if (ChannelBinding.priority(tokenMechanism.channelBinding())
                         >= ChannelBindingMechanism.getPriority(currentSaslMechanism)) {
                     this.account.setFastToken(tokenMechanism, token);
-                    if (loginInfo.saslMechanism instanceof OAuthBearer) {
+                    // Tatrak: keep the bearer while the policy skips this token, or the next
+                    // login would have neither
+                    if (loginInfo.saslMechanism instanceof OAuthBearer
+                            && !SaslMechanism.skipsFastToken(
+                                    tokenMechanism.channelBinding(),
+                                    SSLSockets.version(this.socket),
+                                    isRequireChannelBinding())) {
                         this.account.setOauthAccessToken(null);
                         Log.d(
                                 Config.LOGTAG,
@@ -1825,9 +1831,20 @@ public class XmppConnection implements Runnable {
                 if (usingFast) {
                     hashTokenRequest = null;
                 } else {
-                    hashTokenRequest =
+                    final var best =
                             HashedToken.Mechanism.best(
                                     inline.getFastMechanisms(), SSLSockets.version(this.socket));
+                    // Tatrak: a skipped token would be rejected after a bound login and clear the
+                    // stored one; OAuth still asks, it needs a token (see the bearer rule below)
+                    hashTokenRequest =
+                            best != null
+                                            && !(saslMechanism instanceof OAuthBearer)
+                                            && SaslMechanism.skipsFastToken(
+                                                    best.channelBinding(),
+                                                    SSLSockets.version(this.socket),
+                                                    isRequireChannelBinding())
+                                    ? null
+                                    : best;
                     // TODO warn or fail early if channel binding priority isn’t high enough
                     // compared to
                     // login mechanism
