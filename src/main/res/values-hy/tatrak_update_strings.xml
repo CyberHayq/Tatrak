@@ -19,11 +19,14 @@
     <string name="tatrak_update_allow_installs">Թույլ տվեք Tatrak-ին տեղադրել հավելվածներ, ապա կրկին սեղմեք «Թարմացնել»։</string>
     <string name="tatrak_update_error_tor">Tor-ի միացված լինելու դեպքում թարմացումները չեն ստուգվում․ GitHub-ին հարցումն Tor-ով չի անցնի։</string>
     <string name="tatrak_update_error_network">Չհաջողվեց կապ հաստատել GitHub-ի հետ։ Ստուգեք կապը և կրկին փորձեք։</string>
-    <string name="tatrak_update_error_release">GitHub-ի թողարկումը այս սարքի համար հավելվածի ֆայլ չունի։</string>
+    <string name="tatrak_update_error_release">GitHub-ի թողարկումն այս սարքի համար հավելվածի ֆայլ չունի։</string>
     <string name="tatrak_update_error_size">Ներբեռնված ֆայլի չափը սխալ է․ այն ջնջվել է։</string>
     <string name="tatrak_update_error_package">Ներբեռնված ֆայլը Tatrak-ը չէ․ այն ջնջվել է։</string>
     <string name="tatrak_update_error_signature">Ներբեռնված ֆայլը ստորագրված չէ Tatrak-ի թողարկման բանալիով․ այն ջնջվել է։</string>
     <string name="tatrak_update_error_not_release_build">Այս պատճենը փորձնական հավաքում է և ստորագրված չէ թողարկման բանալիով, ուստի չի կարող տեղադրել թարմացումներ։ Ներբեռնված ֆայլը ջնջվել է։</string>
     <string name="tatrak_update_error_version">Ներբեռնված ֆայլն ավելի նոր չէ, քան տեղադրված հավելվածը․ այն ջնջվել է։</string>
     <string name="tatrak_update_error_install">Համակարգի տեղադրիչը մերժեց թարմացումը․ %s</string>
+    <string name="tatrak_update_error_no_installer">Չհաջողվեց բացել համակարգի տեղադրիչը։ Կրկին փորձեք։</string>
+    <string name="tatrak_update_prerelease">Բետա տարբերակներ</string>
+    <string name="tatrak_update_prerelease_summary">Առաջարկել նաև նախնական թողարկումներ, որոնք կարող են ավելի քիչ կայուն լինել։ Վերաբերում է ինքնաշխատ ստուգմանը և «Ստուգել հիմա» գործողությանը։</string>
 </resources>

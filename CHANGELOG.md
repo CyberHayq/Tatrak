@@ -11,6 +11,9 @@
 - With "Require channel binding" on, a saved fast-login token without channel binding (or with a
   binding the connection cannot provide) is no longer used, nor requested; the account signs in
   with a channel-bound method or reports that binding is missing.
+- Armenian: the Tatrak screens that still showed English text (chat folders, profile time zone,
+  language choice and others) are translated, and the Armenian wording was reviewed throughout
+  (consistent terms for folder, interface, profile picture, text, host and session).
 
 ## 0.8.0-beta.6
 

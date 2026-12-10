@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_language">Լեզու</string>
+    <string name="tatrak_language_hy_IR_name">Հայերէն (աւանդական ուղղագրութիւն)</string>
+    <string name="tatrak_language_hy_name">Հայերէն (խորհրդային ուղղագրութիւն)</string>
+    <string name="tatrak_language_system">Ինչպես համակարգում</string>
+</resources>

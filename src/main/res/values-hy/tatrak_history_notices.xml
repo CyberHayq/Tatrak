@@ -2,4 +2,5 @@
 <resources>
     <string name="tatrak_history_notices">Պատմության բեռնման ծանուցումներ</string>
     <string name="tatrak_history_notices_summary">Զրույցի վերևում ցուցադրել «Պատմությունը բեռնվում է սպասարկչից» և «Սպասարկչում այլևս պատմություն չկա» հաղորդագրությունները։</string>
+    <string name="tatrak_message_jump_failed">Չհաջողվեց անցնել հաղորդագրությանը</string>
 </resources>

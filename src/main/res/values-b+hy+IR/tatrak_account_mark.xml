@@ -2,9 +2,9 @@
 <resources>
     <string name="tatrak_account_mark">Հաշիւը զրոյցների ցանկում</string>
     <string name="tatrak_account_mark_note">Ցուցադրւում է, երբ ընտրուած է «Բոլոր հաշիւները», եւ մէկից աւելի հաշիւ կայ</string>
-    <string name="tatrak_account_mark_badge">Հաշուի աւատարը զրոյցի աւատարի վրայ</string>
+    <string name="tatrak_account_mark_badge">Հաշուի նկարը զրոյցի նկարի վրայ</string>
     <string name="tatrak_account_mark_name">Հաշուի անունը</string>
-    <string name="tatrak_account_mark_both">Աւատարը եւ անունը</string>
+    <string name="tatrak_account_mark_both">Նկարը եւ անունը</string>
     <string name="tatrak_account_mark_off">Չցուցադրել</string>
     <string name="tatrak_chat_account">Հաշիւ՝ %s</string>
 </resources>

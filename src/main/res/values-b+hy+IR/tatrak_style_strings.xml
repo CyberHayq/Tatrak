@@ -17,7 +17,7 @@
     <string name="tatrak_bar_blur">Մշուշ՝ վահանակների տակ</string>
     <string name="tatrak_bar_blur_off">Անջատուած</string>
     <string name="tatrak_bar_blur_frosted">Մշուշապատ</string>
-    <string name="tatrak_bar_blur_frosted_summary">Բնագիրը մնում է ընթեռնելի ոճի գոյների վրա</string>
+    <string name="tatrak_bar_blur_frosted_summary">Գրահիւսը մնում է ընթեռնելի ոճի գոյների վրա</string>
     <string name="tatrak_bar_blur_clear">Թափանցիկ, ինչպէս Telegram-ում</string>
     <string name="tatrak_all_accounts">Բոլոր հաշիւները</string>
     <string name="tatrak_switch_account">Փոխել հաշիւը</string>
@@ -33,4 +33,6 @@
     <string name="tatrak_dock_move_down">Տեղափոխել ներքեւ</string>
     <string name="tatrak_dock_full">Վահանակում կարող է լինել առաւելագոյնը 5 կէտ․ հեռացրէք մէկը՝ մէկ այլ աւելացնելու համար։</string>
     <string name="tatrak_dock_hint">Պահեք կէտը եւ քաշեք՝ այն տեղափոխելու համար։</string>
+    <string name="tatrak_search_on_top">Որոնումը վերեւում</string>
+    <string name="tatrak_search_on_top_summary">Որոնման կոճակը գտնւում է վերին վահանակում, ոչ թե լողացող ներքեւի վահանակի վերեւում</string>
 </resources>

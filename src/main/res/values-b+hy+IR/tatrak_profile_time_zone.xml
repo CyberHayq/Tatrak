@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_profile_loading">Պրոֆիլը բեռնւում է…</string>
+    <string name="tatrak_profile_time_zone">Պրոֆիլի ժամային գօտի</string>
+    <string name="tatrak_profile_time_zone_contacts">Պրոֆիլի ժամային գօտին տեսանելի է այն կապի անձանց, ովքեր տեսնում են ներկայութեան կարգավիճակը։</string>
+    <string name="tatrak_profile_time_zone_invalid">Ընտրեք քաղաք կամ մուտքագրեք ժամային գօտի, օրինակ՝ Asia/Yerevan։</string>
+    <string name="tatrak_profile_time_zone_load_failed">Չհաջողուեց բեռնել պրոֆիլը կամ ստուգել, թե ում համար է այն տեսանելի։</string>
+    <string name="tatrak_profile_time_zone_public">Բաց պրոֆիլի ժամային գօտին տեսանելի է բոլորին։</string>
+    <string name="tatrak_profile_time_zone_publish">Հրապարակել</string>
+    <string name="tatrak_profile_time_zone_remove">Հեռացնել</string>
+    <string name="tatrak_profile_time_zone_restricted">Ժամային գօտին տեսանելի է պրոֆիլի մատչման ընթացիկ կանոններին համապատասխան։</string>
+    <string name="tatrak_profile_time_zone_save_failed">Չհաջողուեց թարմացնել պրոֆիլի ժամային գօտին։</string>
+    <string name="tatrak_profile_time_zone_saved">Պրոֆիլը թարմացուեց։</string>
+    <string name="tatrak_profile_time_zone_search">Որոնեք քաղաք կամ մուտքագրեք ժամային գօտի</string>
+</resources>

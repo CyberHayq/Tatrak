@@ -7,7 +7,7 @@
         <item>monocles chat․ առանց Tatrak-ին հատուկ տվյալների</item>
     </string-array>
     <string name="tatrak_backup_media">Ներառել լուսանկարներն ու ֆայլերը</string>
-    <string name="tatrak_backup_media_summary">Մեկանգամյա պահուստավորումներում ներառվում են նաև լուսանկարները, տեսանյութերն ու ֆայլերը, ուստի դրանք շատ ավելի մեծ են։ Ինքնաշխատ պահուստավորումներում և Conversations ձևաչափով պահուստավորումներում դրանք երբեք չեն ներառվում։</string>
+    <string name="tatrak_backup_media_summary">Միանվագ պահուստավորումներում ներառվում են նաև լուսանկարները, տեսանյութերն ու ֆայլերը, ուստի դրանք շատ ավելի մեծ են։ Ինքնաշխատ պահուստավորումներում և Conversations ձևաչափով պահուստավորումներում դրանք երբեք չեն ներառվում։</string>
     <string name="tatrak_backup_partial_title">Պահուստավորումը մասամբ է վերականգնվել</string>
     <string name="tatrak_backup_partial_summary">Որոշ տվյալներ չհաջողվեց վերականգնել։ Բաց թողնված գրառումներ՝ %1$d։</string>
     <plurals name="tatrak_backup_files_left_out">

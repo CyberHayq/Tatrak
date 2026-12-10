@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_folder_add_chats">Ավելացնել զրույցներ</string>
+    <string name="tatrak_folder_add_to">Ավելացնել պանակում</string>
+    <string name="tatrak_folder_all_chats">Բոլոր զրույցները, միշտ առաջին ներդիրը</string>
+    <string name="tatrak_folder_archived">Արխիվում</string>
+    <string name="tatrak_folder_built_in">Ներկառուցված</string>
+    <plurals name="tatrak_folder_chat_count">
+        <item quantity="one">%d զրույց</item>
+        <item quantity="other">%d զրույց</item>
+    </plurals>
+    <string name="tatrak_folder_chats">Զրույցներ</string>
+    <string name="tatrak_folder_create">Ստեղծել պանակ</string>
+    <string name="tatrak_folder_delete">Ջնջել պանակը</string>
+    <string name="tatrak_folder_delete_text">Պանակի ներդիրը կվերանա։ Նրա զրույցները կմնան «Բոլորը» ներդիրում։</string>
+    <string name="tatrak_folder_delete_title">Ջնջե՞լ «%s» պանակը։</string>
+    <string name="tatrak_folder_discard">Չպահպանել</string>
+    <string name="tatrak_folder_edit">Խմբագրել պանակը</string>
+    <string name="tatrak_folder_empty">Այս պանակում զրույցներ չկան</string>
+    <string name="tatrak_folder_groups_hint">Խմբային զրույցներ</string>
+    <string name="tatrak_folder_hide">Թաքցնել</string>
+    <string name="tatrak_folder_name">Պանակի անունը</string>
+    <string name="tatrak_folder_new">Նոր պանակ</string>
+    <string name="tatrak_folder_options">Պանակի գործողություններ</string>
+    <string name="tatrak_folder_personal_hint">Զրույցներ մարդկանց հետ</string>
+    <string name="tatrak_folder_reorder">Փոխել հերթականությունը</string>
+    <string name="tatrak_folder_unread_hint">Զրույցներ չկարդացված հաղորդագրություններով</string>
+    <string name="tatrak_folder_unsaved">Պահպանե՞լ պանակը։</string>
+    <string name="tatrak_folder_unsaved_text">Կան չպահպանված փոփոխություններ։</string>
+    <string name="tatrak_folders">Զրույցների պանակներ</string>
+    <string name="tatrak_folders_hint">Երկար սեղմեք պանակի վրա և քաշեք՝ ներդիրների հերթականությունը փոխելու համար։</string>
+    <string name="tatrak_folders_mine">Իմ պանակները</string>
+    <string name="tatrak_folders_recommended">Առաջարկվող</string>
+    <string name="tatrak_folders_summary">Զրույցների ցանկի ներդիրները</string>
+</resources>

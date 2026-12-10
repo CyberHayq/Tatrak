@@ -26,7 +26,7 @@
     <string name="tatrak_chat_classic_view">Դասական տեսք</string>
     <string name="tatrak_chat_pgp_notice">Այս զրույցը գաղտնագրված է OpenPGP-ով։ Հաղորդագրություններ ուղարկելու համար օգտագործեք դասական տեսքը։</string>
     <plurals name="tatrak_chat_send_files">
-        <item quantity="one">Ուղարկե՞լ %d ֆայլը։</item>
+        <item quantity="one">Ուղարկե՞լ %d ֆայլ։</item>
         <item quantity="other">Ուղարկե՞լ %d ֆայլ։</item>
     </plurals>
     <string name="tatrak_chat_emoji">Էմոջի</string>
@@ -39,24 +39,24 @@
     <string name="tatrak_retract_confirm">Ջնջե՞լ այս հաղորդագրությունը զրույցի բոլոր մասնակիցների համար։</string>
     <string name="tatrak_retract_failed">Չհաջողվեց ջնջել բոլորի համար։ Ստուգեք կապը։</string>
     <string name="tatrak_reply">Պատասխանել</string>
-    <string name="tatrak_sticker">Սթիքեր</string>
-    <string name="tatrak_stickers">Սթիքերներ</string>
-    <string name="tatrak_stickers_add">Ավելացնել սթիքերներ</string>
-    <string name="tatrak_stickers_empty">Սթիքերներով ուղարկելու համար ավելացրեք նկարներ ձեր պատկերասրահից։</string>
-    <string name="tatrak_sticker_delete">Ջնջե՞լ այս սթիքերը ձեր հավաքածուից։ Այն կջնջվի միայն այս սարքից․ նախկինում ուղարկած սթիքերները կմնան զրույցներում։</string>
-    <string name="tatrak_stickers_share">Կիսվել իմ սթիքերներով</string>
+    <string name="tatrak_sticker">Sticker</string>
+    <string name="tatrak_stickers">Sticker-ներ</string>
+    <string name="tatrak_stickers_add">Ավելացնել sticker-ներ</string>
+    <string name="tatrak_stickers_empty">Sticker-ներով ուղարկելու համար ավելացրեք նկարներ ձեր պատկերասրահից։</string>
+    <string name="tatrak_sticker_delete">Ջնջե՞լ այս sticker-ը ձեր հավաքածուից։ Այն կջնջվի միայն այս սարքից․ նախկինում ուղարկած sticker-ները կմնան զրույցներում։</string>
+    <string name="tatrak_stickers_share">Կիսվել իմ sticker-ներով</string>
     <string name="tatrak_stickers_delete_pack">Ջնջել փաթեթը</string>
-    <string name="tatrak_stickers_delete_pack_confirm">Ջնջե՞լ սթիքերների այս փաթեթը։ Այն կջնջվի միայն այս սարքից․ նախկինում ուղարկած սթիքերներն ու կիսված հղումները կշարունակեն աշխատել։</string>
-    <string name="tatrak_sticker_add_mine">Ավելացնել իմ սթիքերներին</string>
-    <string name="tatrak_sticker_added">Ավելացվեց ձեր սթիքերներին</string>
-    <string name="tatrak_stickers_sharing">Սթիքերները վերբեռնվում են…</string>
-    <string name="tatrak_stickers_share_failed">Չհաջողվեց վերբեռնել սթիքերները</string>
-    <string name="tatrak_stickers_pack_title">Ավելացնե՞լ «%1$s» սթիքերների փաթեթը (%2$d)։</string>
-    <string name="tatrak_stickers_pack_added">Սթիքերների փաթեթն ավելացվեց</string>
-    <string name="tatrak_stickers_pack_failed">Չհաջողվեց բեռնել սթիքերների փաթեթը։ Ստուգեք կապը․ եթե խնդիրը չվերանա, հնարավոր է՝ հղման ժամկետն անցել է։ Խնդրեք կրկին կիսվել դրանով։</string>
-    <string name="tatrak_stickers_pack_card">Սթիքերների փաթեթ</string>
+    <string name="tatrak_stickers_delete_pack_confirm">Ջնջե՞լ sticker-ների այս փաթեթը։ Այն կջնջվի միայն այս սարքից․ նախկինում ուղարկած sticker-ներն ու կիսված հղումները կշարունակեն աշխատել։</string>
+    <string name="tatrak_sticker_add_mine">Ավելացնել իմ sticker-ներին</string>
+    <string name="tatrak_sticker_added">Ավելացվեց ձեր sticker-ներին</string>
+    <string name="tatrak_stickers_sharing">Sticker-ները վերբեռնվում են…</string>
+    <string name="tatrak_stickers_share_failed">Չհաջողվեց վերբեռնել sticker-ները</string>
+    <string name="tatrak_stickers_pack_title">Ավելացնե՞լ «%1$s» sticker-ների փաթեթը (%2$d)։</string>
+    <string name="tatrak_stickers_pack_added">Sticker-ների փաթեթն ավելացվեց</string>
+    <string name="tatrak_stickers_pack_failed">Չհաջողվեց բեռնել sticker-ների փաթեթը։ Ստուգեք կապը․ եթե խնդիրը չվերանա, հնարավոր է՝ հղման ժամկետն անցել է։ Խնդրեք կրկին կիսվել դրանով։</string>
+    <string name="tatrak_stickers_pack_card">Sticker-ների փաթեթ</string>
     <string name="tatrak_stickers_pack_view">Դիտել և ավելացնել</string>
-    <string name="tatrak_stickers_my_pack">%1$s-ի սթիքերները</string>
+    <string name="tatrak_stickers_my_pack">%1$s-ի sticker-ները</string>
     <string name="tatrak_stickers_link_temporary">Ձեր սպասարկիչը որոշ ժամանակ անց ջնջում է վերբեռնված ֆայլերը, ուստի այս հղումը կդադարի գործել։ Անհրաժեշտության դեպքում ավելի ուշ կրկին կիսվեք։</string>
     <string name="tatrak_wallpaper">Պաստառ</string>
     <string name="tatrak_wallpaper_global">Ինչպես մյուս զրույցներում</string>
@@ -91,13 +91,13 @@
     <string name="tatrak_search_section_chats">Զրույցներ</string>
     <string name="tatrak_search_section_messages">Հաղորդագրություններ</string>
     <string name="tatrak_retract_unverified">Այս հաղորդագրությունը ջնջելու չստուգված հարցում</string>
-    <string name="tatrak_stickers_link_saved">Սթիքերների փաթեթի հղումն ավելացվեց %1$s-ի սևագրում</string>
+    <string name="tatrak_stickers_link_saved">Sticker-ների փաթեթի հղումն ավելացվեց %1$s-ի սևագրում</string>
     <string name="tatrak_chat_forward">Փոխանցել</string>
     <string name="tatrak_delete_for_me">Ջնջել միայն ինձ համար</string>
     <string name="tatrak_delete_for_me_confirm">Ջնջե՞լ այս հաղորդագրությունն այս սարքից։ Մյուսների մոտ այն կմնա։</string>
     <plurals name="tatrak_delete_messages_for_me_confirm" tools:ignore="ImpliedQuantity">
         <item quantity="one">Ջնջե՞լ այս հաղորդագրությունն այս սարքից։ Մյուսների մոտ այն կմնա։</item>
-        <item quantity="other">Ջնջե՞լ %d հաղորդագրությունն այս սարքից։ Մյուսների մոտ դրանք կմնան։</item>
+        <item quantity="other">Ջնջե՞լ %d հաղորդագրություն այս սարքից։ Մյուսների մոտ դրանք կմնան։</item>
     </plurals>
     <string name="tatrak_message_deleted">Հաղորդագրությունը ջնջված է</string>
     <string name="tatrak_chat_message_info">Հաղորդագրության տվյալներ</string>
@@ -122,4 +122,19 @@
     <string name="tatrak_call_buttons_audio">Աուդիոզանգ</string>
     <string name="tatrak_call_buttons_video">Տեսազանգ</string>
     <string name="tatrak_call_buttons_both">Երկուսն էլ</string>
+    <string name="tatrak_chat_changed_not_sent">Չուղարկվեց․ զրույցը փոխվեց նախքան պատրաստ լինելը</string>
+    <string name="tatrak_chat_picker_busy">Նախորդ ընտրությունը դեռ չի ավարտվել</string>
+    <string name="tatrak_chat_private_cancelled">Մասնավոր հաղորդագրությունը չեղարկվեց․ սա կուղարկվի ամբողջ խմբին</string>
+    <string name="tatrak_chat_recipient_changed">Չուղարկվեց․ ստացողը փոխվեց նախքան պատրաստ լինելը</string>
+    <string name="tatrak_chat_trust_busy">Չուղարկվեց․ բանալիների նախորդ ստուգումը դեռ չի ավարտվել</string>
+    <string name="tatrak_chat_who_reacted">Ովքեր են արձագանքել</string>
+    <string name="tatrak_file_waiting_for_sender">Սպասում ենք ուղարկողին</string>
+    <string name="tatrak_file_waiting_for_sender_named">%1$s՝ սպասում ենք ուղարկողին</string>
+    <string name="tatrak_reactors_all">Բոլորը՝ %1$d</string>
+    <string name="tatrak_read_marks">Կարդացված լինելու նշումներ խմբերում</string>
+    <string name="tatrak_read_marks_avatars">Պրոֆիլի նկարներ հաղորդագրության տակ</string>
+    <string name="tatrak_read_marks_menu">Միայն հաղորդագրության ընտրացանկում</string>
+    <string name="tatrak_read_marks_read_by_count">Կարդացել են՝ %1$d</string>
+    <string name="tatrak_read_marks_show">Ցուցադրել, թե ով է կարդացել</string>
+    <string name="tatrak_read_marks_text">Գրահյուս հաղորդագրության տակ</string>
 </resources>

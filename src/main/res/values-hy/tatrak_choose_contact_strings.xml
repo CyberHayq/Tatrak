@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_choose_contact_checked">Ընտրված է</string>
+    <string name="tatrak_choose_contact_empty">Կապի անձինք չկան</string>
+    <string name="tatrak_choose_contact_remove">Հեռացնել %s-ին</string>
+    <plurals name="tatrak_choose_contact_selected">
+        <item quantity="one">Ընտրված է %d կապի անձ</item>
+        <item quantity="other">Ընտրված է %d կապի անձ</item>
+    </plurals>
+</resources>
