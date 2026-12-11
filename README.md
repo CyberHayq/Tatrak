@@ -217,6 +217,7 @@ is still pending. Planned features have no committed release dates.
 | Calls to phone numbers through a gateway (JMP) from the system Phone app, incoming calls and dial pad tones included (beta) | 🧪 In testing |
 | Bluetooth headset microphone for voice messages in Attachment settings, with switching during recording | 🧪 In testing |
 | Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
+| Albums of up to ten photos and videos in one-to-one OMEMO chats | 🧪 In testing |
 
 </details>
 

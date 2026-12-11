@@ -2,29 +2,36 @@
 
 ## Unreleased
 
+## 0.8.0-beta.7
+
+### Interface
 - Photos and videos can be sent and received as albums of up to ten in one-to-one legacy OMEMO
   chats. The album link is visible to the server. Each file URL and key stay in its encrypted
   message.
-- Fixed a crash when a message contained a malformed location link such as `geo://x`.
-- Fixed a crash when opening a chat with a reply whose quoted sender address is malformed.
-- An account on a `.onion` server now fetches its server's outage status through Tor even when
-  the global Tor setting is off, like the rest of that account's traffic.
-- Fixed a crash when a DNS server answering over TCP or TLS closed the connection in the middle
-  of a reply.
-- With "Require channel binding" on, a saved fast-login token without channel binding (or with a
-  binding the connection cannot provide) is no longer used, nor requested; the account signs in
-  with a channel-bound method or reports that binding is missing.
+- A voice message shows "position / total" while it plays, as the player bar above the chat does
+  (issue #23).
 - Armenian: the Tatrak screens that still showed English text (chat folders, profile time zone,
   language choice and others) are translated, and the Armenian wording was reviewed throughout
   (consistent terms for folder, interface, profile picture, text, host and session).
+
+### Security
+- With "Require channel binding" on, a saved fast-login token without channel binding (or with a
+  binding the connection cannot provide) is no longer used, nor requested; the account signs in
+  with a channel-bound method or reports that binding is missing.
+- An account on a `.onion` server now fetches its server's outage status through Tor even when
+  the global Tor setting is off, like the rest of that account's traffic.
+
+### Fixes
 - Settings screens no longer show a dark strip above the navigation bar on Android 15 and newer
   (issue #18).
 - Links in your own messages are readable with Dynamic colors: a link that would be too faint on
   the outgoing bubble takes another wallpaper colour, or black or white (issue #19).
 - A chat with floating bars no longer shows a hard dark band behind the three-button navigation
   bar: the wallpaper runs under it with a soft fade, as in Telegram (issue #21).
-- A voice message shows "position / total" while it plays, as the player bar above the chat does
-  (issue #23).
+- Fixed a crash when a message contained a malformed location link such as `geo://x`.
+- Fixed a crash when opening a chat with a reply whose quoted sender address is malformed.
+- Fixed a crash when a DNS server answering over TCP or TLS closed the connection in the middle
+  of a reply.
 
 ## 0.8.0-beta.6
 
