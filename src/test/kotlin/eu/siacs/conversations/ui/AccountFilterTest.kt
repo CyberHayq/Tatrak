@@ -211,7 +211,7 @@ class AccountFilterTest {
         preferences.edit().putBoolean(AppSettings.BROADCAST_LAST_ACTIVITY, true).apply()
         val viewModel = ChatViewModel(context).apply { preview = true }
         try {
-            viewModel.setPalette(TextPalette(0, 0, 0, 0, 0))
+            viewModel.setPalette(TextPalette(0, 0, 0, 0, 0, 0))
             viewModel.bind(a1, service)
             val online = context.getString(R.string.presence_online)
             withTimeout(5_000) { viewModel.state.first { it.header.subtitle == online } }

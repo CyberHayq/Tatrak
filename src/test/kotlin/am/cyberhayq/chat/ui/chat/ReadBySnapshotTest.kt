@@ -75,7 +75,7 @@ class ReadBySnapshotTest {
 
     /** [ReadMarks.TEXT] unless [mode] says otherwise: the classic rows the first tests check. */
     private fun items(conversation: Conversation, vararg messages: Message, mode: ReadMarks = ReadMarks.TEXT): List<ChatItem> {
-        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker(), readMarks = mode)
+        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker(), readMarks = mode)
         return ChatSnapshot.items(context, XmppConnectionService(), conversation, params, messages.toList())
     }
 

@@ -44,6 +44,7 @@ data class ChatColors(
     val timeOutgoing: Color,
     val checkRead: Color,
     val link: Color,
+    val linkOutgoing: Color,
     val unreadBadge: Color,
     val unreadBadgeMuted: Color,
     val online: Color,
@@ -71,6 +72,7 @@ private val LightChatColors =
         timeOutgoing = Color(0xFF6EB869),
         checkRead = Color(0xFF46AA36),
         link = Color(0xFF2678B6),
+        linkOutgoing = Color(0xFF2678B6),
         unreadBadge = Color(0xFF229AF0),
         unreadBadgeMuted = Color(0xFFBEC3C7),
         online = Color(0xFF4BCB1C),
@@ -94,6 +96,7 @@ private val DarkChatColors =
         timeOutgoing = Color(0xFF7DA8D3),
         checkRead = Color(0xFF64B5EF),
         link = Color(0xFF71BAFA),
+        linkOutgoing = Color(0xFF71BAFA),
         unreadBadge = Color(0xFF3E6A99),
         unreadBadgeMuted = Color(0xFF3D4D5D),
         online = Color(0xFF5DC2FF),
@@ -194,10 +197,18 @@ fun contentOn(fill: Color): Color = if (fill.luminance() > 0.30f) Color(0xFF1A1A
  * [preferred] if it reaches 4.5:1 on [fill], else [contentOn]. Some makers' dynamic palettes pair a light
  * primaryContainer with a light onPrimaryContainer (public issue #4: white text on a light outgoing bubble).
  */
-fun readableOn(fill: Color, preferred: Color): Color {
-    val (light, dark) = listOf(fill.luminance(), preferred.luminance()).sortedDescending()
-    return if ((light + 0.05f) / (dark + 0.05f) >= 4.5f) preferred else contentOn(fill)
+fun readableOn(fill: Color, preferred: Color): Color =
+    if (contrast(fill, preferred) >= 4.5f) preferred else contentOn(fill)
+
+/** WCAG contrast ratio of two opaque colours, 1 to 21. */
+internal fun contrast(a: Color, b: Color): Float {
+    val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (light + 0.05f) / (dark + 0.05f)
 }
+
+/** The first of [candidates] that reaches 4.5:1 on [fill], else the one with the highest ratio (public issue #19). */
+internal fun readableLink(fill: Color, candidates: List<Color>): Color =
+    candidates.firstOrNull { contrast(fill, it) >= 4.5f } ?: candidates.maxBy { contrast(fill, it) }
 
 /**
  * The chat list FAB fill: [accent] darkened (in sRGB, as `mix(c, K, t)` in gen_accents.py) until a white pencil reaches 4.5:1,
@@ -252,6 +263,7 @@ fun TatrakTheme(
                 timeOutgoing = colors.timeOutgoing,
                 checkRead = colors.checkRead,
                 link = colors.link,
+                linkOutgoing = colors.linkOutgoing,
                 unreadBadge = colors.unreadBadge,
                 accentIn = colors.accentIn,
                 accentOut = colors.accentOut,

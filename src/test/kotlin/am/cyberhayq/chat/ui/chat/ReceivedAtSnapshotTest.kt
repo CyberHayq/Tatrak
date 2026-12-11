@@ -53,7 +53,7 @@ class ReceivedAtSnapshotTest {
         }
 
     private fun items(vararg messages: Message): Map<String, MessageItem> {
-        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker())
+        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker())
         return ChatSnapshot.items(context, XmppConnectionService(), conversation, params, messages.toList())
             .filterIsInstance<MessageItem>().associateBy { it.key }
     }

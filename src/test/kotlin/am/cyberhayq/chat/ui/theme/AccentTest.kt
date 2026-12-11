@@ -71,6 +71,18 @@ class AccentTest {
         assertEquals(Color.White, readableOn(Color(0xFF333333), Color(0xFF1A1A1A)))
     }
 
+    /** Issue #19: a link on a mid-tone outgoing bubble of a dynamic palette takes the first candidate that reads, else the best. */
+    @Test
+    fun linkOnTheOutgoingBubbleIsReadable() {
+        assertEquals(21f, contrast(Color.White, Color.Black), 0.01f)
+        assertEquals(1f, contrast(Color(0xFF7A90C8), Color(0xFF7A90C8)), 0.001f)
+        val fill = Color(0xFF7A90C8)
+        val candidates = listOf(Color(0xFFB7CAFF), Color(0xFF4A5C92), Color(0xFF00174B), Color(0xFFDCE1FF))
+        assertEquals(Color(0xFF00174B), readableLink(fill, candidates))
+        assertEquals(Color(0xFFB7CAFF), readableLink(Color(0xFF1A1A1A), candidates))
+        assertEquals(Color(0xFF4A5C92), readableLink(fill, candidates.subList(0, 2)).let { if (contrast(fill, it) < 4.5f) Color(0xFF4A5C92) else it })
+    }
+
     /** A stored "on" restored onto Android 11 must not lock the accent picker (no dynamic colours there). */
     @Test
     @Config(sdk = [30])

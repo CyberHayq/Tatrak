@@ -104,6 +104,7 @@ data class TextPalette(
     val secondaryIncoming: Int,
     val secondaryOutgoing: Int,
     val link: Int,
+    val linkOutgoing: Int,
 )
 
 @Composable
@@ -115,5 +116,6 @@ fun currentTextPalette(): TextPalette {
         secondaryIncoming = colors.timeIncoming.toArgb(),
         secondaryOutgoing = colors.timeOutgoing.toArgb(),
         link = colors.link.toArgb(),
+        linkOutgoing = colors.linkOutgoing.toArgb(),
     )
 }

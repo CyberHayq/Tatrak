@@ -1306,7 +1306,7 @@ private fun LocationContent(item: MessageItem, textColor: Color, showMeta: Boole
             Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(R.string.show_location),
-                    color = TatrakTheme.chatColors.link,
+                    color = if (item.isOutgoing) TatrakTheme.chatColors.linkOutgoing else TatrakTheme.chatColors.link,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
                 )
@@ -1335,7 +1335,7 @@ private fun StickerPackContent(item: MessageItem, textColor: Color, secondary: C
             Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     stringResource(R.string.tatrak_stickers_pack_view),
-                    color = TatrakTheme.chatColors.link,
+                    color = if (item.isOutgoing) TatrakTheme.chatColors.linkOutgoing else TatrakTheme.chatColors.link,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
                 )

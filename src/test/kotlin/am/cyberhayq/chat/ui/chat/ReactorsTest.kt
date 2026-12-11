@@ -168,7 +168,7 @@ class ReactorsTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private fun item(conversation: Conversation, vararg reactions: Reaction): MessageItem {
-        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker())
+        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker())
         val message = message(conversation, *reactions).apply { uuid = "m1"; setTime(1_000L) }
         return ChatSnapshot.items(context, XmppConnectionService(), conversation, params, listOf(message)).filterIsInstance<MessageItem>().single()
     }

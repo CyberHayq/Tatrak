@@ -854,6 +854,8 @@ object ChatSnapshot {
         private val you by lazy { context.getString(R.string.tatrak_you) }
         private val linkStyles =
             TextLinkStyles(style = SpanStyle(color = Color(params.palette.link)))
+        private val linkStylesOutgoing =
+            TextLinkStyles(style = SpanStyle(color = Color(params.palette.linkOutgoing)))
         private val highlightNick =
             if (isGroup) {
                 conversation.mucOptions.actualNick?.let {
@@ -1409,7 +1411,7 @@ object ChatSnapshot {
                         highlightNick = highlight,
                         unstyled = message.isUnstyled,
                     )
-                    .toAnnotatedString(linkStyles)
+                    .toAnnotatedString(if (outgoing) linkStylesOutgoing else linkStyles)
             }
         }
 

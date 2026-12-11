@@ -721,7 +721,7 @@ class ReviewFlowsTest {
         }
         chat.add(photo)
         val params = SnapshotParams(
-            TextPalette(0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker(), preview = true, replyUuid = photo.uuid,
+            TextPalette(0, 0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker(), preview = true, replyUuid = photo.uuid,
         )
         val cache = FormattedTextCache()
         fun shown() = ChatSnapshot.build(activity, service, chat, params, cache).replyThumbnailUuid
@@ -1673,7 +1673,7 @@ class ReviewFlowsTest {
     private fun snapshot(room: Conversation) =
         ChatSnapshot.build(
             activity, service, room,
-            SnapshotParams(TextPalette(0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker(), preview = true),
+            SnapshotParams(TextPalette(0, 0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker(), preview = true),
             FormattedTextCache(),
         )
 

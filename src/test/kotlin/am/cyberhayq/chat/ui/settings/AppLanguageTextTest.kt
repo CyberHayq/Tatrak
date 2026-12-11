@@ -61,7 +61,7 @@ class AppLanguageTextTest {
         val group = service.chat(service.a, Jid.of("room@conference.example.com"), muc = true)
         group.add(Message(group, "hi all", Message.ENCRYPTION_NONE, Message.STATUS_SEND))
         val list = ChatListViewModel(app)
-        val chat = ChatViewModel(app).apply { setPalette(TextPalette(0, 0, 0, 0, 0)) }
+        val chat = ChatViewModel(app).apply { setPalette(TextPalette(0, 0, 0, 0, 0, 0)) }
         chat.bind(group, service)
         try {
             fun sender(expected: String): String? {
@@ -94,7 +94,7 @@ class AppLanguageTextTest {
                 counterpart = Jid.of("room@conference.example.com/bob")
             }
         )
-        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker())
+        val params = SnapshotParams(TextPalette(0, 0, 0, 0, 0, 0), null, 48, true, 0, false, MentionTracker())
         val cache = FormattedTextCache()
         fun text() =
             ChatSnapshot.build(appLanguageContext(app), service, group, params, cache).items.filterIsInstance<MessageItem>().single().text.text

@@ -58,6 +58,8 @@ data class AccentColors(
     val onPrimaryContainer: Color,
     val secondary: Color,
     val link: Color,
+    /** The link on the outgoing bubble, which a dynamic palette can fill with a light colour. */
+    val linkOutgoing: Color,
     val bubbleOutgoing: Color,
     val timeOutgoing: Color,
     val checkRead: Color,
@@ -80,13 +82,15 @@ fun resolveAccent(context: Context, accent: Accent, dark: Boolean): AccentColors
         check(themed.theme.resolveAttribute(attr, value, true)) { "accent overlay misses an attribute" }
         return Color(value.data)
     }
+    val link = color(R.attr.tatrakLink)
     return AccentColors(
         primary = color(androidx.appcompat.R.attr.colorPrimary),
         onPrimary = color(com.google.android.material.R.attr.colorOnPrimary),
         primaryContainer = color(com.google.android.material.R.attr.colorPrimaryContainer),
         onPrimaryContainer = color(com.google.android.material.R.attr.colorOnPrimaryContainer),
         secondary = color(com.google.android.material.R.attr.colorSecondary),
-        link = color(R.attr.tatrakLink),
+        link = link,
+        linkOutgoing = link,
         bubbleOutgoing = color(R.attr.tatrakBubbleOutgoing),
         timeOutgoing = color(R.attr.tatrakTimeOutgoing),
         checkRead = color(R.attr.tatrakCheckRead),
@@ -125,6 +129,16 @@ fun dynamicAccent(context: Context, dark: Boolean): AccentColors {
         onPrimaryContainer = if (dark) scheme.onSurface else scheme.onPrimary,
         secondary = scheme.secondary,
         link = scheme.primary,
+        linkOutgoing =
+            readableLink(
+                bubble,
+                listOf(
+                    scheme.primary,
+                    (if (dark) dynamicLightColorScheme(context) else dynamicDarkColorScheme(context)).primary,
+                    dynamicLightColorScheme(context).onPrimaryContainer,
+                    dynamicDarkColorScheme(context).onPrimaryContainer,
+                ),
+            ),
         bubbleOutgoing = bubble,
         timeOutgoing = onBubble.copy(alpha = 0.6f),
         checkRead = scheme.primary,
