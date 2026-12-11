@@ -17,6 +17,14 @@
 - Armenian: the Tatrak screens that still showed English text (chat folders, profile time zone,
   language choice and others) are translated, and the Armenian wording was reviewed throughout
   (consistent terms for folder, interface, profile picture, text, host and session).
+- Settings screens no longer show a dark strip above the navigation bar on Android 15 and newer
+  (issue #18).
+- Links in your own messages are readable with Dynamic colors: a link that would be too faint on
+  the outgoing bubble takes another wallpaper colour, or black or white (issue #19).
+- A chat with floating bars no longer shows a hard dark band behind the three-button navigation
+  bar: the wallpaper runs under it with a soft fade, as in Telegram (issue #21).
+- A voice message shows "position / total" while it plays, as the player bar above the chat does
+  (issue #23).
 
 ## 0.8.0-beta.6
 

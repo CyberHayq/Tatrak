@@ -122,7 +122,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   close icon while a transfer is cancelable.
 - Voice: `VoicePlayer` holds transient audio focus while playing (pauses on loss); the
   progress bar of the loaded clip seeks on tap or drag and exposes `setProgress` to
-  accessibility services.
+  accessibility services. While a clip plays or is paused midway its bubble shows
+  "position / total", as the voice bar does (`voiceTime`, issue #23); left-to-right marks keep
+  the position on the left in right-to-left languages (`timePair`).
 - Voice input: `VoiceRecorder` reuses `RecordingActivity`'s `MediaRecorder` setup. The mic
   button records while held (250 ms threshold, a tap shows a hint), release sends, slide left
   cancels, slide up locks (Cancel / Send). Recordings under 1 s are discarded; TalkBack's click

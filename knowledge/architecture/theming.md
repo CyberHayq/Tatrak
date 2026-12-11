@@ -71,6 +71,17 @@ sources:
   already black, so there the gaps match the rows.
 - Dynamic colours: outgoing text, time and icons go through `readableOn` (4.5:1 against the
   bubble, else `contentOn`), against makers' palettes that pair light with light or dark with dark (issue #4).
+  Links on the outgoing bubble use `ChatColors.linkOutgoing` (issue #19): `readableLink` takes the
+  first of the scheme's primary, the other mode's primary and both modes' `onPrimaryContainer`
+  that reaches 4.5:1, else black or white. Without dynamic colours it equals `link`.
+- Navigation bar in a chat with floating bars (issue #21): `NavigationBarStyle` turns off the
+  system's three-button contrast scrim (and on API < 35 makes the bar transparent), sets the
+  button colour for the chat's theme, and restores all of it on leave. Only the last chat screen
+  to set the bar restores it (a tag on the decor view hands the saved values on). The chat draws
+  its own scrim instead: a gradient to 50 % of the chat background, 24 dp above the bar, only
+  when the bar has buttons (`WindowInsets.tappableElement`). A side-mounted bar keeps the system
+  scrim. Compose settings screens consume the navigation-bar inset their host layout already
+  applied (`SettingsContent`, issue #18).
 - Language (2026-11-23; `am.cyberhayq.chat.ui.settings.LanguageSettings.kt`): a "Language" row after
   Interface, its summary the chosen language or "System default". `LanguageFragment` lists "System
   default" and every locale of `res/xml/locales_config.xml` (parsed with `getXml`; `LocaleConfig`
