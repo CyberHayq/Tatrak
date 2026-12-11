@@ -54,7 +54,7 @@ class NavigationBarStyleTest {
     /** A screen that leaves late must not undo the newer screen's style. */
     @Test
     fun lateDisposeKeepsTheNewerScreensStyle() {
-        var first by mutableStateOf(true)
+        var first by mutableStateOf(false)
         var second by mutableStateOf(false)
         lateinit var window: android.view.Window
         compose.setContent {
@@ -62,11 +62,22 @@ class NavigationBarStyleTest {
             if (first) NavigationBarStyle(darkIcons = true)
             if (second) NavigationBarStyle(darkIcons = false)
         }
+        compose.runOnIdle {
+            window.navigationBarColor = 0xFF123456.toInt()
+            window.isNavigationBarContrastEnforced = true
+            first = true
+        }
         compose.runOnIdle { second = true }
         compose.runOnIdle { first = false }
         compose.runOnIdle {
             assertEquals(AndroidColor.TRANSPARENT, window.navigationBarColor)
             assertFalse(window.isNavigationBarContrastEnforced)
+            second = false
+        }
+        // the last one restores the bar as it was before the first, not the first one's transparent bar
+        compose.runOnIdle {
+            assertEquals(0xFF123456.toInt(), window.navigationBarColor)
+            assertTrue(window.isNavigationBarContrastEnforced)
         }
     }
 }

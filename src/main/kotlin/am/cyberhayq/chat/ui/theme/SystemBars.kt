@@ -43,6 +43,9 @@ fun StatusBarIcons(dark: Boolean) {
     }
 }
 
+/** The navigation bar as it was before the first [NavigationBarStyle] took it; also the owner's identity (by reference). */
+private data class SavedNavigationBar(val color: Int, val contrast: Boolean)
+
 private fun View.activity(): Activity? {
     var context = context
     while (context is ContextWrapper && context !is Activity) {
@@ -66,20 +69,25 @@ fun NavigationBarStyle(darkIcons: Boolean) {
         } else {
             val controller = WindowCompat.getInsetsController(window, view)
             val decor = window.decorView
-            val color = window.navigationBarColor
-            val contrast = if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced else false
+            // a screen that takes over from a still-shown one keeps that one's saved values, not the transparent bar it set
+            val saved =
+                decor.getTag(R.id.tatrak_nav_bar_owner) as? SavedNavigationBar
+                    ?: SavedNavigationBar(
+                        window.navigationBarColor,
+                        Build.VERSION.SDK_INT >= 29 && window.isNavigationBarContrastEnforced,
+                    )
+            val owner = saved.copy()
             // not read back from the controller, as in StatusBarIcons: the classic screens set the legacy view flag
             val classic = !Activities.isNightMode(view.context)
-            val token = Any()
-            decor.setTag(R.id.tatrak_nav_bar_owner, token)
+            decor.setTag(R.id.tatrak_nav_bar_owner, owner)
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             controller.isAppearanceLightNavigationBars = darkIcons
             onDispose {
-                if (decor.getTag(R.id.tatrak_nav_bar_owner) === token) {
+                if (decor.getTag(R.id.tatrak_nav_bar_owner) === owner) {
                     decor.setTag(R.id.tatrak_nav_bar_owner, null)
-                    window.navigationBarColor = color
-                    if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = contrast
+                    window.navigationBarColor = owner.color
+                    if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = owner.contrast
                     controller.isAppearanceLightNavigationBars = classic
                 }
             }
