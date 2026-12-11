@@ -13,7 +13,7 @@ import am.cyberhayq.chat.ui.chatlist.NewChatFab
 import am.cyberhayq.chat.ui.chatlist.SearchOnTop
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
-import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.settings.SettingsContent
 import am.cyberhayq.chat.ui.theme.rememberAccent
 import am.cyberhayq.chat.ui.theme.rememberStringPreference
 import android.content.Context
@@ -64,7 +64,7 @@ class AppearanceFragment : Fragment() {
         ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                TatrakTheme {
+                SettingsContent {
                     val settings = remember { AppSettings(requireContext()) }
                     val themes = remember {
                         resources.getStringArray(R.array.themes_values).zip(resources.getStringArray(R.array.themes))

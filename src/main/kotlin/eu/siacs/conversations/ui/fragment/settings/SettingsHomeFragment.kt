@@ -7,7 +7,7 @@ import am.cyberhayq.chat.ui.settings.LanguageFragment
 import am.cyberhayq.chat.ui.settings.SettingsHomeScreen
 import am.cyberhayq.chat.ui.settings.SettingsRow
 import am.cyberhayq.chat.ui.settings.appLanguageSummary
-import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.settings.SettingsContent
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
@@ -56,7 +56,7 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
         ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                TatrakTheme {
+                SettingsContent {
                     val sections = remember(language) { settingsSections(requireContext()) { open(page(it)!!) } }
                     SettingsHomeScreen(account, { AccountUtils.launchManageAccounts(requireActivity()) }, sections)
                 }

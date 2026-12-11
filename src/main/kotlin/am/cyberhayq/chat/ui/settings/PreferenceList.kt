@@ -1,7 +1,6 @@
 package am.cyberhayq.chat.ui.settings
 
 import am.cyberhayq.chat.ui.theme.groupedBackground
-import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.annotation.SuppressLint
 import android.graphics.drawable.Drawable
 import android.view.View
@@ -66,7 +65,7 @@ fun preferenceListView(fragment: PreferenceFragmentCompat, classic: View): View 
         ComposeView(fragment.requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                TatrakTheme {
+                SettingsContent {
                     // first composed once the view lifecycle is CREATED, after onViewCreated() set the adapter
                     // shortcut: a screen replaced after the view exists gets a new adapter we do not follow; none of the pages does that
                     fragment.preferenceScreen?.let { PreferenceList(it, fragment.listView.adapter) }

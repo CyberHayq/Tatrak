@@ -1,6 +1,5 @@
 package am.cyberhayq.chat.ui.settings
 
-import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
@@ -11,10 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
@@ -151,8 +148,8 @@ fun appLanguageContext(context: Context): Context {
 fun LanguageScreen(languages: List<AppLanguage>, chosen: String?, onPick: (String?) -> Unit) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         LazyColumn(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).selectableGroup(),
-            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+            // a modifier, not contentPadding: asPaddingValues() ignores the insets SettingsContent consumed
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).selectableGroup().navigationBarsPadding(),
         ) {
             items(languages, key = { it.tag.orEmpty() }) { language ->
                 RadioRow(language.label, language.tag == chosen, language.name) { onPick(language.tag) }
@@ -169,7 +166,7 @@ class LanguageFragment : Fragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             val tags = configuredTags(requireContext())
             setContent {
-                TatrakTheme {
+                SettingsContent {
                     // the activity is recreated in the new language; until then the mark moves at once
                     var chosen by remember { mutableStateOf(chosenTag(tags, appLocale())) }
                     val languages = remember(chosen) { appLanguages(requireContext(), tags, chosen) }
