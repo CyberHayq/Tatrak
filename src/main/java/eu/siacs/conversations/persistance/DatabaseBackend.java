@@ -1588,7 +1588,18 @@ public class DatabaseBackend extends SQLiteOpenHelper {
             byParent.computeIfAbsent(parent.getUuid(), k -> new ArrayList<>())
                     .add(Message.fromCursor(context, cursor, (Conversation) parent.getConversation()));
         }
-        for (final var entry : byParent.entrySet()) parents.get(entry.getKey()).setChildren(entry.getValue());
+        for (final var entry : byParent.entrySet()) {
+            final var parent = parents.get(entry.getKey());
+            final var children = entry.getValue();
+            if (parent.getEncryption() == Message.ENCRYPTION_AXOLOTL) {
+                // Tatrak: keep child retraction ids in storage, and sort remote parts by server
+                // time. Stable sort preserves rowid (arrival or pick order) when times tie.
+                children.removeIf(child -> child.getType() == Message.TYPE_RETRACTED
+                        || child.getType() == Message.TYPE_HIDDEN);
+                children.sort(java.util.Comparator.comparingLong(Message::getTimeSent));
+            }
+            parent.setChildren(children);
+        }
     }
 
     public Cursor getMessageSearchCursor(final List<String> term, final String uuid) {
@@ -1873,6 +1884,71 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return message;
     }
 
+    // Tatrak: the same sender-side id can occur in each direction of a 1:1 conversation.
+    public Message getOmemoAlbumMessage(
+            final Conversation conversation, final String id,
+            final boolean received, final boolean child) {
+        final var sql = "SELECT * FROM messages WHERE conversationUuid=? AND encryption="
+                + Message.ENCRYPTION_AXOLOTL
+                + " AND " + albumDirectionSql(received)
+                + (child ? " AND " + Message.PARENT_UUID + " IS NOT NULL" : TOP_LEVEL)
+                + (received ? " AND remoteMsgId=?" : " AND (remoteMsgId=? OR uuid=?)")
+                + " LIMIT 1";
+        final String[] args = received
+                ? new String[] {conversation.getUuid(), id}
+                : new String[] {conversation.getUuid(), id, id};
+        try (final Cursor cursor = getReadableDatabase().rawQuery(sql, args)) {
+            if (cursor.moveToFirst()) {
+                final var message = Message.fromCursor(context, cursor, conversation);
+                if (!child) loadChildren(List.of(message));
+                return message;
+            }
+        }
+        return null;
+    }
+
+    // Tatrak: re-link parts that were stored as ordinary files before their first file arrived.
+    public List<Message> getWaitingOmemoAlbumParts(
+            final Conversation conversation, final Message parent, final long windowMillis) {
+        final var sql = "SELECT * FROM messages WHERE conversationUuid=? AND encryption="
+                + Message.ENCRYPTION_AXOLOTL
+                + " AND " + albumDirectionSql(parent.getStatus() == Message.STATUS_RECEIVED)
+                + TOP_LEVEL + " AND " + Message.SFS_ID + " IS NULL"
+                + " AND " + Message.SFS_SOURCE_ID + "=?"
+                + " AND timeSent BETWEEN ? - ? AND ? + ? ORDER BY rowid";
+        final var time = Long.toString(parent.getTimeSent());
+        final var window = Long.toString(windowMillis);
+        final String[] args = {conversation.getUuid(), parent.getMessageId(), time, window, time, window};
+        final var parts = new ArrayList<Message>();
+        try (final Cursor cursor = getReadableDatabase().rawQuery(sql, args)) {
+            while (cursor.moveToNext()) {
+                parts.add(Message.fromCursor(context, cursor, conversation));
+            }
+        }
+        return parts;
+    }
+
+    private static String albumDirectionSql(final boolean received) {
+        return "status" + (received ? "=" : "!=") + Message.STATUS_RECEIVED;
+    }
+
+    // Tatrak: one statement, so a crash cannot leave the parts pointing at a retracted file.
+    public void promoteOmemoAlbumPart(final Message parent, final Message head) {
+        getWritableDatabase().execSQL("UPDATE " + Message.TABLENAME + " SET " + Message.PARENT_UUID
+                + "=CASE WHEN uuid=? THEN NULL ELSE ? END WHERE " + Message.PARENT_UUID + "=?",
+                new Object[] {head.getUuid(), head.getUuid(), parent.getUuid()});
+    }
+
+    public boolean linkOmemoAlbumPart(final Message part, final Message parent) {
+        final var values = new ContentValues();
+        values.put(Message.PARENT_UUID, parent.getUuid());
+        final var updated = getWritableDatabase().update(Message.TABLENAME, values,
+                "uuid=?" + TOP_LEVEL, new String[] {part.getUuid()});
+        if (updated != 1) return false;
+        part.setParentUuid(parent.getUuid());
+        return true;
+    }
+
     // Tatrak: a delayed source may name an announce outside the loaded message page.
     static String albumAnnounceSql(final boolean groupChat) {
         return "select * from messages where conversationUuid=? and " + Message.SFS_ID
@@ -1907,8 +1983,11 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                 + " where p.conversationUuid=? and f.conversationUuid=p.conversationUuid"
                 + " and p.status!=" + Message.STATUS_RECEIVED
                 + " and p." + Message.PARENT_UUID + " IS NULL"
-                + " and p." + Message.SFS_ID + " IS NOT NULL"
-                + " and coalesce(f." + Message.SFS_SOURCE_ID + ", f." + Message.SFS_ID + ")=? LIMIT 1";
+                + " and (case when p.encryption=" + Message.ENCRYPTION_AXOLOTL
+                + " and (p." + Message.SFS_ID + " IS NOT NULL OR f." + Message.PARENT_UUID + " IS NOT NULL)"
+                + " then coalesce(f.remoteMsgId, f.uuid)"
+                + " when p." + Message.SFS_ID + " IS NOT NULL"
+                + " then coalesce(f." + Message.SFS_SOURCE_ID + ", f." + Message.SFS_ID + ") end)=? LIMIT 1";
     }
 
     public Message getSentAlbum(final Conversation conversation, final String id) {
@@ -2182,6 +2261,11 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         final String[] args = {message.getUuid()};
         final var contentValues = message.getContentValues();
         contentValues.remove(Message.UUID);
+        // Tatrak: a download may still hold a copy of a part from before it was re-linked.
+        // Only the insert or linkOmemoAlbumPart writes the album membership.
+        if (message.getEncryption() == Message.ENCRYPTION_AXOLOTL) {
+            contentValues.remove(Message.PARENT_UUID);
+        }
         if (!includeBody) {
             contentValues.remove(Message.BODY);
         }

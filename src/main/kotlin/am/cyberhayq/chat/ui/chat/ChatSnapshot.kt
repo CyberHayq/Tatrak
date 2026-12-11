@@ -123,6 +123,15 @@ enum class Security {
     VERIFIED,
 }
 
+internal fun messageSecurity(parts: List<Pair<Int, FingerprintStatus?>>): Security =
+    parts.minOf { (encryption, trust) ->
+        when {
+            encryption == Message.ENCRYPTION_NONE -> Security.NONE
+            trust?.isVerified == true -> Security.VERIFIED
+            else -> Security.ENCRYPTED
+        }
+    }
+
 enum class FileState {
     /** Offered by the peer, not downloaded yet. */
     REMOTE,
@@ -260,6 +269,7 @@ data class MessageItem(
     val sentAt: Long = 0L,
     /** Tatrak: the key line of the long-press menu; null for call records. */
     val encryptionKey: KeyInfo? = null,
+    val albumKeys: List<KeyInfo> = emptyList(),
     /** Tatrak, private groups: who has read this own message or a later one (their read markers). */
     val readBy: List<String> = emptyList(),
     /** Tatrak, [ReadMarks.MENU]: avatars of the first three of [readBy] for the menu line; empty in the other modes. */
@@ -1043,14 +1053,21 @@ object ChatSnapshot {
             val outgoing = message.status != Message.STATUS_RECEIVED
             val encryption = message.encryption
             val omemo = encryption == Message.ENCRYPTION_AXOLOTL
+            val children = message.children
+            val parts = if (omemo) listOf(message) + children else listOf(message)
+            val fingerprints = parts.map { it.fingerprint }.distinct()
+            val trusts = if (omemo) fingerprints.associateWith {
+                it?.let { fingerprint -> conversation.account.axolotlService?.getFingerprintTrust(fingerprint) }
+            } else emptyMap()
+            val allTrusted = !omemo || parts.all { trusts[it.fingerprint]?.isTrusted == true }
             val trustWarning =
                 if (encryption in 8..10) context.getString(R.string.tatrak_backup_pq_history)
                 else if (!outgoing && message.type != Message.TYPE_RTP_SESSION && message.type != Message.TYPE_RETRACTED) {
                     // same condition as MessageAdapter.render(…, BubbleMessageItemViewHolder)
-                    val inValidSession = validInSession && (!omemo || message.isTrusted)
+                    val inValidSession = validInSession && allTrusted
                     when {
                         inValidSession -> null
-                        omemo && !message.isTrusted -> context.getString(R.string.not_trusted)
+                        omemo && !allTrusted -> context.getString(R.string.not_trusted)
                         else -> context.getString(CryptoHelper.encryptionTypeToText(encryption))
                     }
                 } else {
@@ -1060,9 +1077,6 @@ object ChatSnapshot {
             val showAvatar = isGroup && !outgoing && position.isEnd
             val name = if (showSender || showAvatar) UIHelper.getMessageDisplayName(message) else null
             val receivedAt = if (outgoing) null else message.timeReceived
-            val trust =
-                if (encryption == Message.ENCRYPTION_AXOLOTL) conversation.account.axolotlService?.getFingerprintTrust(message.fingerprint)
-                else null
             // one copy for rows, chips and avatars: message.reactions may be replaced while we read it
             val reactionList = ImmutableList.copyOf(message.reactions)
             // built with every snapshot, not when the sheet opens (monocles #484 was about views): only map lookups
@@ -1085,7 +1099,7 @@ object ChatSnapshot {
                             outgoing -> deliveryStatus(message)
                             else -> DeliveryStatus.NONE
                         },
-                    security = security(message, trust),
+                    security = messageSecurity(parts.map { it.encryption to trusts[it.fingerprint] }),
                     edited = showsEdited(message),
                     senderName = if (showSender) name else null,
                     senderColor = if (name != null) UIHelper.getColorForName(name) else 0,
@@ -1093,14 +1107,15 @@ object ChatSnapshot {
                     avatar = if (showAvatar) avatar(message) else null,
                     avatarLetter = name?.firstOrNull()?.uppercase() ?: "",
                     trustWarning = trustWarning,
-                    retractUnverified = message.retractAttempt != 0L,
+                    retractUnverified = parts.any { it.retractAttempt != 0L },
                     reactions = reactions(message, reactionList, reactors),
                     reactors = reactors,
                     actions = actions(message),
                     reply = replyHeader(message),
                     receivedAt = receivedAt,
                     sentAt = if (receivedAt != null) message.timeSent else 0L,
-                    encryptionKey = if (message.type == Message.TYPE_RTP_SESSION) null else keyInfo(message, trust),
+                    encryptionKey = if (message.type == Message.TYPE_RTP_SESSION) null else keyInfo(message, trusts[message.fingerprint]),
+                    albumKeys = if (fingerprints.size > 1) parts.map { keyInfo(it, trusts[it.fingerprint]) } else emptyList(),
                     readBy = readers[message.uuid].orEmpty(),
                     readByAvatars = readerAvatars[message.uuid].orEmpty(),
                 )
@@ -1110,7 +1125,6 @@ object ChatSnapshot {
                 if (caption.isNullOrBlank() || message.type == Message.TYPE_RETRACTED || message.type == Message.TYPE_HIDDEN) it
                 else it.copy(caption = text(message, outgoing, caption))
             }
-            val children = message.children
             if (children.isEmpty() || message.type == Message.TYPE_RETRACTED || message.type == Message.TYPE_HIDDEN) return item
             val files = listOf(filePart(message, base)) + children.map { filePart(it, base.copy(key = it.uuid, actions = actions(it))) }
             return item.copy(
@@ -1455,14 +1469,6 @@ object ChatSnapshot {
                 Message.STATUS_OFFERED -> DeliveryStatus.OFFERED
                 else -> DeliveryStatus.NONE
             }
-
-        /** [status]: AxolotlService.getFingerprintTrust of an OMEMO message's key, else null. */
-        private fun security(message: Message, status: FingerprintStatus?): Security {
-            val encryption = message.encryption
-            if (encryption == Message.ENCRYPTION_NONE) return Security.NONE
-            if (status != null && status.isVerified) return Security.VERIFIED
-            return Security.ENCRYPTED
-        }
 
         private val ownFingerprint by lazy { conversation.account.axolotlService?.ownFingerprint }
 

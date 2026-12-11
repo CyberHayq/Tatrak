@@ -9,6 +9,7 @@ import eu.siacs.conversations.entities.Message;
 import eu.siacs.conversations.services.XmppConnectionService;
 import eu.siacs.conversations.xml.Namespace;
 import eu.siacs.conversations.xmpp.Jid;
+import im.conversations.android.xmpp.model.attach.AttachTo;
 import im.conversations.android.xmpp.model.reply.Reply;
 import im.conversations.android.xmpp.model.correction.Replace;
 import im.conversations.android.xmpp.model.fallback.Body;
@@ -87,6 +88,10 @@ public class MessageGenerator extends AbstractGenerator {
         im.conversations.android.xmpp.model.stanza.Message packet = preparePacket(message);
         if (axolotlMessage == null) {
             return null;
+        }
+        // Tatrak: only the album link is public; the file URL remains in the encrypted body.
+        if (message.getParentUuid() != null) {
+            packet.addExtension(new AttachTo(message.getParentUuid()));
         }
         packet.setAxolotlMessage(axolotlMessage.toElement());
         packet.setBody(OMEMO_FALLBACK_MESSAGE);

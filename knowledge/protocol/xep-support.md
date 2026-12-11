@@ -76,6 +76,9 @@ Marked ↑ in the table: Tatrak declares an older version than the latest. XEP-0
    unencrypted 1:1 chats with HTTP upload, in the shape of XEP-0447 example 7 (Dino): a body-less
    announce, then one message per file attached to it (XEP-0367) with its source; that shape is
    also received, in chats and rooms.
+   In one-to-one legacy OMEMO chats, photo and video albums instead use separate encrypted
+   file messages and XEP-0367 links from the later files to the first file. The links are
+   visible to the server.
 3. **XEP-0313 fetch by id.** Since 2026-12-07 a tap on a quote whose original is not loaded pages
    back through local and archived history (as a search result does), like monocles and Telegram;
    the owner chose that over a `urn:xmpp:mam:2#extended` `ids` query, which would change
@@ -190,7 +193,7 @@ the table narrow; their versions are in their DOAP files.
 | [XEP-0359](https://xmpp.org/extensions/xep-0359.html) Unique and Stable Stanza IDs | Experimental 0.7.0 | complete 0.7.0 | — | complete 0.7.0 | Gajim, Dino, Monal, Profanity, Movim | Declared 2026-12-05 (already used) |
 | [XEP-0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | Draft 1.2.0 | complete 1.2.0 | complete 1.0.0 | complete 1.1.0 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
 | [XEP-0364](https://xmpp.org/extensions/xep-0364.html) Current Off-the-Record Messaging Usage | Deferred 0.3.2 | — | — | partial 0.3.2 | Profanity | Not planned yet |
-| [XEP-0367](https://xmpp.org/extensions/xep-0367.html) Message Attaching | Deferred 0.3 | partial 0.3 | — | — | Dino | Declared 2026-12-07: only for XEP-0447 albums (sources attached to the announce) |
+| [XEP-0367](https://xmpp.org/extensions/xep-0367.html) Message Attaching | Deferred 0.3 | partial 0.3 | — | — | Dino | Declared 2026-12-07: XEP-0447 album sources attached to the announce, and legacy OMEMO photo and video parts attached to the first file in one-to-one chats |
 | [XEP-0368](https://xmpp.org/extensions/xep-0368.html) SRV records for XMPP over TLS | Draft 1.1.0 | complete 1.1.0 | complete 1.1.0 | complete 1.1.0 | Cheogram, Gajim, Dino, Monal, Movim | Inherited |
 | [XEP-0372](https://xmpp.org/extensions/xep-0372.html) References | Experimental 0.5.0 | — | — | partial 0.5.0 | Movim | Not planned yet |
 | [XEP-0374](https://xmpp.org/extensions/xep-0374.html) OpenPGP for XMPP Instant Messaging | Deferred 0.2.0 | — | — | — | Gajim, Monal, Profanity | Not planned yet |

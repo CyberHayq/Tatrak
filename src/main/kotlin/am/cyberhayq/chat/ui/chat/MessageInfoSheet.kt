@@ -55,19 +55,22 @@ internal fun MessageInfoSheetContent(item: MessageItem, onOpenKey: () -> Unit, m
                 Text(it, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(vertical = 2.dp))
             }
         }
-        val key = item.encryptionKey ?: return@Column
-        val method = stringResource(key.method)
-        Text(
-            if (key.trust == null) method else stringResource(R.string.tatrak_chat_key_line, method, stringResource(key.trust)),
-            fontSize = 15.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
-        )
-        val fingerprint = key.fingerprint ?: return@Column
-        // 14sp: a line of four 8-digit groups still fits a 360 dp phone
-        SelectionContainer {
-            Text(fingerprint, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val keys = item.albumKeys.ifEmpty { listOfNotNull(item.encryptionKey) }
+        for (key in keys) {
+            val method = stringResource(key.method)
+            Text(
+                if (key.trust == null) method else stringResource(R.string.tatrak_chat_key_line, method, stringResource(key.trust)),
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+            )
+            val fingerprint = key.fingerprint ?: continue
+            // 14sp: a line of four 8-digit groups still fits a 360 dp phone
+            SelectionContainer {
+                Text(fingerprint, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        if (item.encryptionKey?.fingerprint == null) return@Column
         TextButton(onClick = onOpenKey, modifier = Modifier.padding(top = 4.dp)) {
             Text(stringResource(R.string.tatrak_chat_key_open))
         }

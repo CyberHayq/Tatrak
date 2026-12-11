@@ -112,14 +112,14 @@ public class Message extends AbstractEntity
     public static final String TIME_RECEIVED = "tatrak_time_received";
     // Tatrak: the file name its sender announced (XEP-0446), shown only, never a local path; null if none
     public static final String FILE_NAME = "tatrak_file_name";
-    // Tatrak: the uuid of the message this row is a further file of (XEP-0447); null for a message
+    // Tatrak: the uuid of the message this album file belongs to; null for a top-level message
     public static final String PARENT_UUID = "tatrak_parent_uuid";
     // Tatrak: 1 when the sender asked for no styling (XEP-0393 <unstyled/>); 0 otherwise
     public static final String UNSTYLED = "tatrak_unstyled";
     // Tatrak: a file of an album sent as XEP-0447 announce plus sources: our random id when sent,
-    // the sender's <file-sharing id> when received; null otherwise
+    // the sender's <file-sharing id> when received. The local OMEMO upload barrier uses the row uuid.
     public static final String SFS_ID = "tatrak_sfs_id";
-    // Tatrak: the attached source's own message id (room-assigned for public room messages).
+    // Tatrak: an SFS source's stanza id, or (without an SFS id) a decrypted OMEMO part's attach-to id.
     public static final String SFS_SOURCE_ID = "tatrak_sfs_source_id";
     public static final String ME_COMMAND = "/me ";
 
@@ -1025,6 +1025,16 @@ public class Message extends AbstractEntity
 
     public void setSfsSourceId(final String sfsSourceId) {
         this.sfsSourceId = sfsSourceId;
+    }
+
+    // Tatrak: decrypted legacy OMEMO rows without an SFS file id reuse the XEP-0367
+    // source column for the link. Keep it even when no parent has arrived yet.
+    public String getOmemoAttachTo() {
+        return encryption == ENCRYPTION_AXOLOTL && sfsId == null ? sfsSourceId : null;
+    }
+
+    public void setOmemoAttachTo(final String id) {
+        this.sfsSourceId = id;
     }
 
     /** Tatrak: older 1:1 albums kept only the file id, which is also the id Tatrak sends. */

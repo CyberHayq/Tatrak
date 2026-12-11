@@ -2,6 +2,7 @@ package eu.siacs.conversations.parser;
 
 import android.util.Log;
 import android.util.Pair;
+import am.cyberhayq.chat.xmpp.OmemoAlbum;
 import am.cyberhayq.chat.xmpp.StatelessFileShare;
 import com.google.common.base.Strings;
 import eu.siacs.conversations.AppSettings;
@@ -838,6 +839,14 @@ public class MessageParser extends AbstractParser
                 }
             }
 
+            // Tatrak: a legacy OMEMO part has its own encrypted file message and a public link.
+            final boolean omemoAlbumChat = decryptedOmemo
+                    && message.getEncryption() == Message.ENCRYPTION_AXOLOTL
+                    && !conversationMultiMode && !isTypeGroupChat;
+            if (omemoAlbumChat && OmemoAlbum.isDuplicatePart(
+                    mXmppConnectionService.databaseBackend, conversation, message)) {
+                return;
+            }
             if (getManager(ModerationManager.class).isRetracted(conversation, message)) {
                 return;
             }
@@ -883,13 +892,24 @@ public class MessageParser extends AbstractParser
                 setAnnouncedFiles(message, announced);
             }
 
-            if (query != null
+            final Message omemoParent;
+            if (omemoAlbumChat) {
+                message.setOmemoAttachTo(OmemoAlbum.attachTo(packet));
+                omemoParent = OmemoAlbum.parentFor(
+                        mXmppConnectionService.databaseBackend, conversation, message);
+            } else {
+                omemoParent = null;
+            }
+
+            if (omemoParent != null) {
+                message.setParentUuid(omemoParent.getUuid());
+            } else if (query != null
                     && query.getPagingOrder() == MessageArchiveManager.PagingOrder.REVERSE) {
                 conversation.prepend(query.getActualInThisQuery(), message);
             } else {
                 conversation.add(message);
             }
-            if (query != null) {
+            if (query != null && omemoParent == null) {
                 query.incrementActualMessageCount();
             }
 
@@ -902,7 +922,7 @@ public class MessageParser extends AbstractParser
                     }
                 } else {
                     message.markUnread();
-                    notify = true;
+                    notify = omemoParent == null;
                 }
             }
 
@@ -930,6 +950,14 @@ public class MessageParser extends AbstractParser
             }
 
             mXmppConnectionService.databaseBackend.createMessage(message); // Tatrak: with its further files
+            if (omemoParent != null) {
+                OmemoAlbum.append(omemoParent, message);
+            } else if (omemoAlbumChat) {
+                for (final var part : OmemoAlbum.relink(
+                        mXmppConnectionService.databaseBackend, conversation, message)) {
+                    mXmppConnectionService.getNotificationService().clear(part);
+                }
+            }
             final HttpConnectionManager manager =
                     this.mXmppConnectionService.getHttpConnectionManager();
             final var autoAcceptFileSize =
@@ -949,7 +977,7 @@ public class MessageParser extends AbstractParser
             }
             // Tatrak: further files download under the message's own rule
             for (final var child : message.getChildren()) {
-                if (message.trusted()
+                if (!omemoAlbumChat && message.trusted()
                         && (child.treatAsDownloadable()
                                 || MessageUtils.unInitiatedButKnownSize(child))
                         && autoAcceptFileSize.isPresent()) {

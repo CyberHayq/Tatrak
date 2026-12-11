@@ -224,12 +224,14 @@ public class Conversation extends AbstractEntity
         return null;
     }
 
-    // Tatrak: an album (XEP-0447) is sent once its last source is acked, not its announce
+    // Tatrak: an album is sent once its last part is acked. For OMEMO its wire id is the row uuid.
     private static String ackedId(final Message message) {
         final var children = message.getChildren();
-        return message.getSfsId() == null || children.isEmpty()
-                ? message.getUuid()
-                : children.get(children.size() - 1).getSfsId();
+        if (message.getSfsId() == null || children.isEmpty()) return message.getUuid();
+        final var last = children.get(children.size() - 1);
+        return message.getEncryption() == Message.ENCRYPTION_AXOLOTL
+                ? last.getUuid()
+                : last.getSfsId();
     }
 
     public void findWaitingMessages(OnMessageFound onMessageFound) {

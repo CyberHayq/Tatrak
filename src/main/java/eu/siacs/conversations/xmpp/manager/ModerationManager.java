@@ -206,7 +206,14 @@ public class ModerationManager extends AbstractManager {
         }
         final var packet = retractionPacket(groupChat, to, id);
         if (message.getEncryption() == eu.siacs.conversations.entities.Message.ENCRYPTION_AXOLOTL) {
+            // Tatrak: each legacy OMEMO album part has its own encrypted message on the wire.
             sendEncrypted(conversation, message, packet, id);
+            for (final var child : children(message)) {
+                final var partId = child.getMessageId();
+                if (!Strings.isNullOrEmpty(partId) && !partId.equals(id)) {
+                    sendEncrypted(conversation, child, retractionPacket(groupChat, to, partId), partId);
+                }
+            }
         } else {
             this.connection.sendMessagePacket(packet);
             // Tatrak: an album's source messages (XEP-0447) are messages of their own elsewhere
@@ -368,7 +375,16 @@ public class ModerationManager extends AbstractManager {
                                             == eu.siacs.conversations.entities.Message
                                                     .STATUS_RECEIVED)
                                     == received;
-            target = sameSide ? candidate : null;
+            // Tatrak: OMEMO album child rows retain their own stanza id and fingerprint.
+            if (sameSide) {
+                target = candidate;
+            } else {
+                final var stored = getDatabase().getOmemoAlbumMessage(conversation, id, received, true);
+                final var parent = stored == null ? null : conversation.findMessageWithUuid(stored.getParentUuid());
+                target = parent == null ? stored : parent.getChildren().stream()
+                        .filter(child -> child.getUuid().equals(stored.getUuid()))
+                        .findFirst().orElse(stored);
+            }
         }
         // not gated on fromAccount: in a group our other device's retraction comes from
         // room@muc/nick; the occupant id / direction checks above keep it to our own messages
@@ -656,7 +672,13 @@ public class ModerationManager extends AbstractManager {
         if (transferable != null) transferable.cancel();
         final var location = message.getRelativeFilePath();
         final boolean hadFile = message.isFileOrImage();
-        // Tatrak: the further files (XEP-0447) go with it
+        // Tatrak: the further files (XEP-0447) go with it; a legacy OMEMO part is a message of its own
+        if (conversation.getMode() == Conversational.MODE_SINGLE
+                && message.getEncryption() == eu.siacs.conversations.entities.Message.ENCRYPTION_AXOLOTL
+                && message.getParentUuid() == null
+                && !children(message).isEmpty()) {
+            am.cyberhayq.chat.xmpp.OmemoAlbum.promoteNext(getDatabase(), conversation, message);
+        }
         final var children = children(message);
         for (final var child : children) {
             final var running = child.getTransferable();
@@ -666,6 +688,15 @@ public class ModerationManager extends AbstractManager {
         // with the body, so the text and its search index entry are gone from disk too; Tatrak:
         // the further files' rows in the same transaction
         getDatabase().eraseMessage(message);
+        // Tatrak: keep the retracted row's id for duplicate detection, but remove its album tile.
+        if (message.getParentUuid() != null
+                && message.getEncryption() == eu.siacs.conversations.entities.Message.ENCRYPTION_AXOLOTL) {
+            final var parent = conversation.findMessageWithUuid(message.getParentUuid());
+            if (parent != null) {
+                parent.setChildren(parent.getChildren().stream()
+                        .filter(child -> !child.getUuid().equals(message.getUuid())).toList());
+            }
+        }
         this.service.getNotificationService().clear(message);
         // Tatrak: a file outside the app's store (sharedStorage, from an imported backup) is not ours to delete
         if (hadFile && location != null && !location.sharedStorage()) {

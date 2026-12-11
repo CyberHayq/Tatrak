@@ -483,7 +483,7 @@
             <xmpp:xep rdf:resource="https://xmpp.org/extensions/xep-0367.html"/>
             <xmpp:status>partial</xmpp:status>
             <xmpp:version>0.3</xmpp:version>
-            <xmpp:note>Only to attach the sources of an XEP-0447 album to its announce</xmpp:note>
+            <xmpp:note>Attaches XEP-0447 album sources to their announce and legacy OMEMO photo and video parts to the first file in one-to-one chats</xmpp:note>
         </xmpp:SupportedXep>
     </implements>
     <implements>

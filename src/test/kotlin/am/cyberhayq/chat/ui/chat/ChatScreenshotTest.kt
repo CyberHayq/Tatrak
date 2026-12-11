@@ -330,6 +330,23 @@ class ChatScreenshotTest {
         assertEquals(listOf("a4"), downloads)
     }
 
+    @Test fun chatOmemoAlbum() {
+        val actions = object : NoChatActions() {
+            override suspend fun loadThumbnail(uuid: String, sizePx: Int): Bitmap =
+                gradient(sizePx, mapOf("a1" to 0xFF4A90C2, "a2" to 0xFFC27A4A, "a3" to 0xFF5DAA68)[uuid]?.toInt() ?: 0xFF888888.toInt())
+        }
+        capture("chat_omemo_album", darkTheme = false, actions = actions) { samples ->
+            val state = albumChat(samples)
+            val album = state.items.first() as MessageItem
+            state.copy(items = listOf(album.copy(
+                files = album.files.take(3),
+                caption = null,
+                security = Security.ENCRYPTED,
+                trustWarning = "The OMEMO key has not been verified",
+            )) + state.items.drop(1))
+        }
+    }
+
     /** Tatrak: an album (XEP-0447 example 7) whose last file's source has not come yet: an inert row. */
     @Test fun chatAlbumPending() {
         val actions = object : NoChatActions() {

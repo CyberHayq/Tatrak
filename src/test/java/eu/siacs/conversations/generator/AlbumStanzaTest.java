@@ -7,6 +7,10 @@ import static org.junit.Assert.assertTrue;
 
 import am.cyberhayq.chat.xmpp.StatelessFileShare;
 import android.app.Application;
+import eu.siacs.conversations.crypto.axolotl.AxolotlService;
+import eu.siacs.conversations.crypto.axolotl.XmppAxolotlMessage;
+import eu.siacs.conversations.xml.Element;
+import im.conversations.android.xmpp.model.attach.AttachTo;
 import eu.siacs.conversations.entities.Account;
 import eu.siacs.conversations.entities.Contact;
 import eu.siacs.conversations.entities.Conversation;
@@ -109,4 +113,27 @@ public class AlbumStanzaTest {
         assertEquals("sfs-2", source.getFileId());
         assertEquals("https://example.com/b.jpg", source.getShare().getUrl());
     }
+    @Test
+    public void anOmemoChildExposesOnlyItsAlbumLink() {
+        final var parent = album();
+        final var child = parent.getChildren().get(0);
+        parent.setEncryption(Message.ENCRYPTION_AXOLOTL);
+        child.setEncryption(Message.ENCRYPTION_AXOLOTL);
+        final var encrypted = new Element("encrypted", AxolotlService.PEP_PREFIX);
+        encrypted.addChild("header").setAttribute("sid", "1")
+                .addChild("iv").setContent("AAAAAAAAAAAAAAAA");
+        encrypted.addChild("payload", AxolotlService.PEP_PREFIX).setContent("AQID");
+        final var payload = XmppAxolotlMessage.fromElement(encrypted, FRIEND);
+        final var generator = generator();
+        assertNull(generator.generateAxolotlChat(parent, payload).getExtension(AttachTo.class));
+        final var packet = generator.generateAxolotlChat(child, payload);
+        assertEquals(child.getUuid(), packet.getId());
+        assertEquals(parent.getUuid(), packet.getOnlyExtension(AttachTo.class).getId());
+        assertFalse(packet.hasExtension(FileSharing.class));
+        assertFalse(packet.hasExtension(Sources.class));
+        assertFalse(packet.hasExtension(OutOfBandData.class));
+        assertTrue(packet.hasChild("encrypted", AxolotlService.PEP_PREFIX));
+        assertFalse(packet.getBody().content.contains(child.getFileParams().url));
+    }
+
 }

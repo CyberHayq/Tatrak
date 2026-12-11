@@ -128,4 +128,15 @@ class ReceivedAtSnapshotTest {
         // seconds are shown
         assertTrue(thisYear, thisYear.contains(":%02d".format(now.second)))
     }
+    @Test
+    fun anOmemoAlbumUsesTheLowestTrustBadge() {
+        val omemo = Message.ENCRYPTION_AXOLOTL
+        val verified = omemo to FingerprintStatus.createActiveVerified(false)
+        val undecided = omemo to FingerprintStatus.createActiveUndecided()
+        assertEquals(Security.VERIFIED, messageSecurity(listOf(verified, verified)))
+        assertEquals(Security.ENCRYPTED, messageSecurity(listOf(verified, undecided)))
+        assertEquals(Security.ENCRYPTED, messageSecurity(listOf(undecided, verified)))
+        assertEquals(Security.ENCRYPTED, messageSecurity(listOf(verified, omemo to null)))
+    }
+
 }

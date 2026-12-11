@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Photos and videos can be sent and received as albums of up to ten in one-to-one legacy OMEMO
+  chats. The album link is visible to the server. Each file URL and key stay in its encrypted
+  message.
 - Fixed a crash when a message contained a malformed location link such as `geo://x`.
 - Fixed a crash when opening a chat with a reply whose quoted sender address is malformed.
 - An account on a `.onion` server now fetches its server's outage status through Tor even when

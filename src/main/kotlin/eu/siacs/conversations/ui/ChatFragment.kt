@@ -1096,19 +1096,27 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         if (trustKeysIfNeeded(c, AfterTrust.Attachments(attachments, c.uuid))) return
         val callback =
             PresenceSelector.OnPresenceSelected {
-                // Tatrak: in an unencrypted chat with HTTP upload, picked photos, videos and files go out as
-                // albums of up to ten (XEP-0447); a file whose preparation fails is left out with its toast
-                val (album, single) =
+                val encryption = c.nextEncryption
+                val (eligible, single) =
+                    attachments.partition { attachment ->
+                        when (encryption) {
+                            Message.ENCRYPTION_NONE -> attachment.type in listOf(Attachment.Type.IMAGE, Attachment.Type.FILE)
+                            Message.ENCRYPTION_AXOLOTL -> attachment.type == Attachment.Type.IMAGE ||
+                                (attachment.type == Attachment.Type.FILE &&
+                                    (attachment.mime?.startsWith("video/") == true || attachment.mime?.startsWith("image/") == true))
+                            else -> false
+                        }
+                    }
+                // Tatrak: legacy OMEMO albums rely on a clear-text XEP-0367 link the server can
+                // read and regroup. With OMEMO 2, consider sending albums only over OMEMO 2.
+                val album =
                     if (
                         c.mode == Conversation.MODE_SINGLE &&
-                            c.nextEncryption == Message.ENCRYPTION_NONE &&
                             c.account.httpUploadAvailable() &&
-                            FileBackend.allFilesUnderSize(activity, attachments, getMaxHttpUploadSize(c))
-                    ) {
-                        attachments.partition { it.type == Attachment.Type.IMAGE || it.type == Attachment.Type.FILE }
-                    } else {
-                        emptyList<Attachment>() to attachments
-                    }
+                            FileBackend.allFilesUnderSize(
+                                activity, if (encryption == Message.ENCRYPTION_NONE) attachments else eligible, getMaxHttpUploadSize(c),
+                            )
+                    ) eligible else emptyList()
                 if (album.size > 1) {
                     val prepared =
                         album.mapNotNull { attachment ->

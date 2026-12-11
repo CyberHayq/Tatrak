@@ -1653,6 +1653,17 @@ public class XmppConnectionService extends Service {
             final boolean resend,
             final boolean delay,
             final boolean forceP2P) {
+        sendMessage(message, resend, delay, forceP2P, List.of());
+    }
+
+    private void sendMessage(
+            final Message message,
+            final boolean resend,
+            final boolean delay,
+            final boolean forceP2P,
+            final List<XmppAxolotlMessage> albumPayloads) {
+        // Tatrak: a reconnect or retry can reach the parent while its payloads are being prepared.
+        if (albumPayloads.isEmpty() && omemoAlbums.containsKey(message.getUuid())) return;
         final Account account = message.getConversation().getAccount();
         if (account.setShowErrorNotification(true)) {
             databaseBackend.updateAccount(account);
@@ -1676,9 +1687,10 @@ public class XmppConnectionService extends Service {
         }
 
         im.conversations.android.xmpp.model.stanza.Message packet = null;
-        // Tatrak: an album's source messages (XEP-0447), sent after its announce
+        // Tatrak: the stanzas after the first one of an album
         List<im.conversations.android.xmpp.model.stanza.Message> albumSources = List.of();
         boolean uploadAlbum = false;
+        boolean prepareOmemoAlbum = false;
         final boolean addToConversation = !message.edited();
         boolean saveInDb = addToConversation;
         message.setStatus(Message.STATUS_WAITING);
@@ -1742,7 +1754,25 @@ public class XmppConnectionService extends Service {
                     break;
                 case Message.ENCRYPTION_AXOLOTL:
                     message.setFingerprint(account.getAxolotlService().getOwnFingerprint());
-                    if (message.needsUploading()) {
+                    // Tatrak: legacy OMEMO albums rely on a clear-text XEP-0367 link the server
+                    // can read and regroup. With OMEMO 2, consider sending albums only over OMEMO 2.
+                    if (isSentAlbum(message)) {
+                        if (!albumUploads.contains(message.getUuid())) {
+                            final var files = MessageGenerator.albumFiles(message);
+                            if (Iterables.any(files, Message::needsUploading)) {
+                                uploadAlbum = true;
+                            } else if (albumPayloads.isEmpty()) {
+                                prepareOmemoAlbum = true;
+                            } else {
+                                packet = mMessageGenerator.generateAxolotlChat(message, albumPayloads.get(0));
+                                albumSources = new ArrayList<>();
+                                for (int part = 1; part < files.size(); ++part) {
+                                    albumSources.add(mMessageGenerator.generateAxolotlChat(
+                                            files.get(part), albumPayloads.get(part)));
+                                }
+                            }
+                        }
+                    } else if (message.needsUploading()) {
                         if (account.httpUploadAvailable(
                                         am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().length(fileBackend.getFile(message, false))) // Tatrak: plaintext length
                                 || conversation.getMode() == Conversation.MODE_MULTI
@@ -1852,11 +1882,58 @@ public class XmppConnectionService extends Service {
         if (uploadAlbum) { // Tatrak: after the rows are stored, as a single file's upload starts
             uploadAlbum(message, delay);
         }
+        if (prepareOmemoAlbum) {
+            final var batch = new OmemoAlbum(MessageGenerator.albumFiles(message), delay);
+            if (omemoAlbums.putIfAbsent(message.getUuid(), batch) == null) {
+                account.getAxolotlService().preparePayloadMessage(message, delay);
+            }
+        }
+    }
+
+    // Tatrak: the legacy crypto executor calls resendMessage once for each prepared row.
+    // Keep its payloads in pick order and release the batch only after the last callback.
+    private static final class OmemoAlbum {
+        final List<Message> files;
+        final List<XmppAxolotlMessage> payloads = new ArrayList<>();
+        final boolean delay;
+
+        OmemoAlbum(final List<Message> files, final boolean delay) {
+            this.files = files;
+            this.delay = delay;
+        }
+    }
+
+    private final Map<String, OmemoAlbum> omemoAlbums = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private boolean omemoAlbumPayloadReady(final Message file) {
+        final String uuid = file.getParentUuid() == null ? file.getUuid() : file.getParentUuid();
+        final var batch = omemoAlbums.get(uuid);
+        if (batch == null) return false;
+        final var axolotl = file.getConversation().getAccount().getAxolotlService();
+        final var payload = axolotl.fetchAxolotlMessageFromCache(file);
+        // A regular resend can also reach the parent while it waits for the crypto callback.
+        if (payload == null) return true;
+        batch.payloads.add(payload);
+        final int ready = batch.payloads.size();
+        if (ready < batch.files.size()) {
+            axolotl.preparePayloadMessage(batch.files.get(ready), batch.delay);
+        } else {
+            try {
+                final var parent = batch.files.get(0);
+                if (parent.getType() != Message.TYPE_HIDDEN
+                        && parent.getType() != Message.TYPE_RETRACTED) {
+                    sendMessage(parent, true, batch.delay, false, batch.payloads);
+                }
+            } finally {
+                omemoAlbums.remove(uuid, batch);
+            }
+        }
+        return true;
     }
 
     /** Tatrak: starts the uploads an album still needs (a retry: only those); sent once all succeed. */
     void uploadAlbum(final Message parent, final boolean delay) {
-        albumUploads.add(parent.getUuid());
+        if (!albumUploads.add(parent.getUuid())) return;
         for (final var file : MessageGenerator.albumFiles(parent)) {
             if (!albumUploads.contains(parent.getUuid())) break; // one already failed
             if (file.needsUploading()) {
@@ -1877,18 +1954,25 @@ public class XmppConnectionService extends Service {
      * go out as one album (XEP-0447 announce and sources) in pick order; a single one as before.
      */
     public void sendAlbum(final List<Message> files) {
-        if (files.size() == 1) {
-            encryptIfNeededAndSend(files.get(0));
-        }
-        if (files.size() < 2) {
+        if (files.isEmpty()) return;
+        final var parent = files.get(0);
+        if (files.size() == 1
+                || files.stream().anyMatch(file -> file.getEncryption() != parent.getEncryption())
+                || (parent.getEncryption() != Message.ENCRYPTION_NONE
+                        && parent.getEncryption() != Message.ENCRYPTION_AXOLOTL)) {
+            files.forEach(this::encryptIfNeededAndSend);
             return;
         }
-        final var parent = files.get(0);
+        final boolean omemo = parent.getEncryption() == Message.ENCRYPTION_AXOLOTL;
+        final String fingerprint = omemo
+                ? parent.getConversation().getAccount().getAxolotlService().getOwnFingerprint()
+                : null;
         final var children = files.subList(1, files.size());
         final var to = parent.getConversation().getAddress().asBareJid();
         for (final var file : files) {
-            file.setSfsId(java.util.UUID.randomUUID().toString());
-            file.setSfsSourceId(file.getSfsId()); // Tatrak: the wire id of a locally generated source
+            file.setSfsId(omemo ? file.getUuid() : java.util.UUID.randomUUID().toString());
+            file.setSfsSourceId(file.getSfsId()); // Tatrak: the wire id of a locally generated part
+            if (omemo) file.setFingerprint(fingerprint);
             file.setCounterpart(to); // stored with the row: a URL kept over a restart still has its recipient
         }
         for (final var child : children) {
@@ -1910,7 +1994,8 @@ public class XmppConnectionService extends Service {
     public void albumFileUploaded(final Message file, final boolean delay) {
         final var parent = albumParent(file);
         if (parent == null
-                || Iterables.any(MessageGenerator.albumFiles(parent), Message::needsUploading)) {
+                || Iterables.any(MessageGenerator.albumFiles(parent),
+                        part -> part.needsUploading() || part.getTransferable() != null)) {
             return;
         }
         if (albumUploads.remove(parent.getUuid())) {
@@ -1938,13 +2023,12 @@ public class XmppConnectionService extends Service {
         final var messages = new ArrayList<Message>();
         conversation.populateWithMessages(messages);
         for (final var message : messages) {
-            if (message.getStatus() == Message.STATUS_RECEIVED || message.getSfsId() == null) {
-                continue;
-            }
+            if (message.getStatus() == Message.STATUS_RECEIVED) continue;
+            final boolean omemo = message.getEncryption() == Message.ENCRYPTION_AXOLOTL;
+            if (omemo ? message.getChildren().isEmpty() : message.getSfsId() == null) continue;
             for (final var file : MessageGenerator.albumFiles(message)) {
-                if (sourceId.equals(file.getSfsSourceIdOrFileId())) {
-                    return message;
-                }
+                final var partId = omemo ? file.getMessageId() : file.getSfsSourceIdOrFileId();
+                if (sourceId.equals(partId)) return message;
             }
         }
         final var stored = databaseBackend.getSentAlbum(conversation, sourceId);
@@ -1954,10 +2038,16 @@ public class XmppConnectionService extends Service {
     }
 
     public void sendUnsentMessages(final Conversation conversation) {
-        conversation.findWaitingMessages(message -> resendMessage(message, true));
+        conversation.findWaitingMessages(message -> sendMessage(message, true, true, false));
     }
 
     public void resendMessage(final Message message, final boolean delay) {
+        // Tatrak: children return here from preparePayloadMessage, never as standalone sends.
+        if (message.getEncryption() == Message.ENCRYPTION_AXOLOTL
+                && message.getSfsId() != null
+                && (omemoAlbumPayloadReady(message) || message.getParentUuid() != null)) {
+            return;
+        }
         sendMessage(message, true, delay, false);
     }
 
@@ -3562,6 +3652,13 @@ public class XmppConnectionService extends Service {
             return false;
         } else {
             final Message message = conversation.findSentMessageWithUuid(uuid);
+            if (message == null && conversation.getMode() == Conversation.MODE_SINGLE) {
+                final var parent = findSentAlbum(conversation, uuid);
+                if (parent != null && parent.getEncryption() == Message.ENCRYPTION_AXOLOTL) {
+                    markMessage(parent, status);
+                    return true;
+                }
+            }
             if (message != null) {
                 if (message.getServerMsgId() == null) {
                     message.setServerMsgId(serverMessageId);
@@ -3592,6 +3689,19 @@ public class XmppConnectionService extends Service {
     }
 
     public void markMessage(Message message, int status) {
+        // Tatrak: preparePayloadMessage reports failure against the individual album row.
+        if (status == Message.STATUS_SEND_FAILED
+                && message.getEncryption() == Message.ENCRYPTION_AXOLOTL
+                && message.getSfsId() != null) {
+            final var parentUuid = message.getParentUuid() == null
+                    ? message.getUuid() : message.getParentUuid();
+            final var batch = omemoAlbums.remove(parentUuid);
+            if (batch != null) {
+                markMessage(batch.files.get(0), status, null);
+                return;
+            }
+            if (message.getParentUuid() != null) return;
+        }
         markMessage(message, status, null);
     }
 

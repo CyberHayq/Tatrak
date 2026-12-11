@@ -195,4 +195,29 @@ public class AlbumUploadTest {
         assertNull(CONVERSATION.findUnsentMessageWithUuid(parent.getChildren().get(0).getSfsId()));
         assertSame(parent, CONVERSATION.findUnsentMessageWithUuid(parent.getChildren().get(1).getSfsId()));
     }
+    @Test
+    public void anOmemoAlbumUploadsEverythingBeforeSendingAndWaitsForItsLastUuid() {
+        final var service = service();
+        final var parent = album();
+        final var children = parent.getChildren();
+        for (final var part : List.of(parent, children.get(0), children.get(1))) {
+            part.setEncryption(Message.ENCRYPTION_AXOLOTL);
+            part.setSfsId(part.getUuid());
+        }
+        service.uploadAlbum(parent, false);
+        final var last = children.get(1);
+        assertEquals(List.of(parent, last), service.uploads);
+        parent.setBody("aesgcm://example.org/a.jpg#key|5");
+        service.albumFileUploaded(parent, false);
+        assertEquals(List.of(), service.events);
+        last.setBody("aesgcm://example.org/c.jpg#key|5");
+        service.albumFileUploaded(last, false);
+        service.albumFileUploaded(last, false);
+        assertEquals(List.of("send " + parent.getUuid()), service.events);
+        parent.setStatus(Message.STATUS_UNSEND);
+        assertNull(CONVERSATION.findUnsentMessageWithUuid(parent.getUuid()));
+        assertNull(CONVERSATION.findUnsentMessageWithUuid(children.get(0).getUuid()));
+        assertSame(parent, CONVERSATION.findUnsentMessageWithUuid(last.getUuid()));
+    }
+
 }
