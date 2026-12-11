@@ -80,8 +80,10 @@ class AccentTest {
         val candidates = listOf(Color(0xFFB7CAFF), Color(0xFF4A5C92), Color(0xFF00174B), Color(0xFFDCE1FF))
         assertEquals(Color(0xFF00174B), readableLink(fill, candidates))
         assertEquals(Color(0xFFB7CAFF), readableLink(Color(0xFF1A1A1A), candidates))
-        // none reaches 4.5:1 on the mid-tone fill: the highest ratio (B7CAFF 1.94:1, 777777 1.42:1)
-        assertEquals(Color(0xFFB7CAFF), readableLink(fill, listOf(Color(0xFF777777), Color(0xFFB7CAFF))))
+        // none of the palette reaches 4.5:1 (best 3.22:1): black, 6.6:1 on this fill
+        val weak = listOf(Color(0xFFB7CAFF), Color(0xFF4A5C92), Color(0xFF333F6B), Color(0xFFDCE1FF))
+        assertEquals(Color.Black, readableLink(fill, weak))
+        assertEquals(Color.White, readableLink(Color(0xFF3A3A3A), listOf(Color(0xFF555555))))
     }
 
     /** A stored "on" restored onto Android 11 must not lock the accent picker (no dynamic colours there). */

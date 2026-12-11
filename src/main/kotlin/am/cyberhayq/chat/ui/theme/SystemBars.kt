@@ -80,13 +80,14 @@ fun NavigationBarStyle(darkIcons: Boolean) {
             // not read back from the controller, as in StatusBarIcons: the classic screens set the legacy view flag
             val classic = !Activities.isNightMode(view.context)
             decor.setTag(R.id.tatrak_nav_bar_owner, owner)
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            // API 35+ reads the colour back as transparent but still tints the three-button scrim with it: leave it alone there
+            if (Build.VERSION.SDK_INT < 35) window.navigationBarColor = android.graphics.Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             controller.isAppearanceLightNavigationBars = darkIcons
             onDispose {
                 if (decor.getTag(R.id.tatrak_nav_bar_owner) === owner) {
                     decor.setTag(R.id.tatrak_nav_bar_owner, null)
-                    window.navigationBarColor = owner.color
+                    if (Build.VERSION.SDK_INT < 35) window.navigationBarColor = owner.color
                     if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = owner.contrast
                     controller.isAppearanceLightNavigationBars = classic
                 }

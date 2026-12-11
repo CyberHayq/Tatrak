@@ -206,9 +206,12 @@ internal fun contrast(a: Color, b: Color): Float {
     return (light + 0.05f) / (dark + 0.05f)
 }
 
-/** The first of [candidates] that reaches 4.5:1 on [fill], else the one with the highest ratio (public issue #19). */
+/**
+ * The first of [candidates] that reaches 4.5:1 on [fill], else black or white, whichever reads better (one of them always
+ * reaches 4.5:1); public issue #19.
+ */
 internal fun readableLink(fill: Color, candidates: List<Color>): Color =
-    candidates.firstOrNull { contrast(fill, it) >= 4.5f } ?: candidates.maxBy { contrast(fill, it) }
+    candidates.firstOrNull { contrast(fill, it) >= 4.5f } ?: listOf(Color.Black, Color.White).maxBy { contrast(fill, it) }
 
 /**
  * The chat list FAB fill: [accent] darkened (in sRGB, as `mix(c, K, t)` in gen_accents.py) until a white pencil reaches 4.5:1,

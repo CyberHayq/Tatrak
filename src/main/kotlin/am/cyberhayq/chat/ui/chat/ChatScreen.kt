@@ -125,6 +125,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.AppSettings
@@ -477,7 +478,9 @@ fun ChatScreen(
             val wallpaper = state.wallpaper ?: global
             val dark = ChatScreenTheme.colors.isDark
             // transparent three buttons over the wallpaper, without the system's contrast scrim; the scrim below keeps them readable
-            if (LocalFloatingBars.current && !preview) NavigationBarStyle(darkIcons = !dark)
+            // a side-mounted bar (landscape) keeps the system scrim: our own one covers only the bottom edge
+            val sideBar = WindowInsets.tappableElement.let { it.getLeft(LocalDensity.current, LayoutDirection.Ltr) + it.getRight(LocalDensity.current, LayoutDirection.Ltr) > 0 }
+            if (LocalFloatingBars.current && !preview && !sideBar) NavigationBarStyle(darkIcons = !dark)
             // blur under floating bars: the wallpaper is drawn with the messages too, so the bars blur both; this one shows
             // where the messages are masked (around the header's pieces)
             val backdrop = rememberBarBackdrop()

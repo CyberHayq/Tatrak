@@ -1202,9 +1202,8 @@ private fun AudioContent(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    voiceTime(position, duration),
+                    voiceTime(position, duration, playing),
                     style = MetaStyle,
-                    maxLines = 1,
                     color = secondary,
                     modifier = Modifier.weight(1f),
                 )
@@ -1246,13 +1245,19 @@ internal fun formatDuration(ms: Int): String {
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
 
-/** The voice bubble's time: "position / total" while playing (as in the voice bar), else the total length. */
-internal fun voiceTime(position: Int, duration: Int): String =
+/** The voice bubble's time: "position / total" while playing or paused midway (as in the voice bar), else the total length. */
+internal fun voiceTime(position: Int, duration: Int, playing: Boolean): String =
     when {
-        position <= 0 -> formatDuration(duration)
+        !playing && position <= 0 -> formatDuration(duration)
         duration <= 0 -> formatDuration(position)
-        else -> "${formatDuration(position)} / ${formatDuration(duration)}"
+        else -> timePair(formatDuration(position), formatDuration(duration))
     }
+
+/**
+ * "position / total" that reads left to right in a right-to-left layout and with Arabic-Indic digits too: the left-to-right
+ * marks make the paragraph LTR and keep the two numbers from swapping around the neutral " / ".
+ */
+internal fun timePair(position: String, total: String): String = "\u200E$position\u200E / $total"
 
 @Composable
 private fun FileContent(item: MessageItem, textColor: Color, secondary: Color, showMeta: Boolean) {

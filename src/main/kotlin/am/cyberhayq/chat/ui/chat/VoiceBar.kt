@@ -138,7 +138,7 @@ private fun VoiceBarContent(state: VoiceBarState, actions: VoiceBarActions) {
                 )
                 val duration = if (state.durationMs > 0) formatDuration(state.durationMs) else "--:--"
                 Text(
-                    "${formatDuration(state.positionMs)} / $duration",
+                    timePair(formatDuration(state.positionMs), duration),
                     fontSize = 12.sp,
                     maxLines = 1,
                     color = LocalContentColor.current.copy(alpha = 0.7f),

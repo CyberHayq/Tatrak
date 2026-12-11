@@ -53,7 +53,7 @@ class VoiceBarScreenshotTest {
     /** Paused, no duration known yet: "--:--". */
     @Test fun chatPausedNoDuration() =
         chat("voice_bar_chat_paused_no_duration", dark = false, floating = false, bar = playing.copy(playing = false, positionMs = 0, durationMs = 0, speed = 1f)) {
-            compose.onNodeWithText("0:00 / --:--").assertExists()
+            compose.onNodeWithText(timePair("0:00", "--:--")).assertExists()
         }
 
     @Test @Config(qualifiers = "+ar")
