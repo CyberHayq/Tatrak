@@ -1202,8 +1202,9 @@ private fun AudioContent(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    formatDuration(if (position > 0) position else duration),
+                    voiceTime(position, duration),
                     style = MetaStyle,
+                    maxLines = 1,
                     color = secondary,
                     modifier = Modifier.weight(1f),
                 )
@@ -1244,6 +1245,14 @@ internal fun formatDuration(ms: Int): String {
     val seconds = ms / 1000
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
+
+/** The voice bubble's time: "position / total" while playing (as in the voice bar), else the total length. */
+internal fun voiceTime(position: Int, duration: Int): String =
+    when {
+        position <= 0 -> formatDuration(duration)
+        duration <= 0 -> formatDuration(position)
+        else -> "${formatDuration(position)} / ${formatDuration(duration)}"
+    }
 
 @Composable
 private fun FileContent(item: MessageItem, textColor: Color, secondary: Color, showMeta: Boolean) {
