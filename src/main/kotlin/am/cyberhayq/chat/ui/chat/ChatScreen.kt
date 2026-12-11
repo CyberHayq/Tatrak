@@ -24,6 +24,7 @@ import am.cyberhayq.chat.ui.chatlist.TatrakAppBar
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.RectangleShape
+import am.cyberhayq.chat.ui.theme.NavigationBarStyle
 import am.cyberhayq.chat.ui.theme.StatusBarIcons
 import am.cyberhayq.chat.ui.theme.rememberStringPreference
 import android.graphics.Bitmap
@@ -62,6 +63,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -104,6 +107,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -472,6 +476,8 @@ fun ChatScreen(
             val global = rememberStringPreference(AppSettings.WALLPAPER)
             val wallpaper = state.wallpaper ?: global
             val dark = ChatScreenTheme.colors.isDark
+            // transparent three buttons over the wallpaper, without the system's contrast scrim; the scrim below keeps them readable
+            if (LocalFloatingBars.current && !preview) NavigationBarStyle(darkIcons = !dark)
             // blur under floating bars: the wallpaper is drawn with the messages too, so the bars blur both; this one shows
             // where the messages are masked (around the header's pieces)
             val backdrop = rememberBarBackdrop()
@@ -562,6 +568,7 @@ fun ChatScreen(
                                 if (backdrop != null) ChatWallpaper(wallpaper, dark, Modifier.fillMaxSize())
                                 messages(bars)
                             }
+                            NavigationBarScrim(TatrakTheme.chatColors.chatBackground, Modifier.align(Alignment.BottomCenter))
                             ChatNotice(notice, onNoticeShown, Modifier.align(Alignment.TopCenter).padding(bars).padding(top = 12.dp))
                         }
                     }
@@ -622,6 +629,22 @@ fun ChatScreen(
         } else {
             ReactorsSheet(uuid, item.reactors, item.reactions.map { it.emoji }, emoji, actions, onDismiss = { reactorsFor = emptyList() })
         }
+    }
+}
+
+/**
+ * Keeps the three navigation buttons readable over a busy wallpaper now that the system's scrim is off: [background]
+ * fading in from transparent over the navigation bar and 24 dp above it. Drawn only with three-button navigation
+ * (`tappableElement` is 0 with gestures) and never takes touches.
+ */
+@Composable
+private fun NavigationBarScrim(background: Color, modifier: Modifier = Modifier) {
+    val bar = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
+    if (bar > 0.dp) {
+        Box(
+            modifier.fillMaxWidth().height(bar + 24.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, background.copy(alpha = 0.5f))))
+        )
     }
 }
 
