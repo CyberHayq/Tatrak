@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_activity_title">Активность</string>
+    <string name="tatrak_activity_empty">Событий пока нет</string>
+    <string name="tatrak_activity_invitations">Приглашения</string>
+    <string name="tatrak_activity_contact_requests">Запросы в контакты</string>
+    <string name="tatrak_activity_accounts">Проблемы аккаунтов</string>
+    <string name="tatrak_activity_invitation">Приглашение в группу</string>
+    <string name="tatrak_activity_contact_request">Запрос в контакты</string>
+    <string name="tatrak_activity_room_source">Автора указала комната</string>
+    <string name="tatrak_activity_unknown_invites_title">Приглашения из неизвестных источников</string>
+    <string name="tatrak_activity_unknown_invites_summary">Показывать приглашения от людей вне списка контактов и приглашения, переданные комнатой</string>
+    <string name="tatrak_activity_wait_subscription">Ожидаем повторной доставки запроса от сервера</string>
+    <string name="tatrak_activity_dismiss">Скрыть</string>
+    <string name="tatrak_activity_join_failed">Не удалось проверить комнату или войти. Попробуйте ещё раз.</string>
+    <string name="tatrak_activity_subscription_permission">Разрешить видеть ваш статус?</string>
+    <string name="tatrak_activity_subscription_explained">Контакт сможет видеть, когда вы в сети. Если запрос уже отозван, разрешение может примениться к будущему запросу.</string>
+    <string name="tatrak_activity_reject_explained">Контакт получит отказ и сможет отправить запрос снова.</string>
+    <string name="tatrak_activity_pending">Активность · %1$d</string>
+</resources>

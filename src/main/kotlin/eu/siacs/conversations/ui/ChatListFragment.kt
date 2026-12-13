@@ -1,5 +1,7 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.activity.ActivityStore
+import am.cyberhayq.chat.ui.common.confirmAction
 import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.accounts.LocalAccountMark
 import am.cyberhayq.chat.ui.chat.ChatPreview
@@ -12,6 +14,7 @@ import am.cyberhayq.chat.ui.chat.currentTextPalette
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.calls.CallsScreen
 import am.cyberhayq.chat.ui.chatlist.AccountSwitcher
+import am.cyberhayq.chat.ui.chatlist.ActivityFeedScreen
 import am.cyberhayq.chat.ui.chatlist.LocalAccountSwitcher
 import am.cyberhayq.chat.ui.chatlist.LocalDockEditor
 import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
@@ -49,10 +52,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import am.cyberhayq.chat.ui.chat.PreviewCovered
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.ActivityOptionsCompat
+import androidx.core.content.ContextCompat
+import com.google.common.util.concurrent.FutureCallback
+import com.google.common.util.concurrent.Futures
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.compose.runtime.setValue
@@ -66,6 +74,7 @@ import android.animation.Animator
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.widget.Toast
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -80,9 +89,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
+import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.Conversation
+import eu.siacs.conversations.xmpp.manager.MultiUserChatManager
 import eu.siacs.conversations.entities.Conversational
 import eu.siacs.conversations.entities.Message
+import eu.siacs.conversations.entities.MucOptions
 import eu.siacs.conversations.services.MessageSearchTask
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.activity.SettingsActivity
@@ -203,6 +215,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val voiceBar = if (chatShown != null && ConversationsActivity.isTabletView(requireActivity())) NoVoiceBar else VoiceSession.bar
                     val voiceBarActions = remember { VoiceSession.barActions(requireActivity()) }
                     var editingDock by remember { mutableStateOf(false) }
+                    var showActivity by rememberSaveable { mutableStateOf(false) }
+                    val chatListStateHolder = rememberSaveableStateHolder()
                     if (editingDock) DockEditorSheet(floating) { editingDock = false }
                     CompositionLocalProvider(
                         LocalAccountSwitcher provides { switcher = it },
@@ -225,19 +239,34 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                     onSwipe = if (docked) onTab else null,
                                 ) { page ->
                                     when (page) {
-                                        MainTab.CHATS ->
-                                            ChatListScreen(
-                                                state,
-                                                this@ChatListFragment,
-                                                messages = messages,
-                                                canInvite = canInvite,
-                                                snackbar = snackbar,
-                                                onTab = onTab,
-                                                // as Telegram (DialogsActivity.onItemLongClick, !isTablet): no preview beside an open chat
-                                                canPreview = !ConversationsActivity.isTabletView(requireActivity()),
-                                                voiceBar = voiceBar,
-                                                voiceBarActions = voiceBarActions,
+                                        MainTab.CHATS -> if (showActivity) {
+                                            ActivityFeedScreen(
+                                                state.connections,
+                                                state.loaded,
+                                                onBack = { showActivity = false },
+                                                onAccount = ::openAccount,
+                                                entries = state.activity,
+                                                onAccept = ::acceptActivity,
+                                                onReject = ::rejectActivity,
+                                                onDismiss = ::dismissActivity,
                                             )
+                                        } else {
+                                            chatListStateHolder.SaveableStateProvider("chat-list") {
+                                                ChatListScreen(
+                                                    state,
+                                                    this@ChatListFragment,
+                                                    messages = messages,
+                                                    canInvite = canInvite,
+                                                    snackbar = snackbar,
+                                                    onTab = onTab,
+                                                    // as Telegram (DialogsActivity.onItemLongClick, !isTablet): no preview beside an open chat
+                                                    canPreview = !ConversationsActivity.isTabletView(requireActivity()),
+                                                    voiceBar = voiceBar,
+                                                    voiceBarActions = voiceBarActions,
+                                                    onOpenActivity = { showActivity = true },
+                                                )
+                                            }
+                                        }
                                         MainTab.CONTACTS -> {
                                             val contacts by contactsTab.state.collectAsStateWithLifecycle()
                                             NewChatScreen(contacts, contactsTab, contactsOnly = true, dock = dock(page), scrollToTop = scrollToTop, voiceBar = voiceBar, voiceBarActions = voiceBarActions)
@@ -497,6 +526,94 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     override fun openAccount(uuid: String) {
         val account = xmppConnectionService?.accounts?.firstOrNull { it.uuid == uuid } ?: return
         requireXmppActivity().switchToAccount(account)
+    }
+
+    private fun acceptActivity(entry: ActivityStore.Entry) {
+        if (entry.invite()) {
+            joinActivity(entry, confirmed = false)
+        } else {
+            withLiveActivityContact(entry) { _, contact ->
+                val button = if (contact.showInRoster()) R.string.allow else R.string.add_back
+                confirmAction(
+                    requireContext(),
+                    getString(R.string.tatrak_activity_subscription_permission),
+                    getString(R.string.tatrak_activity_subscription_explained),
+                    button,
+                ) {
+                    withLiveActivityContact(entry) { _, fresh ->
+                        if (fresh.showInRoster()) SubscriptionRequests.allow(fresh)
+                        else SubscriptionRequests.addBack(requireXmppActivity(), fresh)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun dismissActivity(entry: ActivityStore.Entry) {
+        val store = xmppConnectionService?.activityStore ?: return
+        if (entry.invite()) {
+            store.resolveInvite(entry)
+        } else {
+            store.dismissSubscription(entry)
+        }
+    }
+
+    private fun rejectActivity(entry: ActivityStore.Entry) {
+        withLiveActivityContact(entry) { _, contact ->
+            confirmAction(
+                requireContext(),
+                getString(R.string.tatrak_reject_request_title, contact.displayName),
+                getString(R.string.tatrak_activity_reject_explained),
+                R.string.reject_request,
+            ) {
+                withLiveActivityContact(entry) { service, fresh -> service.stopPresenceUpdatesTo(fresh) }
+            }
+        }
+    }
+
+    private fun withLiveActivityContact(entry: ActivityStore.Entry, action: (XmppConnectionService, Contact) -> Unit) {
+        if (!isAdded) return
+        val service = xmppConnectionService ?: return
+        val account = service.accounts.firstOrNull { it.uuid == entry.account() && it.xmppConnection != null } ?: return
+        val contact = account.roster.getContact(entry.address())
+        if (!entry.invite() && SubscriptionRequests.isActive(contact) && service.activityStore.isPending(entry)) {
+            action(service, contact)
+        }
+    }
+
+    private fun joinActivity(entry: ActivityStore.Entry, confirmed: Boolean, password: String? = null) {
+        if (!isAdded) return
+        val service = xmppConnectionService ?: return
+        val account = service.accounts.firstOrNull { it.uuid == entry.account() && it.isOnlineAndConnected } ?: return
+        val manager = account.xmppConnection?.getManager(MultiUserChatManager::class.java) ?: return
+        if (password == null && manager.getState(entry.address())?.error == MucOptions.Error.PASSWORD_REQUIRED) {
+            requireXmppActivity().quickPasswordEdit("") { entered ->
+                joinActivity(entry, confirmed, entered)
+                null
+            }
+            return
+        }
+        Futures.addCallback(manager.joinActivityInvite(entry, confirmed, password), object : FutureCallback<MultiUserChatManager.ActivityJoinResult> {
+            override fun onSuccess(result: MultiUserChatManager.ActivityJoinResult) {
+                if (!isAdded || view == null) return
+                if (result == MultiUserChatManager.ActivityJoinResult.NEEDS_CONFIRMATION) {
+                    confirmAction(
+                        requireContext(),
+                        entry.address().toString(),
+                        getString(R.string.tatrak_chat_non_anonymous_room_warning),
+                        R.string.join,
+                    ) { joinActivity(entry, confirmed = true, password = password) }
+                }
+                refresh()
+            }
+
+            override fun onFailure(t: Throwable) {
+                if (isAdded && view != null) {
+                    Toast.makeText(requireContext(), R.string.tatrak_activity_join_failed, Toast.LENGTH_SHORT).show()
+                    refresh()
+                }
+            }
+        }, ContextCompat.getMainExecutor(requireContext()))
     }
 
     override fun scanQrCode() {

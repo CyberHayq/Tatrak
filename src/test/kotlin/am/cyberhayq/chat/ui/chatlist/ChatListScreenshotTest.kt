@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.activity.ActivityStore
+
 import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.accounts.ChatAccount
 import am.cyberhayq.chat.ui.accounts.LocalAccountMark
@@ -114,6 +116,95 @@ class ChatListScreenshotTest {
         compose.onNodeWithText("me@two.example: Unauthorized").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals("second", opened)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$image.png")
+    }
+
+    @Test
+    fun activityShowsAccountProblemsOutsideTheChatFilter() {
+        var showActivity by mutableStateOf(false)
+        var openedAccount: String? = null
+        val actions = object : ChatListActions by NoListActions {
+            override fun openAccount(uuid: String) { openedAccount = uuid }
+        }
+        val state = ChatListState(
+            loaded = true,
+            selectedAccount = "first",
+            connections = listOf(AccountConnection("second", "me@two.example", eu.siacs.conversations.entities.Account.State.UNAUTHORIZED)),
+        )
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                if (showActivity) {
+                    ActivityFeedScreen(state.connections, state.loaded, { showActivity = false }, actions::openAccount)
+                } else {
+                    ChatListScreen(state, actions, onOpenActivity = { showActivity = true })
+                }
+            }
+        }
+        val error = compose.onNodeWithText("me@two.example: Unauthorized")
+        error.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Open menu").performClick()
+        compose.onNodeWithText("Activity").performClick()
+        error.assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/activity_feed_account_problem.png")
+        error.performClick()
+        assertEquals("second", openedAccount)
+        compose.onNodeWithContentDescription("Back").performClick()
+        error.assertDoesNotExist()
+    }
+
+    @Test
+    fun activityFiltersPendingInvitationsAndContactRequests() {
+        val room = eu.siacs.conversations.xmpp.Jid.of("group@conference.example")
+        val inviter = eu.siacs.conversations.xmpp.Jid.of("anna@example.org")
+        val sender = eu.siacs.conversations.xmpp.Jid.of("bob@example.org")
+        val liveSender = eu.siacs.conversations.xmpp.Jid.of("mira@example.org")
+        val invite = ActivityStore.Entry("i", "first", room, true, inviter, room, null, 2)
+        val request = ActivityStore.Entry("r", "first", sender, false, sender, null, "Hello", 1)
+        val liveRequest = ActivityStore.Entry("live", "first", liveSender, false, liveSender, null, null, 3)
+        var entries by mutableStateOf(listOf(
+            ActivityItem(invite, "owner@example.org", null, canAct = true),
+            ActivityItem(request, "owner@example.org", null, canAct = false),
+            ActivityItem(liveRequest, "", null, canAct = true, inRoster = true),
+        ))
+        var accepted: ActivityStore.Entry? = null
+        var rejected: ActivityStore.Entry? = null
+        var dismissed: ActivityStore.Entry? = null
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                ActivityFeedScreen(
+                    listOf(AccountConnection("other", "me@two.example", eu.siacs.conversations.entities.Account.State.UNAUTHORIZED)),
+                    loaded = true, onBack = {}, onAccount = {}, entries = entries,
+                    onAccept = { accepted = it }, onReject = { rejected = it },
+                    onDismiss = { entry ->
+                        dismissed = entry
+                        entries = entries.filterNot { it.entry == entry }
+                    },
+                )
+            }
+        }
+        compose.onNodeWithText("Group invitation").assertIsDisplayed()
+        compose.onNodeWithText("Waiting for the server to confirm the request").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/activity_feed_pending.png")
+        compose.onNodeWithText("Invitations").performClick()
+        compose.onNodeWithText("Contact request").assertDoesNotExist()
+        compose.onNodeWithText("Join").performClick()
+        compose.onNodeWithText("Dismiss").performClick()
+        assertEquals(invite, accepted)
+        assertEquals(invite, dismissed)
+        assertEquals(null, rejected)
+        compose.onNodeWithText("Contact requests").performClick()
+        compose.onNodeWithText("Group invitation").assertDoesNotExist()
+        compose.onNodeWithText("Waiting for the server to confirm the request").assertIsDisplayed()
+        compose.onNodeWithText("Add back").assertIsNotEnabled()
+        compose.onNodeWithText("Dismiss").assertIsEnabled().performClick()
+        assertEquals(request, dismissed)
+        assertEquals(null, rejected)
+        compose.onNodeWithText("Waiting for the server to confirm the request").assertDoesNotExist()
+        compose.onNodeWithText("Allow").assertIsEnabled()
+        compose.onNodeWithText("Reject request").assertIsEnabled().performClick()
+        assertEquals(liveRequest, rejected)
+        compose.onNodeWithText("Account problems").performClick()
+        compose.onNodeWithText("Contact request").assertDoesNotExist()
+        compose.onNodeWithText("me@two.example: Unauthorized").assertIsDisplayed()
     }
 
     @Test

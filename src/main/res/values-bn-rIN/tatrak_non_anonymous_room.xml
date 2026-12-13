@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">এটি একটি উন্মুক্ত, বেনামি নয় এমন রুম। অংশগ্রহণকারীরা আপনার XMPP ঠিকানা দেখতে পাবেন।</string>
+</resources>

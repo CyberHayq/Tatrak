@@ -9,6 +9,7 @@
     <string name="tatrak_status_offered">Ֆայլն առաջարկվել է</string>
     <string name="tatrak_chat_edited">խմբագրված</string>
     <string name="tatrak_chat_unread_messages">Չկարդացված հաղորդագրություններ</string>
+    <string name="tatrak_chat_non_anonymous_room_warning">Սա բաց, ոչ անանուն ալիք է։ Մասնակիցները կտեսնեն Ձեր XMPP հասցեն։</string>
     <string name="tatrak_chat_empty_title">Այստեղ դեռ հաղորդագրություններ չկան…</string>
     <string name="tatrak_chat_empty_subtitle">Ուղարկեք հաղորդագրություն՝ զրույցը սկսելու համար։</string>
     <string name="tatrak_chat_back">Հետ</string>

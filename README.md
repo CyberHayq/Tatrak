@@ -91,6 +91,9 @@ covers Cheogram, monocles chat, Prav and Axichat.
   everyone, sticker packs, search across conversations, and encrypted audio and video calls.
 - 💾 **Backups.** Back up your chats, or bring them over from a Conversations or monocles chat
   backup.
+- **Activity (next release).** Find contact requests, group invitations and account problems in
+  one filterable list. Joining from an invitation requires a tap, with an address disclosure
+  warning for open, non-anonymous rooms.
 
 Some of these features are still being tested; the [development status](#-development-status)
 shows which. What works also depends on your XMPP server and on the apps the people you talk to

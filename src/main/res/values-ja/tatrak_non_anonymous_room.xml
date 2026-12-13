@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">ここは公開された非匿名の談話室です。参加者にはあなたの XMPP アドレスが表示されます。</string>
+</resources>

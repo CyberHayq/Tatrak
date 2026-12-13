@@ -9,6 +9,7 @@
     <string name="tatrak_status_offered">File offered</string>
     <string name="tatrak_chat_edited">edited</string>
     <string name="tatrak_chat_unread_messages">Unread messages</string>
+    <string name="tatrak_chat_non_anonymous_room_warning">This is an open, non-anonymous room. Participants will see your XMPP address.</string>
     <string name="tatrak_chat_empty_title">No messages here yet…</string>
     <string name="tatrak_chat_empty_subtitle">Send a message to start the conversation.</string>
     <string name="tatrak_chat_back">Back</string>

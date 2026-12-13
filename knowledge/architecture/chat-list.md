@@ -96,8 +96,9 @@ Why the fragment lives in `eu.siacs.conversations.ui`: see the
 `isOnline`, `avatar`.[^state] `ChatListState` adds `loaded`, `account` (drawer header) and
 `connecting` (title shows "Connecting…" while a connection-enabled account within the selected
 account filter is in a state that passes by itself, `Account.State.isTransient`: connecting, no
-internet, airplane mode) and `connections` (the actual `Account.State` of each such account in any
-other state). Ordinary reconnecting stays in the title so that the list does not move. A row stays
+internet, airplane mode). The snapshot's `connections` records the actual actionable
+`Account.State` across enabled accounts. The chat list filters those rows to the selected account.
+Ordinary reconnecting stays in the title so that the list does not move. A row stays
 through the next attempt (`connectionProblems`: connecting or offline after an error) until the
 account connects, fails otherwise, or the network goes away; it is held in the previous snapshot only. `AccountConnections` renders the existing localized state
 message beside the account label below the top bar in every style. A tap opens that account
@@ -117,12 +118,18 @@ while it is being swiped.
 # UI (stage 1, implemented)
 
 - Side menu (`DrawerHost`) with account header and items: New chat (only with the new chat button
-  hidden), Contacts (only in layouts without tabs, 2026-12-08), Archive, Calls, Media (files of all chats, 2026-12-03), Saved messages, Accounts, Scan QR
+  hidden), Contacts (only in layouts without tabs, 2026-12-08), Activity, Archive, Calls, Media
+  (files of all chats, 2026-12-03), Saved messages, Accounts, Scan QR
   code, Invite to server (2026-11-19; shown when `AccountPickerDialog.EasyInvite.hasAnyAccounts()`,
   opens `EasyOnboardingInviteActivity` as the classic overview menu did), Settings. The day / night toggle in the header recreates
   the activity; the open state is saved (`rememberDrawerController`), so the menu stays open. The
   drawer width is 80% of the window width, capped at 320 dp; the items scroll above the pinned
   version line when the window is too short for them (2026-12-08).[^screen]
+- Activity opens from the drawer or the pending-events row. It filters invitation, contact request
+  and current account problem rows across all accounts. Back restores the chat list's saved state.
+  A contact request waiting for server redelivery can be dismissed locally. Room-mediated
+  invitations show the reported inviter's address and initials.
+  Activity feed.
 - A left-to-right drag opens the menu only on the first folder. A drag that starts on the folder
   row while the row can still scroll back scrolls the row instead (2026-12-03; Telegram's
   `ActionBarLayout.findScrollingChild`): the row marks a finger held on it in the Initial pass and

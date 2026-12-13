@@ -34,12 +34,13 @@
             android:key="allow_message_correction"
             android:summary="@string/pref_allow_message_correction_summary"
             android:title="@string/pref_allow_message_correction" />
+        <!-- Tatrak: room-mediated invitations count as unknown sources. -->
         <SwitchPreferenceCompat
             android:defaultValue="@bool/accept_invites_from_strangers"
             android:icon="@drawable/ic_domino_mask_24dp"
             android:key="accept_invites_from_strangers"
-            android:summary="@string/pref_accept_invites_from_strangers_summary"
-            android:title="@string/pref_accept_invites_from_strangers" />
+            android:summary="@string/tatrak_activity_unknown_invites_summary"
+            android:title="@string/tatrak_activity_unknown_invites_title" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/peer_to_peer">
         <SwitchPreferenceCompat

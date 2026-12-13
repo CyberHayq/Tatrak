@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">Това е отворен неанонимен канал. Участниците ще виждат Вашия XMPP-адрес.</string>
+</resources>

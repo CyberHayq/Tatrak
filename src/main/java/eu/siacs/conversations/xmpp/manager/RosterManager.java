@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class RosterManager extends AbstractManager implements Roster {
 
@@ -94,7 +95,7 @@ public class RosterManager extends AbstractManager implements Roster {
                                                                 i.getSubscription())
                                                         && Objects.nonNull(i.getJid()));
 
-                        setRosterItems(version, validItems);
+                        updateRosterItems(version, validItems, true);
                     }
 
                     @Override
@@ -108,22 +109,16 @@ public class RosterManager extends AbstractManager implements Roster {
                 MoreExecutors.directExecutor());
     }
 
-    private void setRosterItems(final String version, final Collection<Item> items) {
+    private void updateRosterItems(
+            final String version, final Collection<Item> items, final boolean fullRoster) {
+        // Tatrak: after bind, saved requests can remain even though the live flags are gone.
+        final var pending = service.activityStore.pendingSubscriptionAddresses(getAccount());
         synchronized (this.contacts) {
-            markAllAsNotInRoster();
-            for (final var item : items) {
-                processRosterItem(item);
+            if (fullRoster) {
+                markAllAsNotInRoster();
             }
-            this.version = version;
-        }
-        this.triggerUiUpdates();
-        this.writeToDatabaseAsync();
-    }
-
-    private void modifyRosterItems(final String version, final Collection<Item> items) {
-        synchronized (this.contacts) {
             for (final var item : items) {
-                processRosterItem(item);
+                processRosterItem(item, pending);
             }
             this.version = version;
         }
@@ -141,7 +136,7 @@ public class RosterManager extends AbstractManager implements Roster {
         if (connection.fromServer(packet)) {
             final var query = packet.getExtension(Query.class);
             final var version = query.getVersion();
-            modifyRosterItems(version, query.getItems());
+            updateRosterItems(version, query.getItems(), false);
             Log.d(
                     Config.LOGTAG,
                     getAccount().getJid() + ": received roster push (version=" + version + ")");
@@ -150,7 +145,7 @@ public class RosterManager extends AbstractManager implements Roster {
         }
     }
 
-    private void processRosterItem(final Item item) {
+    private void processRosterItem(final Item item, final Set<Jid> pending) {
         // this is verbatim the original code from IqParser.
         // TODO there are likely better ways to handle roster management
         final Jid jid = Jid.Invalid.getNullForInvalid(item.getAttributeAsJid("jid"));
@@ -161,6 +156,7 @@ public class RosterManager extends AbstractManager implements Roster {
         final var subscription = item.getSubscription();
         // getContactInternal is not synchronized because all access to processRosterItem is
         final var contact = getContactInternal(jid);
+        final boolean pendingBefore = contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST);
         boolean bothPre =
                 contact.getOption(Contact.Options.TO) && contact.getOption(Contact.Options.FROM);
         if (!contact.getOption(Contact.Options.DIRTY_PUSH)) {
@@ -176,6 +172,10 @@ public class RosterManager extends AbstractManager implements Roster {
             contact.resetOption(Contact.Options.DIRTY_PUSH);
             // TODO use subscription; and set asking separately
             contact.parseSubscriptionFromElement(item);
+            if (contact.getOption(Contact.Options.FROM)
+                    && (pendingBefore || pending.contains(contact.getAddress().asBareJid()))) {
+                getManager(PresenceManager.class).clearSubscriptionRequest(contact.getAddress());
+            }
         }
         boolean both =
                 contact.getOption(Contact.Options.TO) && contact.getOption(Contact.Options.FROM);

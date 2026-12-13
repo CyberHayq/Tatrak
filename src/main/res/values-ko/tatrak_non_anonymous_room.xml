@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">이곳은 공개된 비익명 대화방입니다. 참가자에게 XMPP 주소가 표시됩니다.</string>
+</resources>

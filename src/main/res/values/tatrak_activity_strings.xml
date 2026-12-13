@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_activity_title">Activity</string>
+    <string name="tatrak_activity_empty">No activity yet</string>
+    <string name="tatrak_activity_invitations">Invitations</string>
+    <string name="tatrak_activity_contact_requests">Contact requests</string>
+    <string name="tatrak_activity_accounts">Account problems</string>
+    <string name="tatrak_activity_invitation">Group invitation</string>
+    <string name="tatrak_activity_contact_request">Contact request</string>
+    <string name="tatrak_activity_room_source">Inviter reported by the room</string>
+    <string name="tatrak_activity_unknown_invites_title">Invitations from unknown sources</string>
+    <string name="tatrak_activity_unknown_invites_summary">Show invitations from people outside your contacts and invitations forwarded by a room</string>
+    <string name="tatrak_activity_wait_subscription">Waiting for the server to confirm the request</string>
+    <string name="tatrak_activity_dismiss">Dismiss</string>
+    <string name="tatrak_activity_join_failed">Could not verify or join the room. Try again.</string>
+    <string name="tatrak_activity_subscription_permission">Share your availability?</string>
+    <string name="tatrak_activity_subscription_explained">This contact will be able to see when you are online. If they already withdrew the request, the permission can apply to a future request.</string>
+    <string name="tatrak_activity_reject_explained">The contact will be told that you declined. They can send another request.</string>
+    <string name="tatrak_activity_pending">Activity · %1$d</string>
+</resources>

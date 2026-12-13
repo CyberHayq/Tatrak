@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">Este es un canal abierto y no anónimo. Los participantes verán tu dirección XMPP.</string>
+</resources>

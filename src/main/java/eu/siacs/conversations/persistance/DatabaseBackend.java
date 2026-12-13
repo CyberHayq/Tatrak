@@ -79,7 +79,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 64; // Tatrak: 64 adds Message.SFS_SOURCE_ID
+    public static final int DATABASE_VERSION = 65; // Tatrak: 65 adds the local activity feed
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -601,6 +601,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         db.execSQL(ADD_UNSTYLED); // Tatrak
         for (final String sql : ADD_SFS_ID) db.execSQL(sql); // Tatrak
         db.execSQL(ADD_SFS_SOURCE_ID); // Tatrak
+        am.cyberhayq.chat.activity.ActivityStore.createTable(db);
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1233,6 +1234,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         }
         if (oldVersion < 64 && newVersion >= 64) {
             db.execSQL(ADD_SFS_SOURCE_ID); // Tatrak
+        }
+        if (oldVersion < 65 && newVersion >= 65) {
+            am.cyberhayq.chat.activity.ActivityStore.createTable(db);
         }
     }
 

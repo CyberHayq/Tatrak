@@ -102,7 +102,7 @@ public class ContactDetailsActivity extends OmemoActivity
                 @Override
                 public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                     if (isChecked) {
-                        if (contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST)) {
+                        if (SubscriptionRequests.isActive(contact)) {
                             xmppConnectionService.stopPresenceUpdatesTo(contact);
                         } else {
                             contact.setOption(Contact.Options.PREEMPTIVE_GRANT);
@@ -463,7 +463,7 @@ public class ContactDetailsActivity extends OmemoActivity
             if (contact.getOption(Contact.Options.FROM)) {
                 binding.detailsSendPresence.setText(R.string.send_presence_updates);
                 binding.detailsSendPresence.setChecked(true);
-            } else if (contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST)) {
+            } else if (SubscriptionRequests.isActive(contact)) {
                 binding.detailsSendPresence.setChecked(false);
                 binding.detailsSendPresence.setText(R.string.send_presence_updates);
             } else {

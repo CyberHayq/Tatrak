@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">ນີ້ແມ່ນຊ່ອງເປີດ ທີ່ບໍ່ປິດບັງຕົວຕົນ. ຜູ້ເຂົ້າຮ່ວມຈະເຫັນທີ່ຢູ່ XMPP ຂອງທ່ານ.</string>
+</resources>

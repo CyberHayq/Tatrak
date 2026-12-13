@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">ഇത് തുറന്നതും അജ്ഞാതമല്ലാത്തതുമായ ഒരു റൂമാണ്. പങ്കാളികൾക്ക് നിങ്ങളുടെ XMPP വിലാസം കാണാൻ കഴിയും.</string>
+</resources>

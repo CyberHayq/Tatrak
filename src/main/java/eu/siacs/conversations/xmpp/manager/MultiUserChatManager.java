@@ -72,6 +72,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import am.cyberhayq.chat.activity.ActivityStore;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 import org.jspecify.annotations.NonNull;
 
@@ -85,6 +87,7 @@ public class MultiUserChatManager extends AbstractManager {
     private final Set<Conversation> inProgressConferenceJoins = new HashSet<>();
     private final Set<Conversation> inProgressConferencePings = new HashSet<>();
     private final HashMap<Jid, MucOptions> states = new HashMap<>();
+    private final Map<Jid, ActivityInviteJoin> activityInviteJoins = new ConcurrentHashMap<>();
 
     public MultiUserChatManager(final XmppConnectionService service, XmppConnection connection) {
         super(service.getApplicationContext(), connection);
@@ -98,6 +101,9 @@ public class MultiUserChatManager extends AbstractManager {
 
     private ListenableFuture<Void> join(
             final Conversation conversation, final boolean autoPushConfiguration) {
+        if (isActivityInviteJoining(conversation.getAddress().asBareJid())) {
+            return Futures.immediateFailedFuture(new IllegalStateException("Joining invitation"));
+        }
         synchronized (this.inProgressConferenceJoins) {
             this.inProgressConferenceJoins.add(conversation);
         }
@@ -200,36 +206,7 @@ public class MultiUserChatManager extends AbstractManager {
         }
     }
 
-    public ListenableFuture<Void> joinFollowingInvite(final Conversation conversation) {
-        // TODO this special treatment is probably unnecessary; just always make sure the bookmark
-        // exists
-        return Futures.transform(
-                join(conversation),
-                v -> {
-                    // we used to do this only for private groups
-                    final var bookmark =
-                            getManager(BookmarkManager.class)
-                                    .getBookmark(conversation.getAddress().asBareJid());
-                    if (bookmark != null) {
-                        if (bookmark.isAutoJoin()) {
-                            return null;
-                        }
-                        getManager(BookmarkManager.class)
-                                .create(
-                                        ImmutableBookmark.builder()
-                                                .from(bookmark)
-                                                .isAutoJoin(true)
-                                                .build());
-                    } else {
-                        getManager(BookmarkManager.class).save(conversation, null);
-                    }
-                    return null;
-                },
-                MoreExecutors.directExecutor());
-    }
-
     private Void checkConfigurationSendPresenceFetchHistory(final Conversation conversation) {
-        final Account account = conversation.getAccount();
         final MucOptions mucOptions = getOrCreateState(conversation);
         if (mucOptions.nonanonymous()
                 && !mucOptions.membersOnly()
@@ -241,10 +218,17 @@ public class MultiUserChatManager extends AbstractManager {
             service.updateConversationUi();
             return null;
         }
+        sendJoinPresence(conversation, mucOptions, mucOptions.nonanonymous());
+        finishJoin(conversation, mucOptions);
+        return null;
+    }
+
+    private void sendJoinPresence(
+            final Conversation conversation, final MucOptions mucOptions, final boolean nonAnonymous) {
         final Jid joinJid = mucOptions.getSelf().getFullJid();
         Log.d(
                 Config.LOGTAG,
-                account.getJid().asBareJid().toString()
+                conversation.getAccount().getJid().asBareJid().toString()
                         + ": joining conversation "
                         + joinJid.toString());
 
@@ -263,12 +247,14 @@ public class MultiUserChatManager extends AbstractManager {
             // Fallback to muc history
             history.setSince(conversation.getLastMessageTransmitted().timestamp());
         }
-        available(joinJid, mucOptions.nonanonymous(), x);
+        available(joinJid, nonAnonymous, x);
         if (!joinJid.equals(conversation.getAddress())) {
             conversation.setContactJid(joinJid);
             getDatabase().updateConversation(conversation);
         }
+    }
 
+    private void finishJoin(final Conversation conversation, final MucOptions mucOptions) {
         if (mucOptions.mamSupport()) {
             getManager(MessageArchiveManager.class).catchupMUC(conversation);
         }
@@ -279,7 +265,6 @@ public class MultiUserChatManager extends AbstractManager {
             this.inProgressConferenceJoins.remove(conversation);
             this.service.sendUnsentMessages(conversation);
         }
-        return null;
     }
 
     public ListenableFuture<Conversation> createPrivateGroupChat(
@@ -438,6 +423,7 @@ public class MultiUserChatManager extends AbstractManager {
                 getDatabase().updateConversation(conversation);
             }
             final var modified = current == null || !current.equals(user.getFullJid());
+            finishActivityInviteJoin(conversation);
             service.persistSelfNick(user, modified);
             invokeRenameListener(mucOptions, true);
             service.getAvatarService().clear(mucOptions);
@@ -593,6 +579,10 @@ public class MultiUserChatManager extends AbstractManager {
         }
         final var conversation = mucOptions.getConversation();
 
+        final var activityJoin = activityInviteJoins.remove(from.asBareJid());
+        if (activityJoin != null) {
+            service.updateConversationUi();
+        }
         final var condition = error.getCondition();
 
         if (condition instanceof Condition.Conflict) {
@@ -647,7 +637,7 @@ public class MultiUserChatManager extends AbstractManager {
         options.onRenameListener = null;
     }
 
-    public boolean handleDirectInvite(final Message message) {
+    public boolean handleDirectInvite(final Message message, final long received) {
         final var from = Jid.Invalid.getNullForInvalid(message.getFrom());
         final var directInvite = message.getExtension(DirectInvite.class);
         if (from == null || directInvite == null) {
@@ -662,11 +652,11 @@ public class MultiUserChatManager extends AbstractManager {
             return false;
         }
         final var password = directInvite.getPassword();
-        handleInvite(new Invite(jid, from, password));
+        handleInvite(jid, from, null, password, message.getId(), received);
         return true;
     }
 
-    public boolean handleMediatedInvite(final Message message) {
+    public boolean handleMediatedInvite(final Message message, final long received) {
         // mediated invites are only valid from the bare jid of the room and type normal
         final var from = Jid.Invalid.getNullForInvalid(message.getFrom());
         final var mucUser = message.getOnlyExtension(MucUser.class);
@@ -688,7 +678,7 @@ public class MultiUserChatManager extends AbstractManager {
         final var pw =
                 mucUser.getExtension(im.conversations.android.xmpp.model.muc.user.Password.class);
         final var password = pw == null ? null : pw.getContent();
-        this.handleInvite(new Invite(from, by, password));
+        handleInvite(from, by, from, password, message.getId(), received);
         return true;
     }
 
@@ -726,93 +716,139 @@ public class MultiUserChatManager extends AbstractManager {
         return true;
     }
 
-    private void handleInvite(final Invite invite) {
-        Log.d(Config.LOGTAG, "received " + invite);
-
-        final var account = getAccount();
-        if (getManager(BlockingManager.class).isBlocked(invite.by)) {
-            Log.d(
-                    Config.LOGTAG,
-                    account.getJid().asBareJid()
-                            + ": ignore invite from "
-                            + invite.by
-                            + " because contact is blocked");
+    // Tatrak: the receive path stops after recording the invitation.
+    private void handleInvite(
+            final Jid address, final Jid author, final Jid source, final String password,
+            final String messageId, final long received) {
+        final var state = getState(address);
+        if (!allowsActivityInvite(address, author, source) || (state != null && state.online())) {
             return;
         }
-
-        final var contact =
-                getManager(RosterManager.class).getContactFromContactList(invite.by.asBareJid());
-
-        final AppSettings appSettings = new AppSettings(context);
-        if ((contact != null && contact.showInContactList())
-                || appSettings.isAcceptInvitesFromStrangers()) {
-            final var preexistingState = this.getState(invite.to);
-            if (preexistingState != null && preexistingState.online()) {
-                Log.d(
-                        Config.LOGTAG,
-                        account.getJid().asBareJid()
-                                + ": received invite to "
-                                + invite.to
-                                + " but muc is considered to be online");
-                getManager(MultiUserChatManager.class)
-                        .pingAndRejoin(preexistingState.getConversation());
-            } else {
-                final var isMultiUserChat = ensureMultiUserChatAsPerDisco(invite.to);
-                Futures.addCallback(
-                        isMultiUserChat,
-                        new FutureCallback<>() {
-                            @Override
-                            public void onSuccess(Void result) {
-                                final var c =
-                                        service.findOrCreateConversation(
-                                                account, invite.to, true, false);
-                                c.getMucOptions().setPassword(invite.password);
-                                service.databaseBackend.updateConversation(c);
-                                if (contact != null && contact.showInContactList()) {
-                                    getManager(MultiUserChatManager.class).joinFollowingInvite(c);
-                                } else {
-                                    getManager(MultiUserChatManager.class).join(c);
-                                }
-                                service.updateConversationUi();
-                            }
-
-                            @Override
-                            public void onFailure(@NonNull Throwable t) {
-                                Log.d(Config.LOGTAG, "ignoring invite to " + invite.to, t);
-                            }
-                        },
-                        MoreExecutors.directExecutor());
-            }
-        } else {
-            Log.d(
-                    Config.LOGTAG,
-                    account.getJid().asBareJid()
-                            + ": ignoring invite from "
-                            + invite.by
-                            + " because we are not accepting invites from strangers");
-        }
+        final String deliveryId = messageId == null ? null
+                : (source == null ? author : source) + "\\n" + messageId;
+        service.activityStore.recordInvite(
+                getAccount(), address, author, source, password, deliveryId, received);
     }
 
-    private ListenableFuture<Void> ensureMultiUserChatAsPerDisco(final Jid address) {
-        if (address == null || address.isFullJid()) {
-            return Futures.immediateFailedFuture(
-                    new IllegalArgumentException("Invalid address format"));
+    public boolean allowsActivityInvite(final Jid address, final Jid author, final Jid source) {
+        final var blocking = getManager(BlockingManager.class);
+        return !blocking.isBlocked(address)
+                && !blocking.isBlocked(address.getDomain())
+                && !blocking.isBlocked(author.asBareJid())
+                && !blocking.isBlocked(author.getDomain())
+                && (isDirectContact(author, source)
+                        || new AppSettings(context).isAcceptInvitesFromStrangers());
+    }
+
+    private boolean isDirectContact(final Jid author, final Jid source) {
+        return source == null && getManager(RosterManager.class)
+                .getContactFromContactList(author.asBareJid()) != null;
+    }
+
+    public enum ActivityJoinResult {
+        NEEDS_CONFIRMATION, STARTED
+    }
+
+    public boolean isActivityInviteJoining(final Jid address) {
+        final var join = activityInviteJoins.get(address);
+        return join != null && android.os.SystemClock.elapsedRealtime() < join.expires();
+    }
+
+    public ListenableFuture<ActivityJoinResult> joinActivityInvite(
+            final ActivityStore.Entry entry, final boolean confirmed, final String suppliedPassword) {
+        final var account = getAccount();
+        if (!entry.invite() || !account.getUuid().equals(entry.account())
+                || !account.isOnlineAndConnected() || !service.activityStore.isPending(entry)
+                || !allowsActivityInvite(entry.address(), entry.author(), entry.source())) {
+            return Futures.immediateFailedFuture(new IllegalStateException("Invitation is unavailable"));
         }
-        final var future = getManager(DiscoManager.class).info(Entity.discoItem(address), null);
         return Futures.transform(
-                future,
-                infoQuery -> {
-                    Preconditions.checkNotNull(infoQuery);
-                    if (hasMucIdentity(infoQuery)) {
-                        Log.d(Config.LOGTAG, "identity and feature check out");
-                        return null;
-                    } else {
-                        Log.d(Config.LOGTAG, "identities: " + infoQuery.getIdentities());
-                        Log.d(Config.LOGTAG, "features: " + infoQuery.getFeatureStrings());
-                        throw new IllegalStateException("Invalid identity and/or missing feature");
-                    }
-                },
+                getManager(DiscoManager.class).info(Entity.discoItem(entry.address()), null),
+                info -> startActivityInviteJoin(entry, info, confirmed, suppliedPassword),
                 MoreExecutors.directExecutor());
+    }
+
+    private ActivityJoinResult startActivityInviteJoin(
+            final ActivityStore.Entry entry, final InfoQuery info, final boolean confirmed,
+            final String suppliedPassword) {
+        final var address = entry.address();
+        final var account = getAccount();
+        if (!account.isOnlineAndConnected() || !service.activityStore.isPending(entry)
+                || !allowsActivityInvite(address, entry.author(), entry.source())
+                || !hasMucIdentity(info)) {
+            throw new IllegalStateException("Invitation or room is unavailable");
+        }
+        final boolean nonAnonymous = info.hasFeature("muc_nonanonymous");
+        final boolean disclosure = requiresActivityInviteConfirmation(info);
+        if (disclosure && !confirmed) {
+            return ActivityJoinResult.NEEDS_CONFIRMATION;
+        }
+        synchronized (activityInviteJoins) {
+            if (isActivityInviteJoining(address)) {
+                return ActivityJoinResult.STARTED;
+            }
+            final var knownState = getState(address);
+            if (knownState != null && knownState.online()) {
+                service.activityStore.resolveInvite(entry);
+                return ActivityJoinResult.STARTED;
+            }
+            final var conversation = service.prepareActivityInviteConversation(account, address);
+            final var password = suppliedPassword == null ? service.activityStore.password(entry) : suppliedPassword;
+            final var attempt = new ActivityInviteJoin(
+                    entry, conversation, android.os.SystemClock.elapsedRealtime() + 30_000);
+            activityInviteJoins.put(address, attempt);
+            // Skip restoring older service discovery information for this join.
+            final var mucOptions = new MucOptions(conversation);
+            synchronized (states) {
+                states.put(address, mucOptions);
+            }
+            persistInfoQuery(mucOptions, clean(info));
+            if (password != null) {
+                mucOptions.setPassword(password);
+            }
+            if (disclosure) {
+                conversation.setAcceptNonAnonymous(true);
+            }
+            sendJoinPresence(conversation, mucOptions, nonAnonymous);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                if (activityInviteJoins.get(address) == attempt) {
+                    service.updateConversationUi();
+                }
+            }, 30_000);
+        }
+        return ActivityJoinResult.STARTED;
+    }
+
+    private void finishActivityInviteJoin(final Conversation conversation) {
+        final var address = conversation.getAddress().asBareJid();
+        final var attempt = activityInviteJoins.get(address);
+        if (attempt == null || attempt.conversation() != conversation
+                || !activityInviteJoins.remove(address, attempt)
+                || !service.activateActivityInviteConversation(conversation)) {
+            return;
+        }
+        getDatabase().updateConversation(conversation);
+        finishJoin(conversation, getOrCreateState(conversation));
+        if (isDirectContact(attempt.entry().author(), attempt.entry().source())) {
+            final var bookmarks = getManager(BookmarkManager.class);
+            final var bookmark = bookmarks.getBookmark(address);
+            if (bookmark == null) {
+                bookmarks.save(conversation, null);
+            } else if (!bookmark.isAutoJoin()) {
+                bookmarks.create(ImmutableBookmark.builder().from(bookmark).isAutoJoin(true).build());
+            }
+        }
+        service.activityStore.resolveInvite(attempt.entry());
+    }
+
+    private record ActivityInviteJoin(ActivityStore.Entry entry, Conversation conversation, long expires) {}
+
+    static boolean requiresActivityInviteConfirmation(final InfoQuery info) {
+        final boolean nonAnonymous = info.hasFeature("muc_nonanonymous");
+        if (!nonAnonymous && !info.hasFeature("muc_semianonymous") && !info.hasFeature("muc_anonymous")) {
+            throw new IllegalStateException("Room anonymity is unknown");
+        }
+        return nonAnonymous && !info.hasFeature("muc_membersonly");
     }
 
     private static boolean hasMucIdentity(final InfoQuery infoQuery) {
@@ -1447,6 +1483,19 @@ public class MultiUserChatManager extends AbstractManager {
     }
 
     public void clearInProgress() {
+        synchronized (activityInviteJoins) {
+            synchronized (states) {
+                for (final var join : activityInviteJoins.values()) {
+                    final var conversation = join.conversation();
+                    final var address = conversation.getAddress().asBareJid();
+                    final var state = states.get(address);
+                    if (state != null && state.getConversation() == conversation && !state.online()) {
+                        states.remove(address);
+                    }
+                }
+            }
+            activityInviteJoins.clear();
+        }
         synchronized (this.inProgressConferenceJoins) {
             this.inProgressConferenceJoins.clear();
         }
@@ -1627,5 +1676,4 @@ public class MultiUserChatManager extends AbstractManager {
                 .buildOrThrow();
     }
 
-    public record Invite(Jid to, Jid by, String password) {}
 }

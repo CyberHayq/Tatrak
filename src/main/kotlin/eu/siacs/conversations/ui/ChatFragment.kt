@@ -2661,6 +2661,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     /** The reject item of ConversationFragment.showBlockSubmenu. */
     override fun rejectSubscription() {
         val c = conversation ?: return
+        if (!SubscriptionRequests.isActive(c.contact)) return
         val name = c.contact.displayName
         confirmAction(
             requireActivity(),
@@ -2668,6 +2669,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             getString(R.string.tatrak_reject_request_explained, name),
             R.string.reject_request,
         ) {
+            if (!SubscriptionRequests.isActive(c.contact)) return@confirmAction
             xmppConnectionService?.stopPresenceUpdatesTo(c.contact) ?: return@confirmAction
             refresh()
         }

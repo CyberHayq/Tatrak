@@ -58,17 +58,20 @@ internal fun connectionProblems(statuses: List<AccountConnection>, previous: Lis
 internal fun AccountConnections(connections: List<AccountConnection>, onAccount: (String) -> Unit, modifier: Modifier = Modifier) {
     if (connections.isEmpty()) return
     Column(modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState())) {
-        connections.forEach { connection ->
-            Text(
-                stringResource(R.string.tatrak_account_connection, connection.label, stringResource(connection.state.readableId)),
-                color = if (connection.state.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.fillMaxWidth().clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.action_account),
-                    onClick = { onAccount(connection.uuid) },
-                ).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp).wrapContentHeight(),
-            )
-        }
+        connections.forEach { connection -> AccountConnectionRow(connection, onAccount) }
     }
+}
+
+@Composable
+internal fun AccountConnectionRow(connection: AccountConnection, onAccount: (String) -> Unit) {
+    Text(
+        stringResource(R.string.tatrak_account_connection, connection.label, stringResource(connection.state.readableId)),
+        color = if (connection.state.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth().clickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.action_account),
+            onClick = { onAccount(connection.uuid) },
+        ).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp).wrapContentHeight(),
+    )
 }

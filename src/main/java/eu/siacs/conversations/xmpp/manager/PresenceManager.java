@@ -16,8 +16,6 @@ import eu.siacs.conversations.Config;
 import eu.siacs.conversations.android.Device;
 import eu.siacs.conversations.crypto.PgpEngine;
 import eu.siacs.conversations.entities.Contact;
-import eu.siacs.conversations.entities.Conversation;
-import eu.siacs.conversations.entities.Message;
 import eu.siacs.conversations.services.XmppConnectionService;
 import eu.siacs.conversations.xmpp.Jid;
 import eu.siacs.conversations.xmpp.XmppConnection;
@@ -38,6 +36,8 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 import org.openintents.openpgp.util.OpenPgpUtils;
 
@@ -47,6 +47,7 @@ public class PresenceManager extends AbstractManager {
     private final AppSettings appSettings;
 
     private final Multimap<Jid, Presence> presences = ArrayListMultimap.create();
+    private final Set<Jid> activeSubscriptionRequests = ConcurrentHashMap.newKeySet();
 
     private final Map<EntityCapabilities.Hash, ServiceDescription> serviceDescriptions =
             new HashMap<>();
@@ -74,6 +75,8 @@ public class PresenceManager extends AbstractManager {
             this.handleUnavailablePresence(presence);
         } else if (type == Presence.Type.SUBSCRIBE) {
             this.handleSubscribePresence(presence);
+        } else if (type == Presence.Type.UNSUBSCRIBE) {
+            clearSubscriptionRequest(from);
         } else {
             // TODO we can do something with error presence and show a tag on contacts who’s server
             // is not found or something
@@ -178,20 +181,9 @@ public class PresenceManager extends AbstractManager {
                     .subscribed(contact.getAddress().asBareJid());
         } else {
             contact.setOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST);
-            final Conversation conversation =
-                    this.service.findOrCreateConversation(
-                            account, contact.getAddress().asBareJid(), false, false);
-            final String statusMessage = packet.findChildContent("status");
-            if (statusMessage != null
-                    && !statusMessage.isEmpty()
-                    && conversation.countMessages() == 0) {
-                conversation.add(
-                        new Message(
-                                conversation,
-                                statusMessage,
-                                Message.ENCRYPTION_NONE,
-                                Message.STATUS_RECEIVED));
-            }
+            final var address = contact.getAddress().asBareJid();
+            activeSubscriptionRequests.add(address);
+            service.activityStore.recordSubscription(account, address, packet.findChildContent("status"));
         }
     }
 
@@ -220,7 +212,25 @@ public class PresenceManager extends AbstractManager {
                 MoreExecutors.directExecutor());
     }
 
+    public boolean hasActiveSubscriptionRequest(final Contact contact) {
+        return activeSubscriptionRequests.contains(contact.getAddress().asBareJid())
+                && contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST)
+                && !contact.getOption(Contact.Options.FROM);
+    }
+
+    public void clearSubscriptionRequest(final Jid from) {
+        final var address = from.asBareJid();
+        activeSubscriptionRequests.remove(address);
+        getManager(RosterManager.class).getContact(address)
+                .resetOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST);
+        service.activityStore.removeSubscription(getAccount(), address);
+    }
+
     public void clear() {
+        for (final var contact : getManager(RosterManager.class).getContacts()) {
+            contact.resetOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST);
+        }
+        activeSubscriptionRequests.clear();
         synchronized (this.presences) {
             for (final var presence : this.presences.values()) {
                 getManager(DiscoManager.class).clear(presence.getFrom());
@@ -260,6 +270,7 @@ public class PresenceManager extends AbstractManager {
     }
 
     public void unsubscribed(final Jid address) {
+        clearSubscriptionRequest(address);
         final var presence = new Presence(Presence.Type.UNSUBSCRIBED);
         presence.setTo(address);
         this.connection.sendPresencePacket(presence);

@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">這是公開的非匿名頻道。參與者將會看到你的 XMPP 位址。</string>
+</resources>

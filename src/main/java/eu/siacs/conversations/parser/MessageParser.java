@@ -368,12 +368,15 @@ public class MessageParser extends AbstractParser
         if (packet.hasExtension(MucUser.class)
                 && packet.getExtension(MucUser.class)
                         .hasExtension(im.conversations.android.xmpp.model.muc.user.Invite.class)) {
-            if (getManager(MultiUserChatManager.class).handleMediatedInvite(packet)) {
+            // Tatrak: outgoing copies and older history are never new actionable invitations.
+            if (status != Message.STATUS_RECEIVED || (query != null && !query.isCatchup())
+                    || getManager(MultiUserChatManager.class).handleMediatedInvite(packet, timestamp)) {
                 return;
             }
         }
         if (packet.hasExtension(DirectInvite.class)) {
-            if (getManager(MultiUserChatManager.class).handleDirectInvite(packet)) {
+            if (status != Message.STATUS_RECEIVED || (query != null && !query.isCatchup())
+                    || getManager(MultiUserChatManager.class).handleDirectInvite(packet, timestamp)) {
                 return;
             }
         }

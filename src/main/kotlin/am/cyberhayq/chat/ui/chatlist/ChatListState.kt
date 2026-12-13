@@ -12,7 +12,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.AnnotatedString
 import am.cyberhayq.chat.ui.chat.toAnnotatedString
 import eu.siacs.conversations.utils.IrregularUnicodeDetector
+import eu.siacs.conversations.entities.Contact
+import eu.siacs.conversations.entities.MucOptions
 import eu.siacs.conversations.xmpp.Jid
+import eu.siacs.conversations.xmpp.manager.MultiUserChatManager
 import eu.siacs.conversations.R
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.accounts.ChatAccount
@@ -22,6 +25,7 @@ import eu.siacs.conversations.entities.Conversational
 import eu.siacs.conversations.entities.Message
 import am.cyberhayq.chat.ui.chat.formatDuration
 import eu.siacs.conversations.services.XmppConnectionService
+import eu.siacs.conversations.ui.SubscriptionRequests
 import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.manager.ChatStateManager
@@ -93,8 +97,9 @@ data class ChatListState(
     val account: AccountHeader? = null,
     /** True while an enabled account in the current filter is only between connections; the title then reads "Connecting…". */
     val connecting: Boolean = false,
-    /** Enabled accounts in the current filter with a problem that does not pass by itself ([connectionProblems]). */
+    /** Enabled accounts with problems that require attention, across all accounts. */
     val connections: List<AccountConnection> = emptyList(),
+    val activity: List<ActivityItem> = emptyList(),
     /** Every enabled account, whatever the filter. */
     val accounts: List<AccountChoice> = emptyList(),
     /** The account the app is filtered to ([AccountFilter]); null: all. */
@@ -175,14 +180,15 @@ object ChatListSnapshot {
                     all = only == null && service.accounts.size > 1,
                 )
             }
-        val statuses = connectionStatuses(service.accounts, only)
+        val statuses = connectionStatuses(service.accounts, null)
         return ChatListState(
             loaded = true,
             chats = chats,
             archived = archived,
             account = account,
-            connecting = statuses.any { it.state.isTransient },
+            connecting = statuses.any { (only == null || it.uuid == only.uuid) && it.state.isTransient },
             connections = connectionProblems(statuses, previousConnections),
+            activity = activityItems(service, avatarSize, avatarsCachedOnly),
             // every account, a disabled one too: it can still be the filter
             accounts =
                 service.accounts.map { a ->
@@ -197,6 +203,39 @@ object ChatListSnapshot {
                 },
             selectedAccount = only?.uuid,
         )
+    }
+
+    private fun activityItems(service: XmppConnectionService, avatarSize: Int, cachedOnly: Boolean): List<ActivityItem> {
+        val accounts = service.accounts.associateBy { it.uuid }
+        return service.activityStore.pending().mapNotNull { entry ->
+            val account = accounts[entry.account()] ?: return@mapNotNull null
+            val connection = account.xmppConnection ?: return@mapNotNull null
+            val roster = account.roster
+            val label = if (accounts.size > 1) account.jid.asBareJid().toString() else ""
+            if (entry.invite()) {
+                val manager = connection.getManager(MultiUserChatManager::class.java)
+                val state = manager.getState(entry.address())
+                if (state?.online() == true ||
+                    !manager.allowsActivityInvite(entry.address(), entry.author(), entry.source())
+                ) return@mapNotNull null
+                // A room's attribution does not establish that this contact invited the account.
+                val author = if (entry.source() == null) roster.getContactFromContactList(entry.author().asBareJid()) else null
+                val avatar = author?.let { service.avatarService.get(it, avatarSize, cachedOnly) }
+                val error = when (state?.error) {
+                    null, MucOptions.Error.NONE, MucOptions.Error.NO_RESPONSE -> null
+                    MucOptions.Error.PASSWORD_REQUIRED -> R.string.conference_requires_password
+                    else -> R.string.tatrak_activity_join_failed
+                }
+                ActivityItem(entry, label, avatar, account.isOnlineAndConnected,
+                    joining = manager.isActivityInviteJoining(entry.address()), error = error)
+            } else {
+                val contact = roster.getContact(entry.address())
+                if (contact.isBlocked || contact.getOption(Contact.Options.FROM)) return@mapNotNull null
+                val avatar = roster.getContactFromContactList(entry.address())
+                    ?.let { service.avatarService.get(it, avatarSize, cachedOnly) }
+                ActivityItem(entry, label, avatar, SubscriptionRequests.isActive(contact), contact.showInRoster())
+            }
+        }
     }
 
     internal fun accountName(account: Account): String = account.displayName ?: account.jid.local ?: account.jid.toString()

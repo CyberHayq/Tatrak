@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Interface
+- The Compose chat warning names the open, non-anonymous room and explains that participants will
+  see your XMPP address before you choose to join.
+- The Activity screen shows group invitations, contact requests and account problems across
+  accounts. Pending invitations and requests survive a restart. You choose when to join a group
+  from an invitation, with a separate address disclosure confirmation for open non-anonymous rooms.
+  Requests awaiting server redelivery can be dismissed locally. Invitations forwarded by a room
+  show the address it reports and identify the room as the source.
+
 ## 0.8.0-beta.7
 
 ### Interface

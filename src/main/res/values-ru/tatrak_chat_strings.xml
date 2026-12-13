@@ -9,6 +9,7 @@
     <string name="tatrak_status_offered">Файл предложен</string>
     <string name="tatrak_chat_edited">изм.</string>
     <string name="tatrak_chat_unread_messages">Непрочитанные сообщения</string>
+    <string name="tatrak_chat_non_anonymous_room_warning">Это открытая неанонимная комната. Участники увидят ваш XMPP-адрес.</string>
     <string name="tatrak_chat_empty_title">Здесь пока нет сообщений…</string>
     <string name="tatrak_chat_empty_subtitle">Отправьте сообщение, чтобы начать разговор.</string>
     <string name="tatrak_chat_back">Назад</string>

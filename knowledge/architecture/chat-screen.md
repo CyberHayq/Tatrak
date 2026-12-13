@@ -578,18 +578,21 @@ not still flinging (Telegram requires `SCROLL_STATE_IDLE`). Tests: `ChatScreensh
 Ported from the classic screen after a parity check against `ConversationFragment` /
 `MessageAdapter` (owner: "fix all"; Claude Opus 5.5 subagent from the main session's plan):
 
-- `ChatBanner` is the classic snackbar: each case carries its upstream text and button, chosen
+- `ChatBanner` is the classic snackbar: each case carries its text and button, chosen
   by `ChatSnapshot.banner()` in `updateSnackBar`'s order (archived chat: none; disabled /
   logged out → Enable / Log in; blocked → Unblock; add back; allow; `CONNECTING` (Tatrak);
   a group not joined → the `MucOptions.Error` text and action (`mucBanner`); pending OpenPGP →
   Decrypt; message from a stranger → Block, a menu with "block entire domain" / "block
   stranger" as `showBlockSubmenu`). `ChatFragment.bannerAction` runs the classic listener of
   each case; the PGP result goes through `ConversationsActivity.onActivityResult` as before.
+  The warning for an open non-anonymous room names the room type and tells the user that
+  participants will see their XMPP address. The Join button uses the existing confirmation path.
   The old generic "not connected to the group" + Classic view banner is gone. `BlockMenu`
   (`showBlockSubmenu`): the stranger's Block button and a long press on Add back / Allow open
   "Reject request" (not for a stranger, `stopPresenceUpdatesTo`), "Block entire domain" and
   "Block stranger" (address with a local part); the long-pressable button is a `Text` styled as a
-  `TextButton`, which takes no long press.
+  `TextButton`, which takes no long press. The Compose and classic screens use the same
+  current-session subscription check as Activity for request actions.
 - Group typing: the header subtitle shows `contact_is_typing` / `contacts_are_typing` from
   `MucOptions.getUsersWithChatState(5)` (Composing only); `ChatStateManager` redraws the chat when a member's chat state changes
   (Tatrak change in `xmpp/`, owner-approved 2026-11-19).

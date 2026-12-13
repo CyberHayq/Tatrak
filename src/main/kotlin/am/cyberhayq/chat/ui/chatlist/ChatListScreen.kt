@@ -249,8 +249,12 @@ fun ChatListScreen(
     voiceBarActions: VoiceBarActions = NoVoiceBarActions,
     /** The folder tabs (issue #14); the stored ones by default. */
     folders: FolderSetup = ChatFolders.remember(),
+    onOpenActivity: (() -> Unit)? = null,
 ) {
     val drawer = rememberDrawerController()
+    val connections = remember(state.connections, state.selectedAccount) {
+        state.connections.filter { state.selectedAccount == null || it.uuid == state.selectedAccount }
+    }
     // Telegram's findScrollingChild: a drag that starts on the tab row scrolls the row back before it may open the menu
     val tabScroll = rememberScrollState()
     val onTabs = remember { booleanArrayOf(false) }
@@ -380,6 +384,7 @@ fun ChatListScreen(
                 actions,
                 onArchive = if (state.archived.isEmpty()) null else openArchive,
                 canInvite = canInvite,
+                onOpenActivity = onOpenActivity,
             ) { drawer.close() }
         },
     ) {
@@ -486,6 +491,13 @@ fun ChatListScreen(
                         }
                     }
                 }
+            val activityLink: @Composable () -> Unit = {
+                if (onOpenActivity != null && state.activity.isNotEmpty() && !searching && !inArchive && !selectionMode) {
+                    TextButton(onOpenActivity, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                        Text(stringResource(R.string.tatrak_activity_pending, state.activity.size))
+                    }
+                }
+            }
             Scaffold(
                 contentWindowInsets = WindowInsets(0),
                 // Slate and Sea and floating bars: the bottom bar carries the navigation bar inset, and the snackbar sits above it
@@ -514,14 +526,16 @@ fun ChatListScreen(
                         Column {
                             FloatingTopBar(backdrop, tabs, bars)
                             // over the list here; the fixed bar below brings its own background
-                            AccountConnections(state.connections, actions::openAccount, Modifier.background(MaterialTheme.colorScheme.surface))
+                            AccountConnections(connections, actions::openAccount, Modifier.background(MaterialTheme.colorScheme.surface))
+                            activityLink()
                             // kept in search, selection and the archive, as Telegram's player bar
                             VoiceBar(voiceBar, voiceBarActions, backdrop)
                         }
                     } else {
                         Column(Modifier.background(chatColors.topBar)) {
                             bars()
-                            AccountConnections(state.connections, actions::openAccount)
+                            AccountConnections(connections, actions::openAccount)
+                            activityLink()
                             tabs?.invoke()
                             VoiceBar(voiceBar, voiceBarActions)
                             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -1403,6 +1417,7 @@ internal fun ChatListDrawer(
     actions: ChatListActions,
     onArchive: (() -> Unit)? = null,
     canInvite: Boolean = false,
+    onOpenActivity: (() -> Unit)? = null,
     close: () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -1451,6 +1466,12 @@ internal fun ChatListDrawer(
                 DrawerItem(R.drawable.ic_contacts_24dp, stringResource(R.string.contacts)) {
                     close()
                     actions.openContacts()
+                }
+            }
+            if (onOpenActivity != null) {
+                DrawerItem(R.drawable.ic_notifications_none_24dp, stringResource(R.string.tatrak_activity_title)) {
+                    close()
+                    onOpenActivity()
                 }
             }
             if (onArchive != null) {

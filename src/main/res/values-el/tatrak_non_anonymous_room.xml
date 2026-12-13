@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">Αυτή είναι μια ανοιχτή, μη ανώνυμη ομαδική συζήτηση. Οι συμμετέχοντες θα βλέπουν την ταυτότητά XMPP σας.</string>
+</resources>

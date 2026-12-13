@@ -218,6 +218,8 @@ public class XmppConnectionService extends Service {
     private final IqGenerator mIqGenerator = new IqGenerator(this);
     public final HashSet<Jid> mLowPingTimeoutMode = new HashSet<>();
     public DatabaseBackend databaseBackend;
+    public final am.cyberhayq.chat.activity.ActivityStore activityStore =
+            new am.cyberhayq.chat.activity.ActivityStore(this); // Tatrak: device-local activity
     private final ReplacingSerialSingleThreadExecutor mContactMergerExecutor =
             new ReplacingSerialSingleThreadExecutor("ContactMerger");
     private long mLastActivity = 0;
@@ -2479,6 +2481,42 @@ public class XmppConnectionService extends Service {
             this.conversations.add(conversation);
             updateConversationUi();
             return conversation;
+        }
+    }
+
+    // Tatrak: an invite can join a room before its conversation enters the chat list.
+    public Conversation prepareActivityInviteConversation(final Account account, final Jid address) {
+        synchronized (this.conversations) {
+            final var active = find(account, address);
+            final var existing = active == null ? databaseBackend.findConversation(account, address) : active;
+            if (existing != null) {
+                if (existing.getMode() != Conversation.MODE_MULTI) {
+                    throw new IllegalStateException("Invitation is for a direct conversation");
+                }
+                existing.setAccount(account);
+                return existing;
+            }
+            final var staged =
+                    new Conversation(address.toString(), account, address, Conversation.MODE_MULTI);
+            staged.setStatus(Conversation.STATUS_ARCHIVED);
+            return staged;
+        }
+    }
+
+    public boolean activateActivityInviteConversation(final Conversation conversation) {
+        synchronized (this.conversations) {
+            final var active = find(conversation.getAccount(), conversation.getAddress());
+            if (active != null) {
+                return active == conversation;
+            }
+            if (databaseBackend.findConversation(conversation.getUuid()) == null) {
+                conversation.setStatus(Conversation.STATUS_AVAILABLE);
+                databaseBackend.createConversation(conversation);
+            } else if (restoreFromArchive(conversation)) {
+                DATABASE_READER.execute(() -> postProcessConversation(conversation, true, false, null));
+            }
+            this.conversations.add(conversation);
+            return true;
         }
     }
 

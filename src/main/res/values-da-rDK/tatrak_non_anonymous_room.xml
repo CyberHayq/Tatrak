@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">Dette er en åben, ikke-anonym kanal. Deltagerne kan se din XMPP-adresse.</string>
+</resources>

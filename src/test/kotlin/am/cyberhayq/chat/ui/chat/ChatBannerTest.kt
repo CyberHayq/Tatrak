@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
+import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Conversational
 import eu.siacs.conversations.entities.Message
@@ -75,6 +76,26 @@ class ChatBannerTest {
         assertEquals(ChatBanner.ACCOUNT_DISABLED, ChatSnapshot.banner(disabled))
         val loggedOut = group().first.apply { account.setOption(Account.OPTION_SOFT_DISABLED, true) }
         assertEquals(ChatBanner.ACCOUNT_LOGGED_OUT, ChatSnapshot.banner(loggedOut))
+    }
+
+    @Test
+    fun persistedSubscriptionRequestDoesNotOfferActionsBeforeRedelivery() {
+        val address = Jid.of("sender@example.com")
+        val contact = Contact(address).apply {
+            setOption(Contact.Options.IN_ROSTER)
+            setOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST)
+        }
+        val conversation = object : Conversation(
+            "c1", "Sender", null, "a1", address, 0, Conversation.STATUS_AVAILABLE,
+            Conversational.MODE_SINGLE, Conversation.Attributes.parse(null),
+        ) {
+            override fun getContact() = contact
+            override fun isBlocked() = false
+            override fun isWithStranger() = false
+        }.apply { account = Account(Jid.of("tester@example.com"), "secret").also { contact.setAccount(it) } }
+
+        assertEquals(ChatBanner.CONNECTING, ChatSnapshot.banner(conversation))
+        assertFalse(ChatSnapshot.blockMenu(conversation)!!.reject)
     }
 
     @Test

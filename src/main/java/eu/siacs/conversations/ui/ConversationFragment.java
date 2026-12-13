@@ -3119,9 +3119,7 @@ public class ConversationFragment extends XmppFragment
         final Jid jid = conversation.getAddress();
         final boolean showReject =
                 !conversation.isWithStranger()
-                        && conversation
-                                .getContact()
-                                .getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST);
+                        && SubscriptionRequests.isActive(conversation.getContact());
         PopupMenu popupMenu = new PopupMenu(getActivity(), view);
         popupMenu.inflate(R.menu.block);
         popupMenu.getMenu().findItem(R.id.block_contact).setVisible(jid.getLocal() != null);
@@ -3129,9 +3127,10 @@ public class ConversationFragment extends XmppFragment
         popupMenu.setOnMenuItemClickListener(menuItem -> {
             final int itemId = menuItem.getItemId();
             if (itemId == R.id.reject) {
-                requireXmppActivity()
-                        .xmppConnectionService
-                        .stopPresenceUpdatesTo(conversation.getContact());
+                final var contact = conversation.getContact();
+                if (SubscriptionRequests.isActive(contact)) {
+                    requireXmppActivity().xmppConnectionService.stopPresenceUpdatesTo(contact);
+                }
                 updateSnackBar(conversation);
                 return true;
             } else if (itemId == R.id.block_domain) {
@@ -3156,6 +3155,7 @@ public class ConversationFragment extends XmppFragment
         if (conversation.getStatus() == Conversation.STATUS_ARCHIVED) {
             return;
         }
+        final boolean pendingSubscription = SubscriptionRequests.isActive(contact);
         if (account.getStatus() == Account.State.DISABLED) {
             showSnackbar(
                     R.string.this_account_is_disabled,
@@ -3168,16 +3168,13 @@ public class ConversationFragment extends XmppFragment
                     this.mEnableAccountListener);
         } else if (conversation.isBlocked()) {
             showSnackbar(R.string.contact_blocked, R.string.unblock, this.mUnblockClickListener);
-        } else if (contact != null
-                && !contact.showInRoster()
-                && contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST)) {
+        } else if (pendingSubscription && contact != null && !contact.showInRoster()) {
             showSnackbar(
                     R.string.contact_added_you,
                     R.string.add_back,
                     this.mAddBackClickListener,
                     this.mLongPressBlockListener);
-        } else if (contact != null
-                && contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST)) {
+        } else if (pendingSubscription) {
             showSnackbar(
                     R.string.contact_asks_for_presence_subscription,
                     R.string.allow,

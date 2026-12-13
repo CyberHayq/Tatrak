@@ -1307,10 +1307,22 @@ class ChatScreenshotTest {
         assertEquals(listOf(ChatBanner.KICKED), clicked)
     }
 
-    /** The longest classic text wraps instead of being cut. */
     @Test
-    fun chatGroupNonAnonymousBanner() =
+    fun chatGroupNonAnonymousBanner() {
         capture("chat_banner_group_non_anonymous", darkTheme = false) { groupChat(it).copy(banner = ChatBanner.NON_ANONYMOUS) }
+        compose.onNodeWithText("This is an open, non-anonymous room. Participants will see your XMPP address.").assertIsDisplayed()
+        compose.onNodeWithText("Join").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+hy")
+    fun chatGroupNonAnonymousBannerInArmenian() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        capture("chat_banner_group_non_anonymous_hy", darkTheme = false) { groupChat(it).copy(banner = ChatBanner.NON_ANONYMOUS) }
+        val warning = context.getString(R.string.tatrak_chat_non_anonymous_room_warning)
+        assertTrue(warning.any { it in '\u0530'..'\u058F' })
+        compose.onNodeWithText(warning).assertIsDisplayed()
+    }
 
     /** Block opens the classic block menu. */
     @Test

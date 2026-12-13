@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_chat_non_anonymous_room_warning">यह एक खुला, गैर-अनाम चैट रूम है। प्रतिभागी आपका XMPP पता देखेंगे।</string>
+</resources>

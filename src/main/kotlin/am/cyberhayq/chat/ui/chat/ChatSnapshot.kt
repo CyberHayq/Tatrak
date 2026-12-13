@@ -22,7 +22,6 @@ import eu.siacs.conversations.Config
 import eu.siacs.conversations.crypto.axolotl.FingerprintStatus
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
-import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Conversational
 import eu.siacs.conversations.entities.Message
@@ -33,6 +32,7 @@ import eu.siacs.conversations.entities.ReplyTo
 import eu.siacs.conversations.entities.RtpSessionStatus
 import eu.siacs.conversations.entities.Transferable
 import eu.siacs.conversations.ui.util.ConversationMenuConfigurator
+import eu.siacs.conversations.ui.SubscriptionRequests
 import eu.siacs.conversations.http.HttpDownloadConnection
 import eu.siacs.conversations.xmpp.manager.BlockingManager
 import eu.siacs.conversations.xmpp.manager.LastActivityManager
@@ -424,7 +424,7 @@ enum class ChatBanner(@StringRes val text: Int, @StringRes val button: Int? = nu
     INVALID_NICK(R.string.invalid_muc_nick, R.string.edit),
     SHUTDOWN(R.string.conference_shutdown, R.string.try_again),
     DESTROYED(R.string.conference_destroyed, R.string.leave),
-    NON_ANONYMOUS(R.string.group_chat_will_make_your_jabber_id_public, R.string.join),
+    NON_ANONYMOUS(R.string.tatrak_chat_non_anonymous_room_warning, R.string.join),
     PGP_PENDING(R.string.openpgp_messages_found, R.string.decrypt),
     /** The button opens [BlockMenu]. */
     STRANGER(R.string.received_message_from_stranger, R.string.block),
@@ -679,7 +679,7 @@ object ChatSnapshot {
             else ->
                 subscriptionBanner(
                     conversation.isBlocked,
-                    contact?.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST) == true,
+                    SubscriptionRequests.isActive(contact),
                     contact?.showInRoster() == true,
                 )
         }
@@ -702,7 +702,7 @@ object ChatSnapshot {
         if (conversation.mode != Conversational.MODE_SINGLE) return null
         return BlockMenu(
             blockContact = conversation.address.local != null,
-            reject = !conversation.isWithStranger && conversation.contact.getOption(Contact.Options.PENDING_SUBSCRIPTION_REQUEST),
+            reject = !conversation.isWithStranger && SubscriptionRequests.isActive(conversation.contact),
         )
     }
 
