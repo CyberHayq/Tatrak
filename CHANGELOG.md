@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0-beta.8
+
 ### Interface
 - The Compose chat warning names the open, non-anonymous room and explains that participants will
   see your XMPP address before you choose to join.

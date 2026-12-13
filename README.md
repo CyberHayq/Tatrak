@@ -91,7 +91,7 @@ covers Cheogram, monocles chat, Prav and Axichat.
   everyone, sticker packs, search across conversations, and encrypted audio and video calls.
 - 💾 **Backups.** Back up your chats, or bring them over from a Conversations or monocles chat
   backup.
-- **Activity (next release).** Find contact requests, group invitations and account problems in
+- **Activity.** Find contact requests, group invitations and account problems in
   one filterable list. Joining from an invitation requires a tap, with an address disclosure
   warning for open, non-anonymous rooms.
 
@@ -221,6 +221,7 @@ is still pending. Planned features have no committed release dates.
 | Bluetooth headset microphone for voice messages in Attachment settings, with switching during recording | 🧪 In testing |
 | Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
 | Albums of up to ten photos and videos in one-to-one OMEMO chats | 🧪 In testing |
+| Activity feed for contact requests, group invitations and account problems | 🧪 In testing |
 
 </details>
 

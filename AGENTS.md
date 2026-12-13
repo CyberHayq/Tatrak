@@ -33,6 +33,10 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - The main session commits finished, re-checked work (tests run, the checks below done) on its
   own judgement, in focused commits (owner, 2026-11-26); other agents commit only when asked.
   Pushes and releases need the owner's yes.
+- Before every release, check the latest upstream changes in Conversations and monocles chat.
+  Compare them with the last release review and the code Tatrak carries. Record the revisions
+  checked and decide whether Tatrak needs a Conversations update, a focused backport, or no code
+  change for this release. Review monocles for relevant fixes and interoperability changes.
 - The owner signs commits with a hardware key. When the key does not answer, commit unsigned
   (`git -c commit.gpgsign=false commit`), but before any push re-sign every unpushed commit and
   check each one carries `BEGIN SSH SIGNATURE` (`git cat-file commit <sha>`; `%G?` shows N
