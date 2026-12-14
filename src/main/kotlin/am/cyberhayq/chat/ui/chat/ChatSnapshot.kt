@@ -476,6 +476,7 @@ data class ChatState(
     val mentions: List<String> = emptyList(),
     /** The open composer's reply target if its thumbnail is available in this snapshot. */
     val replyThumbnailUuid: String? = null,
+    val contactZone: ZoneId? = null,
 )
 
 /** Inputs of [ChatSnapshot.build] that come from the UI rather than the service. */
@@ -567,13 +568,16 @@ object ChatSnapshot {
         textCache.prepare(messages.size)
         val builder = Builder(context, service, conversation, params, textCache)
         val banner = banner(conversation)
+        val contactZone = if (!params.preview && ContactLocalTime.always(context)) ContactLocalTime.zone(service, conversation) else null
+        val showNight = !params.preview && contactZone == null && ContactLocalTime.night(context)
         return ChatState(
             loaded = true,
             conversationUuid = conversation.uuid,
             generation = params.generation,
             header =
                 header(context, service, conversation, params.avatarSize, params.avatarsCachedOnly, params.showLastSeen, query = !params.preview),
-            items = withStatusRows(context, service, conversation, builder.items(messages, carried), query = !params.preview),
+            items = withStatusRows(context, service, conversation, builder.items(messages, carried), query = showNight),
+            contactZone = contactZone,
             unreadCount = conversation.unreadCount(),
             banner = banner,
             blockMenu = if (banner == ChatBanner.STRANGER || banner == ChatBanner.ADD_BACK || banner == ChatBanner.ALLOW_SUBSCRIPTION) blockMenu(conversation) else null,

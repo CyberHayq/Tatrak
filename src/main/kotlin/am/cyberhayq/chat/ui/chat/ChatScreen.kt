@@ -31,6 +31,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Stable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
@@ -111,6 +112,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
@@ -134,6 +136,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import eu.siacs.conversations.entities.Message
 import eu.siacs.conversations.utils.UIHelper
 import java.io.File
+import java.time.ZoneId
+import java.util.Date
+import java.util.TimeZone
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -528,19 +536,21 @@ fun ChatScreen(
                     }
                 }
                 val composer: @Composable (Modifier) -> Unit = { composerModifier ->
-                    if (!preview) Composer(
-                        composer = state.composer,
-                        input = input,
-                        onInputChange = onInputChange,
-                        reply = reply,
-                        privateTo = privateTo,
-                        actions = actions,
-                        recording = recording,
-                        modifier = composerModifier,
-                        previews = previews,
-                        newest = state.items.firstNotNullOfOrNull { it as? MessageItem }?.key,
-                        backdrop = backdrop,
-                    )
+                    if (!preview) Column(composerModifier.fillMaxWidth()) {
+                        state.contactZone?.let { zone -> key(zone) { ContactTimeChip(zone) } }
+                        Composer(
+                            composer = state.composer,
+                            input = input,
+                            onInputChange = onInputChange,
+                            reply = reply,
+                            privateTo = privateTo,
+                            actions = actions,
+                            recording = recording,
+                            previews = previews,
+                            newest = state.items.firstNotNullOfOrNull { it as? MessageItem }?.key,
+                            backdrop = backdrop,
+                        )
+                    }
                 }
                 if (LocalFloatingBars.current) {
                     // the messages fill the screen under the pills; the Scaffold measures the bars before the body and hands it
@@ -1255,6 +1265,34 @@ private fun FloatingDate(
     }
     AnimatedVisibility(visible && day != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         DateChip(day.orEmpty())
+    }
+}
+
+@Composable
+private fun ContactTimeChip(zone: ZoneId) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val format = remember(context, zone) {
+        android.text.format.DateFormat.getTimeFormat(context).apply { timeZone = TimeZone.getTimeZone(zone) }
+    }
+    val time by produceState(format.format(Date()), format, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                value = format.format(Date(now))
+                delay(60_000L - now % 60_000L)
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().padding(bottom = 2.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Text(
+                stringResource(R.string.tatrak_contact_local_time, time),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            )
+        }
     }
 }
 

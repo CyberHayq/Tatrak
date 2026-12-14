@@ -78,11 +78,12 @@ covers Cheogram, monocles chat, Prav and Axichat.
 - 🛡️ **End-to-end encryption.** OMEMO and OpenPGP.
 - 💬 **Organised conversations.** Built-in All, Personal, Groups and Unread folders and your own
   folders of chosen chats, with archive, pin, mute and actions for several chats at once.
-- 🎙️ **Voice and media.** Hold-to-record voice messages, an attachment sheet and an emoji panel.
+- 🎙️ **Voice and media.** Hold-to-record voice messages, an attachment sheet, a choice of camera app and an emoji panel.
   On Android 10 and newer, voice messages are encrypted during recording without being written
   to disk in plaintext.
 - 🎨 **Personalisation.** Light and dark themes, accent colours, chat wallpapers and optional
-  floating glass bars with a highlighted rim on Android 12 and later.
+  floating glass bars with a highlighted rim on Android 12 and later. Personal chats can display
+  the contact’s local time above the composer when available.
 - 🌐 **Multiple accounts and group chats.** Connect to a standard XMPP provider or host your own
   server, and communicate with people on other servers.
 - 🔔 **UnifiedPush notifications.** Push notification support without a Google account; Tatrak

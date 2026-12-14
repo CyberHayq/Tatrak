@@ -158,4 +158,12 @@
     <!-- an announced album file (XEP-0447) whose source message has not come yet -->
     <string name="tatrak_file_waiting_for_sender">Ожидание отправителя</string>
     <string name="tatrak_file_waiting_for_sender_named">%1$s: ожидание отправителя</string>
+    <string name="tatrak_show_contact_local_time">Показывать местное время весь день</string>
+    <string name="tatrak_show_contact_local_time_summary">Время появится над полем сообщения, если оно доступно. Используется настройка «Делиться местным временем» в разделе «Конфиденциальность».</string>
+    <string name="tatrak_contact_local_time_label">Местное время</string>
+    <string name="tatrak_contact_local_time">Местное время: %1$s</string>
+    <string name="tatrak_camera_app">Приложение камеры</string>
+    <string name="tatrak_camera_system">Системная камера</string>
+    <string name="tatrak_show_contact_local_time_at_night">Ночная подсказка о местном времени</string>
+    <string name="tatrak_show_contact_local_time_at_night_summary">Показывать подсказку, если собеседник давно не писал, находится в другом часовом поясе и у него сейчас ночь.</string>
 </resources>

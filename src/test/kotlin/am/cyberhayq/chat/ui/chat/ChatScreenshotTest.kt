@@ -144,6 +144,14 @@ class ChatScreenshotTest {
             privateChat(it)
         }
 
+    @Test
+    fun chatContactTime() = capture(
+        "chat_contact_time",
+        darkTheme = false,
+        floating = true,
+        act = { compose.onNodeWithText("Local time:", substring = true).assertIsDisplayed() },
+    ) { privateChat(it).copy(contactZone = java.time.ZoneId.of("Asia/Yerevan")) }
+
     /** Glass, Warm Glass and Tinted Glass (violet): Telegram's bubbles and avatars over their own surfaces. */
     @Test fun chatGlassLight() = capture("chat_glass_light", darkTheme = false, style = TatrakStyle.GLASS) { privateChat(it) }
 

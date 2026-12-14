@@ -66,6 +66,10 @@
     <uses-sdk tools:overrideLibrary="androidx.heifwriter" />
 
     <queries>
+        <!-- Tatrak: list photo capture apps in Settings without broad package visibility. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
         <package android:name="org.sufficientlysecure.keychain" />
         <package android:name="org.torproject.android" />
         <package android:name="com.google.android.gms" />

@@ -8,6 +8,7 @@ import am.cyberhayq.chat.ui.common.MenuEntry
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.storage.MediaPrompts
+import am.cyberhayq.chat.ui.chat.CameraApps
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.common.confirmAction
 import am.cyberhayq.chat.ui.common.confirmClearHistory
@@ -887,11 +888,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             if (privateMode() || slotBusy(RESULT_PHOTO)) return@withPermissions
             val context = requireContext()
             val file = FileBackend.Cache(context).takePicture()
-            val intent =
-                Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                    .putExtra(MediaStore.EXTRA_OUTPUT, FileBackend.getUriForFile(context, file))
-                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val intent = CameraApps.captureIntent(context, FileBackend.getUriForFile(context, file))
             pendingPhotoUri = Uri.fromFile(file)
             if (!launchFor(chat, RESULT_PHOTO, takePhotoLauncher, intent)) pendingPhotoUri = null
         }

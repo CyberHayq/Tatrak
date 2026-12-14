@@ -489,6 +489,15 @@ cause of monocles' "slow first load of the global media gallery"). File rows end
 name; `ViewUtil.view(…, allChats = true)` makes `MediaViewerActivity` load the same list, and its
 top bar names the chat after the date when it differs from the sender's name.
 
+### Camera app selection
+
+Settings → Attachments → Camera app lists compatible installed photo capture apps and starts
+with System camera selected. Android 11 and later restrict implicit capture intents to system
+apps. The manifest declares visibility for the photo capture action, and the picker checks
+each visible package with a package-scoped intent. Both chat screens use the selection with
+the existing capture URI and grants. The system route is used if the saved package is missing
+or no longer handles capture. [Android camera intent behavior](https://developer.android.com/about/versions/11/behavior-changes-11#media-capture)
+
 ### Profile time zones
 
 The account details menu can publish or remove the account's profile time zone. Saving reads
@@ -500,7 +509,12 @@ on a new card is the account's XMPP address.
 Both one-to-one chat screens use a valid profile time zone first for the night-time hint when
 local-time sharing is enabled and the contact has a mutual presence subscription. When the
 profile is missing, unreadable or has no usable time zone, the chat uses the existing Entity Time
-lookup. An answer to a device-time request uses the device's system time zone. Chat previews
+lookup. An answer to a device-time request uses the device's system time zone. Appearance has
+independent controls for the night-time hint (on by default) and the all-day clock (off by
+default). When the clock can be displayed, it replaces the night-time hint and updates once
+a minute above the composer. Both controls can be turned off. The new display uses the same
+contact time lookup and still requires the existing Share local time setting. It is limited
+to direct chats with a known contact time, and does not request it through Tor. Chat previews
 make no time queries. [XEP-0292](https://xmpp.org/extensions/xep-0292.html) ·
 [XEP-0202](https://xmpp.org/extensions/xep-0202.html)
 

@@ -10,6 +10,8 @@ import static eu.siacs.conversations.utils.PermissionUtils.getFirstDenied;
 import static eu.siacs.conversations.utils.PermissionUtils.writeGranted;
 
 import am.cyberhayq.chat.storage.media.TemporaryMedia;
+import am.cyberhayq.chat.ui.chat.CameraApps;
+import am.cyberhayq.chat.ui.chat.ContactLocalTime;
 import am.cyberhayq.chat.ui.profile.ProfileTimeZone;
 import am.cyberhayq.chat.ui.storage.MediaPrompts;
 import android.Manifest;
@@ -168,6 +170,7 @@ import im.conversations.android.xmpp.model.state.Composing;
 import im.conversations.android.xmpp.model.state.Paused;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -177,6 +180,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -2246,16 +2250,12 @@ public class ConversationFragment extends XmppFragment
                         }
                     case ATTACHMENT_CHOICE_TAKE_PHOTO:
                         {
-                            final var intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                            final var takePhotoFile =
-                                    new FileBackend.Cache(requireContext()).takePicture();
+                            // Tatrak: share the camera selection and output grant with Compose.
+                            final var context = requireContext();
+                            final var takePhotoFile = new FileBackend.Cache(context).takePicture();
                             pendingTakePhotoUri.push(Uri.fromFile(takePhotoFile));
-                            intent.putExtra(
-                                    MediaStore.EXTRA_OUTPUT,
-                                    FileBackend.getUriForFile(requireContext(), takePhotoFile));
-                            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                            yield intent;
+                            yield CameraApps.captureIntent(
+                                    context, FileBackend.getUriForFile(context, takePhotoFile));
                         }
                     case ATTACHMENT_CHOICE_CHOOSE_FILE:
                         {
@@ -3483,22 +3483,38 @@ public class ConversationFragment extends XmppFragment
         }
     }
 
+    // Tatrak: TextClock updates the contact's displayed time while the chat is visible.
+    private void showContactClock(final ZoneId zone) {
+        binding.tatrakContactClockRow.setVisibility(zone == null ? View.GONE : View.VISIBLE);
+        if (zone != null) {
+            final var timeZone = TimeZone.getTimeZone(zone).getID();
+            if (!timeZone.equals(binding.tatrakContactClock.getTimeZone())) {
+                binding.tatrakContactClock.setTimeZone(timeZone);
+            }
+        }
+    }
+
     protected void updateStatusMessages() {
+        // Tatrak: TextClock updates the contact's displayed time while the chat is visible.
         DateSeparator.addAll(this.messageList);
         if (showLoadMoreMessages(conversation)) {
             this.messageList.add(0, Message.createLoadMoreMessage(conversation));
         }
         if (conversation.getMode() == Conversation.MODE_SINGLE) {
+            final var context = getContext();
+            final var service = getActivity() instanceof XmppActivity activity
+                    ? activity.xmppConnectionService : null;
+            final var zone = context != null && ContactLocalTime.always(context)
+                    ? ContactLocalTime.zone(service, conversation) : null;
+            showContactClock(zone);
             final var account = conversation.getAccount();
             final var connection = account.getXmppConnection();
             final var state =
                     connection
                             .getManager(ChatStateManager.class)
                             .getIncoming(conversation.getAddress());
-            // Tatrak shares profile and device time lookup between both chat screens.
-            final var zonedDateTime =
-                    ProfileTimeZone.contactTime(
-                            requireXmppActivity().xmppConnectionService, conversation);
+            final var zonedDateTime = zone == null && context != null && ContactLocalTime.night(context)
+                    ? ProfileTimeZone.contactTime(service, conversation) : null;
             if (Objects.equals(state, Composing.class)) {
                 this.messageList.add(
                         Message.createStatusMessage(
@@ -3550,6 +3566,7 @@ public class ConversationFragment extends XmppFragment
                 }
             }
         } else {
+            showContactClock(null);
             final MucOptions mucOptions = conversation.getMucOptions();
             final List<MucOptions.User> allUsers = mucOptions.getUsers();
             final Set<ReadByMarker> addedMarkers = new HashSet<>();

@@ -98,6 +98,10 @@ fun AppearanceScreen(
     onReadMarks: (ReadMarks) -> Unit = {},
     callButtons: CallButtons = CallButtons.AUDIO,
     onCallButtons: (CallButtons) -> Unit = {},
+    showContactTime: Boolean = false,
+    onShowContactTime: (Boolean) -> Unit = {},
+    showContactTimeAtNight: Boolean = true,
+    onShowContactTimeAtNight: (Boolean) -> Unit = {},
 ) {
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -141,6 +145,18 @@ fun AppearanceScreen(
                     )) RadioRow(stringResource(label), option == barBlur, summary?.let { stringResource(it) }) { onBarBlur(option) }
             }
             SwitchRow(R.string.tatrak_new_chat_fab, R.string.tatrak_new_chat_fab_summary, newChatFab, onNewChatFab)
+            SwitchRow(
+                R.string.tatrak_show_contact_local_time,
+                R.string.tatrak_show_contact_local_time_summary,
+                showContactTime,
+                onShowContactTime,
+            )
+            SwitchRow(
+                R.string.tatrak_show_contact_local_time_at_night,
+                R.string.tatrak_show_contact_local_time_at_night_summary,
+                showContactTimeAtNight,
+                onShowContactTimeAtNight,
+            )
             Section(R.string.tatrak_appearance_theme)
             for ((value, label) in themes) RadioRow(label, value == theme) { onTheme(value) }
             if (dynamicColorsAvailable) {

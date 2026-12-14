@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.8.0-beta.9
+
+### Interface
+- Choose the camera app for chat photos under Settings → Attachments (#24).
+- Choose whether to keep the night-time hint or show contact local time all day above the
+  composer. The night-time hint is on by default and the all-day display is off (#26).
+
 ## 0.8.0-beta.8
 
 ### Interface

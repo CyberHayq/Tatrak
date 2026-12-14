@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui.fragment.settings;
 
+import am.cyberhayq.chat.ui.chat.CameraApps;
 import android.os.Bundle;
 import androidx.annotation.Nullable;
 import androidx.preference.ListPreference;
@@ -32,5 +33,10 @@ public class AttachmentsSettingsFragment extends XmppPreferenceFragment {
     public void onStart() {
         super.onStart();
         requireActivity().setTitle(R.string.pref_attachments);
+        // Tatrak: refresh installed camera choices each time this screen opens.
+        final ListPreference cameraApp = findPreference(CameraApps.KEY);
+        if (cameraApp != null) {
+            CameraApps.configure(requireContext(), cameraApp);
+        }
     }
 }

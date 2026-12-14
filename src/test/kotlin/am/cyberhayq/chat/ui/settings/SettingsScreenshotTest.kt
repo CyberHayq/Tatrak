@@ -103,6 +103,14 @@ class SettingsScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_dark.png")
     }
 
+    @Test
+    fun appearanceContactTimeDefaults() {
+        compose.setContent { Appearance(TatrakStyle.TELEGRAM, Accent.BLUE, dark = false, NightBackground.BLUE_GREY) }
+        compose.onNodeWithText("Show contact local time all day").performScrollTo().assertIsOff()
+        compose.onNodeWithText("Night-time hint").performScrollTo().assertIsOn()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_contact_time.png")
+    }
+
     /** Each night background in both styles; the style cards preview the chosen one. */
     @Test
     @Config(qualifiers = "+night")

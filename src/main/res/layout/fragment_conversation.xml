@@ -172,11 +172,38 @@
                     app:iconSize="32dp" />
             </RelativeLayout>
 
+            <!-- Tatrak: optional contact time above the classic composer. -->
+            <LinearLayout
+                android:id="@+id/tatrak_contact_clock_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_above="@id/message_input_box"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:text="@string/tatrak_contact_local_time_label"
+                    android:textAppearance="?textAppearanceBodySmall"
+                    android:textColor="?colorOnSurfaceVariant" />
+
+                <TextClock
+                    android:id="@+id/tatrak_contact_clock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?textAppearanceBodySmall"
+                    android:textColor="?colorOnSurfaceVariant" />
+            </LinearLayout>
+
             <RelativeLayout
                 android:id="@+id/snackbar"
                 android:layout_width="fill_parent"
                 android:layout_height="wrap_content"
-                android:layout_above="@+id/message_input_box"
+                android:layout_above="@id/tatrak_contact_clock_row"
                 android:layout_marginLeft="8dp"
                 android:layout_marginRight="8dp"
                 android:layout_marginBottom="4dp"

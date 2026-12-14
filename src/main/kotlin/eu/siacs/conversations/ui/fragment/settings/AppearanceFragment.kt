@@ -16,6 +16,7 @@ import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.settings.SettingsContent
 import am.cyberhayq.chat.ui.theme.rememberAccent
 import am.cyberhayq.chat.ui.theme.rememberStringPreference
+import am.cyberhayq.chat.ui.chat.ContactLocalTime
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -114,6 +115,10 @@ class AppearanceFragment : Fragment() {
                         callButtons = CallButtons.remember(),
                         onCallButtons = { CallButtons.set(requireContext(), it) },
                         onBarBlur = { BarBlur.set(requireContext(), it) },
+                        showContactTime = ContactLocalTime.rememberAlways(),
+                        onShowContactTime = { ContactLocalTime.set(requireContext(), ContactLocalTime.ALWAYS, it) },
+                        showContactTimeAtNight = ContactLocalTime.rememberNight(),
+                        onShowContactTimeAtNight = { ContactLocalTime.set(requireContext(), ContactLocalTime.NIGHT, it) },
                     )
                 }
             }

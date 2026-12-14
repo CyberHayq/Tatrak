@@ -153,4 +153,12 @@
     <!-- an announced album file (XEP-0447) whose source message has not come yet -->
     <string name="tatrak_file_waiting_for_sender">Waiting for the sender</string>
     <string name="tatrak_file_waiting_for_sender_named">%1$s: waiting for the sender</string>
+    <string name="tatrak_show_contact_local_time">Show contact local time all day</string>
+    <string name="tatrak_show_contact_local_time_summary">Show the time above the message field when available. Uses Share local time in Privacy.</string>
+    <string name="tatrak_contact_local_time_label">Local time</string>
+    <string name="tatrak_contact_local_time">Local time: %1$s</string>
+    <string name="tatrak_camera_app">Camera app</string>
+    <string name="tatrak_camera_system">System camera</string>
+    <string name="tatrak_show_contact_local_time_at_night">Night-time hint</string>
+    <string name="tatrak_show_contact_local_time_at_night_summary">Show a hint in a quiet chat when it is night for the contact in another time zone.</string>
 </resources>
