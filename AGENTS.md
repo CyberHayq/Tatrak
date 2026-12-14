@@ -167,6 +167,10 @@ pointer here. When every rule earns its place, the owner raises the limit.
   (and `gradlew` runs the wrapper as `java -jar gradle/wrapper/gradle-wrapper.jar`, so the old
   `GradleWrapperMain` pattern never matched; parallel builds ran out of memory, 2026-11-27). At
   most two or three agents at once.
+- Before every test run, build or new emulator, check free memory with `free -m` (owner,
+  2026-12-14), after taking the lock: the "available" column must cover the job (a Gradle run about
+  5 GB, an emulator 2 to 4 GB) with 2 GB to spare. If it does not, do not start: stop the emulators
+  you started yourself, or tell the owner what holds the memory. Every brief says so.
 - The briefs name the shared files a task may touch (`tatrak_strings.xml`, `ChatFragment.kt`,
   `knowledge/log.md`, `risks.md`, `backlog.md`): agents only append to the knowledge pages, and
   the main session merges the branches and resolves conflicts there.
@@ -185,9 +189,9 @@ pointer here. When every rule earns its place, the owner raises the limit.
 | Mechanical work: strings and translations, screenshot tests, throwaway probes, emulator checks | Claude Sonnet 5.5 | medium |
 | Search and reading for the main session (where code is, who calls it, reference clones, long logs); never code | Claude Haiku 5.5; Claude Sonnet 5.5 when the reading must judge (how another app built a feature, its fix history) | medium |
 | Measurements on the `benchmark` build, a batch of fixes in its own worktree | Codex `gpt-6.2-sol` | high |
-| Very complex work: Tatrak's own storage and encryption code, migrations, races | Claude Opus 5.5 subagent writes, Codex `gpt-6.2-astra` reviews | high / high |
+| Very complex work: Tatrak's own storage and encryption code, migrations, races | Claude Opus 5.5 subagent writes, Codex `gpt-6.3-astra` reviews | high / high |
 | Small fixes to storage or encryption code from a review whose findings already give the fix | Claude Opus 5.5 (main session) | xhigh |
-| A bug whose root cause the main session did not find | Codex `gpt-6.2-astra` | high |
+| A bug whose root cause the main session did not find | Codex `gpt-6.3-astra` | high |
 
 - The table covers every kind of work in a task, not only writing code. When the work changes
   kind (writing, emulator checks, docs), look at the table again; before running mechanical work

@@ -120,7 +120,7 @@ class TatrakStyleTest {
         assertEquals(BarBlur.FROSTED, read)
     }
 
-    /** The chat's floating composer pill as check_contrast.py reports it: 0.98 in Telegram's blue-grey night (the recording dot), else 0.96. */
+    /** The chat's floating composer pill: opaque outside the Glass styles (owner, 2026-12-14), else as check_contrast.py reports it. */
     @Test
     fun floatingComposerAlpha() {
         val alphas = mutableMapOf<TatrakStyle, Float>()
@@ -135,7 +135,7 @@ class TatrakStyleTest {
         }
         compose.waitForIdle()
         // alpha is kept in 8 bits
-        assertEquals(0.98f, alphas.getValue(TatrakStyle.TELEGRAM), 0.003f)
+        assertEquals(1f, alphas.getValue(TatrakStyle.TELEGRAM), 0f)
         assertEquals(0.96f, alphas.getValue(TatrakStyle.GLASS), 0.003f)
         assertEquals(0.88f, alphas.getValue(TatrakStyle.WARM), 0.003f)
     }

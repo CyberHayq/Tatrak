@@ -16,6 +16,8 @@ import am.cyberhayq.chat.ui.calls.CallsScreen
 import am.cyberhayq.chat.ui.chatlist.AccountSwitcher
 import am.cyberhayq.chat.ui.chatlist.ActivityFeedScreen
 import am.cyberhayq.chat.ui.chatlist.LocalAccountSwitcher
+import am.cyberhayq.chat.ui.chatlist.LocalSwitcherSlide
+import am.cyberhayq.chat.ui.chatlist.SwitcherSlide
 import am.cyberhayq.chat.ui.chatlist.LocalDockEditor
 import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
 import am.cyberhayq.chat.ui.chatlist.DockItems
@@ -220,6 +222,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     if (editingDock) DockEditorSheet(floating) { editingDock = false }
                     CompositionLocalProvider(
                         LocalAccountSwitcher provides { switcher = it },
+                        LocalSwitcherSlide provides remember { SwitcherSlide() },
                         LocalAccountMark provides AccountMark.remember(),
                         LocalDockEditor provides { editingDock = true },
                     ) {

@@ -12,8 +12,8 @@ import am.cyberhayq.chat.ui.state.SnapshotSource
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import eu.siacs.conversations.entities.Account
@@ -37,7 +37,7 @@ class CallsActivity : XmppActivity(), XmppConnectionService.OnConversationUpdate
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
         setContent {
             TatrakTheme {
                 val state by list.state.collectAsStateWithLifecycle()

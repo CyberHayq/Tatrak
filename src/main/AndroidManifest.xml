@@ -521,6 +521,8 @@
         <activity android:name=".ui.CallsActivity" />
         <!-- Tatrak: first-run choice between the easy and the advanced security defaults -->
         <activity android:name=".ui.SetupModeActivity" />
+        <!-- Tatrak: the animated tour before the first login, once after an update and from Settings -->
+        <activity android:name=".ui.OnboardingActivity" />
         <activity
             android:name=".ui.MucUsersActivity"
             android:label="@string/group_chat_members" />

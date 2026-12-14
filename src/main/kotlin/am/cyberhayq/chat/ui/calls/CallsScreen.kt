@@ -20,6 +20,7 @@ import am.cyberhayq.chat.ui.chat.VoiceBarState
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.common.MenuEntry
 import android.graphics.Bitmap
 import android.text.format.DateFormat
@@ -143,8 +144,8 @@ fun CallsScreen(
     val scope = rememberCoroutineScope()
     val time = rememberCallTimeFormatter()
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-        // floating: the tabs sit in their own pill, which draws the fill
-        val tabFill = if (LocalFloatingBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
+        // floating: the tabs sit in their own pill, which draws the fill; glass bars: on the bars' glass
+        val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
         TatrakScaffold(
             topBar = { TatrakTopBar(title = stringResource(R.string.tatrak_calls), onBack = if (dock == null) actions::back else null) },
             bottomBar = dock,

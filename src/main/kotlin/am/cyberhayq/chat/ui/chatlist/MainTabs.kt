@@ -239,7 +239,8 @@ fun MainTabs(
         }
     }
     // the dock over the pages blurs both, as each page's own blurs its page
-    val backdrop = rememberBarBackdrop()
+    // (glass bars without floating ones have no dock)
+    val backdrop = if (LocalFloatingBars.current) rememberBarBackdrop() else null
     Box(
         Modifier.fillMaxSize().clipToBounds().onSizeChanged { width = it.width.toFloat() }.claimHorizontalDrag(
             canClaim = { dx ->

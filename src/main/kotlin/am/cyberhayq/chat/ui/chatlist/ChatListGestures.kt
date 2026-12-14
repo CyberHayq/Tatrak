@@ -526,7 +526,8 @@ internal fun Modifier.claimHorizontalDrag(
     val drag by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onEnd)
     val cancel by rememberUpdatedState(onCancel)
-    return pointerInput(Unit) {
+    val slide = LocalSwitcherSlide.current
+    return pointerInput(slide) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val tracker = VelocityTracker().also { it.addPosition(down.uptimeMillis, down.position) }
@@ -547,6 +548,8 @@ internal fun Modifier.claimHorizontalDrag(
                     if (!change.pressed) break
                     // held still past the long press (the avatar's chat preview, a row's selection): that gesture owns the finger
                     if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) break
+                    // a firm press opens the account menu before that timeout
+                    if (slide?.open == true) break
                     if (abs(total.y) > viewConfiguration.touchSlop && abs(total.y) > abs(total.x)) break
                     if (abs(total.x) <= viewConfiguration.touchSlop) continue
                     if (!claim(total.x)) break

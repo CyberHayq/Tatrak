@@ -66,12 +66,13 @@ private val styleLabels =
     listOf(
         Triple(TatrakStyle.TELEGRAM, R.string.tatrak_style_telegram, R.string.tatrak_style_telegram_summary),
         Triple(TatrakStyle.SLATE_SEA, R.string.tatrak_style_slate_sea, R.string.tatrak_style_slate_sea_summary),
-        Triple(TatrakStyle.GLASS, R.string.tatrak_style_glass, R.string.tatrak_style_glass_summary),
-        Triple(TatrakStyle.WARM, R.string.tatrak_style_warm, R.string.tatrak_style_warm_summary),
-        Triple(TatrakStyle.TINTED, R.string.tatrak_style_tinted, R.string.tatrak_style_tinted_summary),
+        Triple(TatrakStyle.GLASS, R.string.tatrak_style_glass, R.string.tatrak_style_glass_tints),
     )
 
-/** The style choices as cards: a row that scrolls sideways, stacked when the text is large or the screen narrow. */
+/** The Glass card stands for its three tints: it shows and keeps the tint in force, plain Glass when another style is. */
+private fun cardStyle(card: TatrakStyle, current: TatrakStyle): TatrakStyle = if (card == TatrakStyle.GLASS && current.isGlass) current else card
+
+/** The style choices as cards (Glass's tint is chosen under them, [GlassTints]): a row that scrolls sideways, stacked when the text is large or the screen narrow. */
 @Composable
 internal fun StyleCards(style: TatrakStyle, accent: Accent, dark: Boolean, night: NightBackground, onStyle: (TatrakStyle) -> Unit) {
     val configuration = LocalConfiguration.current
@@ -82,7 +83,7 @@ internal fun StyleCards(style: TatrakStyle, accent: Accent, dark: Boolean, night
         }
     } else {
         // opens with the chosen card in view, as the second one (ScrollState clamps the offset to the row's end)
-        val chosen = styleLabels.indexOfFirst { it.first == style }
+        val chosen = styleLabels.indexOfFirst { cardStyle(it.first, style) == style }
         val start = with(LocalDensity.current) { ((chosen - 1).coerceAtLeast(0) * 160).dp.roundToPx() }
         Row(
             Modifier.selectableGroup().horizontalScroll(rememberScrollState(start)).height(IntrinsicSize.Max).padding(horizontal = 16.dp, vertical = 4.dp),
@@ -105,18 +106,19 @@ private fun StyleCard(
     onStyle: (TatrakStyle) -> Unit,
     modifier: Modifier,
 ) {
-    val selected = card == current
+    val shown = cardStyle(card, current)
+    val selected = shown == current
     val shape = RoundedCornerShape(16.dp)
     val ring = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     Column(
         modifier
             .clip(shape)
             .border(if (selected) 2.dp else 1.dp, ring, shape)
-            .selectable(selected = selected, role = Role.RadioButton) { onStyle(card) }
+            .selectable(selected = selected, role = Role.RadioButton) { onStyle(shown) }
             .semantics(mergeDescendants = true) {}
             .padding(10.dp)
     ) {
-        CardPreview(cardLook(card, accent, dark, night), accent.swatch)
+        CardPreview(cardLook(shown, accent, dark, night), accent.swatch)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Text(stringResource(title), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             // not colour alone: the selected card also carries a check

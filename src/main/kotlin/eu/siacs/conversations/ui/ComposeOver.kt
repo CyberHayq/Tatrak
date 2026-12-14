@@ -20,6 +20,10 @@ internal fun AppCompatActivity.composeOver(classic: View, content: @Composable (
     WindowCompat.setDecorFitsSystemWindows(window, false)
     (classic.parent as? ViewGroup)?.removeView(classic)
     classic.visibility = View.GONE
+    // the flag of a hidden view does not count: the navigation buttons would be white on the light bar
+    if (classic.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR != 0) {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = true
+    }
     val composeView = ComposeView(this).apply { id = R.id.tatrak_compose_over; setContent { TatrakTheme { content() } } }
     setContentView(
         FrameLayout(this).apply {

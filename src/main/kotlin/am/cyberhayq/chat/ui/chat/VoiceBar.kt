@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.chatlist.PieceInset
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
@@ -103,6 +104,7 @@ fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop:
             // the margins take touches too, as the header's: the list under them is faded out
             modifier =
                 Modifier.pointerInput(Unit) {}
+                    .sideInsets()
                     .padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset)
                     .fillMaxWidth()
                     .glassBackdrop(backdrop, PillShape),
@@ -110,7 +112,7 @@ fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop:
     } else {
         val colors = TatrakTheme.chatColors
         Surface(color = colors.topBar, contentColor = colors.onTopBar, shape = RectangleShape, modifier = Modifier.fillMaxWidth()) {
-            VoiceBarContent(shown, actions)
+            Box(Modifier.sideInsets()) { VoiceBarContent(shown, actions) }
         }
     }
 }

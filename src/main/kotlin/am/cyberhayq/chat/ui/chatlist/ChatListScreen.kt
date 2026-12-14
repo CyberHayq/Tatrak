@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.common.SectionTitle
 import am.cyberhayq.chat.ui.common.deleteChatText
 import am.cyberhayq.chat.ui.common.deleteChatTitle
@@ -35,6 +36,8 @@ import am.cyberhayq.chat.ui.theme.LocalBarBlur
 import am.cyberhayq.chat.ui.common.BarSearchField
 import am.cyberhayq.chat.ui.common.TopBarSearch
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
+import am.cyberhayq.chat.ui.theme.clipUnderTopBar
 import am.cyberhayq.chat.ui.theme.rememberPreference
 import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.fadeUnderBars
@@ -301,6 +304,8 @@ fun ChatListScreen(
     val slate = LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
     // floating bars replace the Telegram and Slate bars (Slate's dock included) when on, in any style
     val floating = LocalFloatingBars.current
+    // Glass with floating bars off: the classic bars, glass, over the list running under them
+    val glass = LocalGlassBars.current
     val fab = NewChatFab.remember()
     val searchOnTop = SearchOnTop.remember()
     var scrollToTop by remember { mutableIntStateOf(0) }
@@ -456,7 +461,7 @@ fun ChatListScreen(
                             onNavigation = { drawer.open() },
                             onSearch = { searching = true },
                             // floating (also over Slate): the search button sits in the bottom bar, unless "Search at the top"
-                            showSearch = if (floating) searchOnTop else !slate,
+                            showSearch = !floating || searchOnTop,
                         )
                 }
             }
@@ -493,7 +498,7 @@ fun ChatListScreen(
                 }
             val activityLink: @Composable () -> Unit = {
                 if (onOpenActivity != null && state.activity.isNotEmpty() && !searching && !inArchive && !selectionMode) {
-                    TextButton(onOpenActivity, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                    TextButton(onOpenActivity, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).sideInsets()) {
                         Text(stringResource(R.string.tatrak_activity_pending, state.activity.size))
                     }
                 }
@@ -516,7 +521,6 @@ fun ChatListScreen(
                             visible = dock,
                             selected = MainTab.CHATS,
                             onTab = tab,
-                            onSearch = { searching = true },
                             onNewChat = if (fab) actions::newChat else null,
                         )
                     }
@@ -526,13 +530,13 @@ fun ChatListScreen(
                         Column {
                             FloatingTopBar(backdrop, tabs, bars)
                             // over the list here; the fixed bar below brings its own background
-                            AccountConnections(connections, actions::openAccount, Modifier.background(MaterialTheme.colorScheme.surface))
+                            AccountConnections(connections, actions::openAccount, Modifier.background(MaterialTheme.colorScheme.surface).sideInsets())
                             activityLink()
                             // kept in search, selection and the archive, as Telegram's player bar
                             VoiceBar(voiceBar, voiceBarActions, backdrop)
                         }
                     } else {
-                        Column(Modifier.background(chatColors.topBar)) {
+                        ClassicBars(backdrop) {
                             bars()
                             AccountConnections(connections, actions::openAccount)
                             activityLink()
@@ -560,19 +564,22 @@ fun ChatListScreen(
                     }
                 },
             ) { padding ->
-                // floating: the content runs under the bars, which the lists pad for (FAB included) and fade into
+                // floating: the content runs under the bars, which the lists pad for (FAB included) and fade into; glass: under
+                // the top bar, which shows it through, with the classic list's end
                 val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val pad =
-                    if (!floating) null
+                    if (glass) PaddingValues(top = padding.calculateTopPadding(), bottom = nav + ClassicListEnd)
+                    else if (!floating) null
                     else PaddingValues(
                         top = padding.calculateTopPadding(),
                         bottom = maxOf(padding.calculateBottomPadding(), nav) + if (dock) FabClearance * ((if (fab) 1 else 0) + (if (searchOnTop) 0 else 1)) else 0.dp,
                     )
-                val listModifier = if (floating) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)
+                val listModifier = if (pad != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)
                 Box(
                     // with blur the bars draw the content under them themselves (unfaded: the source is inside the fade)
-                    if (floating) Modifier.fillMaxSize().fadeUnderBars(padding).backdropSource(backdrop)
-                    else Modifier
+                    (if (floating) Modifier.fillMaxSize().fadeUnderBars(padding).backdropSource(backdrop)
+                    else if (glass) Modifier.fillMaxSize().clipUnderTopBar(padding.calculateTopPadding()).backdropSource(backdrop)
+                    else Modifier).sideInsets()
                 ) {
                     when {
                         !state.loaded -> Box(listModifier)
@@ -584,7 +591,9 @@ fun ChatListScreen(
                             if (query.isBlank()) {
                                 ChatList(found, null, rowCallbacks, selected, listModifier, EmptyKind.NOTHING_FOUND, dock = if (slate) false else null, pad = pad)
                             } else {
-                                SearchResults(found, messages, query, rowCallbacks, selected, actions::openMessage, listModifier, pad)
+                                // no new chat button over the results: their usual end
+                                val resultsPad = if (glass) PaddingValues(top = padding.calculateTopPadding(), bottom = nav + SearchResultsEnd) else pad
+                                SearchResults(found, messages, query, rowCallbacks, selected, actions::openMessage, listModifier, resultsPad)
                             }
                         }
                         inArchive -> {
@@ -797,7 +806,7 @@ private fun ChatList(
         }
     }
     val archiveLabel = stringResource(R.string.tatrak_archive)
-    val contentBottom = when (dock) { null -> bottom + 88.dp; true -> 0.dp; false -> bottom }
+    val contentBottom = when (dock) { null -> bottom + ClassicListEnd; true -> 0.dp; false -> bottom }
     val contentPadding = pad ?: PaddingValues(bottom = contentBottom)
     BoxWithConstraints(
         modifier
@@ -897,7 +906,7 @@ private fun SearchResults(
     }
     val formatter = rememberChatTimeFormatter()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    LazyColumn(modifier = modifier, contentPadding = pad ?: PaddingValues(bottom = bottom + 16.dp)) {
+    LazyColumn(modifier = modifier, contentPadding = pad ?: PaddingValues(bottom = bottom + SearchResultsEnd)) {
         if (chats.isNotEmpty() && messages.results.isNotEmpty()) {
             item(key = "chats-title", contentType = "title") {
                 SectionTitle(stringResource(R.string.tatrak_search_section_chats))
@@ -951,6 +960,12 @@ object NewChatFab {
 
 /** Floating bars: room under the last row for each round button above the bottom bar (48 dp and 16 dp spacing). */
 private val FabClearance = 64.dp
+
+/** The Telegram list's end padding over the navigation bar: clear of the new chat button. */
+private val ClassicListEnd = 88.dp
+
+/** The search results' end padding over the navigation bar. */
+private val SearchResultsEnd = 16.dp
 
 @Composable
 private fun NewChatButton(onClick: () -> Unit, modifier: Modifier) {

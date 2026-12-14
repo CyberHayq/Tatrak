@@ -2,21 +2,26 @@ package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.ui.chatlist.inErrorColor
 import am.cyberhayq.chat.ui.common.MenuEntry
+import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.theme.contentOn
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.toSize
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.LocalAvatarDotOffset
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.fadeUnderBars
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
+import am.cyberhayq.chat.ui.chatlist.ClassicBars
 import am.cyberhayq.chat.ui.chatlist.FloatingTopBar
 import am.cyberhayq.chat.ui.chatlist.LocalHeaderPills
 import am.cyberhayq.chat.ui.chatlist.PieceInset
@@ -97,6 +102,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -492,6 +498,9 @@ fun ChatScreen(
             // blur under floating bars: the wallpaper is drawn with the messages too, so the bars blur both; this one shows
             // where the messages are masked (around the header's pieces)
             val backdrop = rememberBarBackdrop()
+            val floating = LocalFloatingBars.current
+            // Glass with floating bars off: the classic bars and composer, glass, over the messages running under them
+            val glass = LocalGlassBars.current
             ChatWallpaper(wallpaper, dark, Modifier.fillMaxSize())
             val tint =
                 Wallpapers.preset(wallpaper)?.takeIf { it.id != Wallpapers.DEFAULT }
@@ -552,36 +561,58 @@ fun ChatScreen(
                         )
                     }
                 }
-                if (LocalFloatingBars.current) {
-                    // the messages fill the screen under the pills; the Scaffold measures the bars before the body and hands it
-                    // their heights in the same pass (no frame late), which the list reads while laid out
+                if (floating || glass) {
+                    // a short window: the composer (its emoji panel) gets the height left under the bars, as in the classic column
+                    var barsHeight by remember { mutableIntStateOf(0) }
+                    // the messages fill the screen under the pills (or the glass bars); the Scaffold measures the bars before the
+                    // body and hands it their heights in the same pass (no frame late), which the list reads while laid out
                     Scaffold(
                         containerColor = Color.Transparent,
                         contentWindowInsets = WindowInsets(0),
                         // the margins take touches too: messages faded out under them are not tappable
                         topBar = {
-                            Column(Modifier.pointerInput(Unit) {}) {
-                                FloatingTopBar(backdrop, content = header)
-                                if (!preview) VoiceBar(voiceBar, voiceBarActions, backdrop)
-                                // Telegram 13's pinned bar: 7 dp from the sides and under the header glass
-                                state.banner?.let { ChatBannerBar(it, state.blockMenu, actions, Modifier.padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset), floating = true, backdrop) }
+                            Column(Modifier.pointerInput(Unit) {}.onSizeChanged { barsHeight = it.height }) {
+                                if (floating) {
+                                    FloatingTopBar(backdrop, content = header)
+                                    if (!preview) VoiceBar(voiceBar, voiceBarActions, backdrop)
+                                    // Telegram 13's pinned bar: 7 dp from the sides and under the header glass
+                                    state.banner?.let { ChatBannerBar(it, state.blockMenu, actions, Modifier.sideInsets().padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset), floating = true, backdrop) }
+                                } else {
+                                    ClassicBars(backdrop) {
+                                        header()
+                                        if (!preview) VoiceBar(voiceBar, voiceBarActions)
+                                    }
+                                    // its own glass, in its own colour, under the bar's
+                                    state.banner?.takeIf { !preview }?.let { ChatBannerBar(it, state.blockMenu, actions, backdrop = backdrop) }
+                                }
                             }
                         },
-                        bottomBar = { composer(Modifier.pointerInput(Unit) {}) },
+                        bottomBar = {
+                            composer(
+                                Modifier.layout { measurable, constraints ->
+                                    val room = (constraints.maxHeight - barsHeight).coerceAtLeast(0)
+                                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = room))
+                                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                                }.pointerInput(Unit) {}
+                            )
+                        },
                     ) { bars ->
                         Box(Modifier.fillMaxSize()) {
                             // one call site for the messages with blur on or off: switching it keeps the list's scroll
-                            // with blur, the messages are hidden round the header's pieces and the banner and dimmed under the composer (the pills show
+                            // with blur, the messages dim under the header, the banner and the composer (the pills show
                             // them blurred): the mask sits outside the recording, as in the chat list
+                            // glass bars cover their whole width, over the wallpaper drawn in the backdrop: no mask; with blur off
+                            // the list fades under them itself, as under the pills
                             Box(
                                 Modifier.fillMaxSize()
-                                    .then(if (backdrop != null) Modifier.fadeUnderBars(bars) else Modifier)
+                                    .then(if (floating && backdrop != null) Modifier.fadeUnderBars(bars, topVisible = true) else Modifier)
                                     .backdropSource(backdrop)
                             ) {
                                 if (backdrop != null) ChatWallpaper(wallpaper, dark, Modifier.fillMaxSize())
                                 messages(bars)
                             }
-                            NavigationBarScrim(TatrakTheme.chatColors.chatBackground, Modifier.align(Alignment.BottomCenter))
+                            // glass bars: the composer covers the navigation bar
+                            if (floating) NavigationBarScrim(TatrakTheme.chatColors.chatBackground, Modifier.align(Alignment.BottomCenter))
                             ChatNotice(notice, onNoticeShown, Modifier.align(Alignment.TopCenter).padding(bars).padding(top = 12.dp))
                         }
                     }
@@ -957,7 +988,7 @@ private fun MessageList(
             .collect { if (!preview) actions.markRead(it) }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().sideInsets()) {
         if (state.loaded && state.items.isEmpty()) {
             EmptyChat(Modifier.align(Alignment.Center).then(if (bars != null) Modifier.padding(bars) else Modifier))
         }
@@ -1025,7 +1056,7 @@ private fun MessageList(
                 modifier =
                     Modifier.fillMaxSize()
                         // blurred: the box round the list masks it down to the header's bottom (ChatScreen)
-                        .then(if (bars != null && !blurred) Modifier.fadeUnderBars(bars) else Modifier)
+                        .then(if (bars != null && !blurred) Modifier.fadeUnderBars(bars, topVisible = true) else Modifier)
                         .then(
                             if (preview) Modifier
                             else Modifier.pointerInput(listState) {
@@ -1466,19 +1497,24 @@ private fun ChatNotice(notice: Int?, onShown: () -> Unit, modifier: Modifier = M
 /** Telegram 13's pinned bar: min(18 dp, half its height), so not a capsule at 44 dp. */
 private val BannerShape = RoundedCornerShape(18.dp)
 
-/** [floating]: a pill of its own under the header's (Telegram's pinned bar), in the composer's pill colour; over [backdrop] blurred. */
+/**
+ * [floating]: a pill of its own under the header's (Telegram's pinned bar), in the composer's pill colour; over [backdrop]
+ * blurred. Glass bars: the classic full-width strip in the same glass ([floatingPill]) without the pills' rim.
+ */
 @Composable
 private fun ChatBannerBar(banner: ChatBanner, blockMenu: BlockMenu?, actions: ChatActions, modifier: Modifier = Modifier, floating: Boolean = false, backdrop: BarBackdrop? = null) {
     Surface(
-        color = if (floating) floatingPill(backdrop?.mode ?: BarBlur.OFF) else MaterialTheme.colorScheme.surface,
+        color =
+            if (floating || LocalGlassBars.current) floatingPill(backdrop?.mode ?: BarBlur.OFF)
+            else MaterialTheme.colorScheme.surface,
         shape = if (floating) BannerShape else RectangleShape,
         shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth().glassBackdrop(backdrop, BannerShape),
+        modifier = modifier.fillMaxWidth().glassBackdrop(backdrop, if (floating) BannerShape else RectangleShape, rim = floating),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             // the longer classic texts (a public group's warning) take two lines
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp).heightIn(min = 44.dp).padding(vertical = 4.dp),
+            modifier = Modifier.sideInsets().padding(start = 16.dp, end = 4.dp).heightIn(min = 44.dp).padding(vertical = 4.dp),
         ) {
             Text(
                 stringResource(banner.text),

@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Interface
+- Chats with floating bars and blur: messages now show, dimmed and blurred, under the header as they
+  already did under the message field, instead of being cut off above it.
+- Appearance: Glass, Warm Glass and Tinted Glass are now one Glass style card with a Glass tint
+  choice under it (Neutral, Warm, Accent-tinted). Your chosen style stays as it was.
+- Floating bars in Telegram and Slate and Sea are now opaque, without blur; glass bars belong to the
+  Glass style. "Blur under bars" shows only in Glass.
+- Glass without floating bars is glass too: the full-width top bar, the tabs, the chat's banner and
+  the message field let the content under them show through, and "Blur under bars" applies to them.
+- Chats with floating or glass bars in a low window (a phone on its side): the emoji panel no longer
+  covers the header and its back button.
+- Slate and Sea: the long search field above the bottom bar is gone; search is the top bar's
+  button, as in the other styles.
+- Floating bottom bar: hold Profile, slide to an account and lift the finger there to choose it, in
+  one gesture, as in Telegram. Lifting the finger anywhere else leaves the account menu open.
+- A short animated tour before the first login: no phone number, chats encrypted on your phone,
+  folders and styles, and moving from Conversations or monocles chat. If you already use Tatrak, two
+  of its four pages show once after the update; all four are in Settings, "What Tatrak can do".
+- Before Android 15, the profile, calls, chat folders, reaction and security choice screens no longer
+  have an accent-coloured status bar and a black navigation bar.
+- Slate and Sea: the pencil on the new chat button is white in the dark theme too, as in the other
+  styles; it was black.
+- The "Add reaction" sheet in a chat: the group names are readable in the light theme; they were white
+  on white.
+- Chat list: an empty chat no longer shows the "not sent yet" clock.
+- A phone on its side with three navigation buttons: the chat list's times, your messages and the
+  contacts and calls lists no longer run under the buttons.
+- Search, new chat, accounts, media and other screens in the light theme: the system navigation
+  buttons are dark again; they were white on a light bar.
+- Media viewer and media lists: the photos of one album keep the order they have in the chat.
+
+### Privacy
+- When a message is deleted, replies to it no longer keep its text: the quote is removed, from
+  earlier versions of edited replies too, and the reply shows "Message deleted". A reply you are
+  writing to it loses the quote and keeps your text.
+- The words of deleted messages are removed from the search index as well. Messages deleted before
+  this update are cleaned up at the first start.
+
 ## 0.8.0-beta.9
 
 ### Interface

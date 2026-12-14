@@ -2,6 +2,7 @@ package eu.siacs.conversations.ui.fragment.settings
 
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.ChatFoldersActivity
+import am.cyberhayq.chat.ui.onboarding.OnboardingTour
 import am.cyberhayq.chat.ui.settings.AccountHeader
 import am.cyberhayq.chat.ui.settings.LanguageFragment
 import am.cyberhayq.chat.ui.settings.SettingsHomeScreen
@@ -29,6 +30,7 @@ import eu.siacs.conversations.BuildConfig
 import eu.siacs.conversations.R
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.AboutActivity
+import eu.siacs.conversations.ui.OnboardingActivity
 import eu.siacs.conversations.ui.XmppActivity
 import eu.siacs.conversations.ui.interfaces.OnBackendConnected
 import eu.siacs.conversations.utils.AccountUtils
@@ -164,6 +166,9 @@ internal fun settingsSections(context: Context, open: (Int) -> Unit): List<List<
                 Color(0xFF34A853),
             ) {
                 open(R.string.tatrak_updates)
+            },
+            SettingsRow(R.drawable.ic_play_circle_24dp, context.getString(R.string.tatrak_onboarding), null, Color(0xFFA36CD9)) {
+                context.startActivity(OnboardingActivity.intent(context, OnboardingTour.SETTINGS))
             },
             SettingsRow(
                 R.drawable.ic_help_24dp,

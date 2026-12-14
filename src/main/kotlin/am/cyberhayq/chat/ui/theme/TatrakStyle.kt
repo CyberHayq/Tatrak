@@ -13,7 +13,8 @@ import androidx.preference.PreferenceManager
 
 /**
  * The selectable visual style: Telegram (default), "Slate and Sea" (cool slate surfaces, the Sea accent,
- * rounded-square avatars), or Glass, Warm Glass and Tinted Glass (Telegram's look with their own surfaces; Tinted's follow the accent).
+ * rounded-square avatars), or Glass in one of three tints, [GLASS] (neutral), [WARM] and [TINTED] (Telegram's look with their own
+ * surfaces; Tinted's follow the accent).
  * A plain preference read by key, so the upstream `AppSettings` stays untouched.
  */
 enum class TatrakStyle(val key: String) {
@@ -22,6 +23,9 @@ enum class TatrakStyle(val key: String) {
     GLASS("glass"),
     WARM("warm"),
     TINTED("tinted");
+
+    /** Glass and its tints: one "Glass" card in Appearance, the tint chosen under it (the stored keys stay as they were). */
+    val isGlass: Boolean get() = this == GLASS || this == WARM || this == TINTED
 
     companion object {
         const val KEY = "tatrak_style"

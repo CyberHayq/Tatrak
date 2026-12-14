@@ -137,7 +137,10 @@ class SettingsScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_slate_light.png")
     }
 
-    /** Five style cards on a 360 dp phone: a row that scrolls sideways; Tinted's card shows the chosen accent. */
+    /**
+     * Three style cards on a 360 dp phone; the Glass card stands for Tinted Glass (it shows the chosen accent) and the tint is
+     * chosen under the cards.
+     */
     @Test
     @Config(qualifiers = "w360dp-h800dp-xxhdpi")
     fun appearanceStyleCardsNarrow() {
@@ -148,20 +151,23 @@ class SettingsScreenshotTest {
             compose.waitForIdle()
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_cards_360_${if (night) "dark" else "light"}.png")
         }
-        // scrolled to the end: the last two cards and the selected Tinted card
-        compose.onNodeWithText("Tinted Glass").performScrollTo()
+        // the Glass card is selected, and its tint under the cards
+        compose.onNodeWithText("Glass").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Accent-tinted").assertIsSelected()
+        compose.onNodeWithText("Warm").assertIsNotSelected()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_cards_360_scrolled.png")
     }
 
     /**
      * "Floating bars" under the style cards shows the value in effect: on for Glass while never set, off for Telegram.
-     * "Blur under bars" (off / frosted / clear radio rows, frosted unless chosen) sits under it while floating bars are on
-     * (API 35 here; hidden below 31).
+     * "Blur under bars" (off / frosted / clear radio rows, frosted unless chosen) sits under it in the Glass styles, whose bars are
+     * glass in either shape (API 35 here; hidden below 31).
      */
     @Test
     fun appearanceFloatingBarsSwitch() {
         var style by mutableStateOf(TatrakStyle.GLASS)
+        var stored by mutableStateOf<Boolean?>(null)
         compose.setContent {
             TatrakTheme(darkTheme = false, style = style, dynamicColors = false) {
                 AppearanceScreen(
@@ -169,7 +175,7 @@ class SettingsScreenshotTest {
                     dynamicColorsAvailable = false, dynamicColors = false, onDynamicColors = {},
                     nightBackground = NightBackground.BLUE_GREY, onNightBackground = {}, accent = Accent.BLUE, onAccent = {},
                     wallpaper = null, onWallpaper = {}, onWallpaperPhoto = {},
-                    floatingBars = FloatingBars.effective(style, null),
+                    floatingBars = FloatingBars.effective(style, stored),
                 )
             }
         }
@@ -179,8 +185,15 @@ class SettingsScreenshotTest {
         compose.onNodeWithText("Clear, like Telegram").assertIsNotSelected()
         compose.onNodeWithText("Off").assertIsNotSelected()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_floating_light.png")
-        compose.runOnIdle { style = TatrakStyle.TELEGRAM }
+        compose.onNodeWithText("Neutral").assertIsSelected()
+        // full-width glass bars blur too
+        compose.runOnIdle { stored = false }
         compose.onNodeWithText("Floating bars").assertIsOff()
+        for (mode in listOf("Off", "Clear, like Telegram")) compose.onNodeWithText(mode).assertExists()
+        compose.onNodeWithText("Frosted", substring = true).assertIsSelected()
+        compose.runOnIdle { stored = null; style = TatrakStyle.TELEGRAM }
+        compose.onNodeWithText("Floating bars").assertIsOff()
+        compose.onNodeWithText("Glass tint").assertDoesNotExist()
         compose.onNodeWithText("Blur under bars").assertDoesNotExist()
     }
 

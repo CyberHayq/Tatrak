@@ -1,13 +1,16 @@
 package am.cyberhayq.chat.ui.common
 
 import am.cyberhayq.chat.ui.chat.LetterAvatar
+import am.cyberhayq.chat.ui.chatlist.ClassicBars
 import am.cyberhayq.chat.ui.chatlist.FloatingTopBar
 import am.cyberhayq.chat.ui.chatlist.TatrakAppBar
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.StatusBarIcons
 import am.cyberhayq.chat.ui.theme.backdropSource
+import am.cyberhayq.chat.ui.theme.clipUnderTopBar
 import am.cyberhayq.chat.ui.theme.fadeUnderBars
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import android.graphics.Bitmap
@@ -18,6 +21,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyListState
@@ -35,6 +39,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -171,7 +177,9 @@ fun TatrakTopBar(
  * A screen with [topBar] (and [tabs] under it) over [content]. With floating bars on, they float in the chat list's pills
  * ([FloatingTopBar]) and the content runs under them, fading into them (blurred under them with "Blur under bars"); [content]
  * gets their height to pad its list's top with. [floatingTop] draws the floating top slot itself instead (its own pills over
- * the backdrop). Off: bar, tabs and content in a column as before, [content] gets 0 dp. A [bottomBar] (the chat list's
+ * the backdrop). Glass bars ([LocalGlassBars]): bar, tabs and [underBar] stay full width in one glass strip ([ClassicBars])
+ * and the content runs under it, shown through it unfaded. Off: bar, tabs and content in a column as before, [content] gets
+ * 0 dp. A [bottomBar] (the chat list's
  * dock on a main tab) sits under the content, or floats over it like the top bar; [LocalBottomBar] tells the content.
  * [underBar] (the voice mini bar) sits under the bar and its tabs, or under the floating pills; it gets the backdrop.
  */
@@ -185,7 +193,8 @@ fun TatrakScaffold(
     underBar: (@Composable (BarBackdrop?) -> Unit)? = null,
     content: @Composable ColumnScope.(top: Dp) -> Unit,
 ) {
-    if (!LocalFloatingBars.current) {
+    val floating = LocalFloatingBars.current
+    if (!floating && !LocalGlassBars.current) {
         Column(modifier) {
             topBar()
             tabs?.invoke()
@@ -194,7 +203,7 @@ fun TatrakScaffold(
                 content(0.dp)
             } else {
                 // the bar below takes the navigation bar
-                Column(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+                Column(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
                     CompositionLocalProvider(LocalBottomBar provides 0.dp) { content(0.dp) }
                 }
                 bottomBar(null)
@@ -208,14 +217,18 @@ fun TatrakScaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            Column {
+            if (floating) Column {
                 if (floatingTop != null) floatingTop(backdrop) else FloatingTopBar(backdrop, tabs, topBar)
+                underBar?.invoke(backdrop)
+            } else ClassicBars(backdrop) {
+                topBar()
+                tabs?.invoke()
                 underBar?.invoke(backdrop)
             }
         },
         bottomBar = { bottomBar?.invoke(backdrop) },
     ) { bars ->
-        Column(Modifier.fillMaxSize().fadeUnderBars(bars).backdropSource(backdrop)) {
+        Column(Modifier.fillMaxSize().then(if (floating) Modifier.fadeUnderBars(bars) else Modifier.clipUnderTopBar(bars.calculateTopPadding())).backdropSource(backdrop)) {
             CompositionLocalProvider(LocalBottomBar provides if (bottomBar == null) null else bars.calculateBottomPadding()) {
                 content(bars.calculateTopPadding())
             }
@@ -235,7 +248,12 @@ fun listPadding(top: Dp): PaddingValues = PaddingValues(top = top, bottom = Loca
 
 /** The navigation bar padding a list in a [TatrakScaffold] takes, unless a bottom bar takes it ([listPadding]). */
 @Composable
-fun Modifier.listBottom(): Modifier = if (LocalBottomBar.current == null) navigationBarsPadding() else this
+fun Modifier.listBottom(): Modifier = if (LocalBottomBar.current == null) navigationBarsPadding() else sideInsets()
+
+/** Keeps content clear of a side navigation bar (three buttons on a phone on its side) and of a cutout at the side. */
+@Composable
+fun Modifier.sideInsets(): Modifier =
+    windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal))
 
 /** Scrolls [list] to its top each time [signal] changes (a tap on the current main tab), not when first composed. */
 @Composable

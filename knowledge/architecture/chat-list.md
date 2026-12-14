@@ -145,7 +145,8 @@ while it is being swiped.
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in
   every layout: the FAB, the floating bars' FAB (and the list's room for it, `FabClearance`) and
-  Slate's round button beside the search pill, which then takes the whole row. With it off the
+  Slate's round button above its dock (until 2026-12-14 beside a search pill, which then took the
+  whole row). With it off the
   drawer gets a New chat item (`actions.newChat`, the full screen), so groups and channels stay
   reachable in every layout (the Contacts tab's `ContactsTab` model has no group rows), and the
   empty list's hint names that item (`tatrak_no_chats_hint_menu`). Until 2026-12-08 the drawer's
@@ -342,7 +343,7 @@ own.
   swipes, and edge swipes are the system's back gesture. During the switch the
   pages' own tab bars hide and `MainTabs` draws one dock over both, in place, blurring both
   pages (`backdropSource` on the pages' box), so only the selection moves. What else the dock
-  carries on Chats (the floating search button, Slate's search pill and compose button, the
+  carries on Chats (the floating search button, Slate's compose button, the
   floating compose button) belongs to the Chats page and slides with it. Since 2026-12-08 the
   floating search button sits above the bar, under the compose button (owner), so the pill fills
   the row on every tab; "Search at the top" in Appearance moves it to the top bar.[^tabs]
@@ -421,7 +422,7 @@ own.
 | Settings: account header (manage accounts), each page, About | Classic bar Settings and drawer; pages in `SettingsActivity` |
 | "Note to self" (search suggestion: `AccountPickerDialog.Enabled`, then `findOrCreateConversation` of the self contact) | Drawer and Profile tab "Saved messages" (`SavedMessages.open`; the account filter's writable account first) |
 
-# Account switcher and account filter (2026-11-21, not yet verified on a device)
+# Account switcher and account filter (2026-11-21, checked on the emulator 2026-12-14)
 
 Tatrak has no current account: every enabled account is online and their chats share one list.
 The owner's decision (2026-11-21) is an app-wide filter instead of Telegram's account switch.
@@ -448,6 +449,20 @@ The owner's decision (2026-11-21) is an app-wide filter instead of Telegram's ac
   dock; a Glass style with "Floating bars" turned off has no dock either (not the classic one).
   The overlay lives in `ChatListFragment`'s composition; the dock item reports its bounds through
   `LocalAccountSwitcher`.
+- **Switcher in one gesture** (owner, 2026-12-14). The finger that held Profile slides onto the menu
+  without lifting: the row under it is highlighted, lifting there is a tap on it. As in Telegram
+  (`ItemOptions.installHoverReleaseListener`, there since 12.7.3, commit `9fea7264`): no haptic on a
+  row change, no scrolling at the edges, and lifting anywhere but on a row (the item, the dim, the
+  gap) or a cancelled touch does nothing and leaves the menu open. The dock item keeps receiving that
+  finger's events, so it passes them in root coordinates to `SwitcherSlide` (`LocalSwitcherSlide`,
+  one per list composition); the rows register there. The hit test takes each row's clipped bounds at
+  that moment, so it fits the opening scale and never picks a row scrolled out of view; only the
+  highlighted row is state, read while drawing, so a moving finger recomposes nothing.
+  Lifting picks the highlighted row without a new hit test, and a row belongs to one account for good
+  (`key`), so a list changing under a still finger cannot swap the account. Once the menu is open the
+  tabs' swipe and the drawer leave that finger alone (a firm press opens it before the long-press timeout). A gesture that
+  began with the menu open (on the lifted Profile item) does not slide, and a menu closed meanwhile
+  (Back) picks nothing.
 - **One place.** `AccountFilter` holds the choice in the `tatrak_account_filter` preference (the
   account's uuid; persisted, renaming the key resets existing choices) and answers `selected`
   (null: all accounts; also when the stored account was removed, only one account
@@ -529,7 +544,10 @@ records every tab of both docks by day and night (`main_tabs_<floating|slate>_<t
 and closes it, and that one account shows no "All accounts"; `account_switcher_disabled_light.png` /
 `_dark.png` show one enabled and one disabled account (both rows, "All accounts", the muted row
 read as name plus "Disabled", picked like any other); `accountSwitcherMutedNameContrast` and
-`accountSwitcherScrollsItsRows` cover the contrast and the scrolling rows. `DisabledAccountFlowsTest`
+`accountSwitcherScrollsItsRows` cover the contrast and the scrolling rows. The `accountSwitcherSlide…`
+tests and their neighbours hold Profile and slide (pick, right-to-left, release on the item and
+outside, cancel, closed meanwhile, scrolled-out rows, a second finger, one account;
+`account_switcher_slide.png` shows the highlighted row). `DisabledAccountFlowsTest`
 runs the real New chat, drawer Contacts, Contacts tab and share picker (with Direct Share) under a
 disabled filter. `AccountFilterTest` (fake service and
 connection-less accounts) covers chats, archive and counters, contacts, calls, search, New chat's

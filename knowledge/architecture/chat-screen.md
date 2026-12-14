@@ -159,8 +159,10 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   can share the bitmap cache keyed by message UUID.
 - Delete for everyone (XEP-0424): menu entry with a confirmation for our own sent messages
   (channels need occupant-ids and a stanza-id). `ModerationManager.retract` sends the retraction
-  with a fallback body and deletes the local copy like a moderation; incoming retractions are
-  only applied for the same author (`handleUserRetraction`), also when the fallback body was
+  with a fallback body and erases the local copy (a hidden row without text stays, so an archive
+  replay is recognised). Replies to a deleted message lose its quote, in earlier versions too, and
+  their header shows "Message deleted" (`XmppConnectionService.forgetDeleted`). Incoming
+  retractions are only applied for the same author (`handleUserRetraction`), also when the fallback body was
   OMEMO-encrypted (decrypted first so the session stays in step, never shown). A retraction
   whose message is not there yet (MAM paged newest-first) waits in `PendingRetractions` (memory,
   200 entries, 24 h, same sender rules); `MessageParser` asks `ModerationManager.isRetracted`

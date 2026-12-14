@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_onboarding">Ինչ կարող է Tatrak-ը</string>
+    <string name="tatrak_onboarding_start">Սկսել</string>
+    <string name="tatrak_onboarding_phone_title">Առանց հեռախոսահամարի։ Առանց մէկ ընկերութիւնից կախուածութեան։</string>
+    <string name="tatrak_onboarding_phone_text">Ընտրէք մատակարար կամ գործարկէք ձեր սեփական սպասարկիչը, ինչպէս էլ. փոստի դէպքում։ Ընկերները կարող են օգտուել ցանկացած XMPP յաւելուածից, իսկ եթէ արդէն ունէք XMPP հաշիւ, այն նոյնպէս կաշխատի։</string>
+    <string name="tatrak_onboarding_encrypted_title">Զրոյցներն ու լուսանկարները գաղտնագրուած են ձեր հեռախոսում</string>
+    <string name="tatrak_onboarding_encrypted_text">Դուք դրանք կարդում էք սովորականի պէս, իսկ Tatrak-ի տուեալների պատճենում միայն գաղտնագիր է։ Կայ նաեւ ծայրից ծայր գաղտնագրում։</string>
+    <string name="tatrak_onboarding_order_title">Ժամանակակից մեսենջերների փորձառութիւնը XMPP էկոհամակարգում</string>
+    <string name="tatrak_onboarding_order_text">Պանակներ անձնական, խմբային եւ չկարդացուած զրոյցների համար։ Խումբը կարելի է տեղափոխել արխիւ՝ առանց այն լքելու։ Ընտրէք ոճը, գոյնը, ցերեկը կամ գիշերը։</string>
+    <string name="tatrak_onboarding_backup_title">Անցնո՞ւմ էք Conversations-ից կամ monocles chat-ից։</string>
+    <string name="tatrak_onboarding_backup_text">Տեղափոխէք ձեր զրոյցները պահուստային ֆայլով․ «Վերականգնել պահուստային պատճենը» կոճակը մուտքի ցուցադրիչին է։ Անհրաժեշտ են ֆայլը եւ հաշուի գաղտնաբառը։</string>
+    <string name="tatrak_onboarding_anna">Աննա</string>
+    <string name="tatrak_onboarding_leo">Լեւոն</string>
+    <string name="tatrak_onboarding_family">Ընտանիք</string>
+    <string name="tatrak_onboarding_books">Գրքի ակումբ</string>
+    <string name="tatrak_onboarding_hello">Բարեւ։ Վեցին կհանդիպե՞նք։</string>
+    <string name="tatrak_onboarding_answer">Այո, լուսանկարները կբերեմ</string>
+    <string name="tatrak_onboarding_dinner">Կիրակի ընթրե՞նք միասին։</string>
+    <string name="tatrak_onboarding_chapter">Չորրորդ գլուխն ամենալաւն է</string>
+    <string name="tatrak_onboarding_stored">Տուեալների պատճենում</string>
+    <string name="tatrak_onboarding_seen">Դուք տեսնում էք</string>
+</resources>

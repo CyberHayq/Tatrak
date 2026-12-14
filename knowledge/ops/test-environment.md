@@ -118,6 +118,9 @@ change the running role, so the role was set in storage (kept in the volume):
 
 Later sessions: `podman start tatrak-prosody`. After editing the config:
 `podman rm -f tatrak-prosody`, build and run again (the volume keeps accounts, archive and certificate).
+Look at `podman inspect tatrak-prosody --format '{{json .Mounts}}'` first and pass the same volume
+name to `podman run`: an older container may use another name, and a wrong one silently starts an
+empty server with a new certificate.
 Removing the volume makes a new certificate; the app then needs to accept it again (simplest:
 `adb shell pm clear am.cyberhayq.chat` and log in again).
 

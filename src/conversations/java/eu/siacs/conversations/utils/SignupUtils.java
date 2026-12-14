@@ -1,6 +1,7 @@
 package eu.siacs.conversations.utils;
 
 import android.content.Context;
+import am.cyberhayq.chat.ui.onboarding.OnboardingTour;
 import am.cyberhayq.chat.ui.setup.SetupMode;
 import android.content.Intent;
 import android.util.Log;
@@ -13,6 +14,7 @@ import eu.siacs.conversations.ui.ConversationsActivity;
 import eu.siacs.conversations.ui.EditAccountActivity;
 import eu.siacs.conversations.ui.MagicCreateActivity;
 import eu.siacs.conversations.ui.ManageAccountActivity;
+import eu.siacs.conversations.ui.OnboardingActivity;
 import eu.siacs.conversations.ui.PickServerActivity;
 import eu.siacs.conversations.ui.SetupModeActivity;
 import eu.siacs.conversations.ui.WelcomeActivity;
@@ -58,11 +60,20 @@ public class SignupUtils {
     }
 
     public static Intent getRedirectionIntent(final Context context) {
-        final var state = getSetupState(Conversations.getInstance(context).getAccounts());
+        return getRedirectionIntent(
+                context, getSetupState(Conversations.getInstance(context).getAccounts()));
+    }
+
+    // Tatrak: split from the method above so that a test can pass the state
+    static Intent getRedirectionIntent(final Context context, final SetupState state) {
         Log.d(Config.LOGTAG, "setup state: " + state);
         final Intent intent;
         if (state instanceof Done) {
-            intent = new Intent(context, ConversationsActivity.class);
+            // Tatrak: existing users see two pages of the tour once after the update
+            intent =
+                    OnboardingTour.isSeen(context)
+                            ? new Intent(context, ConversationsActivity.class)
+                            : OnboardingActivity.intent(context, OnboardingTour.EXISTING);
         } else if (state instanceof Pending pending) {
             final var account = pending.account();
             intent = new Intent(context, EditAccountActivity.class);
@@ -73,7 +84,10 @@ public class SignupUtils {
                         account.isOptionSet(Account.OPTION_REGISTER));
             }
         } else if (state instanceof None) {
-            if (!SetupMode.isChosen(context)) {
+            if (!OnboardingTour.isSeen(context)) {
+                // Tatrak: a fresh install starts with the tour
+                intent = OnboardingActivity.intent(context, OnboardingTour.NEW);
+            } else if (!SetupMode.isChosen(context)) {
                 // Tatrak: a fresh install first picks the easy or advanced security defaults
                 intent = new Intent(context, SetupModeActivity.class);
             } else if (Config.X509_VERIFICATION) {

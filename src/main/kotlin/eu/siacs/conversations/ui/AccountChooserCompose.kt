@@ -7,6 +7,7 @@ import am.cyberhayq.chat.ui.common.AVATAR_SIZE
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -39,6 +40,8 @@ internal class AccountChooserCompose(
     fun attach(classic: View) {
         val title = activity.title.toString()
         val back = if (upNavigation) activity::finish else null
+        // ShareViaAccountActivity sets no bar colours of its own
+        activity.enableEdgeToEdge()
         activity.composeOver(classic) {
             val list by state.collectAsStateWithLifecycle()
             AccountChooserScreen(title, list, back, onPick = { key -> accounts[key]?.let(onPick::accept) })

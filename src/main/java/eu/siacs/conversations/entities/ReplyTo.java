@@ -16,12 +16,29 @@ public final class ReplyTo {
     public final String to;
     public final int fallbackStart;
     public final int fallbackEnd;
+    /** The referenced message was deleted, so its text is no longer shown or kept here. */
+    public final boolean parentDeleted;
 
     public ReplyTo(final String id, final String to, final int fallbackStart, final int fallbackEnd) {
+        this(id, to, fallbackStart, fallbackEnd, false);
+    }
+
+    private ReplyTo(
+            final String id,
+            final String to,
+            final int fallbackStart,
+            final int fallbackEnd,
+            final boolean parentDeleted) {
         this.id = id;
         this.to = to;
         this.fallbackStart = fallbackStart;
         this.fallbackEnd = fallbackEnd;
+        this.parentDeleted = parentDeleted;
+    }
+
+    /** The same reference once its message was deleted: no quote left in the body. */
+    ReplyTo toDeleted() {
+        return new ReplyTo(id, to, -1, -1, true);
     }
 
     public boolean hasFallback() {

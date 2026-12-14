@@ -1,10 +1,15 @@
 package am.cyberhayq.chat.ui.chat
 
+import androidx.compose.ui.platform.LocalView
+import android.view.View
+import am.cyberhayq.chat.ui.sideNavigationBar
+import am.cyberhayq.chat.ui.assertNoTextUnderSideBar
 import am.cyberhayq.chat.ui.theme.Accent
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import android.content.Context
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -99,6 +105,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import kotlin.math.abs
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -308,6 +315,24 @@ class ChatScreenshotTest {
                 )
             }
         }
+
+    /** A phone on its side with three-button navigation: our bubbles ran under the bar (found 2026-12-14). */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun chatClearOfSideNavigationBar() = sideBar(floating = false)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun chatFloatingClearOfSideNavigationBar() = sideBar(floating = true)
+
+    private fun sideBar(floating: Boolean) {
+        lateinit var view: View
+        capture("chat_side_bar_$floating", darkTheme = false, floating = floating, act = { compose.runOnIdle { sideNavigationBar(view) } }) {
+            view = LocalView.current
+            privateChat(it)
+        }
+        compose.assertNoTextUnderSideBar("floating=$floating")
+    }
 
     @Test fun chatMedia() = capture("chat_media", darkTheme = false) { mediaChat(it) }
 
@@ -2021,6 +2046,39 @@ class ChatScreenshotTest {
             compose.onNode(hasScrollAction()).performScrollToIndex(3)
         }) { longGroupChat(it) }
 
+    /**
+     * Glass with floating bars off: the classic full-width header and composer, glass, the messages scrolled under both and
+     * shown through them blurred (frosted); dark with the banner, its own glass strip under the header.
+     */
+    @Test @Config(sdk = [35])
+    fun chatGlassBarsFrostedLight() = glassBars("chat_glass_bars_frosted_light", dark = false)
+
+    @Test @Config(sdk = [35], qualifiers = "+night")
+    fun chatGlassBarsFrostedDark() = glassBars("chat_glass_bars_frosted_dark", dark = true, banner = ChatBanner.ADD_BACK)
+
+    /** Telegram with floating bars off keeps its opaque classic bars, whatever "Blur under bars" says. */
+    @Test @Config(sdk = [35])
+    fun chatTelegramClassicBarsStayOpaque() =
+        capture("chat_telegram_classic_bars", darkTheme = false, blur = BarBlur.FROSTED, act = {
+            compose.onNode(hasScrollAction()).performScrollToIndex(3)
+        }) { longGroupChat(it) }
+
+    private fun glassBars(name: String, dark: Boolean, banner: ChatBanner? = null) =
+        capture(name, darkTheme = dark, style = TatrakStyle.GLASS, blur = BarBlur.FROSTED, act = {
+            compose.onNode(hasScrollAction()).performScrollToIndex(3)
+        }) { longGroupChat(it).copy(banner = banner) }
+
+    /** A landscape window too short for the header and the emoji panel: the panel is cut, the header stays free and takes taps. */
+    @Test @Config(sdk = [35], qualifiers = "w800dp-h330dp-land-xhdpi")
+    fun chatGlassBarsShortWindowKeepsTheHeader() {
+        capture("chat_glass_bars_short_window", darkTheme = false, style = TatrakStyle.GLASS, blur = BarBlur.FROSTED, act = {
+            compose.onNodeWithContentDescription("Emoji").performClick()
+        }) { privateChat(it) }
+        val header = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        val input = compose.onNodeWithContentDescription("Attach").fetchSemanticsNode().boundsInRoot
+        assertTrue("composer at ${input.top} over the header to ${header.bottom}", input.top >= header.bottom)
+    }
+
     /** The attach panel lifts the composer pill: its blur follows it; a reply block and the banner blur too. */
     @Test @Config(sdk = [35])
     fun chatFloatingBlurAttachPanel() {
@@ -2166,6 +2224,19 @@ class ChatScreenshotTest {
         }
         compose.onNodeWithText("Add reaction").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    /** The picker is a View: with the sheet's own (dialog) theme its group names are white on the light sheet. */
+    @Test
+    fun reactionSheetKeepsTheScreensTheme() {
+        val slot = EmojiPickerSlot()
+        lateinit var screen: Context
+        compose.setContent {
+            screen = LocalContext.current
+            TatrakTheme(darkTheme = false) { ReactionSheet(slot, {}, {}) }
+        }
+        compose.waitForIdle()
+        assertSame(screen, slot.view!!.context)
     }
 
     @Test

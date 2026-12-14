@@ -9,6 +9,7 @@ import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.frostedContent
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
@@ -116,6 +117,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
@@ -243,6 +245,8 @@ fun Composer(
         leaving = KeyboardPanel.NONE
         action()
     }
+    val glass = LocalGlassBars.current
+    val panelFill = if (pills || glass) colors.surfaceContainer else colors.surface
     val panelContent: @Composable () -> Unit = {
         if (shown == KeyboardPanel.ATTACH) {
             AttachPanel(
@@ -255,7 +259,7 @@ fun Composer(
                 if (composer.contacts) picked(actions::attachContact) else null,
             )
         } else {
-            EmojiPanel(panelHeight, input, onInputChange, actions, emojiPicker, if (pills) colors.surfaceContainer else colors.surface, stickers = privateTo == null)
+            EmojiPanel(panelHeight, input, onInputChange, actions, emojiPicker, panelFill, stickers = privateTo == null)
         }
     }
     val mentions =
@@ -270,7 +274,12 @@ fun Composer(
         SlateComposer(composer, input, onInputChange, contextPanels(composer, reply, privateTo, actions), actions, recording, modifier, previews, panel, onPanel, panelShown, panelContent, insets, focus, mentions, newest, fill, backdrop, privateTo != null)
         return
     }
-    Surface(color = colors.surface, shadowElevation = 3.dp, modifier = modifier.fillMaxWidth()) {
+    // glass bars: the same full-width panel, glass over the messages running under it (no rim, as Telegram's input panel)
+    Surface(
+        color = if (glass) floatingPill(backdrop?.mode ?: BarBlur.OFF) else colors.surface,
+        shadowElevation = 3.dp,
+        modifier = modifier.fillMaxWidth().glassBackdrop(backdrop, RectangleShape, rim = false),
+    ) {
         Column(Modifier.windowInsetsPadding(insets)) {
             if (mentions != null) {
                 MentionList(mentions, actions)
@@ -290,7 +299,8 @@ fun Composer(
                 else -> {
                     val rec by recording.collectAsState()
                     InputRow(composer, input, onInputChange, actions, rec, panel, previews, onPanel, focus, mentions, newest, privateTo != null)
-                    if (panelShown) panelContent()
+                    // opaque also over glass, as Slate's panel
+                    if (panelShown) Box(Modifier.background(panelFill)) { panelContent() }
                     BlockSwipeBack(panel != KeyboardPanel.NONE || rec.active)
                 }
             }
@@ -300,13 +310,16 @@ fun Composer(
 
 /**
  * Floating bars: the fill of the composer's and the banner's pills, surfaceContainer (raised over the wallpaper) at
- * [barAlpha] for the text, hint and link on it, as the floating top bar is (per the [blur] mode).
+ * [barAlpha] for the text, hint and link on it, as the floating top bar is (per the [blur] mode); opaque outside the Glass
+ * styles, as [floatingBar]. The full-width glass composer and banner use it too: by day the classic `surface` has no contrast
+ * headroom (0.97 to 1.00, not glass).
  */
 @Composable
 internal fun floatingPill(blur: BarBlur = BarBlur.OFF): Color {
     val scheme = MaterialTheme.colorScheme
     val chat = TatrakTheme.chatColors
     val link = chat.link
+    if (!LocalTatrakStyle.current.isGlass) return scheme.surfaceContainer
     return remember(scheme, chat, blur) {
         // the recording dot and primary (send, reply title) are the non-text parts: Telegram's blue-grey night needs 0.98 for the dot
         scheme.surfaceContainer.copy(

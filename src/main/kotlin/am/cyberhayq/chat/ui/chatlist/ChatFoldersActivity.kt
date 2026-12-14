@@ -5,9 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.siacs.conversations.ui.XmppActivity
@@ -19,7 +19,7 @@ class ChatFoldersActivity : XmppActivity(), ChatFoldersActions {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
         val folder = intent.getStringExtra(EXTRA_FOLDER)
         val chats = intent.getStringArrayExtra(EXTRA_CHATS)?.toList()
         setContent {

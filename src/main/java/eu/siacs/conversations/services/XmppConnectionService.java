@@ -145,6 +145,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -198,6 +199,8 @@ public class XmppConnectionService extends Service {
     public static final String ACTION_QUICK_LOG = "eu.siacs.conversations.QUICK_LOG";
 
     private static final String SETTING_LAST_ACTIVITY_TS = "last_activity_timestamp";
+    // Tatrak: set while words of removed messages may still be in the search index
+    private static final String INDEX_CLEANUP_DUE = "tatrak_index_cleanup_due";
 
     public final CountDownLatch restoredFromDatabaseLatch = new CountDownLatch(1);
     private static final Executor FILE_OBSERVER_EXECUTOR = Executors.newSingleThreadExecutor();
@@ -234,6 +237,10 @@ public class XmppConnectionService extends Service {
     private final ShortcutService mShortcutService = new ShortcutService(this);
     private final AtomicBoolean mInitialAddressbookSyncCompleted = new AtomicBoolean(false);
     private final AtomicBoolean mOngoingVideoTranscoding = new AtomicBoolean(false);
+    private final AtomicBoolean mIndexCleanupScheduled = new AtomicBoolean(false); // Tatrak
+    // Tatrak: ids of deleted messages whose quotes still have to go; also guards the counter below
+    private final Map<Conversation, List<Set<String>>> mQuotesToForget = new HashMap<>();
+    private int mRemovalsInProgress = 0;
     private final AtomicBoolean mForceDuringOnCreate = new AtomicBoolean(false);
     private final AtomicReference<OngoingCall> ongoingCall = new AtomicReference<>();
     // Tatrak: the RTP listeners of PSTN gateway calls in the phone app (issue #9), apart from the
@@ -1050,6 +1057,107 @@ public class XmppConnectionService extends Service {
         expireOldMessages(false);
     }
 
+    /**
+     * Tatrak: call before the row of a deleted message is erased or removed, and pass the result to
+     * {@link #forgetDeleted} after it: erasing forgets that a message was private. Until then the
+     * cleanup stays due, so an app that dies in between does it at the next start.
+     */
+    public Set<String> prepareForgetting(final Message message) {
+        synchronized (mQuotesToForget) {
+            mRemovalsInProgress++;
+            markIndexCleanupDue();
+        }
+        return message.getReplyIds();
+    }
+
+    /** Tatrak: removes the quotes of a deleted message; see {@link #prepareForgetting}. */
+    public void forgetDeleted(final Conversation conversation, final Set<String> ids) {
+        synchronized (mQuotesToForget) {
+            final var waiting = mQuotesToForget.get(conversation);
+            if (waiting != null) { // one pass for a batch
+                waiting.add(ids);
+                return;
+            }
+            mQuotesToForget.put(conversation, new ArrayList<>(List.of(ids)));
+        }
+        mDatabaseWriterExecutor.execute(() -> forgetQuotes(conversation));
+    }
+
+    private void forgetQuotes(final Conversation conversation) {
+        final List<Set<String>> removals;
+        synchronized (mQuotesToForget) {
+            removals = mQuotesToForget.remove(conversation);
+        }
+        final var ids = new HashSet<String>();
+        removals.forEach(ids::addAll);
+        // loaded replies first, or a status update writes their old reference back
+        forgetLoadedQuotes(conversation, ids);
+        if (!ids.isEmpty()) databaseBackend.forgetQuotes(conversation, ids);
+        // again behind a page that was read before this and is added to the chat after it
+        DATABASE_READER.execute(
+                () -> {
+                    forgetLoadedQuotes(conversation, ids);
+                    synchronized (mQuotesToForget) {
+                        mRemovalsInProgress -= removals.size();
+                    }
+                    updateConversationUi();
+                    scheduleIndexCleanup();
+                });
+    }
+
+    private void forgetLoadedQuotes(final Conversation conversation, final Set<String> ids) {
+        final var messages = new ArrayList<Message>();
+        conversation.populateWithMessages(messages);
+        for (final var message : messages) {
+            if (message.forgetQuote(ids)) databaseBackend.updateQuote(message);
+        }
+    }
+
+    /** Tatrak: on disk before anything is removed. */
+    @SuppressLint("ApplySharedPref")
+    private void markIndexCleanupDue() {
+        synchronized (mQuotesToForget) {
+            // true by default, for what was deleted before this cleanup existed
+            if (!getPreferences().getBoolean(INDEX_CLEANUP_DUE, true)) {
+                getPreferences().edit().putBoolean(INDEX_CLEANUP_DUE, true).commit();
+            }
+        }
+    }
+
+    /** Tatrak: one cleanup for all messages removed within a few seconds. */
+    private void scheduleIndexCleanup() {
+        if (mIndexCleanupScheduled.compareAndSet(false, true)) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                    () -> mDatabaseWriterExecutor.execute(this::cleanIndex), 5_000);
+        }
+    }
+
+    private void cleanIndex() {
+        mIndexCleanupScheduled.set(false);
+        try {
+            databaseBackend.optimizeMessageIndex();
+        } catch (final RuntimeException e) {
+            // No message: SQLCipher error text can contain key material. Stays due.
+            Log.d(Config.LOGTAG, "could not clean message index: " + e.getClass().getName());
+            return;
+        }
+        synchronized (mQuotesToForget) {
+            // a removal that started meanwhile has its own cleanup coming
+            if (mRemovalsInProgress == 0 && !mIndexCleanupScheduled.get()) {
+                getPreferences().edit().putBoolean(INDEX_CLEANUP_DUE, false).apply();
+            }
+        }
+    }
+
+    /** Tatrak: {@link DatabaseBackend#expireOldMessages}, then the index; nothing when none is old. */
+    private List<DatabaseBackend.FilePathInfo> expireAndCleanIndex(final Instant instant) {
+        if (!databaseBackend.hasMessagesBefore(instant)) return Collections.emptyList();
+        markIndexCleanupDue();
+        final var files = databaseBackend.expireOldMessages(instant);
+        scheduleIndexCleanup();
+        return files;
+    }
+
     public void expireOldMessages(final boolean resetHasMessagesLeftOnServer) {
         mLastExpiryRun.set(SystemClock.elapsedRealtime());
         final ListenableFuture<List<DatabaseBackend.FilePathInfo>> filesFuture =
@@ -1059,7 +1167,7 @@ public class XmppConnectionService extends Service {
                             if (deletion.isEmpty()) {
                                 return Collections.emptyList();
                             }
-                            final var files = databaseBackend.expireOldMessages(deletion.get());
+                            final var files = expireAndCleanIndex(deletion.get()); // Tatrak
                             synchronized (this.conversations) {
                                 for (final var conversation : this.conversations) {
                                     conversation.expireOldMessages(deletion.get());
@@ -2130,8 +2238,20 @@ public class XmppConnectionService extends Service {
                             Log.d(
                                     Config.LOGTAG,
                                     "deleting messages that are older than " + deletion.get());
-                            final var files = databaseBackend.expireOldMessages(deletion.get());
+                            final var files = expireAndCleanIndex(deletion.get()); // Tatrak
                             FILE_ATTACHMENT_EXECUTOR.execute(() -> deleteFiles(files));
+                        }
+                        if (getPreferences().getBoolean(INDEX_CLEANUP_DUE, true)) { // Tatrak
+                            try {
+                                databaseBackend.forgetErasedQuotes(); // before any chat is loaded
+                                scheduleIndexCleanup();
+                            } catch (final RuntimeException e) {
+                                // it must not keep the app from starting; stays due
+                                Log.d(Config.LOGTAG, "could not remove quotes: " + e.getClass().getName());
+                                synchronized (mQuotesToForget) {
+                                    mRemovalsInProgress++;
+                                }
+                            }
                         }
                         Log.d(Config.LOGTAG, "restoring roster...");
                         for (final Account account : accounts) {
@@ -2863,6 +2983,7 @@ public class XmppConnectionService extends Service {
                         // Tatrak: on account removal delete
                         // the files no other message uses (as clearing a history does) and compact
                         final var files = new ArrayList<DatabaseBackend.FilePathInfo>();
+                        markIndexCleanupDue(); // Tatrak
                         for (final Conversation conversation : removed) {
                             files.addAll(databaseBackend.deleteMessagesInConversation(conversation));
                         }
@@ -2878,6 +2999,7 @@ public class XmppConnectionService extends Service {
                             Log.d(Config.LOGTAG, "deleted account from database");
                         }
                         FILE_ATTACHMENT_EXECUTOR.execute(() -> deleteFiles(files));
+                        cleanIndex(); // Tatrak
                         databaseBackend.vacuum();
                     });
             this.accounts.remove(account);
@@ -4196,7 +4318,12 @@ public class XmppConnectionService extends Service {
         conversation.setLastClearHistory(clearDate, reference);
         final var filesFuture =
                 Futures.submit(
-                        () -> databaseBackend.deleteMessagesInConversation(conversation),
+                        () -> {
+                            markIndexCleanupDue(); // Tatrak
+                            final var files = databaseBackend.deleteMessagesInConversation(conversation);
+                            scheduleIndexCleanup();
+                            return files;
+                        },
                         mDatabaseWriterExecutor);
         final var numFilesDeleted =
                 Futures.transform(filesFuture, this::deleteFiles, FILE_ATTACHMENT_EXECUTOR);

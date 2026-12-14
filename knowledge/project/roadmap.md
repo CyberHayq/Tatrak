@@ -71,7 +71,7 @@ Exploratory ideas, not accepted implementation commitments:
 - Next encryption step: the password mode (phase 2), which must also wrap the media keys carried in Tatrak backups.
 - Standard OMEMO 2 is planned (owner, 2026-11-13: listed as "Planned" in the README); a post-quantum OMEMO profile (such as monocles' custom PQ profile) remains under assessment; no post-quantum session implementation is included. See backlog and [OMEMO 2 feasibility](../protocol/omemo2-feasibility.md).
 
-# Compose coverage: 33/53 screens
+# Compose coverage: 34/54 screens
 
 Owner, 2026-11-13: track the move to Compose as X/Y, X screens drawn in Compose out of Y in
 total; update the count whenever a screen moves. A screen is an activity, a main fragment of
@@ -82,7 +82,7 @@ the third-party `CropImageActivity`, activities without UI (`ConversationActivit
 kept as the chat's "classic view" fallback. An XML-only restyle (call screen, onboarding
 screens) does not count as Compose.
 
-In Compose (33): chat list, chat, settings home, Appearance, profile (`ProfileActivity`), new chat
+In Compose (34): chat list, chat, settings home, Appearance, profile (`ProfileActivity`), new chat
 (`StartConversationActivity`), message search, shared media (`MediaBrowserActivity`), media viewer,
 accounts (`ManageAccountActivity`), share target (`ShareWithActivity`), call list, first-run
 security choice (`SetupModeActivity`), group participants (`MucUsersActivity`, 2026-11-13); the ten
@@ -93,7 +93,8 @@ see the plan; their dialogs stay classic); block list
 (`PublishProfilePictureActivity`, `PublishGroupChatProfilePictureActivity`) and edit history
 (`EditHistoryActivity`), 2026-11-20; the contact chooser (`ChooseContactActivity`), the two
 account choosers (`ChooseAccountForProfilePictureActivity`, `ShareViaAccountActivity`) and the
-classic chat's reaction picker (`AddReactionActivity`), 2026-12-04.
+classic chat's reaction picker (`AddReactionActivity`), 2026-12-04; the tour before the first login
+(`OnboardingActivity`), 2026-12-14.
 
 Classic (20):
 - Onboarding, Compose redesign postponed, XML restyle done 2026-11-13: `WelcomeActivity`,

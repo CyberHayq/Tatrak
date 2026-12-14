@@ -1,7 +1,10 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.activity.ActivityStore
-
+import androidx.compose.ui.platform.LocalView
+import android.view.View
+import am.cyberhayq.chat.ui.sideNavigationBar
+import am.cyberhayq.chat.ui.assertNoTextUnderSideBar
 import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.accounts.ChatAccount
 import am.cyberhayq.chat.ui.accounts.LocalAccountMark
@@ -25,6 +28,7 @@ import eu.siacs.conversations.R
 import org.robolectric.RuntimeEnvironment
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -288,6 +293,26 @@ class ChatListScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_empty.png")
+    }
+
+    /** A phone on its side with three-button navigation: the times ran under the bar (found 2026-12-14). */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun chatListClearOfSideNavigationBar() {
+        var floating by mutableStateOf(false)
+        var style by mutableStateOf(TatrakStyle.TELEGRAM)
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            TatrakTheme(darkTheme = false, style = style, floatingBars = floating) { ChatListScreen(sampleState(), NoListActions) }
+        }
+        for ((s, f) in listOf(TatrakStyle.TELEGRAM to false, TatrakStyle.TELEGRAM to true, TatrakStyle.GLASS to false, TatrakStyle.GLASS to true)) {
+            compose.runOnIdle { style = s; floating = f }
+            compose.runOnIdle { sideNavigationBar(view) }
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_side_bar_${s.name.lowercase()}_$f.png")
+            compose.assertNoTextUnderSideBar("$s floating=$f")
+        }
     }
 
     @Test
@@ -907,6 +932,275 @@ class ChatListScreenshotTest {
         compose.onNodeWithText("All accounts").assertDoesNotExist()
     }
 
+    // ---- account switcher: one gesture ----
+
+    private val many = (1..12).map { AccountChoice("$it", "Account $it", null, 0) }
+    private val slid = ArrayList<String?>()
+    private val slide = SwitcherSlide()
+    private val tabs = ArrayList<MainTab>()
+    private var added = 0
+    private lateinit var back: androidx.activity.OnBackPressedDispatcher
+    private var switcherAnchor by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+
+    /** The dock inside the main tabs (their sideways swipe too) and the switcher over them, as ChatListFragment wires them. */
+    private fun slideHost(accounts: List<AccountChoice>, rtl: Boolean = false) {
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, accent = Accent.BLUE, dynamicColors = false, floatingBars = true, barBlur = BarBlur.OFF) {
+                CompositionLocalProvider(
+                    LocalAccountSwitcher provides { switcherAnchor = it },
+                    LocalSwitcherSlide provides slide,
+                    androidx.compose.ui.platform.LocalLayoutDirection provides
+                        if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                ) {
+                    back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+                    Box {
+                        MainTabs(MainTab.CHATS, DockItems.DEFAULT, {}, { tab, backdrop, _ -> TabDock(tab, null, { tabs += it }, backdrop) }, onSwipe = { tabs += it }) {
+                            // no folders after All: with them a swipe forward is theirs, and the main tabs would never take it
+                            ChatListScreen(
+                                sampleState(), NoListActions, onTab = { tabs += it },
+                                folders = FolderSetup(order = emptyList()),
+                            )
+                        }
+                        AccountSwitcher(switcherAnchor, accounts, "1", MainTab.CHATS, null, { switcherAnchor = null }, { added++ }, { slid += it })
+                    }
+                }
+            }
+        }
+    }
+
+    private fun profile() = compose.onAllNodesWithText("Profile")[0]
+
+    private fun middle(text: String): Offset = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.center
+
+    private fun holdProfile(): Offset {
+        val at = profile().fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { down(at) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("Add account").assertIsDisplayed()
+        return at
+    }
+
+    private fun slideTo(at: Offset) {
+        compose.onRoot().performTouchInput { moveTo(at) }
+        compose.waitForIdle()
+    }
+
+    private fun lift() {
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    private fun menuOpen() = switcherAnchor != null
+
+    @Test
+    fun accountSwitcherSlideSelects() {
+        slideHost(many.take(3))
+        holdProfile()
+        slideTo(middle("Account 3"))
+        slideTo(middle("Account 2"))
+        assertTrue(slid.isEmpty())
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/account_switcher_slide.png")
+        lift()
+        assertEquals(listOf<String?>("2"), slid)
+        assertFalse(menuOpen())
+        assertTrue("the slide also switched the tab: $tabs", tabs.isEmpty())
+    }
+
+    @Test
+    fun accountSwitcherSlideToAllAndAddInRtl() {
+        slideHost(many.take(2), rtl = true)
+        holdProfile()
+        slideTo(middle("All accounts"))
+        lift()
+        assertEquals(listOf<String?>(null), slid)
+        holdProfile()
+        slideTo(middle("Add account"))
+        lift()
+        assertEquals(1, added)
+        assertEquals(1, slid.size)
+        assertFalse(menuOpen())
+    }
+
+    /** "Hold, release, then tap" as before, with the finger still or wandering over the item. */
+    @Test
+    fun accountSwitcherReleaseOnTheItemKeepsTheMenu() {
+        slideHost(many.take(2))
+        val at = holdProfile()
+        slideTo(at + Offset(10f, 5f))
+        lift()
+        assertTrue(menuOpen())
+        compose.onNodeWithText("Account 2").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>("2"), slid)
+        assertFalse(menuOpen())
+        assertTrue(tabs.isEmpty())
+    }
+
+    /** Telegram's `releaseHover`: no row under the finger, nothing happens. */
+    @Test
+    fun accountSwitcherReleaseOutsideKeepsTheMenu() {
+        slideHost(many.take(2))
+        holdProfile()
+        slideTo(middle("Account 2"))
+        slideTo(Offset(20f, 600f))
+        assertTrue(slide.over == null)
+        lift()
+        assertTrue(menuOpen())
+        assertTrue(slid.isEmpty())
+        assertTrue(tabs.isEmpty())
+    }
+
+    @Test
+    fun accountSwitcherCancelledSlideKeepsTheMenu() {
+        slideHost(many.take(2))
+        holdProfile()
+        slideTo(middle("Account 2"))
+        assertTrue(slide.over != null)
+        compose.onRoot().performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertTrue("a cancelled slide left its row highlighted", slide.over == null)
+        assertTrue(menuOpen())
+        assertTrue(slid.isEmpty())
+    }
+
+    /** The menu closed under the finger (Back): lifting over the fading rows picks nothing. */
+    @Test
+    fun accountSwitcherClosedDuringTheSlide() {
+        slideHost(many.take(2))
+        holdProfile()
+        val row = middle("Account 2")
+        slideTo(row)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { switcherAnchor = null }
+        compose.mainClock.advanceTimeBy(48)
+        compose.onNodeWithText("Account 2").assertExists()
+        compose.onRoot().performTouchInput { moveTo(row + Offset(3f, 0f)); up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(slid.isEmpty())
+    }
+
+    /** Rows scrolled out above the list lie under "Add account" and the gap: only what shows is picked. */
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun accountSwitcherSlideSkipsScrolledOutRows() {
+        slideHost(many)
+        holdProfile()
+        compose.onNodeWithText("Account 12").performScrollTo()
+        compose.waitForIdle()
+        val add = middle("Add account")
+        val hidden = many.filter { compose.onNodeWithText(it.name).fetchSemanticsNode().let { n -> n.positionInRoot.y < add.y && n.boundsInRoot.isEmpty } }
+        assertTrue("no row is scrolled out", hidden.isNotEmpty())
+        slideTo(add)
+        lift()
+        assertEquals(1, added)
+        assertTrue(slid.isEmpty())
+        // the last row shows now
+        holdProfile()
+        compose.onNodeWithText("Account 12").performScrollTo()
+        slideTo(middle("Account 12"))
+        lift()
+        assertEquals(listOf<String?>("12"), slid)
+    }
+
+    /** Back, and the finger lifts before the next frame. */
+    @Test
+    fun accountSwitcherLiftRightAfterBack() {
+        slideHost(many.take(2))
+        holdProfile()
+        slideTo(middle("Account 2"))
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            back.onBackPressed()
+            slide.release()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue(slid.isEmpty())
+        assertFalse(menuOpen())
+        lift()
+    }
+
+    /** The list grows under a still finger: lifting picks the account that is highlighted, not the one now under the finger. */
+    @Test
+    fun accountSwitcherListChangesUnderTheFinger() {
+        val accounts = mutableStateListOf(*many.drop(1).take(3).toTypedArray())
+        slideHost(accounts)
+        holdProfile()
+        slideTo(middle("Account 3"))
+        compose.runOnUiThread { accounts.add(0, many[0]) }
+        compose.waitForIdle()
+        lift()
+        assertEquals(listOf<String?>("3"), slid)
+    }
+
+    /** The highlighted account is removed meanwhile: nothing is picked. */
+    @Test
+    fun accountSwitcherHighlightedAccountGoes() {
+        val accounts = mutableStateListOf(*many.take(3).toTypedArray())
+        slideHost(accounts)
+        holdProfile()
+        slideTo(middle("Account 2"))
+        compose.runOnUiThread { accounts.removeAt(1) }
+        compose.waitForIdle()
+        lift()
+        assertTrue(slid.isEmpty())
+        assertTrue(menuOpen())
+    }
+
+    /** A firm press opens the menu before the long press timeout: the tabs' swipe must not take the finger then. */
+    @Test
+    fun accountSwitcherOpenedEarlyKeepsTheFinger() {
+        slideHost(many.take(2))
+        val item = profile().fetchSemanticsNode().boundsInRoot
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { down(item.center) }
+        compose.runOnUiThread { switcherAnchor = item }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onRoot().performTouchInput { repeat(6) { moveBy(Offset(-100f, 0f)) } }
+        compose.mainClock.advanceTimeBy(32)
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertTrue("the slide switched the tab: $tabs", tabs.isEmpty())
+        assertTrue(menuOpen())
+    }
+
+    /** Only the finger that opened the menu slides; another one on the screen neither moves nor ends it. */
+    @Test
+    fun accountSwitcherSlideIgnoresASecondFinger() {
+        slideHost(many.take(3))
+        holdProfile()
+        slideTo(middle("Account 2"))
+        val other = middle("Account 3")
+        compose.onRoot().performTouchInput { down(1, other); moveBy(1, Offset(0f, 400f)); up(1) }
+        compose.waitForIdle()
+        assertTrue(slid.isEmpty())
+        lift()
+        assertEquals(listOf<String?>("2"), slid)
+    }
+
+    /** One account: lifting on its row only closes the menu, as a tap. */
+    @Test
+    fun accountSwitcherSlideOneAccount() {
+        slideHost(many.take(1))
+        holdProfile()
+        slideTo(middle("Account 1"))
+        lift()
+        assertTrue(slid.isEmpty())
+        assertFalse(menuOpen())
+    }
+
+    @Test
+    fun accountSwitcherPlainTapOpensProfile() {
+        slideHost(many.take(2))
+        profile().performTouchInput { click() } // a real touch: performClick would go past the pointer handlers
+        compose.waitForIdle()
+        assertEquals(listOf(MainTab.PROFILE), tabs)
+        assertFalse(menuOpen())
+    }
+
     // ---- floating bars ----
 
     /** Under "All accounts" the dock's Profile shows the switcher's "All accounts" icon, not the first account's avatar. */
@@ -1006,7 +1300,7 @@ class ChatListScreenshotTest {
         var mode by mutableStateOf(BarBlur.FROSTED)
         val fill = Color(0xFF808080)
         compose.setContent {
-            TatrakTheme(darkTheme = false, floatingBars = true, barBlur = mode) {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, floatingBars = true, barBlur = mode) {
                 Box(Modifier.size(80.dp, 40.dp).testTag("glass")
                     .glassBackdrop(rememberBarBackdrop(), CircleShape).background(fill, CircleShape))
             }
@@ -1023,6 +1317,28 @@ class ChatListScreenshotTest {
         val off = pill.captureToImage().toPixelMap()
         assertEquals(fill, off[centerX, 0])
         assertEquals(fill, off[centerX, off.height - 1])
+    }
+
+    /**
+     * Glass with floating bars off: the classic full-width bar and folder tabs, glass; at the top the hidden archive row stays
+     * invisible under it, scrolled the rows run under it and show through it blurred (frosted).
+     */
+    @Test
+    @Config(sdk = [35])
+    fun chatListGlassBarsFrosted() {
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, floatingBars = false, barBlur = BarBlur.FROSTED) { ChatListScreen(longState(), NoListActions) } }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_glass_bars_frosted_top.png")
+        scrollUnderBothBars()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_glass_bars_frosted_light.png")
+    }
+
+    /** Telegram with floating bars off: the classic opaque bar, the list below it, as before the glass bars. */
+    @Test
+    @Config(sdk = [35])
+    fun chatListTelegramClassicBarsStayOpaque() {
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = false, barBlur = BarBlur.FROSTED) { ChatListScreen(longState(), NoListActions) } }
+        scrollUnderBothBars()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_telegram_classic_bars.png")
     }
 
     /** Clear (Telegram's thin glass, every pill at 0.72). */

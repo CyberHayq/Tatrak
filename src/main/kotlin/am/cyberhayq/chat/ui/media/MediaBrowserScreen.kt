@@ -4,6 +4,7 @@ import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.common.MenuEntry
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
@@ -132,8 +133,8 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
     val toggle: (String) -> Unit = { key -> selection = if (key in selection) selection - key else selection + key }
     val open: (String) -> Unit = { key -> if (selection.isEmpty()) actions.open(key) else toggle(key) }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-        // floating: the tabs sit in their own pill, which draws the fill
-        val tabFill = if (LocalFloatingBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
+        // floating: the tabs sit in their own pill, which draws the fill; glass bars: on the bars' glass
+        val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
         TatrakScaffold(
             topBar = {
                 if (selection.isEmpty()) {

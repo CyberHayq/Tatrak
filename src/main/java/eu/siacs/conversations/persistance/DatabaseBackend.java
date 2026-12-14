@@ -28,6 +28,7 @@ import eu.siacs.conversations.crypto.axolotl.SQLiteAxolotlStore;
 import eu.siacs.conversations.entities.Account;
 import eu.siacs.conversations.entities.Contact;
 import eu.siacs.conversations.entities.Conversation;
+import eu.siacs.conversations.entities.Conversational;
 import eu.siacs.conversations.entities.IndividualMessage;
 import eu.siacs.conversations.entities.Message;
 import eu.siacs.conversations.entities.PresenceTemplate;
@@ -41,6 +42,7 @@ import eu.siacs.conversations.utils.MimeUtils;
 import eu.siacs.conversations.utils.Resolver;
 import eu.siacs.conversations.xmpp.Jid;
 import eu.siacs.conversations.xmpp.mam.MamReference;
+import im.conversations.android.json.Services;
 import im.conversations.android.xml.XmlElementReader;
 import im.conversations.android.xmpp.EntityCapabilities;
 import im.conversations.android.xmpp.EntityCapabilities2;
@@ -406,6 +408,24 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     public static void setLongWrite(final boolean value) {
         longWrite = value;
+    }
+
+    static final String OPTIMIZE_MESSAGE_INDEX =
+            "INSERT INTO messages_index(messages_index) VALUES('optimize')";
+
+    /**
+     * Tatrak: FTS4 only marks words of changed or deleted messages as gone; merging the whole index
+     * removes them from the file. Rewrites the index: not for the main thread.
+     */
+    public void optimizeMessageIndex() {
+        final Stopwatch stopwatch = Stopwatch.createStarted();
+        setLongWrite(true);
+        try {
+            getWritableDatabase().execSQL(OPTIMIZE_MESSAGE_INDEX);
+            Log.d(Config.LOGTAG, "optimized message index in " + stopwatch.stop());
+        } finally {
+            setLongWrite(false);
+        }
     }
 
     // Tatrak: deleted rows only leave free pages; VACUUM gives the space back to the system
@@ -1372,6 +1392,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         // Tatrak: a message and its further files (XEP-0447) are stored together or not at all
         db.beginTransaction();
         try {
+            forgetLateQuote(message); // inside: its message may be deleted at this moment
             boolean stored = db.insert(Message.TABLENAME, null, message.getContentValues()) != -1;
             for (final var child : message.getChildren()) {
                 stored &= db.insert(Message.TABLENAME, null, child.getContentValues()) != -1;
@@ -1772,17 +1793,20 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return builder.build();
     }
 
+    // Tatrak: the files of an album share a timeSent, rowid keeps them in the order they were added
+    static final String RELATIVE_FILE_PATHS_SQL =
+            "select uuid,relativeFilePath from messages where type in (1,2,5) and deleted=0 and"
+                + " relativeFilePath is not null and conversationUuid=(select uuid from"
+                + " conversations where accountUuid=? and (contactJid=? or contactJid like ?))"
+                + " GROUP BY relativeFilePath ORDER BY timeSent desc, rowid desc";
+
     public List<FilePath> getRelativeFilePaths(
             final String account, final Jid jid, final int limit) {
         final var db = this.getReadableDatabase();
-        final String SQL =
-                "select uuid,relativeFilePath from messages where type in (1,2,5) and deleted=0 and"
-                    + " relativeFilePath is not null and conversationUuid=(select uuid from"
-                    + " conversations where accountUuid=? and (contactJid=? or contactJid like ?))"
-                    + " GROUP BY relativeFilePath ORDER BY timeSent desc";
         final String[] args = {account, jid.toString(), jid + "/%"};
         final var builder = new ImmutableList.Builder<FilePath>();
-        try (final var cursor = db.rawQuery(SQL + (limit > 0 ? " limit " + limit : ""), args)) {
+        try (final var cursor = db.rawQuery(
+                        RELATIVE_FILE_PATHS_SQL + (limit > 0 ? " limit " + limit : ""), args)) {
             while (cursor.moveToNext()) {
                 builder.add(new FilePath(cursor.getString(0), cursor.getString(1)));
             }
@@ -1828,10 +1852,120 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return message;
     }
 
+    /**
+     * Tatrak: the replies of a chat that name one of the ids (a JSON array, given twice), now or in
+     * an earlier version.
+     */
+    static final String REPLIES =
+            "select * from messages where conversationUuid=? and (case when json_valid("
+                    + Message.REPLY_TO
+                    + ") then json_extract("
+                    + Message.REPLY_TO
+                    + ", '$.id') in (select value from json_each(?)) else 0 end or case when json_valid("
+                    + Message.EDITED
+                    + ") then exists (select 1 from json_each(messages."
+                    + Message.EDITED
+                    + ") where json_extract(value, '$.tatrak_reply_to.id') in"
+                    + " (select value from json_each(?))) else 0 end)";
+
+    static ContentValues quoteValues(final Message message) {
+        final var values = message.getContentValues();
+        values.keySet().retainAll(Set.of(Message.BODY, Message.ENCRYPTION, Message.REPLY_TO, Message.EDITED));
+        return values;
+    }
+
+    /**
+     * Tatrak: removes the quote of the deleted message known by these ids from the stored replies
+     * to it. Reads the whole chat: not for the main thread.
+     */
+    public void forgetQuotes(final Conversation conversation, final Set<String> ids) {
+        final var db = this.getWritableDatabase();
+        final String json = Services.GSON.toJson(ids);
+        final String[] args = {conversation.getUuid(), json, json};
+        db.beginTransaction();
+        try {
+            final var replies = new ArrayList<Message>();
+            try (final Cursor cursor = db.rawQuery(REPLIES, args)) {
+                while (cursor.moveToNext()) {
+                    final var reply = Message.fromCursor(context, cursor, conversation);
+                    if (reply.forgetQuote(ids)) replies.add(reply);
+                }
+            }
+            for (final var reply : replies) updateQuote(reply);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /** Tatrak: stores what {@link Message#forgetQuote} changed. */
+    public void updateQuote(final Message reply) {
+        getWritableDatabase().update(Message.TABLENAME, quoteValues(reply), Message.UUID + "=?",
+                new String[] {reply.getUuid()});
+    }
+
+    /**
+     * Tatrak: {@link #forgetQuotes} for every erased row: what was deleted before quotes were
+     * removed, or just before the app died.
+     */
+    public void forgetErasedQuotes() {
+        final var chats = new ArrayList<String>();
+        final String erased = Message.TYPE + " in (" + Message.TYPE_RETRACTED + "," + Message.TYPE_HIDDEN + ")";
+        try (final Cursor cursor = getReadableDatabase()
+                .rawQuery("select distinct conversationUuid from messages where " + erased, null)) {
+            while (cursor.moveToNext()) chats.add(cursor.getString(0));
+        }
+        for (final String chat : chats) {
+            final var conversation = findConversation(chat);
+            if (conversation == null) continue;
+            final var ids = new HashSet<String>();
+            try (final Cursor cursor = getReadableDatabase().rawQuery(
+                    "select * from messages where conversationUuid=? and " + erased, new String[] {chat})) {
+                while (cursor.moveToNext()) {
+                    ids.addAll(Message.fromCursor(context, cursor, conversation).getReplyIds());
+                }
+            }
+            if (!ids.isEmpty()) forgetQuotes(conversation, ids);
+        }
+    }
+
+    /** Tatrak: finds the erased row (retracted or deleted for me) that a reply names. */
+    static String erasedParentSql(final Message reply) {
+        return "select 1 from messages where conversationUuid=? and type in ("
+                + Message.TYPE_RETRACTED + "," + Message.TYPE_HIDDEN + ") and "
+                + (namesStanzaId(reply) ? "(serverMsgId=?" : "(uuid=? or remoteMsgId=?")
+                + " or " + namesEdit(namesStanzaId(reply))
+                + ") limit 1";
+    }
+
+    static String[] erasedParentArgs(final Message reply) {
+        final String chat = reply.getConversation().getUuid();
+        final String id = reply.getReplyTo().id;
+        return namesStanzaId(reply) ? new String[] {chat, id, id} : new String[] {chat, id, id, id};
+    }
+
+    private static boolean namesStanzaId(final Message reply) {
+        return reply.getConversation().getMode() == Conversational.MODE_MULTI
+                && !reply.isPrivateMessage();
+    }
+
+    // Tatrak: a reply that arrives (or is corrected) after its message was deleted brings the quote again
+    private void forgetLateQuote(final Message message) {
+        if (message.getReplyTo() == null) return;
+        try (final Cursor cursor = getReadableDatabase()
+                .rawQuery(erasedParentSql(message), erasedParentArgs(message))) {
+            if (cursor.moveToFirst()) message.forgetQuote(Set.of(message.getReplyTo().id));
+        }
+    }
+
     /** Tatrak: rows of a chat whose stored corrections (JSON) carry the id in that field. */
     static String editIdSql(final boolean byServerId) {
+        return "select * from messages where conversationUuid=? and " + namesEdit(byServerId);
+    }
+
+    private static String namesEdit(final boolean byServerId) {
         // CASE: json_each fails the whole query on a row whose edits are not valid JSON
-        return "select * from messages where conversationUuid=? and case when json_valid("
+        return "case when json_valid("
                 + Message.EDITED
                 + ") then exists (select 1 from json_each(messages."
                 + Message.EDITED
@@ -2280,9 +2414,17 @@ public class DatabaseBackend extends SQLiteOpenHelper {
     public boolean updateMessage(final Message message, final String uuid) {
         final var db = this.getWritableDatabase();
         final String[] args = {uuid};
-        final int rows =
-                db.update(Message.TABLENAME, message.getContentValues(), Message.UUID + "=?", args);
-        return rows == 1;
+        // Tatrak: the check and the write together, as in createMessage
+        db.beginTransaction();
+        try {
+            forgetLateQuote(message);
+            final int rows =
+                    db.update(Message.TABLENAME, message.getContentValues(), Message.UUID + "=?", args);
+            db.setTransactionSuccessful();
+            return rows == 1;
+        } finally {
+            db.endTransaction();
+        }
     }
 
     public boolean deleteMessage(String uuid) {
@@ -2359,6 +2501,15 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                         + "ms");
         updateConversation(conversation);
         return filterUnusedFiles(filePathInfos);
+    }
+
+    /** Tatrak: whether {@link #expireOldMessages} would remove anything. */
+    public boolean hasMessagesBefore(final Instant instant) {
+        try (final Cursor cursor = getReadableDatabase().rawQuery(
+                "select 1 from messages where timeSent<? limit 1",
+                new String[] {String.valueOf(instant.toEpochMilli())})) {
+            return cursor.moveToFirst();
+        }
     }
 
     public List<FilePathInfo> expireOldMessages(final Instant instant) {

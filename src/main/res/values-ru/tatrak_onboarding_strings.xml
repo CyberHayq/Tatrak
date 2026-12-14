@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_onboarding">Что умеет Tatrak</string>
+    <string name="tatrak_onboarding_start">Начать</string>
+    <string name="tatrak_onboarding_phone_title">Без номера телефона. Без привязки к одной компании.</string>
+    <string name="tatrak_onboarding_phone_text">Выберите провайдера или запустите свой сервер, как с электронной почтой. Друзьям подойдёт любое приложение XMPP, а если у вас уже есть аккаунт XMPP, он тоже подойдёт.</string>
+    <string name="tatrak_onboarding_encrypted_title">Чаты и фото зашифрованы на вашем телефоне</string>
+    <string name="tatrak_onboarding_encrypted_text">Вы читаете их как обычно, а в копии данных Tatrak будет только шифр. Есть и сквозное шифрование переписки.</string>
+    <string name="tatrak_onboarding_order_title">Опыт использования современных мессенджеров в экосистеме XMPP</string>
+    <string name="tatrak_onboarding_order_text">Папки для личных, групповых и непрочитанных чатов. Группу можно убрать в архив, не выходя из неё. Выберите стиль, цвет, день или ночь.</string>
+    <string name="tatrak_onboarding_backup_title">Переходите с Conversations или monocles chat?</string>
+    <string name="tatrak_onboarding_backup_text">Перенесите чаты файлом резервной копии: кнопка «Восстановить из резервной копии» — на экране входа. Понадобятся сам файл и пароль аккаунта.</string>
+    <string name="tatrak_onboarding_anna">Анна</string>
+    <string name="tatrak_onboarding_leo">Лёва</string>
+    <string name="tatrak_onboarding_family">Семья</string>
+    <string name="tatrak_onboarding_books">Книжный клуб</string>
+    <string name="tatrak_onboarding_hello">Привет! Увидимся в шесть?</string>
+    <string name="tatrak_onboarding_answer">Да, я принесу фотографии</string>
+    <string name="tatrak_onboarding_dinner">Ужин в воскресенье?</string>
+    <string name="tatrak_onboarding_chapter">Четвёртая глава — самая лучшая</string>
+    <string name="tatrak_onboarding_stored">В копии данных</string>
+    <string name="tatrak_onboarding_seen">Вы видите</string>
+</resources>

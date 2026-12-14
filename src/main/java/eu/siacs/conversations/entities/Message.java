@@ -31,6 +31,7 @@ import java.io.File;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
@@ -693,7 +694,7 @@ public class Message extends AbstractEntity
             return Collections.singletonList(
                     new Edit(
                             id, serverMsgId, getSentAt(), body, encryption, axolotlFingerprint,
-                            unstyled ? Boolean.TRUE : null));
+                            unstyled ? Boolean.TRUE : null, replyTo));
         } else {
             final var body = BodyVersion.of(this);
             return ImmutableList.copyOf(
@@ -702,7 +703,7 @@ public class Message extends AbstractEntity
                             e -> {
                                 Preconditions.checkNotNull(e);
                                 if (e.body() == null || e.encryption() == null) {
-                                    return e.withBody(body);
+                                    return e.withBody(body, replyTo);
                                 } else {
                                     return e;
                                 }
@@ -815,6 +816,13 @@ public class Message extends AbstractEntity
                         r -> Objects.requireNonNull(r).realJid()));
     }
 
+    /** Tatrak: our copy was erased or lost its quote, so a replay of it has another body. */
+    private boolean textRemoved() {
+        return this.type == TYPE_RETRACTED
+                || this.type == TYPE_HIDDEN
+                || (this.replyTo != null && this.replyTo.parentDeleted);
+    }
+
     boolean similar(Message message) {
         if (!isPrivateMessage() && this.serverMsgId != null && message.getServerMsgId() != null) {
             return this.serverMsgId.equals(message.getServerMsgId())
@@ -847,7 +855,9 @@ public class Message extends AbstractEntity
                                 || message.getRemoteMsgId().equals(this.uuid))
                         && matchingCounterpart
                         && (body.equals(otherBody)
-                                || (message.getEncryption() == Message.ENCRYPTION_PGP && hasUuid));
+                                || ((message.getEncryption() == Message.ENCRYPTION_PGP
+                                                || textRemoved())
+                                        && hasUuid));
             } else {
                 return this.remoteMsgId == null
                         && matchingCounterpart
@@ -950,6 +960,62 @@ public class Message extends AbstractEntity
 
     public void setOccupantId(final String id) {
         this.occupantId = id;
+    }
+
+    /**
+     * Tatrak: drops the XEP-0461 quote of the deleted message known by these ids, from the body and
+     * from earlier versions, and marks the reference; false when there was nothing to change.
+     */
+    public synchronized boolean forgetQuote(final Set<String> ids) {
+        boolean changed = false;
+        String quote = "";
+        // ciphertext: the range is for the decrypted text
+        if (quotes(this.replyTo, ids) && this.encryption != ENCRYPTION_PGP) {
+            final String stripped = getBodyWithoutReplyFallback();
+            if (this.replyTo.coversQuote(this.body)) {
+                quote = this.body.substring(0, this.body.length() - stripped.length());
+            }
+            if (this.replyTo.hasFallback()) setBody(stripped);
+            this.replyTo = this.replyTo.toDeleted();
+            changed = true;
+        }
+        final var versions = new ImmutableList.Builder<Edit>();
+        for (final Edit e : this.edits) {
+            if (e == null) continue;
+            String text = e.body();
+            ReplyTo reply = e.replyTo();
+            if (text != null && quotes(reply, ids)
+                    && !Objects.equals(e.encryption(), ENCRYPTION_PGP)) {
+                text = reply.stripFallback(text);
+                reply = reply.toDeleted();
+                changed = true;
+            } else if (text != null && reply == null && !quote.isEmpty() && text.startsWith(quote)) {
+                // stored before versions kept their reference: only the very same quote is cut
+                text = text.substring(quote.length());
+            }
+            versions.add(new Edit(e.id(), e.serverMsgId(), e.sentAt(), text, e.encryption(),
+                    e.fingerprint(), e.unstyled(), reply));
+        }
+        if (changed) this.edits = versions.build();
+        return changed;
+    }
+
+    private static boolean quotes(final ReplyTo reply, final Set<String> ids) {
+        return reply != null && !reply.parentDeleted && ids.contains(reply.id);
+    }
+
+    /** Tatrak: the ids a reply can name this message by (see ChatSnapshot's replyId). */
+    public Set<String> getReplyIds() {
+        final boolean room =
+                this.conversation.getMode() == Conversational.MODE_MULTI && !isPrivateMessage();
+        final var ids = new HashSet<String>();
+        ids.add(room ? this.serverMsgId : this.uuid);
+        if (!room) ids.add(this.remoteMsgId);
+        for (final Edit edit : this.edits) {
+            if (edit != null) ids.add(room ? edit.serverMsgId() : edit.id());
+        }
+        ids.remove(null);
+        return ids;
     }
 
     public String getOccupantId() {

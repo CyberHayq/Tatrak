@@ -19,7 +19,7 @@ class ChatAttachment(val attachment: Attachment, val chat: String)
  */
 internal const val ALL_CHATS_FILES_SQL =
     "select uuid,relativeFilePath,conversationUuid,max(timeSent) as newest from messages where type in (1,2,5)" +
-        " and +deleted=0 and relativeFilePath is not null GROUP BY relativeFilePath ORDER BY newest desc"
+        " and +deleted=0 and relativeFilePath is not null GROUP BY relativeFilePath ORDER BY newest desc, rowid desc"
 
 /** Every file of every chat, newest first. Blocking: call it off the main thread. */
 fun allChatsAttachments(service: XmppConnectionService): List<ChatAttachment> =

@@ -27,7 +27,7 @@ order were chosen by the owner (2026-11-24); they live in the `CARDS` table of `
 | 1 | ORGANISED / Keep your chats in order | Chat list, floating bars and dock, one contact typing | A (hayk) | Slate and Sea, light |
 | 2 | ENCRYPTED BY DEFAULT / Talk freely, privately | Chat with Ani, OMEMO (lock icons), pattern wallpaper | A | Glass, dark |
 | 3 | GROUPS / Bring everyone together | Group "Family": names, avatars, mention, photo, reactions | A | Slate and Sea, dark |
-| 4 | YOUR STYLE / Make it yours | Settings → Appearance: style cards, accents, Floating bars switch | A | Tinted Glass, dark |
+| 4 | YOUR STYLE / Make it yours | Settings → Appearance: style cards, accents, Floating bars switch | A | Glass with the Accent-tinted tint, dark |
 | 5 | OPEN NETWORK / No phone number. Any server. | Welcome screen before sign-in | B (before ani logs in) | Slate and Sea, light |
 | 6 | COMPATIBLE / Conversations and monocles backups | Backup import list showing a Conversations and a monocles chat backup | B (before ani logs in) | Slate and Sea, light |
 
@@ -218,8 +218,8 @@ different screen.
 
 ## Scenes on A
 
-Settings → Appearance holds Style (cards: Telegram, Slate and Sea, Glass, Warm Glass, Tinted
-Glass), Floating bars, Theme, Accent colour and Wallpaper. Set each scene's values there before
+Settings → Appearance holds Style (cards: Telegram, Slate and Sea, Glass; Glass tint under them:
+Neutral, Warm, Accent-tinted), Floating bars, Theme, Accent colour and Wallpaper. Set each scene's values there before
 navigating to it; capture with demo mode on:
 
 ```sh
@@ -235,7 +235,7 @@ $ADB -s $A exec-out screencap -p > <captures>/NN.png
 3. **Family**: Slate and Sea, Dark. Open Family; scroll so the photo with its reactions, Gor's
    reply and Lilit's message to Hayk (the mention) are on screen. Open it once and go back
    first if the "Unread messages" divider covers them.
-4. **Appearance**: Tinted Glass, Dark, Floating bars on. Settings → Appearance, scrolled so the
+4. **Appearance**: Glass, tint Accent-tinted, Dark, Floating bars on. Settings → Appearance, scrolled so the
    style cards, the Floating bars switch and Blur under bars show (the accent colours sit below
    Theme, Night background and Avatar shape and do not fit on the same screen).
 

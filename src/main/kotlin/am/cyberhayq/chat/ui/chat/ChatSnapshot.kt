@@ -1354,7 +1354,7 @@ object ChatSnapshot {
                         ?.let { it.resource ?: it.local }
                 return ReplyHeader(
                     name ?: context.getString(R.string.tatrak_reply),
-                    fallbackQuote(message, reply),
+                    if (reply.parentDeleted) context.getString(R.string.tatrak_message_deleted) else fallbackQuote(message, reply),
                     0,
                     null,
                 )

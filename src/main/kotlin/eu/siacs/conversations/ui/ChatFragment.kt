@@ -632,6 +632,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             return
         }
         syncPrivate(c)
+        dropDeletedReply()
         viewModel.invalidate(service)
         commands.refresh(c)
     }
@@ -775,6 +776,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             return
         }
         val typed = viewModel.input.text
+        dropDeletedReply()
         val reply = viewModel.reply
         val quote =
             if (reply != null && c.correctingMessage == null && typed.isNotEmpty()) {
@@ -1360,6 +1362,12 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val name = UIHelper.getMessageDisplayName(message)
         viewModel.reply = ReplyPreview(uuid, name, quote, UIHelper.getColorForName(name), thumbnail = false)
         xmppConnectionService?.let(viewModel::invalidate)
+    }
+
+    /** The message being answered was deleted meanwhile: its quote is not sent, the typed text stays. */
+    private fun dropDeletedReply() {
+        val type = message(viewModel.reply?.uuid ?: return)?.type
+        if (type == Message.TYPE_RETRACTED || type == Message.TYPE_HIDDEN) viewModel.reply = null
     }
 
     override fun cancelReply() {
@@ -2204,6 +2212,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                 service.fileBackend.deleteFile(child)
             }
         }
+        val replyIds = service.prepareForgetting(message)
         val unsent = message.status == Message.STATUS_UNSEND || message.status == Message.STATUS_WAITING ||
             message.status == Message.STATUS_SEND_FAILED || message.status == Message.STATUS_OFFERED
         if (unsent) {
@@ -2216,6 +2225,9 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             message.markRead()
             db.eraseMessage(message)
         }
+        service.forgetDeleted(c, replyIds)
+        // an unsent message leaves no row for dropDeletedReply to find
+        if (viewModel.reply?.uuid == message.uuid) viewModel.reply = null
         service.updateConversationUi()
         (activity as? ConversationsActivity)?.onConversationsListItemUpdated()
         refresh()

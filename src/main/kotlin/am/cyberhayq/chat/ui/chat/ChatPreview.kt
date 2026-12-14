@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import android.view.HapticFeedbackConstants
 import android.view.animation.OvershootInterpolator
 import androidx.activity.compose.BackHandler
@@ -294,7 +295,7 @@ fun ChatPreview(
                     )
                 } else {
                     // the classic layout: the wallpaper behind the list, no floating pills over it
-                    CompositionLocalProvider(LocalFloatingBars provides false) {
+                    CompositionLocalProvider(LocalFloatingBars provides false, LocalGlassBars provides false) {
                         ChatScreen(
                             state = state,
                             input = TextFieldValue(),

@@ -134,9 +134,13 @@ class CallsScreenshotTest {
     @Test
     fun floatingFrosted() = floating(dark = false, BarBlur.FROSTED, "calls_floating_frosted", scrolled = true)
 
-    private fun floating(dark: Boolean, blur: BarBlur, file: String, scrolled: Boolean = false) {
+    /** Glass with floating bars off: the classic full-width bar and tabs, glass, the rows scrolled under them and blurred. */
+    @Test
+    fun glassBarsFrosted() = floating(dark = false, BarBlur.FROSTED, "calls_glass_bars_frosted", scrolled = true, floatingBars = false)
+
+    private fun floating(dark: Boolean, blur: BarBlur, file: String, scrolled: Boolean = false, floatingBars: Boolean = true) {
         compose.setContent {
-            TatrakTheme(darkTheme = dark, style = TatrakStyle.GLASS, barBlur = blur) { CallsScreen(if (scrolled) state.copy(entries = (1..12).map { i -> state.entries[i % 4].copy(key = "k$i") }) else state, NoActions) }
+            TatrakTheme(darkTheme = dark, style = TatrakStyle.GLASS, floatingBars = floatingBars, barBlur = blur) { CallsScreen(if (scrolled) state.copy(entries = (1..12).map { i -> state.entries[i % 4].copy(key = "k$i") }) else state, NoActions) }
         }
         if (scrolled) {
             compose.onRoot().performTouchInput { swipeUp(startY = centerY + 300f, endY = centerY - 100f, durationMillis = 800) }

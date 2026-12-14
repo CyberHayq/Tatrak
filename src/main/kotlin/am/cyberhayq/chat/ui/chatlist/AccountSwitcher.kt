@@ -32,14 +32,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -47,6 +54,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,7 +90,14 @@ internal fun AccountSwitcher(
     // kept while the menu fades out
     var shown by remember { mutableStateOf(Rect.Zero) }
     if (anchor != null) shown = anchor
-    BackHandler(enabled = anchor != null, onBack = onDismiss)
+    val slide = LocalSwitcherSlide.current
+    BackHandler(enabled = anchor != null) {
+        // now, not with the next frame: the finger may lift before it
+        slide?.open = false
+        onDismiss()
+    }
+    // not after the fade: a finger still down picks nothing from a menu on its way out
+    SideEffect { slide?.open = anchor != null }
     AnimatedVisibility(visible = anchor != null, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
         val scheme = MaterialTheme.colorScheme
         // ItemOptions' dim: 0x66 over a light window, 0x33 over a dark one
@@ -132,6 +149,67 @@ internal fun AccountSwitcher(
     }
 }
 
+/**
+ * The finger that opened the switcher, slid onto its menu without lifting (Telegram's `ItemOptions.installHoverReleaseListener`).
+ * The dock item keeps getting that finger's events, so it passes them here in root coordinates: the row under the finger
+ * is highlighted and lifting the finger there is a tap on it; anywhere else nothing happens and the menu stays.
+ */
+internal class SwitcherSlide {
+    class Row(val onClick: () -> Unit) {
+        var at: LayoutCoordinates? = null
+    }
+
+    private val rows = mutableListOf<Row>()
+    var open = false
+        set(value) {
+            field = value
+            if (!value) over = null
+        }
+    var over by mutableStateOf<Row?>(null)
+        private set
+
+    fun add(row: Row) {
+        rows += row
+    }
+
+    fun remove(row: Row) {
+        rows -= row
+        if (over === row) over = null
+    }
+
+    /** The finger at [to]; null: gone, its gesture was cancelled. */
+    fun move(to: Offset?) {
+        // bounds taken now: they follow the opening scale and the scroll, and leave out what the menu clips
+        over = if (open && to != null) rows.find { row -> row.at?.takeIf { it.isAttached }?.boundsInRoot()?.contains(to) == true } else null
+    }
+
+    /** Picks the row that is highlighted: a fresh hit test could find another one, moved under a still finger by the opening scale. */
+    fun release() {
+        val row = over
+        over = null
+        row?.onClick?.invoke()
+    }
+}
+
+/** Shared by the dock's Profile item and the switcher; null: the menu takes taps only. */
+internal val LocalSwitcherSlide = staticCompositionLocalOf<SwitcherSlide?> { null }
+
+/** A menu row: a button that [SwitcherSlide] can pick too. */
+@Composable
+private fun Modifier.menuRow(onClick: () -> Unit): Modifier {
+    val slide = LocalSwitcherSlide.current
+    val click by rememberUpdatedState(onClick)
+    val row = remember { SwitcherSlide.Row { click() } }
+    DisposableEffect(slide) {
+        slide?.add(row)
+        onDispose { slide?.remove(row) }
+    }
+    val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+    return onGloballyPositioned { row.at = it }
+        .drawBehind { if (slide?.over === row) drawRect(highlight) }
+        .clickable(role = Role.Button, onClick = onClick)
+}
+
 @Composable
 private fun AccountMenu(accounts: List<AccountChoice>, selected: String?, onAdd: () -> Unit, onSelect: (String?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -139,7 +217,7 @@ private fun AccountMenu(accounts: List<AccountChoice>, selected: String?, onAdd:
     Column(Modifier.width(230.dp).padding(vertical = 4.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(48.dp).clickable(role = Role.Button, onClick = onAdd).padding(horizontal = 18.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp).menuRow(onAdd).padding(horizontal = 18.dp),
         ) {
             Icon(painterResource(R.drawable.ic_person_add_24dp), null, tint = scheme.onSurfaceVariant)
             Text(stringResource(R.string.action_add_account), color = scheme.onSurface, fontSize = 16.sp, modifier = Modifier.padding(start = 16.dp))
@@ -152,7 +230,10 @@ private fun AccountMenu(accounts: List<AccountChoice>, selected: String?, onAdd:
                 AccountRow(stringResource(R.string.tatrak_all_accounts), null, all = true, accounts.sumOf { it.unread }, selected == null, disabled = false) { onSelect(null) }
             }
             accounts.forEach {
-                AccountRow(it.name, it.avatar, all = false, it.unread, it.uuid == selected || accounts.size == 1, it.disabled) { onSelect(it.uuid) }
+                // a row is one account's for good: a list that changes under the finger must not swap the account of the highlighted row
+                key(it.uuid) {
+                    AccountRow(it.name, it.avatar, all = false, it.unread, it.uuid == selected || accounts.size == 1, it.disabled) { onSelect(it.uuid) }
+                }
             }
         }
     }
@@ -172,7 +253,7 @@ private fun AccountRow(name: String, avatar: Bitmap?, all: Boolean, unread: Int,
         modifier =
             Modifier.fillMaxWidth()
                 .height(48.dp)
-                .clickable(role = Role.Button, onClick = onClick)
+                .menuRow(onClick)
                 .semantics { this.selected = selected }
                 .padding(start = 12.dp, end = 14.dp),
     ) {

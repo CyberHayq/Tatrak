@@ -2,7 +2,6 @@
 
 **An Android messenger for the open XMPP network, with encrypted local storage and a modern interface.**
 
-[![Latest release](https://img.shields.io/github/v/release/CyberHayq/Tatrak?include_prereleases&label=release)](https://github.com/CyberHayq/Tatrak/releases)
 [![Licence: GPLv3](https://img.shields.io/badge/licence-GPLv3-blue)](LICENSE)
 [![Reproducible build](https://img.shields.io/badge/build-reproducible-brightgreen)](knowledge/build/build-setup.md)
 
@@ -10,7 +9,11 @@ Tatrak brings a familiar, Telegram-style experience to the open XMPP network. Yo
 and media are stored encrypted on your phone, and your chats are protected by established OMEMO
 and OpenPGP end-to-end encryption.
 
-[Download](https://github.com/CyberHayq/Tatrak/releases) ·
+[![Download for Android](https://img.shields.io/badge/Download_for_Android-146C43?style=for-the-badge&logo=android&logoColor=white)](https://github.com/CyberHayq/Tatrak/releases/latest)
+
+Android 8.0 or newer. Choose the `arm64-v8a` APK for most modern phones.
+
+[All releases](https://github.com/CyberHayq/Tatrak/releases) ·
 [Get started](#-get-started) · [Features](#-features) · [Security](#-security) ·
 [Build](#-building-from-source) · [Report an issue](https://github.com/CyberHayq/Tatrak/issues)
 
@@ -42,8 +45,11 @@ each one has come.
 ## 🤔 Why XMPP
 
 XMPP is an open standard for messaging, run by many independent providers that talk to each other,
-much like email. No single company owns the network, and you can move to another provider or run
-your own server.
+much like email. Pick a provider or run your own server, sign up without a phone number, and write
+to people who use other XMPP apps.
+
+Tatrak brings the modern messenger experience to this ecosystem and keeps your chats encrypted on
+your phone.
 
 |  | **Tatrak (XMPP)** | **Telegram** | **WhatsApp** | **Signal** |
 |---|:---:|:---:|:---:|:---:|
@@ -51,11 +57,13 @@ your own server.
 | Not run by a single company | ✅ | ❌ | ❌ | ❌ |
 | Run your own server or pick a provider | ✅ | ❌ | ❌ | ❌ |
 | End-to-end encryption by default | ✅ ¹ | ❌ ² | ✅ | ✅ |
-| Open-source app | ✅ | ✅ | ❌ | ✅ |
+| Local message database encrypted by the app ³ | ✅ | ❌ | ❌ | ✅ |
+| Open-source app with verifiable security | ✅ | ✅ | ❌ | ✅ |
 
 ¹ For one-to-one chats and private groups when the other person's app supports OMEMO; public group
 chats are not end-to-end encrypted.
 ² Only "secret chats", which are one-to-one and not the default.
+³ In addition to Android's own storage encryption.
 
 ## 🧩 Tatrak and other XMPP apps
 
@@ -119,10 +127,10 @@ use.
 
 ## 📥 Download
 
-Download release APKs from [GitHub Releases](https://github.com/CyberHayq/Tatrak/releases).
-Tatrak requires **Android 8.0 or newer**. If you are unsure which APK to take, `arm64-v8a` fits
-almost every current phone and `universal` fits all of them. Releases marked as pre-releases are
-for testing.
+Download the [latest stable release](https://github.com/CyberHayq/Tatrak/releases/latest).
+Tatrak requires **Android 8.0 or newer**. Choose `arm64-v8a` for most modern phones or
+`universal` if you are unsure which APK your device needs.
+[Pre-releases](https://github.com/CyberHayq/Tatrak/releases) are available for testing.
 
 You will need an XMPP account to use Tatrak. Choose an XMPP provider or use your own server.
 

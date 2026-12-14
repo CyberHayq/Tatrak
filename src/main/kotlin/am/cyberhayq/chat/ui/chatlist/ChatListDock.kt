@@ -1,29 +1,32 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalChatColors
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.barAlpha
+import am.cyberhayq.chat.ui.theme.fabFill
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +40,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
+import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.RowScope
@@ -58,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,15 +92,14 @@ internal fun dockVisible(searching: Boolean, showArchive: Boolean, selectionMode
     !searching && !showArchive && !selectionMode
 
 /**
- * Slate and Sea bottom bar: the main tabs ([MainTabs]: a tap on the current one scrolls it to the top), and on Chats
- * ([onSearch] set) a floating search pill and, with [onNewChat], the compose button above them. The dock itself extends under the navigation bar.
+ * Slate and Sea bottom bar: the main tabs ([MainTabs]: a tap on the current one scrolls it to the top), and on Chats, with
+ * [onNewChat], the compose button above them (search is the top bar's button: no search pill, owner 2026-12-14). The dock itself extends under the navigation bar.
  */
 @Composable
 internal fun ChatListBottomBar(
     visible: Boolean,
     selected: MainTab,
     onTab: (MainTab) -> Unit,
-    onSearch: (() -> Unit)? = null,
     onNewChat: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
@@ -104,38 +111,16 @@ internal fun ChatListBottomBar(
         val sides = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
         Column {
             // Chats' own: it slides with the page while the tabs switch, the bar under it stays
-            if (onSearch != null) Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            if (onNewChat != null) Box(
+                contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier.fillMaxWidth().windowInsetsPadding(sides).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
             ) {
-                val search = stringResource(R.string.tatrak_search_chats)
                 Surface(
-                    onClick = onSearch,
-                    shape = RoundedCornerShape(24.dp),
-                    // raised over the list (the plain surface equals the list's ground)
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.weight(1f).height(48.dp).semantics { role = Role.Button; contentDescription = search },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
-                        Icon(painterResource(R.drawable.ic_search_24dp), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            search,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 16.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 12.dp),
-                        )
-                    }
-                }
-                if (onNewChat != null) Surface(
                     onClick = onNewChat,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    // a white pencil on every accent, as the other styles' button (owner, 2026-12-14)
+                    color = fabFill(MaterialTheme.colorScheme.primary),
+                    contentColor = Color.White,
                     shadowElevation = 6.dp,
                     modifier = Modifier.size(48.dp),
                 ) {
@@ -161,12 +146,34 @@ internal fun ChatListBottomBar(
 /** Floating bars: the top pill's gap under the status bar (Telegram 13's header glass, 5 dp under it). */
 internal val FloatingTopMargin = 5.dp
 
-/** The floating bars' fill: the bar colour at [barAlpha] (lower over the [backdrop] blurred, per its mode, when blur is on). */
+/**
+ * The floating bars' fill: the bar colour at [barAlpha] (lower over the [backdrop] blurred, per its mode, when blur is on);
+ * opaque outside the Glass styles (owner, 2026-12-14: their floating bars are not glass).
+ */
 @Composable
 internal fun floatingBar(backdrop: BarBackdrop?): Color {
     val colors = TatrakTheme.chatColors
     val scheme = MaterialTheme.colorScheme
+    if (!LocalTatrakStyle.current.isGlass) return colors.topBar
     return colors.topBar.copy(alpha = remember(colors, scheme, backdrop) { barAlpha(colors, scheme.primary, scheme.background, backdrop?.mode ?: BarBlur.OFF) })
+}
+
+/**
+ * The classic full-width bars' [content] in a column over the bar colour; with [LocalGlassBars] over glass instead: the bar
+ * colour at [barAlpha] ([floatingBar]) over the content blurred from [backdrop], without the pills' rim (Telegram's blurred
+ * action bar draws blur and colour only). The bars inside go transparent over it, as in [FloatingTopBar].
+ */
+@Composable
+internal fun ClassicBars(backdrop: BarBackdrop?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val colors = TatrakTheme.chatColors
+    if (!LocalGlassBars.current) {
+        Column(modifier.background(colors.topBar).sideInsets(), content = content)
+        return
+    }
+    // the bar takes the touches over its whole area: the rows under it are not tappable
+    Column(modifier.pointerInput(Unit) {}.glassBackdrop(backdrop, RectangleShape, rim = false).background(floatingBar(backdrop)).sideInsets()) {
+        CompositionLocalProvider(LocalChatColors provides colors.copy(topBar = colors.topBar.copy(alpha = 0f))) { content() }
+    }
 }
 
 /**
@@ -383,6 +390,7 @@ internal fun RowScope.TabItem(tab: MainTab, selected: MainTab, onTab: (MainTab) 
         capsule = floating,
         onLongClick = onLongClick,
         longClickLabel = stringResource(if (switcher != null) R.string.tatrak_switch_account else R.string.tatrak_dock_customize),
+        slide = if (switcher != null) LocalSwitcherSlide.current else null,
     ) {
         if (editor != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             MenuItem(R.string.tatrak_dock_remove, R.drawable.ic_close_24dp) {
@@ -396,6 +404,32 @@ internal fun RowScope.TabItem(tab: MainTab, selected: MainTab, onTab: (MainTab) 
         }
     }
 }
+
+/**
+ * Passes the finger that opens the switcher on to its menu ([SwitcherSlide]); [origin]: the item's place in the root. It only
+ * watches, in the Initial pass: the long press under it consumes the rest of the gesture, so nothing else reacts to the slide.
+ */
+private fun Modifier.slideToMenu(slide: SwitcherSlide, origin: () -> Offset): Modifier =
+    pointerInput(slide) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // the switcher's own copy of the item: taps as before
+            if (slide.open) return@awaitEachGesture
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                // consumed this early: a cancelled touch (Compose's synthetic up), or a swipe took the finger
+                if (change == null || change.isConsumed) {
+                    slide.move(null)
+                    break
+                }
+                if (change.pressed) slide.move(origin() + change.position)
+                else {
+                    slide.release()
+                    break
+                }
+            }
+        }
+    }
 
 /** Opens the account switcher over the dock's Profile item, given the item's bounds in the root; null: no switcher. */
 internal val LocalAccountSwitcher = staticCompositionLocalOf<((Rect) -> Unit)?> { null }
@@ -412,6 +446,7 @@ private fun RowScope.DockItem(
     capsule: Boolean = false,
     onLongClick: ((Rect) -> Unit)? = null,
     longClickLabel: String? = null,
+    slide: SwitcherSlide? = null,
     /** Shown over the item: its long press menu. */
     menu: @Composable () -> Unit = {},
 ) {
@@ -428,6 +463,7 @@ private fun RowScope.DockItem(
             Modifier.weight(1f)
                 .then(if (capsule) Modifier.clip(CircleShape).background(mark) else Modifier.clip(RoundedCornerShape(16.dp)))
                 .then(if (onLongClick != null) Modifier.onGloballyPositioned { bounds = it.boundsInRoot() } else Modifier)
+                .then(if (slide != null) Modifier.slideToMenu(slide) { bounds.topLeft } else Modifier)
                 .combinedClickable(
                     role = Role.Button,
                     onClick = onClick,

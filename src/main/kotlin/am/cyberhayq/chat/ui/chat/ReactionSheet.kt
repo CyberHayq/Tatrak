@@ -15,12 +15,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import eu.siacs.conversations.R
@@ -35,12 +37,16 @@ internal fun ReactionSheet(picker: EmojiPickerSlot, onPick: (String) -> Unit, on
     // one reaction per opening, as the classic screen finishes on its first pick
     var picked by remember { mutableStateOf(false) }
     // the sheet's own drag sees touches before the View-based picker and cancels its scroll (issue #12)
+    val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, sheetGesturesEnabled = false) {
-        ReactionSheetContent(picker) { emoji ->
-            if (!picked) {
-                picked = true
-                onPick(emoji)
-                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        // the sheet's own context has the dialog theme: white labels on the light sheet
+        CompositionLocalProvider(LocalContext provides context) {
+            ReactionSheetContent(picker) { emoji ->
+                if (!picked) {
+                    picked = true
+                    onPick(emoji)
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                }
             }
         }
     }

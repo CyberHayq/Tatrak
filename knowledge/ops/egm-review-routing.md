@@ -41,7 +41,7 @@ EGM can be checked against the same probes (the probes stay in the development r
 | 9: implementation-readiness, codebase-details | opus, high | gpt-6.2-sol, high |
 
 - A document about Tatrak's own storage or encryption (database, attachments, backup/import)
-  gets Codex `gpt-6.2-astra` at high instead of `gpt-6.2-sol` (`-m` and
+  gets Codex `gpt-6.3-astra` at high instead of `gpt-6.2-sol` (`-m` and
   `model_reasoning_effort` in the command below).
 - These are starting efforts. Raise a lens to xhigh only after a later round or the owner finds
   something it missed, and say so in `knowledge/log.md`.
@@ -82,7 +82,7 @@ EGM can be checked against the same probes (the probes stay in the development r
   instances A and B per reviewer. Codex is the B instance for the code-grounded lenses.
 * Structural and style run on Sonnet at medium, not low: they read files and apply a standard,
   and Anthropic's guidance starts Sonnet 5.5 at medium for multi-step tool use.
-* Documents about Tatrak's storage or encryption get Codex `gpt-6.2-astra` at high, the same
+* Documents about Tatrak's storage or encryption get Codex `gpt-6.3-astra` at high, the same
   model that reviews that code (see "Models for coding" in `AGENTS.md`).
 
 

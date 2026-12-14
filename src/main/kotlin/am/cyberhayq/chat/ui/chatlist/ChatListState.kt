@@ -304,7 +304,8 @@ object ChatListSnapshot {
             isMuted = conversation.isMuted,
             isPinned = conversation.isPinnedOnTop,
             outgoingStatus =
-                if (draft == null && message.type != Message.TYPE_RTP_SESSION) {
+                // an empty chat's stand-in message is TYPE_STATUS and "unsent": no clock for it
+                if (draft == null && message.type != Message.TYPE_RTP_SESSION && message.type != Message.TYPE_STATUS) {
                     outgoingStatus(message.status)?.let { status ->
                         val sent = status == OutgoingStatus.SENT || status == OutgoingStatus.DELIVERED
                         if (sent && isGroup && readByAnyMember(conversation, message)) OutgoingStatus.READ else status

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tour before the first login; also a row in Settings and the line above the scene after an update -->
+    <string name="tatrak_onboarding">What Tatrak can do</string>
+    <string name="tatrak_onboarding_start">Start</string>
+    <string name="tatrak_onboarding_phone_title">No phone number. No single company.</string>
+    <string name="tatrak_onboarding_phone_text">Choose a provider or run your own server, as with email. Friends can use any XMPP app, and an XMPP account you already have works too.</string>
+    <string name="tatrak_onboarding_encrypted_title">Chats and photos, encrypted on your phone</string>
+    <string name="tatrak_onboarding_encrypted_text">You read them as usual, but a copy of Tatrak\'s data shows only scrambled data. End-to-end encryption is built in too.</string>
+    <string name="tatrak_onboarding_order_title">The modern messenger experience in the XMPP ecosystem</string>
+    <string name="tatrak_onboarding_order_text">Folders for personal, group and unread chats. Archive a group without leaving it. Choose a style, a colour, day or night.</string>
+    <string name="tatrak_onboarding_backup_title">Coming from Conversations or monocles chat?</string>
+    <string name="tatrak_onboarding_backup_text">Bring your chats in a backup file: “Restore backup” is on the login screen. You need the file and the account password.</string>
+    <!-- Sample names and messages in the animated scenes -->
+    <string name="tatrak_onboarding_anna">Anna</string>
+    <string name="tatrak_onboarding_leo">Leo</string>
+    <string name="tatrak_onboarding_family">Family</string>
+    <string name="tatrak_onboarding_books">Book club</string>
+    <string name="tatrak_onboarding_hello">Hi! See you at six?</string>
+    <string name="tatrak_onboarding_answer">Yes, I will bring the photos</string>
+    <string name="tatrak_onboarding_dinner">Dinner on Sunday?</string>
+    <string name="tatrak_onboarding_chapter">Chapter four is the best one</string>
+    <string name="tatrak_onboarding_stored">In a copy of the data</string>
+    <string name="tatrak_onboarding_seen">What you see</string>
+</resources>

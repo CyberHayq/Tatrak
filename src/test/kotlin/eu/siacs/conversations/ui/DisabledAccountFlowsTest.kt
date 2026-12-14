@@ -6,6 +6,12 @@ import am.cyberhayq.chat.ui.share.ShareState
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import android.content.Intent
 import android.os.Looper
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
@@ -19,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -68,6 +75,8 @@ class DisabledAccountFlowsTest {
             super.onStop()
         }
     }
+
+    @get:Rule val compose = createEmptyComposeRule()
 
     private val app = ApplicationProvider.getApplicationContext<ReviewFlowsTest.TestApp>()
     private lateinit var service: ReviewFlowsTest.TestService
@@ -122,6 +131,25 @@ class DisabledAccountFlowsTest {
         contacts.openConversationForContact(contact)
         assertEquals(chat.uuid, shadowOf(contacts).nextStartedActivity.getStringExtra(ConversationsActivity.EXTRA_CONVERSATION))
         assertEquals(1, service.chats.size)
+    }
+
+    /** One gesture from the real list's dock: hold Profile, slide to an account, lift. */
+    @Test
+    fun slidingFromTheDockPicksAnAccount() {
+        AccountFilter.select(app, service.a.uuid)
+        val host = launch(ReviewFlowsTest.Host::class.java, Intent())
+        host.supportFragmentManager.executePendingTransactions()
+        val list = host.supportFragmentManager.findFragmentById(eu.siacs.conversations.R.id.main_fragment) as ChatListFragment
+        list.onBackendConnected()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Profile").fetchSemanticsNodes().isNotEmpty() }
+        val profile = compose.onAllNodesWithText("Profile")[0].fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { down(profile) }
+        compose.mainClock.advanceTimeBy(1_000)
+        val disabled = compose.onNode(hasText("Disabled")).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { moveTo(disabled); up() }
+        compose.waitForIdle()
+        assertEquals(service.b.uuid, AccountFilter.selected(service)?.uuid)
+        compose.onNodeWithText("Add account").assertDoesNotExist()
     }
 
     @Test

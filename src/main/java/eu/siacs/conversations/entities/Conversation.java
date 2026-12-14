@@ -551,7 +551,7 @@ public class Conversation extends AbstractEntity
 
     private long getSortableTime() {
         Draft draft = getDraft();
-        long messageTime = getLatestMessage().getTimeSent();
+        long messageTime = getLatestVisibleMessage().getTimeSent(); // Tatrak: as the row shows it
         if (draft == null) {
             return messageTime;
         } else {

@@ -123,6 +123,16 @@ fun AppearanceScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
             }
+            // dynamic colours drop the style's surfaces, so the tint would change nothing
+            if (style.isGlass && !dynamic) {
+                Section(R.string.tatrak_glass_tint)
+                for ((option, label, summary) in
+                    listOf(
+                        Triple(TatrakStyle.GLASS, R.string.tatrak_glass_tint_neutral, R.string.tatrak_style_glass_summary),
+                        Triple(TatrakStyle.WARM, R.string.tatrak_glass_tint_warm, R.string.tatrak_style_warm_summary),
+                        Triple(TatrakStyle.TINTED, R.string.tatrak_glass_tint_accent, R.string.tatrak_style_tinted_summary),
+                    )) RadioRow(stringResource(label), option == style, stringResource(summary)) { onStyle(option) }
+            }
             SwitchRow(R.string.tatrak_floating_bars, R.string.tatrak_floating_bars_summary, floatingBars, onFloatingBars)
             if (floatingBars) SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop)
             // the bottom bar: floating, or Slate's classic one
@@ -134,8 +144,8 @@ fun AppearanceScreen(
                 }
                 if (editing) DockEditorSheet(floatingBars) { editing = false }
             }
-            // the blur needs API 31 (RenderEffect); below it the bars always fade
-            if (floatingBars && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // glass bars of either shape; the blur needs API 31 (RenderEffect), below it there is none
+            if (style.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Section(R.string.tatrak_bar_blur)
                 for ((option, label, summary) in
                     listOf(

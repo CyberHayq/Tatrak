@@ -4,8 +4,8 @@ import am.cyberhayq.chat.ui.setup.SetupModeScreen
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
 import androidx.preference.PreferenceManager
 import eu.siacs.conversations.utils.SignupUtils
 
@@ -17,7 +17,7 @@ class SetupModeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        enableEdgeToEdge()
         setContent {
             TatrakTheme {
                 SetupModeScreen { mode ->

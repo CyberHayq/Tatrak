@@ -95,5 +95,17 @@ public class MessageEraseTest {
         assertEquals(visible, conversation.getLatestVisibleMessage());
         // catch-up and the history boundary still see the stored row
         assertEquals(hidden, conversation.getLatestMessage());
+
+        visible.setTime(1_000);
+        hidden.setTime(3_000);
+        final var newer =
+                new Conversation(
+                        "c2", "Bob", null, "a1", null, 0, Conversation.STATUS_AVAILABLE,
+                        Conversational.MODE_SINGLE, Conversation.Attributes.parse(null));
+        final var later =
+                new Message(newer, "hi", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED);
+        later.setTime(2_000);
+        newer.add(later);
+        assertTrue("sorted by the message the row shows", newer.compareTo(conversation) < 0);
     }
 }

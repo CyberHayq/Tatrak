@@ -684,10 +684,12 @@ public class ModerationManager extends AbstractManager {
             final var running = child.getTransferable();
             if (running != null) running.cancel();
         }
+        final var replyIds = this.service.prepareForgetting(message); // Tatrak
         message.eraseContent();
         // with the body, so the text and its search index entry are gone from disk too; Tatrak:
         // the further files' rows in the same transaction
         getDatabase().eraseMessage(message);
+        this.service.forgetDeleted(conversation, replyIds);
         // Tatrak: keep the retracted row's id for duplicate detection, but remove its album tile.
         if (message.getParentUuid() != null
                 && message.getEncryption() == eu.siacs.conversations.entities.Message.ENCRYPTION_AXOLOTL) {
@@ -716,18 +718,24 @@ public class ModerationManager extends AbstractManager {
     private void delete(
             final Conversation conversation,
             final eu.siacs.conversations.entities.Message message) {
-        conversation.remove(message);
         this.service.getNotificationService().clear(message);
+        final var location = message.isFileOrImage() ? message.getRelativeFilePath() : null;
         final var children = children(message);
         for (final var child : children) {
             final var running = child.getTransferable();
             if (running != null) running.cancel();
         }
-        // Tatrak: removes the further files' rows too
-        if (getDatabase().deleteMessage(message.getUuid())) {
-            deleteAssociatedFile(message);
-            for (final var child : children) deleteAssociatedFile(child);
-        }
+        // Tatrak: an erased hidden row stays, as after "delete for me", so that a reply which arrives
+        // later finds it and drops its quote; the further files' rows go
+        final var replyIds = this.service.prepareForgetting(message);
+        message.eraseContent();
+        message.setType(eu.siacs.conversations.entities.Message.TYPE_HIDDEN);
+        message.markRead();
+        getDatabase().eraseMessage(message);
+        this.service.forgetDeleted(conversation, replyIds);
+        // Tatrak: a file outside the app's store is not ours to delete
+        if (location != null && !location.sharedStorage()) deleteUnusedFile(location.file());
+        for (final var child : children) deleteAssociatedFile(child);
         this.service.updateConversationUi();
     }
 

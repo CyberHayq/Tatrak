@@ -34,4 +34,14 @@ class AllChatsMediaTest {
             assertEquals(listOf("fwd-new" to "chat-b", "b-new" to "chat-b", "a-mid" to "chat-a", "a-old" to "chat-a"), rows)
         }
     }
+
+    /** The files of an album share a timeSent. */
+    @Test fun filesOfAnAlbumKeepTheirOrder() {
+        SQLiteDatabase.create(null).use { db ->
+            db.execSQL("CREATE TABLE messages(uuid TEXT, relativeFilePath TEXT, conversationUuid TEXT, type INTEGER, deleted INTEGER, timeSent INTEGER)")
+            db.execSQL("INSERT INTO messages VALUES('1','/m.jpg','c',1,0,5),('2','/z.jpg','c',1,0,5),('3','/a.jpg','c',1,0,5)")
+            val rows = db.rawQuery(ALL_CHATS_FILES_SQL, null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            assertEquals(listOf("3", "2", "1"), rows) // newest first
+        }
+    }
 }

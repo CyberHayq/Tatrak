@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -38,6 +39,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -50,7 +52,7 @@ object FloatingBars {
     const val KEY = "tatrak_floating_bars"
 
     fun effective(style: TatrakStyle, stored: Boolean?): Boolean =
-        stored ?: (style == TatrakStyle.GLASS || style == TatrakStyle.WARM || style == TatrakStyle.TINTED)
+        stored ?: style.isGlass
 
     fun set(context: Context, on: Boolean) =
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
@@ -61,6 +63,13 @@ object FloatingBars {
 
 /** Whether the chat list's and the chat's bars float over their content, provided by [TatrakTheme]. */
 val LocalFloatingBars = staticCompositionLocalOf { false }
+
+/**
+ * Glass styles with floating bars off, provided by [TatrakTheme]: the classic full-width bars keep their shape but are glass,
+ * the content runs under them and shows through, blurred with "Blur under bars" (owner, 2026-12-14: the switch sets the
+ * bars' shape, the style their material).
+ */
+val LocalGlassBars = staticCompositionLocalOf { false }
 
 /**
  * "Blur under bars" in Appearance: [FROSTED] (default) keeps the bars readable over the style's own content, [CLEAR] is
@@ -86,7 +95,7 @@ enum class BarBlur(val key: String) {
     }
 }
 
-/** The effective "Blur under bars" (off below API 31), provided by [TatrakTheme]; it matters only with [LocalFloatingBars]. */
+/** The effective "Blur under bars" (off below API 31), provided by [TatrakTheme]; it matters only with [LocalFloatingBars] or [LocalGlassBars]. */
 val LocalBarBlur = staticCompositionLocalOf { BarBlur.OFF }
 
 /** [BarBlur.CLEAR]: every pill at this alpha, no contrast search (owner, 2026-11-19). */
@@ -135,20 +144,27 @@ fun barAlpha(
 
 /**
  * Blur under floating bars: the content under them is drawn once into [layer] ([backdropSource]) and each bar draws that
- * layer again, blurred, behind itself ([glassBackdrop]). Null (see [rememberBarBackdrop]) while blur or floating bars are off.
+ * layer again, blurred, behind itself ([glassBackdrop]). Null (see [rememberBarBackdrop]) while blur or glass bars are off.
  */
 class BarBackdrop internal constructor(internal val layer: GraphicsLayer, val mode: BarBlur) {
     internal var source: LayoutCoordinates? = null
 }
 
-/** A backdrop for one screen's content and bars when floating bars and blur are both on, else null. */
+/** A backdrop for one screen's content and bars when blur is on under floating or full-width glass bars, else null. */
 @Composable
 fun rememberBarBackdrop(): BarBackdrop? {
     val mode = LocalBarBlur.current
-    if (!LocalFloatingBars.current || mode == BarBlur.OFF) return null
+    if (!(LocalFloatingBars.current || LocalGlassBars.current) || mode == BarBlur.OFF) return null
     val layer = rememberGraphicsLayer()
     return remember(layer, mode) { BarBackdrop(layer, mode) }
 }
+
+/**
+ * Glass bars ([LocalGlassBars]): the content is drawn only below the top bar's [top] edge, so the bar shows it blurred (it
+ * still reaches [backdropSource] whole, which goes inside this) or, with blur off, nothing through its ~4 %. A clip, cheaper
+ * than [fadeUnderBars]' offscreen layer, and the rows keep their full alpha right up to the bar's edge.
+ */
+fun Modifier.clipUnderTopBar(top: Dp): Modifier = drawWithContent { clipRect(top = top.toPx()) { this@drawWithContent.drawContent() } }
 
 /** The content the bars blur: drawn once into the [backdrop]'s layer, which is then drawn here as usual. */
 fun Modifier.backdropSource(backdrop: BarBackdrop?): Modifier =
@@ -158,10 +174,15 @@ fun Modifier.backdropSource(backdrop: BarBackdrop?): Modifier =
         drawLayer(backdrop.layer)
     }
 
-/** Blurs the content behind a bar and draws a rim over its fill when a [backdrop] is available. */
-fun Modifier.glassBackdrop(backdrop: BarBackdrop?, shape: Shape): Modifier {
+/**
+ * Blurs the content behind a bar and draws a rim over its fill when a [backdrop] is available. No [rim] on the full-width
+ * glass bars, as on Telegram's blurred action bar and input panel (SizeNotifierFrameLayout.drawBlurRect: blur and colour only).
+ */
+fun Modifier.glassBackdrop(backdrop: BarBackdrop?, shape: Shape, rim: Boolean = true): Modifier {
     if (backdrop == null) return this
-    return this.then(BackdropBlurElement(backdrop, shape)).drawWithCache {
+    val blurred = this.then(BackdropBlurElement(backdrop, shape))
+    if (!rim) return blurred
+    return blurred.drawWithCache {
         if (size.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }
         val outline = shape.createOutline(size, layoutDirection, this)
         val face = Path().apply { addOutline(outline) }
@@ -270,11 +291,13 @@ private val BottomFadeStops = listOf(1f, 1f - 0x60 / 285f, 1f - 0xB0 / 285f, 1f 
  * included). Under the top bar it is gone, so the hidden archive row never shows in the pill's corners, and dims over the
  * [FadeLength] before the bar's edge. Under the bottom bar it stays visible, as in Telegram: from the slot's top it fades
  * over [BottomFadeLength] down to about a fifth and holds there to the screen's edge. A mask, not a colour, so the
- * chat's wallpaper shows through. One offscreen layer for the whole content, no per-item work; the heights are read
+ * chat's wallpaper shows through. [topVisible] (the chat, owner 2026-12-14): the top mirrors the bottom, the content
+ * fades from the top slot's bottom over [BottomFadeLength] up to about a fifth and holds there to the screen's edge. One
+ * offscreen layer for the whole content, no per-item work; the heights are read
  * in the draw cache, so a bar that grows (the keyboard under the chat's composer) redraws without recomposing. With blur the
  * pills show the content blurred from [backdropSource] inside this mask.
  */
-fun Modifier.fadeUnderBars(bars: PaddingValues): Modifier =
+fun Modifier.fadeUnderBars(bars: PaddingValues, topVisible: Boolean = false): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
             // rebuilt only when the size or a bar's height changes, not on every frame of a scroll
@@ -284,11 +307,13 @@ fun Modifier.fadeUnderBars(bars: PaddingValues): Modifier =
             val opaque = listOf(Color.Transparent, Color.Black)
             val top = t
             val bottom = size.height - b
-            val topMask = Brush.verticalGradient(opaque, top, top + fade)
+            val topMask =
+                if (topVisible) Brush.verticalGradient(BottomFadeStops.asReversed(), top - BottomFadeLength.toPx(), top)
+                else Brush.verticalGradient(opaque, top, top + fade)
             val bottomMask = Brush.verticalGradient(BottomFadeStops, bottom, bottom + BottomFadeLength.toPx())
             onDrawWithContent {
                 drawContent()
-                if (t > 0f) drawRect(topMask, size = Size(size.width, top + fade), blendMode = BlendMode.DstIn)
+                if (t > 0f) drawRect(topMask, size = Size(size.width, if (topVisible) top else top + fade), blendMode = BlendMode.DstIn)
                 if (b > 0f) {
                     drawRect(bottomMask, topLeft = Offset(0f, bottom), size = Size(size.width, b), blendMode = BlendMode.DstIn)
                 }

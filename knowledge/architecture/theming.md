@@ -258,13 +258,19 @@ Setting `tatrak_style` (`telegram` default, `slate_sea`), read by key in `ui/the
 
 ## Slate and Sea phase 2 (2026-11-04)
 
-`TatrakTheme` provides `LocalTatrakStyle` and `LocalTatrakFont` (Manrope family in Slate, null otherwise); composables read the locals, never the preference. Slate-only branches (the Telegram code path is the old code verbatim): chat list `bottomBar` with `ChatListBottomBar` (floating search pill, compose button, dock of four shortcuts, hidden by `dockVisible` while searching, in the archive or selecting; no FAB; no top-bar search icon), `SlateComposer` in `Composer.kt` (pill over the wallpaper, insets outside the pill, reply or edit and emoji panels as separate blocks, recording halo and mic ring), `BubbleShape(soft = true)` with `bubbleRadii` (20 dp and 6 dp, no tail), a `Typography` with only the font family changed, `StyleCards` in Appearance (fixed preview colours mirroring the generator). The font is applied explicitly to `BodyStyle`, `MetaStyle` and the composer `BasicTextField`; XML screens keep the system font. Font facts: Manrope.
+`TatrakTheme` provides `LocalTatrakStyle` and `LocalTatrakFont` (Manrope family in Slate, null otherwise); composables read the locals, never the preference. Slate-only branches (the Telegram code path is the old code verbatim): chat list `bottomBar` with `ChatListBottomBar` (compose button, dock of four shortcuts, hidden by `dockVisible` while searching, in the archive or selecting; no FAB; search is the top bar's icon since the owner dropped Slate's search pill on 2026-12-14), `SlateComposer` in `Composer.kt` (pill over the wallpaper, insets outside the pill, reply or edit and emoji panels as separate blocks, recording halo and mic ring), `BubbleShape(soft = true)` with `bubbleRadii` (20 dp and 6 dp, no tail), a `Typography` with only the font family changed, `StyleCards` in Appearance (fixed preview colours mirroring the generator). The font is applied explicitly to `BodyStyle`, `MetaStyle` and the composer `BasicTextField`; XML screens keep the system font. Font facts: Manrope.
 
 ## Glass, Warm Glass and Tinted Glass (2026-11-19)
 
 Plan and owner decisions: floating style (steps 1 and 2). Keys of
 `tatrak_style`: `glass`, `warm`, `tinted` (`TatrakStyle.GLASS`, `WARM`, `TINTED`). Cards "Glass",
 "Warm Glass", "Tinted Glass" (the Russian labels translate them literally).
+
+Since 2026-12-14 (owner) Appearance shows one "Glass" card for all three and a "Glass tint" section
+under the cards (Neutral / Warm / Accent-tinted, radio rows with the old card summaries) while a
+Glass style is in force and dynamic colours are off. The card shows and keeps the tint in force
+(plain Glass when another style is). The stored keys are unchanged, so no migration;
+`TatrakStyle.isGlass` names the three.
 
 - Telegram's look except the colours: round avatars unless `tatrak_avatar_shape` says otherwise,
   system font (`LocalTatrakFont` null), Telegram bubbles, Telegram composer and chat list (no dock;

@@ -243,7 +243,7 @@ fun TatrakTheme(
     nightBackground: NightBackground = NightBackground.remember(),
     avatarShape: AvatarShape = AvatarShape.remember(style),
     floatingBars: Boolean = FloatingBars.remember(style),
-    /** "Blur under bars" in effect (off below API 31); used only with [floatingBars]. */
+    /** "Blur under bars" in effect (off below API 31); used only in the Glass styles. */
     barBlur: BarBlur = BarBlur.remember(),
     content: @Composable () -> Unit,
 ) {
@@ -290,13 +290,13 @@ fun TatrakTheme(
         LocalTatrakStyle provides style,
         LocalTatrakFont provides font,
         LocalFloatingBars provides floatingBars,
-        LocalBarBlur provides barBlur,
+        LocalGlassBars provides (style.isGlass && !floatingBars),
+        // only the Glass styles' bars are glass: no blur under the floating bars of the others
+        LocalBarBlur provides if (style.isGlass) barBlur else BarBlur.OFF,
     ) {
-        if (font == null) {
-            MaterialTheme(colorScheme = scheme, shapes = menuShapes, content = content)
-        } else {
-            MaterialTheme(colorScheme = scheme, typography = remember { slateTypography(font) }, shapes = menuShapes, content = content)
-        }
+        // always given: a theme inside another one would inherit the outer one's font
+        val typography = remember(font) { if (font == null) Typography() else slateTypography(font) }
+        MaterialTheme(colorScheme = scheme, typography = typography, shapes = menuShapes, content = content)
     }
 }
 
