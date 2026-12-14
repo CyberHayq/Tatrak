@@ -36,9 +36,37 @@ class TatrakStyleTest {
     private val slateNightBg = Color(0xFF0F1316)
 
     @Test
-    fun styleDefaultsToTelegram() {
-        assertEquals(TatrakStyle.TELEGRAM, TatrakStyle.read(ApplicationProvider.getApplicationContext()))
-        assertEquals(TatrakStyle.TELEGRAM, TatrakStyle.of("nonsense"))
+    fun unsetStyleUsesGlassWithFloatingBars() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        assertEquals(TatrakStyle.GLASS, TatrakStyle.read(context))
+        assertEquals(TatrakStyle.GLASS, TatrakStyle.of("nonsense"))
+        assertEquals(TatrakStyle.TELEGRAM, TatrakStyle.of("telegram"))
+        var style: TatrakStyle? = null
+        var floating = false
+        compose.setContent {
+            TatrakTheme {
+                style = LocalTatrakStyle.current
+                floating = LocalFloatingBars.current
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(TatrakStyle.GLASS, style)
+            assertTrue(floating)
+            FloatingBars.set(context, false)
+        }
+        compose.runOnIdle {
+            assertEquals(TatrakStyle.GLASS, style)
+            assertFalse(floating)
+            TatrakStyle.set(context, TatrakStyle.TELEGRAM)
+        }
+        compose.runOnIdle {
+            assertEquals(TatrakStyle.TELEGRAM, style)
+            assertEquals(TatrakStyle.TELEGRAM, TatrakStyle.read(context))
+        }
+    }
+
+    @Test
+    fun telegramColorsAndNightBackground() {
         assertNull(neutralsOf(TatrakStyle.TELEGRAM, dark = false, NightBackground.BLUE_GREY, Accent.BLUE))
         assertNull(neutralsOf(TatrakStyle.TELEGRAM, dark = true, NightBackground.BLUE_GREY, Accent.BLUE))
         assertEquals(NightBackground.BLUE_GREY, NightBackground.read(ApplicationProvider.getApplicationContext()))

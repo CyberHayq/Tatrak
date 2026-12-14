@@ -223,8 +223,8 @@ sources:
 
 ## Slate and Sea style (2026-11-03)
 
-Setting `tatrak_style` (`telegram` default, `slate_sea`), read by key in `ui/theme/TatrakStyle.kt` (not in
-`AppSettings`). Design: design_draft.
+Setting `tatrak_style` (`telegram`, `slate_sea` and the Glass keys below), read by key in
+`ui/theme/TatrakStyle.kt` (not in `AppSettings`). Design: design_draft.
 
 - Precedence: dynamic colours (neutrals dropped in `TatrakTheme`), then `neutralsOf(style, dark,
   night)` (generated): Slate's day set by day, the night background's set of the style at night
@@ -270,7 +270,8 @@ Since 2026-12-14 (owner) Appearance shows one "Glass" card for all three and a "
 under the cards (Neutral / Warm / Accent-tinted, radio rows with the old card summaries) while a
 Glass style is in force and dynamic colours are off. The card shows and keeps the tint in force
 (plain Glass when another style is). The stored keys are unchanged, so no migration;
-`TatrakStyle.isGlass` names the three.
+`TatrakStyle.isGlass` names the three. An unset or unknown style uses neutral Glass. Floating bars
+are on for Glass unless a bar preference was saved. A stored style or bar choice still applies.
 
 - Telegram's look except the colours: round avatars unless `tatrak_avatar_shape` says otherwise,
   system font (`LocalTatrakFont` null), Telegram bubbles, Telegram composer and chat list (no dock;

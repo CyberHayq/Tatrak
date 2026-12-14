@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Interface
+- Neutral Glass with floating bars is the default. Saved style and bar choices still apply.
 - Chats with floating bars and blur: messages now show, dimmed and blurred, under the header as they
   already did under the message field, instead of being cut off above it.
 - Appearance: Glass, Warm Glass and Tinted Glass are now one Glass style card with a Glass tint

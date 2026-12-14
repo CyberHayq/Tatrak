@@ -418,7 +418,7 @@ class ChatListScreenshotTest {
     /** Released with less than 85% of the row in view: it slides back out (Telegram). */
     @Test
     fun aPartialPullHidesTheRowAgain() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions) } }
         compose.onNodeWithText("Saved Messages").performTouchInput {
             down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, 40f)); moveBy(androidx.compose.ui.geometry.Offset(0f, 200f))
             advanceEventTime(ARCHIVE_MIN_PULL_MS); up()
@@ -472,7 +472,7 @@ class ChatListScreenshotTest {
     /** A quick jerk pulls the whole row in but under 200 ms: the row slides back out (Telegram's minPullingTime). */
     @Test
     fun aQuickFullPullHidesTheRowAgain() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions) } }
         compose.onNodeWithText("Saved Messages").performTouchInput {
             down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, 40f)); moveBy(androidx.compose.ui.geometry.Offset(0f, 1200f)); moveBy(androidx.compose.ui.geometry.Offset(0f, 10f)); up()
         }
@@ -483,7 +483,7 @@ class ChatListScreenshotTest {
 
     @Test
     fun aShortPullHidesTheRowAgain() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions) } }
         compose.onNodeWithText("Saved Messages").performTouchInput { swipeDown(startY = centerY, endY = centerY + 50f) }
         compose.waitForIdle()
         compose.onNodeWithText("Archive").assertIsNotDisplayed()
@@ -496,7 +496,7 @@ class ChatListScreenshotTest {
 
     @Test
     fun archiveRowIsHiddenUntilPulledAndPinnedOnRequest() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_archive_hidden.png")
         compose.onNodeWithText("Archive").assertIsNotDisplayed()
         compose.onNodeWithText("Saved Messages").assertIsDisplayed()
@@ -532,7 +532,7 @@ class ChatListScreenshotTest {
 
     @Test
     fun aFullPullShowsTheRowAndATapOpensTheArchive() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions) } }
         fullPull()
         compose.onNodeWithText("Old project").assertDoesNotExist()
         compose.onNodeWithText("Archive").assertIsDisplayed()
@@ -553,7 +553,7 @@ class ChatListScreenshotTest {
     fun aDragFromLowerDownStopsAtTheFirstChat() {
         val sample = sampleState()
         val long = sample.copy(chats = (0 until 4).flatMap { n -> sample.chats.map { it.copy(uuid = "${it.uuid}-$n", title = "${it.title} $n") } })
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(long, NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(long, NoListActions) } }
         compose.onRoot().performTouchInput { swipeUp(startY = bottom - 100f, endY = top + 1000f, durationMillis = 1500) }
         compose.waitForIdle()
         compose.onNodeWithText(long.chats.first().title).assertIsNotDisplayed()
@@ -576,7 +576,7 @@ class ChatListScreenshotTest {
         val sample = sampleState()
         val base = sample.copy(chats = (0 until 4).flatMap { n -> sample.chats.map { it.copy(uuid = "${it.uuid}-$n", title = "${it.title} $n") } })
         var state by mutableStateOf(base)
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(state, NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(state, NoListActions) } }
         compose.waitForIdle()
         val moved = base.chats.last()
         state = base.copy(chats = listOf(moved) + base.chats.dropLast(1))
@@ -595,7 +595,7 @@ class ChatListScreenshotTest {
     /** Fewer chats than fit on screen: the list still scrolls far enough to keep the row hidden. */
     @Test
     fun hiddenArchiveStaysHiddenInAShortList() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState().let { it.copy(chats = it.chats.take(3)) }, NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState().let { it.copy(chats = it.chats.take(3)) }, NoListActions) } }
         compose.onNodeWithText("Archive").assertIsNotDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_archive_hidden_short.png")
         fullPull()
@@ -1811,7 +1811,7 @@ class ChatListScreenshotTest {
     /** On All, a right swipe on the scrolled tab row scrolls it back; only at the row's start does it open the menu (Telegram). */
     @Test
     fun swipeRightOnTheScrolledTabRowScrollsItBack() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = folders) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions, folders = folders) } }
         fun allLeft() = compose.onNodeWithText("All").getUnclippedBoundsInRoot().left.value
         val start = allLeft()
         val y = compose.onNodeWithText("All").fetchSemanticsNode().boundsInRoot.center.y

@@ -12,8 +12,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.preference.PreferenceManager
 
 /**
- * The selectable visual style: Telegram (default), "Slate and Sea" (cool slate surfaces, the Sea accent,
- * rounded-square avatars), or Glass in one of three tints, [GLASS] (neutral), [WARM] and [TINTED] (Telegram's look with their own
+ * The selectable visual style: Telegram, "Slate and Sea" (cool slate surfaces, the Sea accent,
+ * rounded-square avatars), or Glass in one of three tints, [GLASS] (neutral, default), [WARM] and [TINTED] (Telegram's look with their own
  * surfaces; Tinted's follow the accent).
  * A plain preference read by key, so the upstream `AppSettings` stays untouched.
  */
@@ -30,7 +30,7 @@ enum class TatrakStyle(val key: String) {
     companion object {
         const val KEY = "tatrak_style"
 
-        @JvmStatic fun of(key: String?): TatrakStyle = entries.firstOrNull { it.key == key } ?: TELEGRAM
+        @JvmStatic fun of(key: String?): TatrakStyle = entries.firstOrNull { it.key == key } ?: GLASS
 
         @JvmStatic fun read(context: Context): TatrakStyle =
             of(PreferenceManager.getDefaultSharedPreferences(context).getString(KEY, null))
