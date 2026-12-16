@@ -1263,8 +1263,9 @@ class ChatListScreenshotTest {
     /** The app name in the floating header stands on the list's background, with no glass piece of its own (owner, 2026-12-16). */
     @Test
     fun floatingAppNameHasNoGlass() {
+        // dark: there a glass piece differs from the background (in light Telegram both are white)
         compose.setContent {
-            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = true, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
+            TatrakTheme(darkTheme = true, style = TatrakStyle.TELEGRAM, floatingBars = true, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
         }
         val title = compose.onNodeWithText("Tatrak").fetchSemanticsNode().boundsInRoot
         val pixels = compose.onRoot().captureToImage().toPixelMap()
