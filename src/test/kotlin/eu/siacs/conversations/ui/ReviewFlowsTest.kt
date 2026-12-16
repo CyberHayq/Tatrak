@@ -46,7 +46,6 @@ import im.conversations.android.xmpp.model.stanza.Presence
 import im.conversations.android.xmpp.model.stanza.Iq
 import im.conversations.android.xmpp.model.blocking.Unblock
 import im.conversations.android.xmpp.model.muc.admin.MucAdmin
-import im.conversations.android.xmpp.model.muc.admin.Item as MucItem
 import com.google.common.util.concurrent.SettableFuture
 import eu.siacs.conversations.xmpp.manager.BlockingManager
 import java.io.File
@@ -1750,39 +1749,22 @@ class ReviewFlowsTest {
     }
 
     @Test
-    fun banKicksTheNickTheBannedPersonHasNowAndNotTheNewHolderOfTheOldOne() {
+    fun removingFromARoomBansTheRealAddressAndKicksNoNickname() {
         val requests = recordRequests()
         val room = service.chat(service.a, Jid.of("room@conference.example.com"), muc = true)
         val options = room.mucOptions
-        fun occupant(nick: String, jid: Jid) =
-            MucOptions.User(options, room.address.withResource(nick), jid, null, Role.PARTICIPANT, Affiliation.NONE, emptySet())
-        val banned = occupant("guest", peer)
+        val guest = MucOptions.User(options, room.address.withResource("guest"), peer, null, Role.PARTICIPANT, Affiliation.NONE, emptySet())
+        options.updateUser(guest)
         val menu = android.widget.PopupMenu(activity, activity.window.decorView).menu
         activity.menuInflater.inflate(R.menu.muc_details_context, menu)
-        fun ban(meanwhile: () -> Unit): List<MucItem> {
-            options.updateUser(banned)
-            val before = requests.size
-            eu.siacs.conversations.ui.util.MucDetailsContextMenuHelper.onContextItemSelected(
-                menu.findItem(R.id.remove_from_room), banned, activity,
-            )
-            meanwhile()
-            confirmLatestDialog()
-            return requests.drop(before).map { it.getExtension(MucAdmin::class.java).items.single() }
-        }
-        fun List<MucItem>.nicks() = mapNotNull { it.getAttribute("nick") }
-
-        val unchanged = ban {}
-        assertEquals(peer.toString(), unchanged.first().getAttribute("jid"))
-        assertEquals(listOf("guest"), unchanged.nicks())
-
-        val taken = ban { options.updateUser(occupant("guest", Jid.of("other@example.com"))) }
-        assertEquals(peer.toString(), taken.single().getAttribute("jid"))
-
-        val renamed = ban {
-            options.updateUser(occupant("guest", Jid.of("other@example.com")))
-            options.updateUser(occupant("guest2", peer))
-        }
-        assertEquals(listOf("guest2"), renamed.nicks())
+        eu.siacs.conversations.ui.util.MucDetailsContextMenuHelper.onContextItemSelected(
+            menu.findItem(R.id.remove_from_room), guest, activity,
+        )
+        confirmLatestDialog()
+        val item = requests.single().getExtension(MucAdmin::class.java).items.single()
+        assertEquals(peer.toString(), item.getAttribute("jid"))
+        assertEquals("outcast", item.getAttribute("affiliation"))
+        assertNull(item.getAttribute("nick"))
     }
 
     private fun selectTab(tab: MainTab) {
