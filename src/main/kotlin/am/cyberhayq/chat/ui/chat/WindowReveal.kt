@@ -13,20 +13,31 @@ import androidx.annotation.RequiresApi
  * Shows the activity under [activity] while a swipe drags [activity]'s content aside (API 30+). The window is
  * translucent only for the gesture, so the screen below stays stopped the rest of the time. The system restarts that
  * screen, which takes some frames: the window keeps its own background until the screen below has drawn, or black would
- * show through. Without a screen of ours below (a task root, another app's task) the background simply stays.
+ * show through. A screen below that recreates itself at that start (the accent or theme was changed in Settings) ends up
+ * stopped again with nothing drawn: the background comes back at once. Without a screen of ours below (a task root, another app's task) the background simply stays.
  */
 internal class WindowReveal(private val activity: Activity) {
 
     private var background: Drawable? = null
     private var active = false
 
+    /** The started activity below; null again once it stops. */
+    private var below: Activity? = null
+
     private val callbacks =
         @RequiresApi(Build.VERSION_CODES.R)
         object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityPostStarted(below: Activity) {
-                if (below === activity) return
-                val decor = below.window.decorView
-                decor.viewTreeObserver.registerFrameCommitCallback { decor.post(::show) }
+            override fun onActivityPostStarted(started: Activity) {
+                if (started === activity) return
+                below = started
+                val decor = started.window.decorView
+                decor.viewTreeObserver.registerFrameCommitCallback { decor.post { if (below === started) show() } }
+            }
+
+            override fun onActivityPreStopped(stopped: Activity) {
+                if (below !== stopped) return
+                below = null
+                hide()
             }
 
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
@@ -51,14 +62,19 @@ internal class WindowReveal(private val activity: Activity) {
         activity.window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     }
 
+    private fun hide() {
+        background?.let(activity.window::setBackgroundDrawable)
+        background = null
+    }
+
     /** Ends the gesture; a closing activity stays translucent, so nothing covers the screen below before it is gone. */
     fun end() {
         if (!active || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         active = false
+        below = null
         activity.application.unregisterActivityLifecycleCallbacks(callbacks)
         if (activity.isFinishing) return
-        background?.let(activity.window::setBackgroundDrawable)
-        background = null
+        hide()
         activity.setTranslucent(false)
     }
 }
