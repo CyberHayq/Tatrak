@@ -118,6 +118,10 @@ public class SaveToSharedTest {
             // the "Saved as" toast names what was written
             assertEquals(first, firstSave.getName());
             assertEquals(first.replace(".jpg", " (1).jpg"), secondSave.getName());
+            // the media browser lists a file under the name "Save" gives it
+            assertEquals(first, MediaProvider.Companion.listedName(service, null, stored));
+            assertEquals("Act.jpg", MediaProvider.Companion.listedName(service, "Act.jpg", stored));
+            assertEquals("own.jpg", MediaProvider.Companion.listedName(service, null, new File(pictures, "own.jpg")));
             for (final String name : saved) {
                 assertFalse(name, name.contains(generation) || name.contains("tatrak_"));
                 assertArrayEquals(photo, Files.readAllBytes(new File(pictures, name).toPath()));

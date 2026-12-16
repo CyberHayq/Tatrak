@@ -102,6 +102,14 @@ class MediaProvider : ContentProvider() {
             return if (base.isEmpty()) null else base + suffix
         }
 
+        /**
+         * The name a list shows for [file]: the one "Save" gives it, from the sender's [announced] name.
+         * A file outside the store keeps its own.
+         */
+        fun listedName(context: Context, announced: String?, file: File): String =
+            savedName(announced, file)
+                ?: if (EncryptedMediaStore.get(context).sharedName(file) == null) file.name else displayName(context, file)
+
         private val FORBIDDEN = Regex("[\"*:<>?|]")
 
         // a file name holds 255 bytes; the rest is room for " (1)"

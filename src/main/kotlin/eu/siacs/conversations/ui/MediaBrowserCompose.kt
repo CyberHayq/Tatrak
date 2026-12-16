@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.storage.media.MediaProvider
 import am.cyberhayq.chat.ui.media.MediaActions
 import am.cyberhayq.chat.ui.media.MediaBrowserScreen
 import am.cyberhayq.chat.ui.media.MediaItem
@@ -12,6 +13,7 @@ import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import eu.siacs.conversations.persistance.DatabaseBackend
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.adapter.MediaAdapter
 import eu.siacs.conversations.ui.util.Attachment
@@ -80,15 +82,21 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
             if (allChats) activity.xmppConnectionService?.conversations.orEmpty().associate { it.uuid to it.name.toString() }
             else emptyMap()
         val fileChats = chats
-        // file sizes and dates touch the disk
+        val database = activity.xmppConnectionService?.databaseBackend
+        // file sizes, dates and names touch the disk
         building =
             activity.lifecycleScope.launch {
-                val items = withContext(Dispatchers.IO) { all.map { item(it, names, fileChats) } }
+                val items = withContext(Dispatchers.IO) { all.map { item(it, names, fileChats, database) } }
                 state.value = state.value.copy(items = items, loaded = true)
             }
     }
 
-    private fun item(attachment: Attachment, chatNames: Map<String, String>, fileChats: Map<String, String>): MediaItem {
+    private fun item(
+        attachment: Attachment,
+        chatNames: Map<String, String>,
+        fileChats: Map<String, String>,
+        database: DatabaseBackend?,
+    ): MediaItem {
         val type = MediaBrowserActivity.typeOf(attachment)
         val tab =
             when (type) {
@@ -109,7 +117,10 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
         return MediaItem(
             key = attachment.uuid.toString(),
             tab = tab,
-            name = uri.lastPathSegment ?: attachment.mime.orEmpty(),
+            name =
+                // the grid shows no names, so it needs no lookup
+                if (file == null || tab == MediaTab.MEDIA) uri.lastPathSegment ?: attachment.mime.orEmpty()
+                else MediaProvider.listedName(activity, database?.getAnnouncedFileName(file), file),
             details = if (chat == null) details else "$details · $chat",
             icon = MediaAdapter.getImageDrawable(attachment),
             video = type == MediaBrowserActivity.FilterType.VIDEOS,

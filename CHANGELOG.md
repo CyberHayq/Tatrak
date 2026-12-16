@@ -13,6 +13,8 @@
 - Saving one file from a chat or the media viewer shows the folder and the name it was saved under.
 - Saved files keep the name the sender gave them when the message carries one (`Tatrak_<date>` when it
   does not).
+- Media browser: files and audio are listed under the name the sender gave them, or `Tatrak_<date>`,
+  instead of the app's internal name.
 - Floating bars: the name Tatrak at the top of the chat list stands on the background, without a bubble
   of its own.
 
