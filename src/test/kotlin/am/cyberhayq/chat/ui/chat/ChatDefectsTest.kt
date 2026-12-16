@@ -37,6 +37,8 @@ class ChatDefectsTest {
         assertTrue(isSticker(webp, webpParams))
         assertFalse(isSticker(png, pngParams))
         assertFalse(isSticker(big, bigParams))
+        webp.caption = "From the trip"
+        assertFalse(isSticker(webp, webpParams))
     }
 
     @Test

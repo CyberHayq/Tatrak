@@ -1247,9 +1247,7 @@ object ChatSnapshot {
                 return when {
                     params.width > 0 && params.height > 0 ->
                         base.copy(
-                            kind =
-                                if (isSticker(message, params) && message.caption.isNullOrBlank()) MessageKind.STICKER
-                                else MessageKind.IMAGE,
+                            kind = if (isSticker(message, params)) MessageKind.STICKER else MessageKind.IMAGE,
                             media =
                                 MediaInfo(
                                     params.width,
@@ -1733,10 +1731,12 @@ internal fun fallbackQuote(message: Message, reply: ReplyTo): String {
  * Stickers (Telegram, Cheogram packs, our own [StickerStore]) are webp at most 512 px; nothing in
  * the stanza says "sticker" when it travels as an ordinary (possibly OMEMO) file, so the shape
  * of the file is the signal. png is not: a small png is a photo or screenshot and keeps its bubble.
+ * A caption makes it a photo too.
  */
 internal fun isSticker(message: Message, params: Message.FileParams): Boolean {
     val mime = message.mimeType ?: return false
     return mime == "image/webp" &&
+        message.caption.isNullOrBlank() &&
         params.width in 1..StickerMaxPx &&
         params.height in 1..StickerMaxPx
 }

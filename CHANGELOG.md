@@ -30,6 +30,7 @@
 - A file download cancelled at the wrong moment can be started again; it stayed stuck until Tatrak was
   restarted.
 - Russian: deleting 21, 31 and so on files says how many are deleted.
+- A WebP photo with a caption has a thumbnail in replies, as other photos.
 
 ## 0.8.0
 
