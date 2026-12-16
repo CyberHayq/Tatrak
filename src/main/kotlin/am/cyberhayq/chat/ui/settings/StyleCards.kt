@@ -125,7 +125,7 @@ private fun StyleCard(
             // not colour alone: the selected card also carries a check
             if (selected) Icon(painterResource(R.drawable.ic_check_24dp), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         }
-        Text(stringResource(summary), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(summary), fontSize = 13.sp, lineHeight = SettingsSummaryLineHeight, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

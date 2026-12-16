@@ -167,7 +167,11 @@ class LanguageLifecycleTest {
             touch(activity, window, MotionEvent.ACTION_MOVE, window.width * 0.15f)
             assertEquals(window.width * 0.15f, window.translationX, 2f)
             touch(activity, window, MotionEvent.ACTION_CANCEL, window.width * 0.15f)
+            // a tap on a row while the window settles opens nothing
+            touch(activity, window, MotionEvent.ACTION_DOWN, 0f)
+            touch(activity, window, MotionEvent.ACTION_UP, 0f)
             frames()
+            assertEquals(0, activity.supportFragmentManager.backStackEntryCount)
             assertEquals(0f, window.translationX, 0f)
             assertFalse(activity.isFinishing)
             startSwipe(activity, window)

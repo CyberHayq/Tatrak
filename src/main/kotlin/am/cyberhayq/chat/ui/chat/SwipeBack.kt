@@ -182,6 +182,8 @@ class SwipeBackLayout(
                 // vertical scroll or a leftward swipe (reply): leave this gesture alone
                 if (abs(dy) > startSlop || dx < -startSlop) tracking = false
             }
+            // rawX would jump to the other finger once the first one lifts
+            MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> releaseTracking()
         }
@@ -223,7 +225,10 @@ class SwipeBackLayout(
         val callback =
             object : Window.Callback by original {
                 override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-                    if (terminalEvent) return original.dispatchTouchEvent(event)
+                    if (terminalEvent) {
+                        // a tap on a whole window that is still settling could open a page over the closing screen
+                        return !fragmentTransition || original.dispatchTouchEvent(event)
+                    }
                     follow(event)
                     return true
                 }
@@ -281,6 +286,7 @@ class SwipeBackLayout(
                 val vx = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
                 finish(shouldFinish(ev.rawX - downX, vx, swipeWidth))
             }
+            MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_CANCEL -> finish(false)
         }
     }
@@ -307,19 +313,22 @@ class SwipeBackLayout(
                 }
                 if (fragmentTransition) dispatcher.dispatchOnBackCancelled()
                 if (keepTitle) activity.title = title
-            } else {
+            } else if (fragmentTransition) {
                 dispatcher.onBackPressed()
-                if (!fragmentTransition) leaveWindow()
-            }
+            } else leaveWindow()
         } finally {
             cleanup(repair = cancelled && !manual)
         }
     }
 
-    /** The content has already slid out, so the window goes without an animation; a screen that kept itself open returns. */
+    /**
+     * The content has already slid out, so the window goes without an animation. finish(), as the toolbar's arrow does:
+     * from Android 14 onBackPressed() only asks the system to finish, and the window would show again until it does.
+     */
     @Suppress("DEPRECATION")
     private fun leaveWindow() {
-        if (activity.isFinishing) activity.overridePendingTransition(0, 0) else translationX = 0f
+        activity.finish()
+        activity.overridePendingTransition(0, 0)
     }
 
     private fun releaseTracking() {

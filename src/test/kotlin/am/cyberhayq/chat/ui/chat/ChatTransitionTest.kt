@@ -188,6 +188,19 @@ class ChatTransitionTest {
     @Config(sdk = [30])
     fun swipeThatCompletesBelowApi34() = completes()
 
+    @Test
+    fun secondFingerCancelsTheSwipe() {
+        val width = startSwipe()
+        drag(width * 0.2f)
+        activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_POINTER_DOWN, width * 0.2f))
+        // the first finger has lifted: the coordinates are now the second one's
+        activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_UP, width * 0.6f))
+        idle(1000)
+        assertFalse(SwipeBackLayout.isDragging(activity.window))
+        assertEquals(1, fm.backStackEntryCount)
+        assertEquals(0f, chatView.translationX, 0f)
+    }
+
     private fun settles() {
         val width = startSwipe()
         drag(width * 0.2f)

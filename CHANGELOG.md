@@ -6,7 +6,7 @@
 - Reduce line spacing in multiline settings descriptions (issue #27).
 - Swipe right in Settings to return one level, including from Settings home to the previous screen
   (issue #28). The page follows the finger over the one below; leaving Settings itself shows the
-  previous screen under the finger on Android 11 and later.
+  previous Tatrak screen under the finger on Android 11 and later.
 
 ## 0.8.0
 
