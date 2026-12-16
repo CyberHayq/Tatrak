@@ -28,7 +28,7 @@ class SaveResultTest {
 
     /** A taken name gets " (1)"; the toast says so. */
     @Test fun oneFileNamesWhatItWasSavedAs() {
-        assertEquals("Saved as app (1).apk", SaveResult.message(context, listOf(File("/x/Download/app (1).apk"))))
+        assertEquals("Saved as /x/Download/app (1).apk", SaveResult.message(context, listOf(File("/x/Download/app (1).apk"))))
     }
 
     @Test fun aFailedSaveCountsAsNotSaved() {

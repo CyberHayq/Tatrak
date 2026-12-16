@@ -10,6 +10,7 @@
   (issue #28). The page follows the finger over the one below; leaving Settings itself shows the
   previous Tatrak screen under the finger on Android 11 and later.
 - Glass: no lighter box inside the message field when it grows to several lines.
+- Saving one file from a chat or the media viewer shows the full path it was saved to.
 
 ### Fixes
 - Swipe back in a chat: a second finger on the screen cancels the swipe; it could close the chat
