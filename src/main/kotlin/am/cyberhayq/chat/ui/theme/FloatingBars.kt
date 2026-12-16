@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.layer.setOutline
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -200,6 +202,27 @@ fun Modifier.glassBackdrop(backdrop: BarBackdrop?, shape: Shape, rim: Boolean = 
             drawPath(top, Color.White, alpha = 0.24f)
             drawPath(bottom, Color.Black, alpha = 0.12f)
         }
+    }
+}
+
+/**
+ * The shadow of a translucent bar, only outside its [shape]. A Surface's own shadowElevation is drawn under the whole bar too
+ * and shows through the glass: a darker face with a lighter box in the middle, plain to see once the composer grows tall.
+ * Goes before [glassBackdrop], on a Surface without shadowElevation.
+ */
+fun Modifier.outerShadow(elevation: Dp, shape: Shape): Modifier = drawWithCache {
+    if (size.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val face = Path().apply { addOutline(outline) }
+    val caster = obtainGraphicsLayer().apply {
+        shadowElevation = elevation.toPx()
+        setOutline(outline)
+        // an empty layer casts no shadow; the clip below keeps this fill off the screen
+        record { drawPath(face, Color.White) }
+    }
+    onDrawWithContent {
+        clipPath(face, ClipOp.Difference) { drawLayer(caster) }
+        drawContent()
     }
 }
 

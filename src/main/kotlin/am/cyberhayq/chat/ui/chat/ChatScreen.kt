@@ -18,6 +18,7 @@ import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.glassBackdrop
+import am.cyberhayq.chat.ui.theme.outerShadow
 import am.cyberhayq.chat.ui.theme.backdropSource
 import am.cyberhayq.chat.ui.theme.fadeUnderBars
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
@@ -1508,8 +1509,7 @@ private fun ChatBannerBar(banner: ChatBanner, blockMenu: BlockMenu?, actions: Ch
             if (floating || LocalGlassBars.current) floatingPill(backdrop?.mode ?: BarBlur.OFF)
             else MaterialTheme.colorScheme.surface,
         shape = if (floating) BannerShape else RectangleShape,
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth().glassBackdrop(backdrop, if (floating) BannerShape else RectangleShape, rim = floating),
+        modifier = modifier.fillMaxWidth().outerShadow(2.dp, if (floating) BannerShape else RectangleShape).glassBackdrop(backdrop, if (floating) BannerShape else RectangleShape, rim = floating),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -2046,6 +2046,20 @@ class ChatScreenshotTest {
             compose.onNode(hasScrollAction()).performScrollToIndex(3)
         }) { longGroupChat(it) }
 
+    /** A tall input: the pill's own shadow must not show through the glass as a lighter box in its middle. */
+    @Test @Config(sdk = [35])
+    fun chatFloatingTallInput() =
+        capture("chat_floating_tall_input", darkTheme = false, style = TatrakStyle.GLASS, floating = true, blur = BarBlur.FROSTED, input = TextFieldValue("\n\n\nGv\n")) {
+            // nothing but the wallpaper under the pill: any change of shade inside it is the shadow
+            privateChat(it).copy(items = emptyList())
+        }.also {
+            val image = android.graphics.BitmapFactory.decodeFile("build/outputs/roborazzi/chat_floating_tall_input.png")
+            val pill = compose.onNodeWithContentDescription("Emoji").fetchSemanticsNode().boundsInRoot
+            val x = image.width / 2
+            val rows = (pill.top.toInt() - 250..pill.top.toInt() - 60 step 10).map { y -> android.graphics.Color.green(image.getPixel(x, y)) }
+            assertTrue("shades down the empty input: $rows", rows.max() - rows.min() <= 2)
+        }
+
     /**
      * Glass with floating bars off: the classic full-width header and composer, glass, the messages scrolled under both and
      * shown through them blurred (frosted); dark with the banner, its own glass strip under the header.

@@ -11,6 +11,7 @@ import am.cyberhayq.chat.ui.theme.frostedContent
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.glassBackdrop
+import am.cyberhayq.chat.ui.theme.outerShadow
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -277,8 +278,7 @@ fun Composer(
     // glass bars: the same full-width panel, glass over the messages running under it (no rim, as Telegram's input panel)
     Surface(
         color = if (glass) floatingPill(backdrop?.mode ?: BarBlur.OFF) else colors.surface,
-        shadowElevation = 3.dp,
-        modifier = modifier.fillMaxWidth().glassBackdrop(backdrop, RectangleShape, rim = false),
+        modifier = modifier.fillMaxWidth().outerShadow(3.dp, RectangleShape).glassBackdrop(backdrop, RectangleShape, rim = false),
     ) {
         Column(Modifier.windowInsetsPadding(insets)) {
             if (mentions != null) {
@@ -380,16 +380,14 @@ private fun SlateComposer(
             Surface(
                 color = fill,
                 shape = block,
-                shadowElevation = 3.dp,
-                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp).glassBackdrop(backdrop, block),
+                modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp).outerShadow(3.dp, block).glassBackdrop(backdrop, block),
                 content = contextPanel,
             )
         }
         Surface(
             color = fill,
             shape = inputShape,
-            shadowElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = if (floating) 9.dp else 8.dp).glassBackdrop(backdrop, inputShape),
+            modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = if (floating) 9.dp else 8.dp).outerShadow(6.dp, inputShape).glassBackdrop(backdrop, inputShape),
         ) {
             when {
                 composer.requiresClassic -> Notice(stringResource(R.string.tatrak_chat_pgp_notice), actions)

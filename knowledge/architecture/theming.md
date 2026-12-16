@@ -78,6 +78,9 @@ sources:
   A committed swipe calls `finish()`: from Android 14 `onBackPressed()` only asks the system to
   finish, so the window would come back for a moment. Touches are swallowed while the window settles.
   The style card carousel keeps its own horizontal gesture.
+- The chat's glass surfaces (composer, reply block, banner) cast their shadow with `outerShadow`
+  (`FloatingBars.kt`), clipped to outside the shape: a Surface's `shadowElevation` is drawn under a
+  translucent fill too and shows through it, on a phone as a lighter box in a tall message field.
 - Grouped lists (2026-11-24, owner's choice "B"): settings home, `PreferenceList` and
   `ProfileScreen` draw rows on `surface` over `ColorScheme.groupedBackground` (Theme.kt):
   `surfaceVariant` by day, `surface` mixed 35 % with black at night, so the gaps are darker than
