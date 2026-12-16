@@ -436,6 +436,33 @@ public class HttpDownloadPartialTest {
     }
 
     @Test
+    public void aCancelledSizeCheckDoesNotBlockTheRetry() throws Exception {
+        final byte[] plain = pattern(5000, 1);
+        final var message = message(Message.ENCRYPTION_NONE, null);
+        reply = object(plain, null, Integer.MAX_VALUE);
+        final var download = HttpDownloadConnection.class.getDeclaredMethod("download", boolean.class);
+        download.setAccessible(true);
+        final var first = connection(message, url(false), plain.length);
+        first.cancel();
+        download.invoke(first, true); // the size check ended after the cancel
+        download.invoke(connection(message, url(false), plain.length), true);
+        for (int i = 0; i < 100 && !service.getFileBackend().getFile(message).exists(); ++i) Thread.sleep(50);
+        Thread.sleep(200);
+        assertArrayEquals(plain, stored(message));
+    }
+
+    @Test
+    public void aBadUrlLeavesNoDownloadBehind() throws Exception {
+        final var message = message(Message.ENCRYPTION_NONE, null);
+        message.setBody("not a url");
+        service.getHttpConnectionManager().createNewDownloadConnection(message, true);
+        final var field = HttpConnectionManager.class.getDeclaredField("downloadConnections");
+        field.setAccessible(true);
+        assertTrue(((List<?>) field.get(service.getHttpConnectionManager())).isEmpty());
+        assertNull(message.getTransferable());
+    }
+
+    @Test
     public void aRestoredMessageIdThatIsNoUuidStillDownloads() throws Exception {
         final byte[] plain = pattern(5000, 1), wire = seal(plain);
         final var clear = message(Message.ENCRYPTION_NONE, "restored-1");

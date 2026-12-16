@@ -27,6 +27,8 @@
   dialog was open.
 - "Unblock contact" no longer unblocks the whole server when the server was blocked from another device
   while the dialog was open; a message says that the block list has changed.
+- A file download cancelled at the wrong moment can be started again; it stayed stuck until Tatrak was
+  restarted.
 
 ## 0.8.0
 

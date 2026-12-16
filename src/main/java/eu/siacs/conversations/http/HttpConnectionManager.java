@@ -114,8 +114,9 @@ public class HttpConnectionManager extends AbstractConnectionManager {
                 return;
             }
             final HttpDownloadConnection connection = new HttpDownloadConnection(message, this);
-            connection.init(interactive);
+            // Tatrak: added first, so that a cancel inside init (a bad URL) removes it
             this.downloadConnections.add(connection);
+            connection.init(interactive);
         }
     }
 

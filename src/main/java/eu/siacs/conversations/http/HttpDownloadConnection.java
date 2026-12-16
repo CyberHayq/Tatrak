@@ -151,8 +151,14 @@ public class HttpDownloadConnection implements Transferable {
 
     private void download(final boolean interactive) {
         // Tatrak: one worker per message owns its partial file, from here until the worker ended
-        if (mHttpConnectionManager.claimDownloadWorker(this) != null) {
+        final HttpDownloadConnection owner;
+        synchronized (this) { // against cancel(): a cancelled size check must not block the retry
+            if (cancelled) return;
+            owner = mHttpConnectionManager.claimDownloadWorker(this);
+        }
+        if (owner != null) {
             Log.d(Config.LOGTAG, "a download of " + message.getUuid() + " is still running");
+            if (owner != this) cancel(); // without a worker it would stay "in progress" for ever
             return;
         }
         EXECUTOR.execute(new FileDownloader(interactive));
@@ -183,11 +189,12 @@ public class HttpDownloadConnection implements Transferable {
         if (call != null && !call.isCanceled()) {
             call.cancel();
         }
-        mHttpConnectionManager.finishConnection(this);
         message.setTransferable(null);
         if (message.isFileOrImage()) {
             message.setDeleted(true);
         }
+        // Tatrak: last, so that a retry is not registered before the message is cleaned up
+        mHttpConnectionManager.finishConnection(this);
         this.mXmppConnectionService.updateConversationUi();
     }
 
