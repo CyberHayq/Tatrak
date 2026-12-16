@@ -1260,6 +1260,17 @@ class ChatListScreenshotTest {
         return sample.copy(chats = (0 until 3).flatMap { n -> sample.chats.map { it.copy(uuid = "${it.uuid}-$n", title = "${it.title} $n") } })
     }
 
+    /** The app name in the floating header stands on the list's background, with no glass piece of its own (owner, 2026-12-16). */
+    @Test
+    fun floatingAppNameHasNoGlass() {
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = true, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
+        }
+        val title = compose.onNodeWithText("Tatrak").fetchSemanticsNode().boundsInRoot
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        assertEquals(pixels[pixels.width / 2, 0], pixels[pixels.width / 2, title.center.y.toInt()])
+    }
+
     /** Rows under both bars fade out; the first and last rows clear the bars; the snackbar sits above the bottom bar and the FAB. */
     @Test
     fun floatingBarsPadAndFadeTheList() {

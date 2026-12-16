@@ -28,6 +28,8 @@
   choice under it (Neutral, Warm, Accent-tinted). Your chosen style stays as it was.
 - Floating bars in Telegram and Slate and Sea are now opaque, without blur; glass bars belong to the
   Glass style. "Blur under bars" shows only in Glass.
+- Floating bars: the name Tatrak at the top of the chat list stands on the background, without a bubble
+  of its own.
 - Glass without floating bars is glass too: the full-width top bar, the tabs, the chat's banner and
   the message field let the content under them show through, and "Blur under bars" applies to them.
 - Chats with floating or glass bars in a low window (a phone on its side): the emoji panel no longer

@@ -218,6 +218,8 @@ internal fun TatrakAppBar(
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     /** The title pads itself (the chat's avatar row) instead of the 18 dp inset. */
     ownTitlePadding: Boolean = false,
+    /** False: the floating header's title has no glass of its own (the chat list's app name; the rows fade out under it). */
+    titleGlass: Boolean = true,
 ) {
     val pills = LocalHeaderPills.current
     if (pills == null) {
@@ -237,7 +239,7 @@ internal fun TatrakAppBar(
                 listOf(
                     { HeaderPiece(pills) { navigationIcon() } },
                     {
-                        HeaderPiece(pills) {
+                        HeaderPiece(pills, glass = titleGlass) {
                             Box(Modifier.padding(PieceInset).clip(CircleShape).padding(horizontal = titlePad), contentAlignment = Alignment.CenterStart) { title() }
                         }
                     },
@@ -264,10 +266,10 @@ internal fun TatrakAppBar(
 
 /** One glass piece of the floating header: 46 dp of glass inside a 48 dp touch target, as tall as its content. */
 @Composable
-private fun HeaderPiece(pills: HeaderPills, content: @Composable () -> Unit) {
+private fun HeaderPiece(pills: HeaderPills, glass: Boolean = true, content: @Composable () -> Unit) {
     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         // empty (no actions): zero wide, so it draws nothing
-        Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, CircleShape).glassBackdrop(pills.backdrop, CircleShape).background(pills.fill))
+        if (glass) Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, CircleShape).glassBackdrop(pills.backdrop, CircleShape).background(pills.fill))
         content()
     }
 }

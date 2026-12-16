@@ -462,6 +462,7 @@ fun ChatListScreen(
                             onSearch = { searching = true },
                             // floating (also over Slate): the search button sits in the bottom bar, unless "Search at the top"
                             showSearch = !floating || searchOnTop,
+                            titleGlass = false,
                         )
                 }
             }
@@ -1179,8 +1180,10 @@ private fun PlainTopBar(
     onNavigation: () -> Unit,
     onSearch: () -> Unit,
     showSearch: Boolean = true,
+    titleGlass: Boolean = true,
 ) {
     TatrakAppBar(
+        titleGlass = titleGlass,
         colors = topBarColors(),
         navigationIcon = {
             IconButton(onClick = onNavigation) {
