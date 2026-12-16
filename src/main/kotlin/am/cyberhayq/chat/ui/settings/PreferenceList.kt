@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.preference.Preference
@@ -54,6 +55,8 @@ import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import androidx.preference.TwoStatePreference
 import androidx.recyclerview.widget.RecyclerView
+
+internal val SettingsSummaryLineHeight = 1.3.em
 
 /**
  * The view of a classic preference page: its own list stays, hidden (`bindPreferences()` attaches
@@ -196,7 +199,9 @@ private fun PreferenceRowItem(row: PreferenceRow, iconSpace: Boolean, divider: B
             Column(Modifier.weight(1f)) {
                 // UnifiedPush's explanation is a summary without a title
                 if (row.title.isNotEmpty()) Text(row.title, fontSize = 16.sp)
-                if (row.summary != null) Text(row.summary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (row.summary != null) {
+                    Text(row.summary, fontSize = 13.sp, lineHeight = SettingsSummaryLineHeight, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (row.checked != null) Switch(checked = row.checked, onCheckedChange = null)
         }

@@ -26,6 +26,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.preference.PreferenceGroupAdapter
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceScreen
@@ -93,6 +96,21 @@ class PreferenceListTest {
             show(xml)
             capture(name)
         }
+    }
+
+    @Test
+    fun longPreferenceSummariesUseCompactLineSpacing() {
+        val summary = "First line\nSecond line\nThird line"
+        show(R.xml.preferences_availability) {
+            it.addPreference(Preference(context).apply { this.summary = summary })
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(summary, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val fontSize = with(layout.layoutInput.density) { layout.layoutInput.style.fontSize.toPx() }
+        assertEquals(3, layout.lineCount)
+        assertEquals(fontSize * 1.3f, layout.getLineBaseline(1) - layout.getLineBaseline(0), 1f)
     }
 
     /** Issue #15: an installed app keeps its own colours, a removed one shows its package; a tap asks before unregistering. */

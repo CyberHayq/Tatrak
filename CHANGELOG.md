@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Interface
+- Reduce line spacing in multiline settings descriptions (issue #27).
+
 ## 0.8.0
 
 ### Interface

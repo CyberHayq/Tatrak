@@ -119,6 +119,7 @@ fun AppearanceScreen(
                 Text(
                     stringResource(R.string.tatrak_style_dynamic_note),
                     fontSize = 13.sp,
+                    lineHeight = SettingsSummaryLineHeight,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
@@ -140,7 +141,12 @@ fun AppearanceScreen(
                 var editing by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().clickable { editing = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text(stringResource(R.string.tatrak_dock_editor), fontSize = 16.sp)
-                    Text(stringResource(R.string.tatrak_dock_editor_summary), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.tatrak_dock_editor_summary),
+                        fontSize = 13.sp,
+                        lineHeight = SettingsSummaryLineHeight,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (editing) DockEditorSheet(floatingBars) { editing = false }
             }
@@ -190,6 +196,7 @@ fun AppearanceScreen(
             Text(
                 stringResource(R.string.tatrak_account_mark_note),
                 fontSize = 13.sp,
+                lineHeight = SettingsSummaryLineHeight,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
@@ -235,7 +242,7 @@ private fun SwitchRow(@StringRes title: Int, @StringRes summary: Int, checked: B
     ) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), fontSize = 16.sp)
-            Text(stringResource(summary), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(summary), fontSize = 13.sp, lineHeight = SettingsSummaryLineHeight, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = null)
     }
@@ -253,7 +260,7 @@ internal fun RadioRow(label: String, selected: Boolean, summary: String? = null,
         } else {
             Column(Modifier.padding(vertical = 8.dp)) {
                 Text(label, fontSize = 16.sp)
-                Text(summary, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(summary, fontSize = 14.sp, lineHeight = SettingsSummaryLineHeight, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
