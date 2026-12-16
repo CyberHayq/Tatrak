@@ -120,7 +120,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 - File actions follow `ConversationFragment`: "Save" (`saveInternalToExternal`) for local
   files outside shared storage, under the sender's file name when known, "Cancel transmission" in the menu and on the file bubble's
   close icon while a transfer is cancelable.
-- Voice: `VoicePlayer` holds transient audio focus while playing (pauses on loss); the
+- Voice: `VoicePlayer` opens and prepares a file on `Dispatchers.IO`; the tap shows "playing" at once,
+  and a pause, another message or a close meanwhile wins over the file that is still loading. It holds
+  transient audio focus while playing (pauses on loss); the
   progress bar of the loaded clip seeks on tap or drag and exposes `setProgress` to
   accessibility services. While a clip plays or is paused midway its bubble shows
   "position / total", as the voice bar does (`voiceTime`, issue #23); left-to-right marks keep

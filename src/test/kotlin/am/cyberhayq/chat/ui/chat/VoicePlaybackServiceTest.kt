@@ -106,6 +106,7 @@ class VoicePlaybackServiceTest {
         VoiceSession.init(
             app,
             { context, intent -> if (refuse) throw IllegalStateException("refused") else ContextCompat.startForegroundService(context, intent) },
+            Dispatchers.Unconfined,
         ) {
             FakePlayer(damaged = damaged).also(players::add)
         }

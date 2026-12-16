@@ -21,6 +21,7 @@ import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.MessageSearchResults
 import eu.siacs.conversations.utils.UIHelper
 import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -121,7 +122,7 @@ object VoiceSession {
 
     /**
      * Called from `Application.onCreate`; may run again (Robolectric makes an `Application` per test): the previous
-     * callbacks, receiver and player go, the state starts over. [startForegroundService] and [newPlayer] are replaced
+     * callbacks, receiver and player go, the state starts over. [startForegroundService], [io] and [newPlayer] are replaced
      * in tests.
      */
     @JvmStatic
@@ -129,6 +130,7 @@ object VoiceSession {
     fun init(
         context: Context,
         startForegroundService: (Context, Intent) -> Unit = ContextCompat::startForegroundService,
+        io: CoroutineDispatcher = Dispatchers.IO,
         newPlayer: () -> MediaPlayer = ::MediaPlayer,
     ) {
         if (this::app.isInitialized) {
@@ -152,7 +154,8 @@ object VoiceSession {
                     release()
                     Toast.makeText(app, R.string.tatrak_viewer_load_failed, Toast.LENGTH_SHORT).show()
                 },
-                onSeeked = ::changed,
+                onMoved = ::changed,
+                io = io,
                 newPlayer = newPlayer,
             )
         next.setSpeed(speed)

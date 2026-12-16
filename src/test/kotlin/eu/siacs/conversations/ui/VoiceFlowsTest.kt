@@ -19,6 +19,7 @@ import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Message
 import eu.siacs.conversations.xmpp.Jid
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,7 +80,7 @@ class VoiceFlowsTest {
             )
         EncryptedMediaStore.install(store)
         // TestApp skips Conversations.onCreate, where the app calls it
-        VoiceSession.init(app) { FakePlayer().also(players::add) }
+        VoiceSession.init(app, io = Dispatchers.Unconfined) { FakePlayer().also(players::add) }
         ReviewFlowsTest.Host.service = ReviewFlowsTest.TestService(app)
         a = service.chat(service.a, Jid.of("friend@example.com"))
         b = service.chat(service.a, Jid.of("other@example.com"))

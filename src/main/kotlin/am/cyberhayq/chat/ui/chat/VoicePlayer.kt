@@ -13,7 +13,9 @@ import androidx.compose.runtime.Immutable
 import eu.siacs.conversations.Config
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class VoicePlayback(
@@ -33,8 +36,9 @@ data class VoicePlayback(
 /**
  * Plays one audio attachment at a time; the bubble of [VoicePlayback.uuid] shows the progress.
  * [unavailable] is called when a file cannot be played or a read fails while playing; [onCompletion]
- * with the uuid of a message that played to its end; [onSeeked] when a seek has landed (`MediaPlayer.seekTo` is
- * asynchronous and may land on an earlier sync point). [newPlayer] is replaced by a fake in tests. [context] is the
+ * with the uuid of a message that played to its end; [onMoved] when a seek has landed (`MediaPlayer.seekTo` is
+ * asynchronous and may land on an earlier sync point) and when a file is ready, its length known. A file is opened
+ * and prepared on [io]; meanwhile the state already says playing (or paused, after a second tap). [newPlayer] is replaced by a fake in tests. [context] is the
  * application context: every player it creates keeps the CPU awake while playing (screen off, step 2).
  */
 class VoicePlayer(
@@ -42,7 +46,8 @@ class VoicePlayer(
     private val scope: CoroutineScope,
     private val onCompletion: (String) -> Unit,
     private val unavailable: () -> Unit,
-    private val onSeeked: () -> Unit = {},
+    private val onMoved: () -> Unit = {},
+    private val io: CoroutineDispatcher = Dispatchers.IO,
     private val newPlayer: () -> MediaPlayer = ::MediaPlayer,
 ) {
     private val audioManager = context.getSystemService(AudioManager::class.java)
@@ -54,6 +59,8 @@ class VoicePlayer(
     val state: StateFlow<VoicePlayback> = mutableState.asStateFlow()
 
     private var player: MediaPlayer? = null
+    /** Being opened and prepared by [load], which also releases it; never together with [player]. */
+    private var loading: MediaPlayer? = null
 
     private var media: MediaFile? = null
     private var ticker: Job? = null
@@ -91,7 +98,7 @@ class VoicePlayer(
 
     /**
      * Plays, pauses or resumes [uuid], or switches to it. False when it could not start: focus denied,
-     * or the file could not be opened (then [unavailable] was called too).
+     * or the player refused (then [unavailable] was called too). A file that turns out not to play calls [unavailable] later.
      */
     fun toggle(uuid: String, file: File): Boolean {
         val current = player
@@ -105,6 +112,12 @@ class VoicePlayer(
             startTicker(current)
             return true
         }
+        if (loading != null && mutableState.value.uuid == uuid) {
+            if (mutableState.value.playing) pause()
+            else if (requestFocus()) mutableState.value = mutableState.value.copy(playing = true)
+            else return false
+            return true
+        }
         release()
         if (!requestFocus()) return false
         val next =
@@ -112,29 +125,44 @@ class VoicePlayer(
                 setAudioAttributes(attributes)
                 setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
             }
+        loading = next
+        mutableState.value = VoicePlayback(uuid, true)
+        scope.launch { load(next, uuid, file) }
+        return loading === next || player === next
+    }
+
+    // off the main thread: the file is decrypted while it is opened and prepared
+    private suspend fun load(next: MediaPlayer, uuid: String, file: File) {
         var opened: MediaFile? = null
-        try {
-            opened = EncryptedMediaStore.get().open(file) // through the media store, as every reader of attachments
-            next.setDataSource(opened.dataSource())
-            next.prepare()
-        } catch (e: IOException) {
-            Log.w(Config.LOGTAG, "unable to play a voice message: ${e.javaClass.simpleName}") // the message names the stored file
+        val failure =
+            withContext(io) {
+                try {
+                    val clip = EncryptedMediaStore.get().open(file) // through the media store, as every reader of attachments
+                    opened = clip
+                    next.setDataSource(clip.dataSource())
+                    next.prepare()
+                    null
+                } catch (e: IOException) {
+                    e
+                } catch (e: IllegalStateException) {
+                    e
+                }
+            }
+        val clip = opened
+        // released or switched meanwhile: release() leaves a loading player to this, a prepare() may still run in it
+        val current = loading === next
+        if (failure != null || clip == null || !current) {
+            if (current) release()
             next.release()
-            opened?.close()
-            abandonFocus()
+            clip?.close()
+            if (!current) return
+            Log.w(Config.LOGTAG, "unable to play a voice message: ${failure?.javaClass?.simpleName}") // the message names the stored file
             unavailable()
-            return false
-        } catch (e: IllegalStateException) {
-            Log.w(Config.LOGTAG, "unable to play a voice message: ${e.javaClass.simpleName}") // the message names the stored file
-            next.release()
-            opened?.close()
-            abandonFocus()
-            unavailable()
-            return false
+            return
         }
         next.setOnCompletionListener {
             // the platform may report a file damaged in the middle as a normal end
-            if (opened.failed) { release(); unavailable(); return@setOnCompletionListener }
+            if (clip.failed) { release(); unavailable(); return@setOnCompletionListener }
             ticker?.cancel()
             abandonFocus()
             mutableState.value = VoicePlayback(uuid, false, 0, it.duration)
@@ -143,15 +171,17 @@ class VoicePlayer(
         next.setOnSeekCompleteListener {
             if (player !== it) return@setOnSeekCompleteListener
             publish(it, playing = it.isPlaying) // where it landed
-            onSeeked()
+            onMoved()
         }
         next.setOnErrorListener { _, _, _ -> release(); unavailable(); true } // a read that failed after prepare(): stop, do not go on polling
-        media = opened
+        loading = null
+        media = clip
         player = next
-        if (!begin(next)) return false
-        mutableState.value = VoicePlayback(uuid, true, 0, next.duration)
-        startTicker(next)
-        return true
+        // paused while it was loading: it waits for the next tap
+        if (!mutableState.value.playing) publish(next, playing = false)
+        else if (begin(next)) startTicker(next)
+        else return
+        onMoved()
     }
 
     /** Applied at once while playing; otherwise kept for the next resume or start. */
@@ -190,6 +220,10 @@ class VoicePlayer(
     }
 
     fun pause() {
+        if (loading != null && mutableState.value.playing) {
+            mutableState.value = mutableState.value.copy(playing = false) // load() then does not start it
+            abandonFocus()
+        }
         val current = player ?: return
         if (current.isPlaying) {
             current.pause()
@@ -205,7 +239,7 @@ class VoicePlayer(
         seekTo(uuid, (fraction.coerceIn(0f, 1f) * current.duration).toLong())
     }
 
-    /** Jumps to [ms], clamped to the clip; ignored for any other message. The bubble follows at once, [onSeeked] on landing. */
+    /** Jumps to [ms], clamped to the clip; ignored for any other message. The bubble follows at once, [onMoved] on landing. */
     fun seekTo(uuid: String, ms: Long) {
         val current = player ?: return
         if (mutableState.value.uuid != uuid) return
@@ -222,9 +256,10 @@ class VoicePlayer(
 
     fun release() {
         ticker?.cancel()
-        if (player != null) abandonFocus() // also after an error, when the player no longer counts as playing
+        if (player != null || loading != null) abandonFocus() // also after an error, when the player no longer counts as playing
         player?.release()
         player = null
+        loading = null
         media?.close()
         media = null
         mutableState.value = VoicePlayback()

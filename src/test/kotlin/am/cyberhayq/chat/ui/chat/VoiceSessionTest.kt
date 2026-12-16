@@ -23,6 +23,9 @@ import eu.siacs.conversations.xmpp.Jid
 import java.io.File
 import java.io.IOException
 import java.time.Duration
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,7 +166,7 @@ class VoiceSessionTest {
         EncryptedMediaStore.install(store)
         service = ReviewFlowsTest.TestService(app)
         chat = service.chat(service.a, Jid.of("friend@example.com"))
-        VoiceSession.init(app) { FakePlayer(damaged = damaged).also { it.refuseParams = refuse; players.add(it) } }
+        VoiceSession.init(app, io = Dispatchers.Unconfined) { FakePlayer(damaged = damaged).also { it.refuseParams = refuse; players.add(it) } }
     }
 
     @After
@@ -285,7 +288,7 @@ class VoiceSessionTest {
         assertEquals(1f, player.speed)
 
         VoiceSession.cycleSpeed()
-        VoiceSession.init(app) { FakePlayer().also(players::add) }
+        VoiceSession.init(app, io = Dispatchers.Unconfined) { FakePlayer().also(players::add) }
         play(voice("c.m4a"))
         assertEquals("kept across a restart", 1.5f, player.speed)
     }
@@ -426,12 +429,85 @@ class VoiceSessionTest {
         assertTrue(released())
     }
 
+    /** Files wait in the returned queue to be opened, as on a slow disk. */
+    private fun slowFiles(): ArrayDeque<Runnable> {
+        val queue = ArrayDeque<Runnable>()
+        val io =
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    queue.add(block)
+                }
+            }
+        VoiceSession.init(app, io = io) { FakePlayer(damaged = damaged).also(players::add) }
+        return queue
+    }
+
+    private fun ArrayDeque<Runnable>.open() {
+        removeFirst().run()
+        idle()
+    }
+
+    @Test
+    fun aTapShowsPlayingBeforeTheFileIsOpen() {
+        val files = slowFiles()
+        play(voice())
+        assertTrue(VoiceSession.bar.value!!.playing)
+        assertFalse(player.playing)
+        files.open()
+        assertTrue(player.playing)
+        assertEquals(19_000, VoiceSession.playback.value.durationMs)
+    }
+
+    @Test
+    fun aPauseWhileTheFileOpensKeepsItPaused() {
+        val files = slowFiles()
+        val v = voice()
+        play(v)
+        play(v)
+        assertFalse(VoiceSession.bar.value!!.playing)
+        files.open()
+        assertFalse(player.playing)
+        assertTrue(VoiceSession.active.value)
+        play(v)
+        assertTrue(player.playing)
+        assertEquals(1, players.size)
+    }
+
+    @Test
+    fun aFileOpenedTooLateIsDropped() {
+        val files = slowFiles()
+        val second = voice("b.m4a")
+        play(voice("a.m4a"))
+        play(second)
+        files.open()
+        assertTrue(players[0].released)
+        assertEquals(second.first.uuid, VoiceSession.bar.value?.messageUuid)
+        files.open()
+        assertTrue(players[1].playing)
+        play(voice("c.m4a"))
+        VoiceSession.release()
+        files.open()
+        assertTrue(players[2].released)
+        assertTrue(released())
+    }
+
+    @Test
+    fun aDamagedFileReleasesOnceItIsRead() {
+        damaged = true
+        val files = slowFiles()
+        play(voice())
+        assertTrue(VoiceSession.active.value)
+        files.open()
+        assertTrue(player.released)
+        assertTrue(released())
+    }
+
     @Test
     fun initTwiceKeepsOneSetOfCallbacksAndResets() {
         val one = Robolectric.buildActivity(Activity::class.java).setup()
         play(voice())
         VoiceSession.setChatShown(chat.uuid)
-        VoiceSession.init(app) { FakePlayer().also(players::add) }
+        VoiceSession.init(app, io = Dispatchers.Unconfined) { FakePlayer().also(players::add) }
         assertTrue(released())
         assertNull(VoiceSession.chatShown.value)
         // counted from zero by one callback: one stop after a start stops the ticker

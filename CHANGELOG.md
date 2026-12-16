@@ -33,6 +33,7 @@
 - A WebP photo with a caption has a thumbnail in replies, as other photos.
 - Turning the phone keeps the open questions of "Clear history" (with its checkbox), "Delete chat" and
   "Delete folder".
+- Playing a voice message no longer freezes the screen while a long file is opened.
 
 ## 0.8.0
 
