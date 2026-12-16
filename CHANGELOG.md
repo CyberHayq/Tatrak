@@ -2,12 +2,18 @@
 
 ## Unreleased
 
+## 0.8.1
+
 ### Interface
 - Reduce line spacing in multiline settings descriptions (issue #27).
 - Swipe right in Settings to return one level, including from Settings home to the previous screen
   (issue #28). The page follows the finger over the one below; leaving Settings itself shows the
   previous Tatrak screen under the finger on Android 11 and later.
 - Glass: no lighter box inside the message field when it grows to several lines.
+
+### Fixes
+- Swipe back in a chat: a second finger on the screen cancels the swipe; it could close the chat
+  after a short movement.
 
 ## 0.8.0
 
