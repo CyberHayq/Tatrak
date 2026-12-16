@@ -100,6 +100,17 @@ class ConfirmTest {
         )
     }
 
+    /** Russian uses the "one" form for 21 files too. */
+    @Test
+    @Config(qualifiers = "+ru")
+    fun deleteFilesTextCountsInRussian() {
+        val activity = activity()
+        for ((count, start) in listOf(1 to "1 файл ", 11 to "11 файлов ", 21 to "21 файл ")) {
+            val text = deleteFilesText(activity, count, 0)
+            assertTrue(text, text.startsWith(start))
+        }
+    }
+
     private class Recorder : XmppConnectionService() {
         val calls = ArrayList<String>()
 

@@ -29,6 +29,7 @@
   while the dialog was open; a message says that the block list has changed.
 - A file download cancelled at the wrong moment can be started again; it stayed stuck until Tatrak was
   restarted.
+- Russian: deleting 21, 31 and so on files says how many are deleted.
 
 ## 0.8.0
 
