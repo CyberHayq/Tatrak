@@ -10,7 +10,7 @@
   (issue #28). The page follows the finger over the one below; leaving Settings itself shows the
   previous Tatrak screen under the finger on Android 11 and later.
 - Glass: no lighter box inside the message field when it grows to several lines.
-- Saving one file from a chat or the media viewer shows the full path it was saved to.
+- Saving one file from a chat or the media viewer shows the folder and the name it was saved under.
 - Saved files keep the name the sender gave them when the message carries one (`Tatrak_<date>` when it
   does not).
 - Floating bars: the name Tatrak at the top of the chat list stands on the background, without a bubble
