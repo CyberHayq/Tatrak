@@ -43,6 +43,12 @@ import eu.siacs.conversations.xmpp.XmppConnection
 import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.ui.util.PresenceSelector
 import im.conversations.android.xmpp.model.stanza.Presence
+import im.conversations.android.xmpp.model.stanza.Iq
+import im.conversations.android.xmpp.model.blocking.Unblock
+import im.conversations.android.xmpp.model.muc.admin.MucAdmin
+import im.conversations.android.xmpp.model.muc.admin.Item as MucItem
+import com.google.common.util.concurrent.SettableFuture
+import eu.siacs.conversations.xmpp.manager.BlockingManager
 import java.io.File
 import java.time.Duration
 import org.junit.After
@@ -1706,6 +1712,77 @@ class ReviewFlowsTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(listOf(member), selected)
         }
+    }
+
+    /** Records the requests of account a instead of sending them. */
+    private fun recordRequests(): List<Iq> {
+        val requests = mutableListOf<Iq>()
+        service.a.xmppConnection = object : XmppConnection(service.a, service) {
+            override fun sendIqPacket(request: Iq) = SettableFuture.create<Iq>().also { requests += request }
+        }
+        return requests
+    }
+
+    private fun confirmLatestDialog() {
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun unblockingSendsTheShownAddressAndNothingWhenTheDomainIsBlockedMeanwhile() {
+        val requests = recordRequests()
+        val manager = service.a.xmppConnection.getManager(BlockingManager::class.java)
+        val blocklist = ReflectionHelpers.getField<MutableCollection<Jid>>(manager, "blocklist")
+        blocklist += peer
+        val contact = service.a.roster.getContact(peer)
+        BlockContactDialog.show(activity, contact)
+        confirmLatestDialog()
+        assertEquals(peer, requests.single().getExtension(Unblock::class.java).items.single().jid)
+
+        BlockContactDialog.show(activity, contact)
+        blocklist += peer.domain
+        confirmLatestDialog()
+        assertEquals(1, requests.size)
+        assertEquals(
+            activity.getString(R.string.tatrak_blocklist_changed),
+            org.robolectric.shadows.ShadowToast.getTextOfLatestToast(),
+        )
+    }
+
+    @Test
+    fun banKicksTheNickTheBannedPersonHasNowAndNotTheNewHolderOfTheOldOne() {
+        val requests = recordRequests()
+        val room = service.chat(service.a, Jid.of("room@conference.example.com"), muc = true)
+        val options = room.mucOptions
+        fun occupant(nick: String, jid: Jid) =
+            MucOptions.User(options, room.address.withResource(nick), jid, null, Role.PARTICIPANT, Affiliation.NONE, emptySet())
+        val banned = occupant("guest", peer)
+        val menu = android.widget.PopupMenu(activity, activity.window.decorView).menu
+        activity.menuInflater.inflate(R.menu.muc_details_context, menu)
+        fun ban(meanwhile: () -> Unit): List<MucItem> {
+            options.updateUser(banned)
+            val before = requests.size
+            eu.siacs.conversations.ui.util.MucDetailsContextMenuHelper.onContextItemSelected(
+                menu.findItem(R.id.remove_from_room), banned, activity,
+            )
+            meanwhile()
+            confirmLatestDialog()
+            return requests.drop(before).map { it.getExtension(MucAdmin::class.java).items.single() }
+        }
+        fun List<MucItem>.nicks() = mapNotNull { it.getAttribute("nick") }
+
+        val unchanged = ban {}
+        assertEquals(peer.toString(), unchanged.first().getAttribute("jid"))
+        assertEquals(listOf("guest"), unchanged.nicks())
+
+        val taken = ban { options.updateUser(occupant("guest", Jid.of("other@example.com"))) }
+        assertEquals(peer.toString(), taken.single().getAttribute("jid"))
+
+        val renamed = ban {
+            options.updateUser(occupant("guest", Jid.of("other@example.com")))
+            options.updateUser(occupant("guest2", peer))
+        }
+        assertEquals(listOf("guest2"), renamed.nicks())
     }
 
     private fun selectTab(tab: MainTab) {

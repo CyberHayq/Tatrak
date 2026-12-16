@@ -44,6 +44,7 @@
     <string name="tatrak_unblock_participant_explained">Unblock %1$s? You get their group messages and private messages again.</string>
     <string name="tatrak_block_domain_explained">Block everyone on %1$s? Nobody with an address on this server can message or call you, and to them you appear offline. Your chats with them close here and on your other devices; their messages stay on this device. Nobody is told.</string>
     <string name="tatrak_unblock_domain_explained">Unblock %1$s? Everyone on this server can message and call you again. Closed chats come back when someone writes.</string>
+    <string name="tatrak_blocklist_changed">The block list has changed on another device. Nothing was done; try again.</string>
 
     <!-- contacts and bookmarks -->
     <string name="tatrak_delete_contact_explained">Delete %1$s from your contacts? You stop seeing each other\'s online status, and their app learns that. The change reaches your other devices. The chat and its messages stay.</string>

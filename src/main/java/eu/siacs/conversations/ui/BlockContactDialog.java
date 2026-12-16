@@ -9,6 +9,7 @@ import eu.siacs.conversations.R;
 import eu.siacs.conversations.databinding.DialogBlockContactBinding;
 import eu.siacs.conversations.entities.Blockable;
 import eu.siacs.conversations.entities.Conversation;
+import eu.siacs.conversations.entities.RawBlockable;
 import eu.siacs.conversations.ui.util.JidDialog;
 import eu.siacs.conversations.xmpp.manager.BlockingManager;
 
@@ -22,6 +23,7 @@ public final class BlockContactDialog {
             final XmppActivity xmppActivity, final Blockable blockable, final String serverMsgId) {
         final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(xmppActivity);
         final boolean isBlocked = blockable.isBlocked();
+        final var shownAddress = blockable.getBlockedAddress();
         builder.setNegativeButton(R.string.cancel, null);
         DialogBlockContactBinding binding =
                 DataBindingUtil.inflate(
@@ -96,8 +98,18 @@ public final class BlockContactDialog {
         builder.setPositiveButton(
                 isBlocked ? R.string.unblock : R.string.block,
                 (dialog, which) -> {
+                    // Tatrak: another device can block or unblock the whole domain meanwhile
+                    if (!shownAddress.equals(blockable.getBlockedAddress())) {
+                        Toast.makeText(
+                                        xmppActivity,
+                                        R.string.tatrak_blocklist_changed,
+                                        Toast.LENGTH_LONG)
+                                .show();
+                        return;
+                    }
                     if (isBlocked) {
-                        xmppActivity.xmppConnectionService.sendUnblockRequest(blockable);
+                        xmppActivity.xmppConnectionService.sendUnblockRequest(
+                                new RawBlockable(account, shownAddress));
                     } else {
                         boolean toastShown = false;
                         if (xmppActivity.xmppConnectionService.sendBlockRequest(

@@ -33,6 +33,7 @@ import im.conversations.android.xmpp.model.muc.Affiliation;
 import im.conversations.android.xmpp.model.muc.Role;
 import java.util.Collections;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class MucDetailsContextMenuHelper {
 
@@ -279,9 +280,18 @@ public final class MucDetailsContextMenuHelper {
                 account.getXmppConnection()
                         .getManager(MultiUserChatManager.class)
                         .setAffiliation(conversation, Affiliation.OUTCAST, user.getRealJid());
-        account.getXmppConnection()
-                .getManager(MultiUserChatManager.class)
-                .setRole(conversation.getAddress().asBareJid(), Role.NONE, user.resource());
+        // Tatrak: the nick can belong to someone else by now, so kick the nicks this address has now
+        final var nicks =
+                user.getMucOptions().getUsers().stream()
+                        .filter(u -> u.getFullJid() != null)
+                        .filter(u -> user.getRealJid().equals(u.getRealJid()))
+                        .map(User::resource)
+                        .collect(Collectors.toSet());
+        if (!nicks.isEmpty()) {
+            account.getXmppConnection()
+                    .getManager(MultiUserChatManager.class)
+                    .setRole(conversation.getAddress().asBareJid(), Role.NONE, nicks);
+        }
         Futures.addCallback(
                 future,
                 new FutureCallback<>() {

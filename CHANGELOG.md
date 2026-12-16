@@ -23,6 +23,10 @@
   button.
 - Swipe back in a chat: a second finger on the screen cancels the swipe; it could close the chat
   after a short movement.
+- Removing someone from a group no longer also kicks another person who took their nickname while the
+  dialog was open.
+- "Unblock contact" no longer unblocks the whole server when the server was blocked from another device
+  while the dialog was open; a message says that the block list has changed.
 
 ## 0.8.0
 
