@@ -144,9 +144,9 @@ while it is being swiped.
 - `LazyColumn` with `key = uuid` and a fixed `contentType`, pencil FAB for a new chat,
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in
-  every layout: the FAB, the floating bars' FAB (and the list's room for it, `FabClearance`) and
-  Slate's round button above its dock (until 2026-12-14 beside a search pill, which then took the
-  whole row). With it off the
+  every layout: the FAB, the floating bars' FAB and Slate's 48 dp FAB above its dock (and the
+  list's room for either, `FabClearance`). Until 2026-12-16 Slate's button was a row of the bottom
+  bar, which cut the list off above it over the whole width. With it off the
   drawer gets a New chat item (`actions.newChat`, the full screen), so groups and channels stay
   reachable in every layout (the Contacts tab's `ContactsTab` model has no group rows), and the
   empty list's hint names that item (`tatrak_no_chats_hint_menu`). Until 2026-12-08 the drawer's

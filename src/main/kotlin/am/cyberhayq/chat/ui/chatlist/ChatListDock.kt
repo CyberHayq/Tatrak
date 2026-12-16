@@ -7,7 +7,6 @@ import am.cyberhayq.chat.ui.theme.LocalChatColors
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.barAlpha
-import am.cyberhayq.chat.ui.theme.fabFill
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -92,15 +91,14 @@ internal fun dockVisible(searching: Boolean, showArchive: Boolean, selectionMode
     !searching && !showArchive && !selectionMode
 
 /**
- * Slate and Sea bottom bar: the main tabs ([MainTabs]: a tap on the current one scrolls it to the top), and on Chats, with
- * [onNewChat], the compose button above them (search is the top bar's button: no search pill, owner 2026-12-14). The dock itself extends under the navigation bar.
+ * Slate and Sea bottom bar: the main tabs ([MainTabs]: a tap on the current one scrolls it to the top). It extends under
+ * the navigation bar.
  */
 @Composable
 internal fun ChatListBottomBar(
     visible: Boolean,
     selected: MainTab,
     onTab: (MainTab) -> Unit,
-    onNewChat: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -109,36 +107,15 @@ internal fun ChatListBottomBar(
     ) {
         val bar = TatrakTheme.chatColors.topBar
         val sides = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
-        Column {
-            // Chats' own: it slides with the page while the tabs switch, the bar under it stays
-            if (onNewChat != null) Box(
-                contentAlignment = Alignment.CenterEnd,
-                modifier = Modifier.fillMaxWidth().windowInsetsPadding(sides).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp),
-            ) {
-                Surface(
-                    onClick = onNewChat,
-                    shape = CircleShape,
-                    // a white pencil on every accent, as the other styles' button (owner, 2026-12-14)
-                    color = fabFill(MaterialTheme.colorScheme.primary),
-                    contentColor = Color.White,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_edit_24dp), stringResource(R.string.tatrak_new_chat))
-                    }
-                }
-            }
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .pageDock()
-                        .background(bar)
-                        .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
-                        .padding(horizontal = 4.dp, vertical = 6.dp)
-            ) {
-                DockItems.remember().forEach { TabItem(it, selected, onTab, floating = false, avatar = null) }
-            }
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .pageDock()
+                    .background(bar)
+                    .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+        ) {
+            DockItems.remember().forEach { TabItem(it, selected, onTab, floating = false, avatar = null) }
         }
     }
 }

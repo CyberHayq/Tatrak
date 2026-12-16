@@ -50,7 +50,10 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.onRoot
@@ -769,6 +772,26 @@ class ChatListScreenshotTest {
             compose.onAllNodesWithContentDescription("New chat").assertCountEquals(0)
             compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_no_fab_${option.key}.png")
         }
+    }
+
+    /** Slate and Sea: the list runs to the dock beside the compose button (no empty strip), and its last chat scrolls clear of it. */
+    @Test
+    fun slateListReachesTheDockUnderTheNewChatButton() {
+        val state = sampleState()
+        val many = state.copy(chats = (0 until 30).map { state.chats.last().copy(uuid = "many$it", title = "Chat $it") })
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.SLATE_SEA, accent = Accent.SEA, barBlur = BarBlur.OFF) { ChatListScreen(many, NoListActions) }
+        }
+        val list = compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Chat ", substring = true)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        val button = compose.onNodeWithContentDescription("New chat").fetchSemanticsNode().boundsInRoot
+        assertTrue("the list ends above the button", list.fetchSemanticsNode().boundsInRoot.bottom > button.bottom)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_slate_many.png")
+        list.performScrollToNode(hasText("Chat 29"))
+        list.performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        val last = compose.onNodeWithText("Chat 29", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("the last chat is under the button", last.bottom < button.top)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_slate_many_end.png")
     }
 
     /** No chats and the button hidden: the hint points to the menu's New chat, not to a pencil that is not there. */

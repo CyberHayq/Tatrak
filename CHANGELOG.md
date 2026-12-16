@@ -33,7 +33,8 @@
 - Chats with floating or glass bars in a low window (a phone on its side): the emoji panel no longer
   covers the header and its back button.
 - Slate and Sea: the long search field above the bottom bar is gone; search is the top bar's
-  button, as in the other styles.
+  button, as in the other styles. The chats now run down to the bottom bar, beside the new chat
+  button.
 - Floating bottom bar: hold Profile, slide to an account and lift the finger there to choose it, in
   one gesture, as in Telegram. Lifting the finger anywhere else leaves the account menu open.
 - A short animated tour before the first login: no phone number, chats encrypted on your phone,

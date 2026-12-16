@@ -521,7 +521,6 @@ fun ChatListScreen(
                             visible = dock,
                             selected = MainTab.CHATS,
                             onTab = tab,
-                            onNewChat = if (fab) actions::newChat else null,
                         )
                     }
                 },
@@ -559,8 +558,9 @@ fun ChatListScreen(
                                 if (!searchOnTop) FloatingSearchButton({ searching = true }, backdrop)
                             }
                         }
-                    } else if (fab && !slate && !searching && !inArchive && !selectionMode) {
-                        NewChatButton(actions::newChat, Modifier.navigationBarsPadding())
+                    } else if (fab && dock) {
+                        // Slate and Sea: over the list, above the dock (which carries the navigation bar inset)
+                        NewChatButton(actions::newChat, if (slate) Modifier.sideInsets().size(48.dp) else Modifier.navigationBarsPadding())
                     }
                 },
             ) { padding ->
@@ -754,7 +754,7 @@ private fun ChatList(
     modifier: Modifier,
     empty: EmptyKind,
     scrollToTop: Int = 0,
-    /** Slate and Sea: whether the dock is shown (the Scaffold already reserves its height); null = the Telegram padding. */
+    /** Slate and Sea: whether the dock is shown (the Scaffold already reserves its height, the list pads for the new chat button); null = the Telegram padding. */
     dock: Boolean? = null,
     /** Floating bars: the list runs under them and pads for them; replaces [dock]. */
     pad: PaddingValues? = null,
@@ -806,7 +806,8 @@ private fun ChatList(
         }
     }
     val archiveLabel = stringResource(R.string.tatrak_archive)
-    val contentBottom = when (dock) { null -> bottom + ClassicListEnd; true -> 0.dp; false -> bottom }
+    val fab = NewChatFab.remember()
+    val contentBottom = when (dock) { null -> bottom + ClassicListEnd; true -> if (fab) FabClearance else 0.dp; false -> bottom }
     val contentPadding = pad ?: PaddingValues(bottom = contentBottom)
     BoxWithConstraints(
         modifier
@@ -958,7 +959,7 @@ object NewChatFab {
     @Composable fun remember(): Boolean = rememberPreference(KEY) { it.getBoolean(KEY, true) }
 }
 
-/** Floating bars: room under the last row for each round button above the bottom bar (48 dp and 16 dp spacing). */
+/** Floating bars, Slate and Sea: room under the last row for each round button above the bottom bar (48 dp and 16 dp spacing). */
 private val FabClearance = 64.dp
 
 /** The Telegram list's end padding over the navigation bar: clear of the new chat button. */
