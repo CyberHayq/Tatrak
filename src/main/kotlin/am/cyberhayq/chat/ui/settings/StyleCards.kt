@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.settings
 
+import am.cyberhayq.chat.ui.chat.swipeBackExclusion
 import am.cyberhayq.chat.ui.theme.Accent
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
@@ -86,7 +87,7 @@ internal fun StyleCards(style: TatrakStyle, accent: Accent, dark: Boolean, night
         val chosen = styleLabels.indexOfFirst { cardStyle(it.first, style) == style }
         val start = with(LocalDensity.current) { ((chosen - 1).coerceAtLeast(0) * 160).dp.roundToPx() }
         Row(
-            Modifier.selectableGroup().horizontalScroll(rememberScrollState(start)).height(IntrinsicSize.Max).padding(horizontal = 16.dp, vertical = 4.dp),
+            Modifier.selectableGroup().swipeBackExclusion().horizontalScroll(rememberScrollState(start)).height(IntrinsicSize.Max).padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             styleLabels.forEach { (card, title, summary) -> StyleCard(card, title, summary, style, accent, dark, night, onStyle, Modifier.width(148.dp).fillMaxHeight()) }

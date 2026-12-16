@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.ui.settings.setAppLanguage
+import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import android.Manifest
 import android.app.LocaleManager
@@ -8,6 +9,9 @@ import android.app.NotificationManager
 import android.os.Build
 import android.os.LocaleList
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -20,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.ui.activity.SettingsActivity
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -32,6 +37,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
 
 /**
  * The Language page in the real SettingsActivity and the chat list's Profile tab: API 30 is AppCompat's own path (it
@@ -100,6 +106,61 @@ class LanguageLifecycleTest {
     }
 
     @Test fun fromSettingsHome() = settingsHome()
+
+    @Test
+    @Config(sdk = [30, 35])
+    fun swipeBackClosesOnlyTheCurrentSettingsPage() {
+        val controller = Robolectric.buildActivity(SettingsHost::class.java).setup()
+        val activity = controller.get()
+        try {
+            idle()
+            compose.onNodeWithText("Language").performClick()
+            idle()
+            val layout = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as SwipeBackLayout
+            assertTrue(layout.width > 0)
+            val startX = layout.width * 0.2f
+            val startY = layout.height * 0.4f
+            val down = SystemClock.uptimeMillis()
+            fun touch(action: Int, distance: Float, elapsed: Long, vertical: Float = 0f, intercept: Boolean = false): Boolean {
+                val event = MotionEvent.obtain(down, down + elapsed, action, startX + distance, startY + vertical, 0)
+                return try {
+                    if (intercept) layout.onInterceptTouchEvent(event) else activity.window.callback.dispatchTouchEvent(event)
+                } finally {
+                    event.recycle()
+                }
+            }
+            fun begin() {
+                touch(MotionEvent.ACTION_DOWN, 0f, 0, intercept = true)
+                assertTrue(touch(MotionEvent.ACTION_MOVE, layout.width * 0.12f, 200, intercept = true))
+            }
+            fun complete() {
+                begin()
+                touch(MotionEvent.ACTION_MOVE, layout.width * 0.5f, 400)
+                assertTrue(layout.translationX > 0f)
+                touch(MotionEvent.ACTION_UP, layout.width * 0.5f, 600)
+                idle()
+            }
+
+            touch(MotionEvent.ACTION_DOWN, 0f, 0, intercept = true)
+            assertFalse(touch(MotionEvent.ACTION_MOVE, 20f, 200, vertical = 100f, intercept = true))
+            assertEquals(1, activity.supportFragmentManager.backStackEntryCount)
+            begin()
+            touch(MotionEvent.ACTION_MOVE, layout.width * 0.15f, 350)
+            touch(MotionEvent.ACTION_CANCEL, layout.width * 0.15f, 500)
+            repeat(32) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+            assertEquals(1, activity.supportFragmentManager.backStackEntryCount)
+            assertEquals(0f, layout.translationX, 0f)
+
+            complete()
+            assertEquals(0, activity.supportFragmentManager.backStackEntryCount)
+            assertFalse(activity.isFinishing)
+            assertEquals(0f, layout.translationX, 0f)
+            complete()
+            assertTrue(activity.isFinishing)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
 
     /**
      * A choice made while the service is not bound reaches it at the next bind of any activity, also when the

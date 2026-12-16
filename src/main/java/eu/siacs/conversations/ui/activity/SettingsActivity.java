@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui.activity;
 
+import am.cyberhayq.chat.ui.chat.SwipeBackLayout;
 import android.app.Notification;
 import android.os.Bundle;
 import androidx.databinding.DataBindingUtil;
@@ -34,8 +35,11 @@ public class SettingsActivity extends XmppActivity {
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Settings uses the shared gesture with Android's existing settings back stack.
+        final var swipeBack = new SwipeBackLayout(this, false);
         final ActivitySettingsBinding binding =
-                DataBindingUtil.setContentView(this, R.layout.activity_settings);
+                DataBindingUtil.inflate(getLayoutInflater(), R.layout.activity_settings, swipeBack, true);
+        setContentView(swipeBack);
         setSupportActionBar(binding.materialToolbar);
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
 

@@ -24,7 +24,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -51,10 +51,14 @@ import kotlin.math.abs
  * release: the system shows its arrow, the chat stays put, then the normal pop plays (as in
  * Forkgram classic and monocles). Otherwise the FragmentManager would seek the full slide by the
  * system's progress, and arrow and slide would look like two gestures at once. Compose
- * BackHandlers still win, since the release goes through the same dispatcher.
+ * BackHandlers still win, since the release goes through the same dispatcher. An activity
+ * without chat transitions can also use the gesture without preparing a fragment pop.
  */
 @SuppressLint("ViewConstructor")
-class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(activity) {
+class SwipeBackLayout(
+    private val activity: ComponentActivity,
+    private val fragmentTransition: Boolean = true,
+) : FrameLayout(activity) {
 
     /** Off on tablets, where the chat is not on the back stack. */
     var swipeEnabled = true
@@ -105,7 +109,7 @@ class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(act
         }
 
     /** Below API 34 the drag is drawn here, see the class comment. */
-    private val manual = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+    private val manual = !fragmentTransition || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     /** How far left the list sits at the start of the drag, as a fraction of the width (Telegram: a quarter). */
     var parallax = 0.25f
@@ -125,13 +129,15 @@ class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(act
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         // above PRIORITY_DEFAULT, where the dispatcher listens; overlays (PRIORITY_OVERLAY) still come first
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && swipeEnabled) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && fragmentTransition && swipeEnabled) {
             activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(1, systemBack!!)
         }
     }
 
     override fun onDetachedFromWindow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBack!!)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && fragmentTransition) {
+            activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(systemBack!!)
+        }
         // Preparing a FragmentManager pop temporarily detaches the chat, even if it will return.
         if (activeSwipes[activity.window] !== this) releaseTracking()
         super.onDetachedFromWindow()
@@ -181,7 +187,12 @@ class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(act
      * listed in [exclusions] instead, so this layout keeps deciding and only passes it up.
      */
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
-        parent?.requestDisallowInterceptTouchEvent(disallowIntercept)
+        if (fragmentTransition) {
+            parent?.requestDisallowInterceptTouchEvent(disallowIntercept)
+        } else {
+            if (disallowIntercept) releaseTracking()
+            super.requestDisallowInterceptTouchEvent(disallowIntercept)
+        }
     }
 
     /** The rest of the gesture arrives through the window (see [start]); this only keeps it. */
@@ -212,12 +223,12 @@ class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(act
             }
         gestureCallback = callback
         window.callback = callback
-        container = parent as? ViewGroup
+        container = if (fragmentTransition) parent as? ViewGroup else null
         terminalEvent = false
         pendingCommit = false
         activeSwipes[window] = this
         activity.lifecycle.addObserver(teardown)
-        dispatcher.dispatchOnBackStarted(event(ev))
+        if (fragmentTransition) dispatcher.dispatchOnBackStarted(event(ev))
     }
 
     /** The screen the pop brings back; the FragmentManager adds it to the container when back starts. */
@@ -251,7 +262,7 @@ class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(act
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
                 if (manual) drag(ev.rawX - downX)
-                dispatcher.dispatchOnBackProgressed(event(ev))
+                if (fragmentTransition) dispatcher.dispatchOnBackProgressed(event(ev))
             }
             MotionEvent.ACTION_UP -> {
                 val vx = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
@@ -280,8 +291,9 @@ class SwipeBackLayout(private val activity: ComponentActivity) : FrameLayout(act
                     below()?.translationX = 0f
                     translationX = 0f
                 }
-                dispatcher.dispatchOnBackCancelled()
+                if (fragmentTransition) dispatcher.dispatchOnBackCancelled()
             } else {
+                if (!fragmentTransition) translationX = 0f
                 dispatcher.onBackPressed()
             }
         } finally {
@@ -356,12 +368,16 @@ val LocalSwipeBack = compositionLocalOf<SwipeBackLayout?> { null }
 fun Modifier.swipeBackExclusion(): Modifier = composed {
     val layout = LocalSwipeBack.current ?: return@composed Modifier
     val key = remember { Any() }
+    val origin = remember(layout) { IntArray(2) }
     DisposableEffect(layout) { onDispose { layout.exclusions.remove(key) } }
-    // the ComposeView fills the layout, so root coordinates are the layout's
     onGloballyPositioned { coordinates ->
-        val bounds = coordinates.boundsInRoot()
+        val bounds = coordinates.boundsInWindow()
+        layout.getLocationInWindow(origin)
         layout.exclusions[key] =
-            Rect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+            Rect(
+                bounds.left.toInt() - origin[0], bounds.top.toInt() - origin[1],
+                bounds.right.toInt() - origin[0], bounds.bottom.toInt() - origin[1],
+            )
     }
 }
 

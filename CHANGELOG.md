@@ -4,6 +4,8 @@
 
 ### Interface
 - Reduce line spacing in multiline settings descriptions (issue #27).
+- Swipe right in Settings to return one level, including from Settings home to the previous screen
+  (issue #28).
 
 ## 0.8.0
 

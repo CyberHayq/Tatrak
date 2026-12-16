@@ -65,6 +65,10 @@ sources:
   longer used but kept for upstream merges). `AppearanceFragment`: theme mode (existing
   `theme` setting and arrays), dynamic colours, accent, app-wide wallpaper with a live preview.
 - Multiline descriptions in `PreferenceList` and Appearance use 1.3 em line height (issue #27).
+- Settings wraps the activity content in `SwipeBackLayout` (issue #28). A completed rightward
+  drag dispatches the usual Back action once. A cancelled drag restores the content position.
+  The style card carousel retains its own horizontal gestures, and system edge back still
+  goes through Android.
 - Grouped lists (2026-11-24, owner's choice "B"): settings home, `PreferenceList` and
   `ProfileScreen` draw rows on `surface` over `ColorScheme.groupedBackground` (Theme.kt):
   `surfaceVariant` by day, `surface` mixed 35 % with black at night, so the gaps are darker than
