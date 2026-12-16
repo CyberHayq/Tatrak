@@ -217,8 +217,8 @@ fun Modifier.outerShadow(elevation: Dp, shape: Shape): Modifier = drawWithCache 
     val caster = obtainGraphicsLayer().apply {
         shadowElevation = elevation.toPx()
         setOutline(outline)
-        // an empty layer casts no shadow; the clip below keeps this fill off the screen
-        record { drawPath(face, Color.White) }
+        // an empty layer casts no shadow: a dot the clip below removes whole, where a full face would leave a light fringe at its edge
+        record { drawRect(Color.White, center, Size(1f, 1f)) }
     }
     onDrawWithContent {
         clipPath(face, ClipOp.Difference) { drawLayer(caster) }

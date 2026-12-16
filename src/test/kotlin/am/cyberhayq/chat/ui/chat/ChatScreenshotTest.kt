@@ -2058,6 +2058,8 @@ class ChatScreenshotTest {
             val x = image.width / 2
             val rows = (pill.top.toInt() - 250..pill.top.toInt() - 60 step 10).map { y -> android.graphics.Color.green(image.getPixel(x, y)) }
             assertTrue("shades down the empty input: $rows", rows.max() - rows.min() <= 2)
+            val outside = (pill.bottom.toInt() until image.height).map { y -> android.graphics.Color.green(image.getPixel(x, y)) }
+            assertTrue("no shadow below the pill: $outside", outside.min() <= outside.last() - 10)
         }
 
     /**
