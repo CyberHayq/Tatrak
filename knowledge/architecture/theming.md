@@ -75,6 +75,9 @@ sources:
   30). It moves the whole content, and `WindowReveal` makes the window translucent for the gesture
   (API 30+). The window's background goes only after the activity below has committed a frame.
   Below API 30, or with nothing of ours below, the content slides over the window background.
+  Android 14+ runs a TO_FRONT transition when the window turns translucent and would slide the
+  activity below in for 600 ms, with black beside the page. `TatrakRevealedWindow` turns that one
+  animation off; `overrideActivityTransition` covers only open and close and has no effect here.
   A committed swipe calls `finish()`: from Android 14 `onBackPressed()` only asks the system to
   finish, so the window would come back for a moment. Touches are swallowed while the window settles.
   The style card carousel keeps its own horizontal gesture.

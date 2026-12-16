@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The system's activity animations without the one for a screen shown again under a swipe (WindowReveal). -->
+    <style name="TatrakRevealedWindow" parent="@android:style/Animation.Activity">
+        <item name="android:taskToFrontEnterAnimation">@null</item>
+    </style>
+</resources>

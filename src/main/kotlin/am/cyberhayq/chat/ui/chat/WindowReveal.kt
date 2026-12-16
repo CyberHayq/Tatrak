@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import androidx.annotation.RequiresApi
+import eu.siacs.conversations.R
 
 /**
  * Shows the activity under [activity] while a swipe drags [activity]'s content aside (API 30+). The window is
@@ -30,6 +31,10 @@ internal class WindowReveal(private val activity: Activity) {
             override fun onActivityPostStarted(started: Activity) {
                 if (started === activity) return
                 below = started
+                // Android 14+ slides this screen in as a task brought to the front, and black shows until it has arrived.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    started.window.setWindowAnimations(R.style.TatrakRevealedWindow)
+                }
                 val decor = started.window.decorView
                 decor.viewTreeObserver.registerFrameCommitCallback { decor.post { if (below === started) show() } }
             }
