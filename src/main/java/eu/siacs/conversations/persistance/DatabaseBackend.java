@@ -1814,6 +1814,19 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return builder.build();
     }
 
+    /** Tatrak: the name the sender announced for a stored file, as it came; null when none is known. */
+    public String getAnnouncedFileName(final File file) {
+        try (final var cursor =
+                getReadableDatabase()
+                        .rawQuery(ANNOUNCED_FILE_NAME_SQL, new String[] {file.getAbsolutePath()})) {
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
+        }
+    }
+
+    static final String ANNOUNCED_FILE_NAME_SQL =
+            "select " + Message.FILE_NAME + " from messages where relativeFilePath=? and "
+                    + Message.FILE_NAME + " is not null limit 1";
+
     public Set<String> getExistingUrlsForPath(
             final String account, final String path, final int encryption) {
         final var builder = new ImmutableList.Builder<Message.FileParams>();

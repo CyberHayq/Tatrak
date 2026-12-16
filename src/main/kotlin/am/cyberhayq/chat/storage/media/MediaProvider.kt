@@ -9,6 +9,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import am.cyberhayq.chat.xmpp.StatelessFileShare
 import eu.siacs.conversations.R
 import eu.siacs.conversations.utils.MimeUtils
 import java.io.File
@@ -80,6 +81,31 @@ class MediaProvider : ContentProvider() {
             val extension = file.name.substringAfterLast('.', "")
             return context.getString(R.string.app_name) + "_" + date + if (extension.isEmpty()) "" else ".$extension"
         }
+
+        /**
+         * The sender's [announced] name made safe for shared storage, for a saved copy of the stored
+         * [file]; null when it gives none. An extension of another type than the stored one's is not
+         * trusted: the stored one is added.
+         */
+        @JvmStatic fun savedName(announced: String?, file: File): String? {
+            val name = StatelessFileShare.cleanName(announced)?.replace(FORBIDDEN, "_")?.trimStart('.', ' ') ?: return null
+            val own = name.substringAfterLast('.', "")
+            val stored = file.extension
+            val sameType = stored.isEmpty() || own.equals(stored, ignoreCase = true) ||
+                MimeUtils.guessMimeTypeFromExtension(own).let { it != null && it == MimeUtils.getMimeType(file) }
+            val extension = if (sameType) own else stored
+            val suffix = if (extension.isEmpty()) "" else ".$extension"
+            var base = if (sameType) name.substringBeforeLast('.') else name
+            while (base.isNotEmpty() && (base + suffix).toByteArray().size > MAX_SAVED_BYTES) {
+                base = base.substring(0, base.offsetByCodePoints(base.length, -1))
+            }
+            return if (base.isEmpty()) null else base + suffix
+        }
+
+        private val FORBIDDEN = Regex("[\"*:<>?|]")
+
+        // a file name holds 255 bytes; the rest is room for " (1)"
+        private const val MAX_SAVED_BYTES = 240
 
         /** The URI of the store's attachment [file]; null for a file the store does not hold (shared as before). */
         @JvmStatic fun uriFor(context: Context, file: File): Uri? =

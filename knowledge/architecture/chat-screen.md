@@ -118,7 +118,7 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   ready", never sent to the shown chat; a view model that switches chats drops its previews.
   Telegram does the same by construction (a `ChatActivity` per dialog with a fixed `dialog_id`).
 - File actions follow `ConversationFragment`: "Save" (`saveInternalToExternal`) for local
-  files outside shared storage, "Cancel transmission" in the menu and on the file bubble's
+  files outside shared storage, under the sender's file name when known, "Cancel transmission" in the menu and on the file bubble's
   close icon while a transfer is cancelable.
 - Voice: `VoicePlayer` holds transient audio focus while playing (pauses on loss); the
   progress bar of the loaded clip seeks on tap or drag and exposes `setProgress` to

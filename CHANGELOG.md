@@ -11,6 +11,8 @@
   previous Tatrak screen under the finger on Android 11 and later.
 - Glass: no lighter box inside the message field when it grows to several lines.
 - Saving one file from a chat or the media viewer shows the full path it was saved to.
+- Saved files keep the name the sender gave them when the message carries one (`Tatrak_<date>` when it
+  does not).
 
 ### Fixes
 - Swipe back in a chat: a second finger on the screen cancels the swipe; it could close the chat

@@ -51,7 +51,8 @@ the points where they disagreed and every finding below against the code.
   (no `tatrak_` name) and are never moved, encrypted or deleted. No notice on update (no users yet).
   The existing "Save" action (`FileBackend.saveInternalToExternal`, from the chat, media viewer
   and media browser) writes a decrypted copy to the same per-type folders as today, warns once on
-  first use that the copy is unprotected; a taken name becomes `name (1).ext`.
+  first use that the copy is unprotected. The copy has the name the sender announced (XEP-0446), made
+  safe and with the stored file's type (`MediaProvider.savedName`), else app name and date; a taken name becomes `name (1).ext`.
 - **Scope:** everything stored as media, as Signal does: attachments, cached avatars, photo
   wallpapers and sticker packs. Avatars are written in `xmpp/manager/AvatarManager.java`; the
   owner allowed I/O-only changes there too (open, write, length), avatar hashes and PEP/vCard

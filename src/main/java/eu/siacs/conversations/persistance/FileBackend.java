@@ -1546,8 +1546,9 @@ public class FileBackend {
             final Message.StorageLocation storageLocation) {
         Preconditions.checkArgument(!storageLocation.sharedStorage());
         final var internal = storageLocation.file();
-        // Tatrak: never the stored name (it carries the install's generation id) but the readable
-        // one MediaProvider shows; a taken name gets " (1)", nothing is skipped or overwritten
+        // Tatrak: never the stored name (it carries the install's generation id) but the sender's,
+        // or the readable one MediaProvider shows; a taken name gets " (1)", nothing is skipped or
+        // overwritten. The folder does not depend on the sender's name
         final var wanted =
                 getSharedStorageLocation(
                         am.cyberhayq.chat.storage.media.MediaProvider.displayName(
@@ -1560,9 +1561,13 @@ public class FileBackend {
         }
         return Futures.submit(
                 () -> {
+                    final var announced =
+                            am.cyberhayq.chat.storage.media.MediaProvider.savedName(
+                                    mXmppConnectionService.databaseBackend.getAnnouncedFileName(internal),
+                                    internal);
                     final File external;
                     try {
-                        external = createFreeName(wanted);
+                        external = createFreeName(announced == null ? wanted : new File(parent, announced));
                     } catch (final IOException e) {
                         throw new IllegalStateException(e);
                     }
