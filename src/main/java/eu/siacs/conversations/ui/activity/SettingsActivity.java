@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui.activity;
 
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout;
+import am.cyberhayq.chat.ui.settings.SettingsContentKt;
 import android.app.Notification;
 import android.os.Bundle;
 import androidx.databinding.DataBindingUtil;
@@ -35,8 +36,9 @@ public class SettingsActivity extends XmppActivity {
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Settings uses the shared gesture with Android's existing settings back stack.
+        // Tatrak: a swipe back closes the first page with the whole window; deeper pages have their own
         final var swipeBack = new SwipeBackLayout(this, false);
+        swipeBack.setBackground(SettingsContentKt.windowBackground(this));
         final ActivitySettingsBinding binding =
                 DataBindingUtil.inflate(getLayoutInflater(), R.layout.activity_settings, swipeBack, true);
         setContentView(swipeBack);

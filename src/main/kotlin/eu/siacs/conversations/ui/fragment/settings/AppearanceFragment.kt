@@ -14,6 +14,9 @@ import am.cyberhayq.chat.ui.chatlist.SearchOnTop
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.settings.SettingsContent
+import am.cyberhayq.chat.ui.settings.settingsPage
+import am.cyberhayq.chat.ui.settings.settingsPageAnimator
+import android.animation.Animator
 import am.cyberhayq.chat.ui.theme.rememberAccent
 import am.cyberhayq.chat.ui.theme.rememberStringPreference
 import am.cyberhayq.chat.ui.chat.ContactLocalTime
@@ -62,7 +65,7 @@ class AppearanceFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View =
-        ComposeView(requireContext()).apply {
+        settingsPage(this, ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 SettingsContent {
@@ -122,7 +125,9 @@ class AppearanceFragment : Fragment() {
                     )
                 }
             }
-        }
+        })
+
+    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = settingsPageAnimator(this, enter)
 
     private fun setWallpaper(context: Context, spec: String) {
         AppSettings(context).wallpaper = spec

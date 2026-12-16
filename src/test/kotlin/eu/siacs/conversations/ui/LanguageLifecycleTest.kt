@@ -21,11 +21,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.activity.SettingsActivity
+import eu.siacs.conversations.ui.fragment.settings.SettingsHomeFragment
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -114,53 +118,90 @@ class LanguageLifecycleTest {
         val activity = controller.get()
         try {
             idle()
+            val window = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as SwipeBackLayout
+            val pages = activity.findViewById<ViewGroup>(R.id.fragment_container)
+            val home = activity.title
             compose.onNodeWithText("Language").performClick()
             idle()
-            val layout = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as SwipeBackLayout
-            assertTrue(layout.width > 0)
-            val startX = layout.width * 0.2f
-            val startY = layout.height * 0.4f
-            val down = SystemClock.uptimeMillis()
-            fun touch(action: Int, distance: Float, elapsed: Long, vertical: Float = 0f, intercept: Boolean = false): Boolean {
-                val event = MotionEvent.obtain(down, down + elapsed, action, startX + distance, startY + vertical, 0)
-                return try {
-                    if (intercept) layout.onInterceptTouchEvent(event) else activity.window.callback.dispatchTouchEvent(event)
-                } finally {
-                    event.recycle()
-                }
-            }
-            fun begin() {
-                touch(MotionEvent.ACTION_DOWN, 0f, 0, intercept = true)
-                assertTrue(touch(MotionEvent.ACTION_MOVE, layout.width * 0.12f, 200, intercept = true))
-            }
-            fun complete() {
-                begin()
-                touch(MotionEvent.ACTION_MOVE, layout.width * 0.5f, 400)
-                assertTrue(layout.translationX > 0f)
-                touch(MotionEvent.ACTION_UP, layout.width * 0.5f, 600)
-                idle()
-            }
+            val title = activity.title
+            assertNotEquals(home.toString(), title.toString())
+            val page = pages.getChildAt(0) as SwipeBackLayout
 
-            touch(MotionEvent.ACTION_DOWN, 0f, 0, intercept = true)
-            assertFalse(touch(MotionEvent.ACTION_MOVE, 20f, 200, vertical = 100f, intercept = true))
-            assertEquals(1, activity.supportFragmentManager.backStackEntryCount)
-            begin()
-            touch(MotionEvent.ACTION_MOVE, layout.width * 0.15f, 350)
-            touch(MotionEvent.ACTION_CANCEL, layout.width * 0.15f, 500)
-            repeat(32) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
-            assertEquals(1, activity.supportFragmentManager.backStackEntryCount)
-            assertEquals(0f, layout.translationX, 0f)
+            // a vertical drag is the list's
+            touch(activity, page, MotionEvent.ACTION_DOWN, 0f, intercept = true)
+            assertFalse(touch(activity, page, MotionEvent.ACTION_MOVE, 20f, vertical = 100f, intercept = true))
+            // the whole window leaves the drag to the page
+            touch(activity, window, MotionEvent.ACTION_DOWN, 0f, intercept = true)
+            assertFalse(touch(activity, window, MotionEvent.ACTION_MOVE, window.width * 0.12f, intercept = true))
 
-            complete()
+            // the page below is there during the drag, and a cancelled drag leaves everything as it was
+            startSwipe(activity, page)
+            frames()
+            touch(activity, page, MotionEvent.ACTION_MOVE, page.width * 0.15f)
+            frames()
+            // (the FragmentManager takes the leaving page out of the children and keeps drawing it)
+            val below = (0 until pages.childCount).map(pages::getChildAt).single { it !== page }
+            assertSame(activity.supportFragmentManager.fragments.single { it is SettingsHomeFragment }.view, below)
+            assertEquals(-0.25f * page.width * 0.85f, below.translationX, page.width / 100f) // seeked in whole ms
+            assertEquals(page.width * 0.15f, page.translationX, page.width / 100f)
+            assertEquals(0f, window.translationX, 0f)
+            touch(activity, page, MotionEvent.ACTION_CANCEL, page.width * 0.15f)
+            frames()
+            assertEquals(1, activity.supportFragmentManager.backStackEntryCount)
+            assertEquals(0f, page.translationX, 0f)
+            assertEquals(title.toString(), activity.title.toString())
+
+            startSwipe(activity, page)
+            frames()
+            touch(activity, page, MotionEvent.ACTION_MOVE, page.width * 0.5f)
+            touch(activity, page, MotionEvent.ACTION_UP, page.width * 0.5f)
+            frames()
             assertEquals(0, activity.supportFragmentManager.backStackEntryCount)
             assertFalse(activity.isFinishing)
-            assertEquals(0f, layout.translationX, 0f)
-            complete()
+            assertEquals(1, pages.childCount)
+            assertEquals(0f, pages.getChildAt(0).translationX, 0f)
+            assertEquals(home.toString(), activity.title.toString())
+
+            // the first page: the window's content goes with the finger, then closes without jumping back
+            startSwipe(activity, window)
+            touch(activity, window, MotionEvent.ACTION_MOVE, window.width * 0.15f)
+            assertEquals(window.width * 0.15f, window.translationX, 2f)
+            touch(activity, window, MotionEvent.ACTION_CANCEL, window.width * 0.15f)
+            frames()
+            assertEquals(0f, window.translationX, 0f)
+            assertFalse(activity.isFinishing)
+            startSwipe(activity, window)
+            touch(activity, window, MotionEvent.ACTION_MOVE, window.width * 0.5f)
+            touch(activity, window, MotionEvent.ACTION_UP, window.width * 0.5f)
+            frames()
             assertTrue(activity.isFinishing)
+            assertEquals(window.width.toFloat(), window.translationX, 0f)
         } finally {
             controller.pause().stop().destroy()
         }
     }
+
+    private var touchTime = 0L
+
+    private fun startSwipe(activity: SettingsHost, layout: SwipeBackLayout) {
+        touch(activity, layout, MotionEvent.ACTION_DOWN, 0f, intercept = true)
+        assertTrue(touch(activity, layout, MotionEvent.ACTION_MOVE, layout.width * 0.12f, intercept = true))
+    }
+
+    /** Slow events (200 ms apart, so no fling): to [layout]'s intercept, or to the window once the drag has started. */
+    private fun touch(
+        activity: SettingsHost, layout: SwipeBackLayout, action: Int, distance: Float, vertical: Float = 0f, intercept: Boolean = false,
+    ): Boolean {
+        touchTime = maxOf(touchTime, SystemClock.uptimeMillis()) + 200
+        val event = MotionEvent.obtain(touchTime, touchTime, action, layout.width * 0.2f + distance, layout.height * 0.4f + vertical, 0)
+        return try {
+            if (intercept) layout.onInterceptTouchEvent(event) else activity.window.callback.dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
+    }
+
+    private fun frames() = repeat(64) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
 
     /**
      * A choice made while the service is not bound reaches it at the next bind of any activity, also when the

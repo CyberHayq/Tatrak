@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.settings
 
+import android.animation.Animator
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
@@ -162,7 +163,7 @@ fun LanguageScreen(languages: List<AppLanguage>, chosen: String?, onPick: (Strin
 class LanguageFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
-        ComposeView(requireContext()).apply {
+        settingsPage(this, ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             val tags = configuredTags(requireContext())
             setContent {
@@ -180,7 +181,9 @@ class LanguageFragment : Fragment() {
                     }
                 }
             }
-        }
+        })
+
+    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = settingsPageAnimator(this, enter)
 
     override fun onStart() {
         super.onStart()

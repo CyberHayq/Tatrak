@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui.fragment.settings;
 
+import android.animation.Animator;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -20,6 +21,7 @@ import com.google.common.base.Strings;
 import com.google.common.primitives.Ints;
 
 import am.cyberhayq.chat.ui.settings.PreferenceListKt;
+import am.cyberhayq.chat.ui.settings.SettingsContentKt;
 
 import eu.siacs.conversations.Config;
 import eu.siacs.conversations.R;
@@ -54,8 +56,18 @@ public abstract class XmppPreferenceFragment extends PreferenceFragmentCompat {
             @Nullable ViewGroup container,
             @Nullable Bundle savedInstanceState) {
         // Tatrak: Compose draws the rows; the classic list stays, hidden, for bindPreferences()
-        return PreferenceListKt.preferenceListView(
-                this, super.onCreateView(inflater, container, savedInstanceState));
+        return SettingsContentKt.settingsPage(
+                this,
+                PreferenceListKt.preferenceListView(
+                        this, super.onCreateView(inflater, container, savedInstanceState)));
+    }
+
+    // Tatrak: the page follows the finger on a swipe back
+    @Nullable
+    @Override
+    public Animator onCreateAnimator(
+            final int transit, final boolean enter, final int nextAnim) {
+        return SettingsContentKt.settingsPageAnimator(this, enter);
     }
 
     @Override

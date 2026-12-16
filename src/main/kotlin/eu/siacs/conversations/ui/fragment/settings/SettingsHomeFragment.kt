@@ -9,6 +9,8 @@ import am.cyberhayq.chat.ui.settings.SettingsHomeScreen
 import am.cyberhayq.chat.ui.settings.SettingsRow
 import am.cyberhayq.chat.ui.settings.appLanguageSummary
 import am.cyberhayq.chat.ui.settings.SettingsContent
+import am.cyberhayq.chat.ui.settings.settingsPageAnimator
+import android.animation.Animator
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
@@ -65,6 +67,8 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
             }
         }
 
+    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? = settingsPageAnimator(this, enter)
+
     override fun onStart() {
         super.onStart()
         requireActivity().setTitle(R.string.title_activity_settings)
@@ -86,6 +90,7 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
     private fun open(fragment: Fragment) =
         parentFragmentManager
             .beginTransaction()
+            .setReorderingAllowed(true)
             .replace(R.id.fragment_container, fragment)
             .addToBackStack(null)
             .commit()

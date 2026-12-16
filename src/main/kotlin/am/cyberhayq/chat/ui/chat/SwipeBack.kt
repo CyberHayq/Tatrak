@@ -51,8 +51,9 @@ import kotlin.math.abs
  * release: the system shows its arrow, the chat stays put, then the normal pop plays (as in
  * Forkgram classic and monocles). Otherwise the FragmentManager would seek the full slide by the
  * system's progress, and arrow and slide would look like two gestures at once. Compose
- * BackHandlers still win, since the release goes through the same dispatcher. An activity
- * without chat transitions can also use the gesture without preparing a fragment pop.
+ * BackHandlers still win, since the release goes through the same dispatcher. With
+ * [fragmentTransition] off the layout holds a whole activity's content: it moves that content itself
+ * over the activity below ([WindowReveal]) and leaves the system's edge back to the system.
  */
 @SuppressLint("ViewConstructor")
 class SwipeBackLayout(
@@ -65,6 +66,12 @@ class SwipeBackLayout(
 
     /** Off with the Signal swipe method: only the system back gesture closes the chat. */
     var dragEnabled = true
+
+    /** Puts the activity's title back after a cancelled drag: preparing the pop starts the page below, which sets its own. */
+    var keepTitle = false
+    private var title: CharSequence? = null
+
+    private val reveal = if (fragmentTransition) null else WindowReveal(activity)
 
     /** Areas with their own horizontal gestures (voice seek bar, emoji panel), in this view's coordinates. */
     val exclusions = HashMap<Any, Rect>()
@@ -157,7 +164,7 @@ class SwipeBackLayout(
                 // the system's back zone (gesture navigation) is left to the system, as in Telegram:
                 // starting ours there too would run both back gestures at once
                 val edge = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.systemGestures())?.left ?: 0
-                tracking = swipeEnabled && dragEnabled && ev.rawX >= edge && exclusions.values.none { it.contains(ev.x.toInt(), ev.y.toInt()) }
+                tracking = swipeEnabled && dragEnabled && !pageAbove() && ev.rawX >= edge && exclusions.values.none { it.contains(ev.x.toInt(), ev.y.toInt()) }
                 velocity?.recycle()
                 velocity = VelocityTracker.obtain().also { it.addMovement(ev) }
             }
@@ -228,8 +235,14 @@ class SwipeBackLayout(
         pendingCommit = false
         activeSwipes[window] = this
         activity.lifecycle.addObserver(teardown)
+        title = activity.title
+        reveal?.start()
         if (fragmentTransition) dispatcher.dispatchOnBackStarted(event(ev))
     }
+
+    /** A whole activity's layout leaves the drag to the page on the fragment back stack, which has its own. */
+    private fun pageAbove(): Boolean =
+        !fragmentTransition && ((activity as? FragmentActivity)?.supportFragmentManager?.backStackEntryCount ?: 0) > 0
 
     /** The screen the pop brings back; the FragmentManager adds it to the container when back starts. */
     private fun below(): View? = container?.let { c -> (0 until c.childCount).map(c::getChildAt).firstOrNull { it !== this } }
@@ -240,16 +253,16 @@ class SwipeBackLayout(
         below()?.translationX = -parallax * swipeWidth * (1 - progress(x, swipeWidth))
     }
 
-    /** Below API 34: slides back to the start, then lets the FragmentManager put the chat back. */
-    private fun settleBack() {
-        settle = ValueAnimator.ofFloat(translationX, 0f).apply {
+    /** Where the layout draws the drag itself: slides back to the start, or on out of the window, then completes. */
+    private fun settle(cancelled: Boolean) {
+        settle = ValueAnimator.ofFloat(translationX, if (cancelled) 0f else swipeWidth.toFloat()).apply {
             duration = 200
             interpolator = DecelerateInterpolator(1.5f)
             addUpdateListener { drag(it.animatedValue as Float) }
             addListener(
                 object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: Animator) {
-                        complete(cancelled = true)
+                        complete(cancelled)
                     }
                 }
             )
@@ -278,8 +291,9 @@ class SwipeBackLayout(
         releaseTracking()
         // FragmentManager posts prepareBackStackTransition. Dispatch the terminal event after it,
         // with the gesture still owning the pop animators.
-        if (commit) handler.post(commitPreparedPop)
-        else if (manual) settleBack()
+        if (!fragmentTransition) settle(cancelled = !commit)
+        else if (commit) handler.post(commitPreparedPop)
+        else if (manual) settle(cancelled = true)
         else handler.post(cancelPreparedPop)
     }
 
@@ -292,13 +306,20 @@ class SwipeBackLayout(
                     translationX = 0f
                 }
                 if (fragmentTransition) dispatcher.dispatchOnBackCancelled()
+                if (keepTitle) activity.title = title
             } else {
-                if (!fragmentTransition) translationX = 0f
                 dispatcher.onBackPressed()
+                if (!fragmentTransition) leaveWindow()
             }
         } finally {
             cleanup(repair = cancelled && !manual)
         }
+    }
+
+    /** The content has already slid out, so the window goes without an animation; a screen that kept itself open returns. */
+    @Suppress("DEPRECATION")
+    private fun leaveWindow() {
+        if (activity.isFinishing) activity.overridePendingTransition(0, 0) else translationX = 0f
     }
 
     private fun releaseTracking() {
@@ -319,6 +340,7 @@ class SwipeBackLayout(
             cancel()
         }
         settle = null
+        reveal?.end()
         releaseTracking()
         container = null
         val window = activity.window
