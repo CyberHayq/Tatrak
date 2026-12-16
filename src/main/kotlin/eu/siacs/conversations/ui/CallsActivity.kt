@@ -7,6 +7,7 @@ import am.cyberhayq.chat.ui.calls.CallRecord
 import am.cyberhayq.chat.ui.calls.CallsActions
 import am.cyberhayq.chat.ui.calls.CallsScreen
 import am.cyberhayq.chat.ui.calls.CallsState
+import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
 import am.cyberhayq.chat.ui.common.AVATAR_SIZE
 import am.cyberhayq.chat.ui.state.SnapshotSource
 import am.cyberhayq.chat.ui.theme.TatrakTheme
@@ -124,13 +125,21 @@ internal class CallList(
         // a call with a chat that was closed since has no conversation to open or call back from
         val groups = CallLog.group(query(service, only).filter { it.chat in chats })
         val previous = source.state.value.entries.associate { it.chat to it.avatar }
+        val accounts = service.accounts.toList()
+        val accountLabels =
+            if (only == null && accounts.size > 1) {
+                accounts.associate { it.uuid to ChatListSnapshot.accountLabel(it, accounts) }
+            } else {
+                emptyMap()
+            }
         val entries =
             groups.map { g ->
                 val r = g.newest
+                val chat = chats.getValue(r.chat)
                 CallEntry(
                     key = r.key,
                     chat = r.chat,
-                    name = chats.getValue(r.chat).name.toString(),
+                    name = chat.name.toString(),
                     time = r.time,
                     received = r.received,
                     missed = r.missed,
@@ -138,6 +147,7 @@ internal class CallList(
                     duration = if (r.duration > 0) TimeFrameUtils.resolve(activity, r.duration) else null,
                     icon = RtpSessionStatus.getDrawable(r.received, r.successful),
                     avatar = previous[r.chat],
+                    accountLabel = accountLabels[chat.account.uuid],
                 )
             }
         if (!publishForAccount(CallsState(entries, loaded = true))) return

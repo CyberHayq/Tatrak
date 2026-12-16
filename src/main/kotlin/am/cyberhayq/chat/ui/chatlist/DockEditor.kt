@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -27,10 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -75,6 +82,10 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
     var order by remember { mutableStateOf(emptyList<MainTab>()) }
     var dragged by remember { mutableStateOf<MainTab?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    var viewport by remember { mutableStateOf(Rect.Zero) }
+    var rows by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val scroll = rememberScrollState()
     val rowPx = with(LocalDensity.current) { EditorRowHeight.roundToPx().toFloat() }
     // ChatFoldersScreen's: a place for every half row the dragged one is away from its own
     fun follow() {
@@ -96,9 +107,28 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
         save(current.toMutableList().apply { add(at + by, removeAt(at)) })
         return true
     }
+    LaunchedEffect(dragged != null) {
+        while (true) {
+            val tab = dragged ?: break
+            if (viewport.height > 0f) {
+                val edge = minOf(rowPx, viewport.height / 3f)
+                val step = when {
+                    fingerY < viewport.top + edge && tab != order.firstOrNull() -> -rowPx / 8
+                    fingerY > viewport.bottom - edge && tab != order.lastOrNull() -> rowPx / 8
+                    else -> 0f
+                }
+                if (step != 0f) {
+                    // Moving the contents away from the finger requires the same translation on the row.
+                    offset += scroll.scrollBy(step)
+                    follow()
+                }
+            }
+            withFrameNanos {}
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // seven items and the switch are taller than a small landscape screen
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.onGloballyPositioned { viewport = it.boundsInWindow() }.verticalScroll(scroll)) {
             Text(
                 stringResource(R.string.tatrak_dock_editor),
                 style = MaterialTheme.typography.titleMedium,
@@ -119,23 +149,24 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
             val up = stringResource(R.string.tatrak_dock_move_up)
             val down = stringResource(R.string.tatrak_dock_move_down)
             // the gesture sits on the column, not the rows: a row that moves under the finger would lose its drag
-            // shortcut: a drag does not scroll the sheet, so a window too short for the rows needs a drop, a scroll and a second drag; upgrade to edge scrolling if that shows up
             Column(
-                Modifier.pointerInput(rowPx) {
+                Modifier.onGloballyPositioned { rows = it }.pointerInput(rowPx) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { at ->
                             order = current
                             dragged = order.getOrNull((at.y / rowPx).toInt())
                             offset = 0f
+                            fingerY = rows?.localToWindow(at)?.y ?: 0f
                         },
                         onDrag = { change, amount ->
                             if (dragged == null) return@detectDragGesturesAfterLongPress
                             change.consume()
                             offset += amount.y
+                            fingerY = rows?.localToWindow(change.position)?.y ?: fingerY
                             follow()
                         },
                         onDragEnd = {
-                            if (dragged != null) save(order)
+                            if (dragged != null && order != current) save(order)
                             dragged = null
                             offset = 0f
                         },

@@ -98,6 +98,7 @@ data class CallEntry(
     val duration: String? = null,
     @DrawableRes val icon: Int,
     val avatar: Bitmap? = null,
+    val accountLabel: String? = null,
 )
 
 @Immutable data class CallsState(val entries: List<CallEntry> = emptyList(), val loaded: Boolean = false)
@@ -225,6 +226,15 @@ private fun CallRow(entry: CallEntry, time: CallTimeFormatter, actions: CallsAct
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                entry.accountLabel?.let { account ->
+                    Text(
+                        account,
+                        fontSize = 13.sp,
+                        color = secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

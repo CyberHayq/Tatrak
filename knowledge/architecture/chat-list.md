@@ -346,7 +346,8 @@ own.
   carries on Chats (the floating search button, Slate's compose button, the
   floating compose button) belongs to the Chats page and slides with it. Since 2026-12-08 the
   floating search button sits above the bar, under the compose button (owner), so the pill fills
-  the row on every tab; "Search at the top" in Appearance moves it to the top bar.[^tabs]
+  the row on every tab; "Search at the top" in Appearance moves it to the top bar. Without
+  floating bars the search button is in the top bar, including in Slate and Sea since 0.8.0.[^tabs]
 - **State.** The tab lives in `ChatListFragment` and is saved in its instance state. The host
   reuses the restored list fragment in both pane layouts. A page once shown stays composed, as
   Telegram keeps a visited tab's fragment (`ViewPagerActivity.fragmentsArr`): a return costs no
@@ -375,6 +376,9 @@ own.
   The list activity serializes the Contacts and notification permission requests. An interrupted
   Contacts request can be retried by returning to or tapping Contacts.
 - **Calls** is `CallsScreen` over `CallList` (moved out of `CallsActivity`, which uses it too).
+  Under All accounts with multiple accounts configured, each row shows the owning account's
+  label using the same naming and duplicate-name fallback as chat search. The callback uses
+  the row's original conversation.
 - **Profile** (floating bar) and **Settings** (Slate and Sea's bar) have no page since
   2026-12-03; `MainTab.PROFILE` stays only as the dock item and `selectTab` never makes it the
   tab. Settings in the classic bar opens `SettingsActivity`, the drawer's settings screen, over the
@@ -406,7 +410,8 @@ own.
   Appearance → Bottom bar and from a dock item's long press: "Remove from bar" (not for Chats) and
   "Customize bar…"; the long press of Chats, and of the classic bar's Profile (or the Settings it stands for),
   opens the editor at once; the floating bar's Profile keeps the account switcher. In the sheet rows reorder by long press and drag (the folder list's gesture), TalkBack
-  gets Move up / Move down actions, "−" removes and "+" adds before a trailing Profile. A removed
+  gets Move up / Move down actions, "−" removes and "+" adds before a trailing Profile. A drag
+  near the top or bottom of the scroll viewport reveals off-screen rows in the same gesture. A removed
   item that is the shown tab sends the list back to Chats, and a restored state does not bring it
   back (`onStart` would ask for the contacts permission behind Chats). Classic Slate users see Contacts and
   Calls swap places after the update (one default for both bars). Telegram 13 only offers hiding

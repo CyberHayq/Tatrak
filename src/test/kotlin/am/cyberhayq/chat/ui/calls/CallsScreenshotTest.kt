@@ -9,6 +9,7 @@ import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBlur
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -69,6 +70,28 @@ class CallsScreenshotTest {
         compose.setContent { TatrakTheme(darkTheme = true) { CallsScreen(state, NoActions) } }
         compose.onNodeWithText("Missed").performClick()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/calls_missed_dark.png")
+    }
+
+    @Test
+    fun missedCallsFromTheSameContactShowTheirAccounts() {
+        val entries =
+            listOf(
+                state.entries.first().copy(chat = "work", count = 1, accountLabel = "Work"),
+                state.entries.first().copy(key = "personal", chat = "personal", count = 1, accountLabel = "Personal"),
+            )
+        val callbacks = mutableListOf<Pair<String, Boolean>>()
+        val actions = object : CallsActions by NoActions {
+            override fun call(chat: String, video: Boolean) {
+                callbacks.add(chat to video)
+            }
+        }
+        compose.setContent { TatrakTheme(darkTheme = false) { CallsScreen(CallsState(entries, loaded = true), actions) } }
+        compose.onNodeWithText("Missed").performClick()
+        compose.onNodeWithText("Work").assertExists()
+        compose.onNodeWithText("Personal").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/calls_missed_accounts.png")
+        compose.onAllNodesWithContentDescription("Audio call")[1].performClick()
+        assertEquals(listOf("personal" to false), callbacks)
     }
 
     @Test

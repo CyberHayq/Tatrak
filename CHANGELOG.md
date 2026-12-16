@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- Call history under All accounts identifies the account used for each call.
+- Dragging a bottom bar item near the edge of the editor scrolls the list so the item can reach
+  off-screen positions in the same gesture.
+
 ## 0.8.0
 
 ### Interface

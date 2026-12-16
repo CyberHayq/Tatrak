@@ -1462,6 +1462,28 @@ class ChatListScreenshotTest {
     @Test
     fun floatingSearchCanSitAtTheTopOverSlate() = searchOnTop(TatrakStyle.SLATE_SEA, "chat_list_floating_search_on_top_slate")
 
+    @Test
+    fun slateSearchStaysAtTheTopWhenFloatingBarsAreTurnedOff() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        var floating by mutableStateOf(true)
+        SearchOnTop.set(app, true)
+        try {
+            compose.setContent {
+                TatrakTheme(darkTheme = false, style = TatrakStyle.SLATE_SEA, accent = Accent.SEA, floatingBars = floating, barBlur = BarBlur.OFF) {
+                    ChatListScreen(sampleState(), NoListActions)
+                }
+            }
+            compose.runOnIdle { floating = false }
+            val height = compose.onRoot().getUnclippedBoundsInRoot().bottom
+            compose.onAllNodesWithContentDescription("Search").assertCountEquals(1)
+            assertTrue(compose.onNodeWithContentDescription("Search").getUnclippedBoundsInRoot().bottom < height / 2)
+            compose.onNodeWithContentDescription("Search").performClick()
+            compose.onNodeWithContentDescription("Close search").assertExists()
+        } finally {
+            SearchOnTop.set(app, false)
+        }
+    }
+
     private fun searchOnTop(style: TatrakStyle, name: String) {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
         compose.setContent {
