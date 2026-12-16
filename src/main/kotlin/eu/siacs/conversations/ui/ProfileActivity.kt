@@ -3,6 +3,7 @@ package eu.siacs.conversations.ui
 import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import am.cyberhayq.chat.ui.chatlist.styledAddress
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
+import am.cyberhayq.chat.ui.common.clearHistoryTicked
 import am.cyberhayq.chat.ui.common.confirmAction
 import am.cyberhayq.chat.ui.common.confirmClearHistory
 import am.cyberhayq.chat.ui.common.deleteChatText
@@ -21,6 +22,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -67,8 +69,16 @@ class ProfileActivity :
 
     private val calls = RtpCallStarter(this)
 
+    private var clearing: AlertDialog? = null
+    private var deleting: AlertDialog? = null
+    // the confirmation open before a recreation, until the chat is found again: "Clear history" by its checkbox
+    private var clearAgain: Boolean? = null
+    private var deleteAgain = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        clearAgain = savedInstanceState?.takeIf { it.containsKey(STATE_CLEAR_TICKED) }?.getBoolean(STATE_CLEAR_TICKED)
+        deleteAgain = savedInstanceState?.getBoolean(STATE_DELETING) == true
         enableEdgeToEdge()
         setContent {
             TatrakTheme {
@@ -76,6 +86,18 @@ class ProfileActivity :
                 ProfileScreen(state, this)
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        (clearHistoryTicked(clearing) ?: clearAgain)?.let { outState.putBoolean(STATE_CLEAR_TICKED, it) }
+        outState.putBoolean(STATE_DELETING, deleting?.isShowing == true || deleteAgain)
+    }
+
+    override fun onDestroy() {
+        clearing?.dismiss()
+        deleting?.dismiss()
+        super.onDestroy()
     }
 
     override fun onBackendConnected() {
@@ -87,6 +109,14 @@ class ProfileActivity :
         conversation = c
         source.invalidate(xmppConnectionService)
         loadMedia(xmppConnectionService, c)
+        clearAgain?.let {
+            clearAgain = null
+            showClearHistory(c, it)
+        }
+        if (deleteAgain) {
+            deleteAgain = false
+            deleteChat()
+        }
     }
 
     /** Recent photos and videos for the strip, through the same query as the media browser. */
@@ -310,8 +340,11 @@ class ProfileActivity :
 
     /** The chat's flow and text; a closed chat closes the profile like [deleteChat]. */
     override fun clearHistory() {
-        val c = conversation ?: return
-        confirmClearHistory(this, c, { xmppConnectionService }) { closed -> if (closed) finish() else refreshUi() }
+        showClearHistory(conversation ?: return, ticked = false)
+    }
+
+    private fun showClearHistory(c: Conversation, ticked: Boolean) {
+        clearing = confirmClearHistory(this, c, { xmppConnectionService }, ticked = ticked) { closed -> if (closed) finish() else refreshUi() }
     }
 
     /** Like deleting from the chat list; the chat screen closes itself when it sees it gone. */
@@ -319,7 +352,7 @@ class ProfileActivity :
         val c = conversation ?: return
         val name = c.name.toString()
         val group = c.mode == Conversation.MODE_MULTI
-        confirmAction(this, deleteChatTitle(this, name, group), deleteChatText(this, name, group), if (group) R.string.leave else R.string.tatrak_delete) {
+        deleting = confirmAction(this, deleteChatTitle(this, name, group), deleteChatText(this, name, group), if (group) R.string.leave else R.string.tatrak_delete) {
             val service = xmppConnectionService ?: return@confirmAction
             c.tatrakArchivedAt = null
             service.archiveConversation(c)
@@ -330,6 +363,8 @@ class ProfileActivity :
 
     companion object {
         const val EXTRA_UUID = "uuid"
+        private const val STATE_CLEAR_TICKED = "tatrak_profile_clear_ticked"
+        private const val STATE_DELETING = "tatrak_profile_deleting"
         private const val MEMBER_PREVIEW = 20
         private const val MEDIA_STRIP = 12
         /** Rows to scan: documents and voice messages are skipped, so ask for more than the strip shows. */

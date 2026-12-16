@@ -31,6 +31,8 @@
   restarted.
 - Russian: deleting 21, 31 and so on files says how many are deleted.
 - A WebP photo with a caption has a thumbnail in replies, as other photos.
+- Turning the phone keeps the open questions of "Clear history" (with its checkbox), "Delete chat" and
+  "Delete folder".
 
 ## 0.8.0
 

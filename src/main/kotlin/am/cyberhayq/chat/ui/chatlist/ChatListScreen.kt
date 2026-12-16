@@ -267,8 +267,8 @@ fun ChatListScreen(
     var showArchive by rememberSaveable { mutableStateOf(initialArchiveOpen) }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var muteDialog by remember { mutableStateOf<List<String>?>(null) }
-    var deleteDialog by remember { mutableStateOf<List<String>?>(null) }
-    var folderDelete by remember { mutableStateOf<ChatFolder?>(null) }
+    var deleteDialog by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var folderDelete by rememberSaveable { mutableStateOf<String?>(null) }
     // the tab is kept by id, never by position: tabs come and go and move (Telegram's index bugs)
     val folderTabs = folders.tabs
     val tabIds = remember(folderTabs) { folderTabs.map { it.id } }
@@ -485,7 +485,7 @@ fun ChatListScreen(
                                 },
                                 onEdit = { actions.editFolders(folder = it.id) },
                                 onHide = { folder -> actions.saveFolders { it.hide(folder.id) } },
-                                onDelete = { folderDelete = it },
+                                onDelete = { folderDelete = it.id },
                                 onSettings = { actions.editFolders() },
                                 // floating: clear of the tab pill's round ends
                                 edgePadding = if (floating) 16.dp else 8.dp,
@@ -664,7 +664,7 @@ fun ChatListScreen(
             onDismiss = { muteDialog = null },
         )
     }
-    folderDelete?.let { folder ->
+    folders.folders.firstOrNull { it.id == folderDelete }?.let { folder ->
         AlertDialog(
             onDismissRequest = { folderDelete = null },
             title = { Text(stringResource(R.string.tatrak_folder_delete_title, folder.name)) },
@@ -682,7 +682,8 @@ fun ChatListScreen(
             dismissButton = { TextButton(onClick = { folderDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    deleteDialog?.let { uuids ->
+    // restored before the list has loaded: shown once its chats are known
+    deleteDialog?.takeIf { uuids -> uuids.any { it in byUuid } }?.let { uuids ->
         val one = uuids.singleOrNull()?.let(byUuid::get)
         AlertDialog(
             onDismissRequest = { deleteDialog = null },

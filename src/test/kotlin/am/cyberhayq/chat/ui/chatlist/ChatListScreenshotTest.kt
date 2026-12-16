@@ -1639,6 +1639,47 @@ class ChatListScreenshotTest {
         )
     }
 
+    /** The question stays over a rotation, and waits for the list when the process was restarted. */
+    @Test
+    fun deleteDialogStaysAfterRecreate() {
+        val deleted = mutableListOf<List<String>>()
+        val actions =
+            object : ChatListActions by NoListActions {
+                override fun delete(uuids: List<String>) {
+                    deleted += uuids
+                }
+            }
+        val restore = StateRestorationTester(compose)
+        var state by mutableStateOf(sampleState())
+        restore.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(state, actions) } }
+        compose.onNodeWithText("Ani").performTouchInput { longClick(center) }
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Delete chat").performClick()
+        compose.waitForIdle()
+        state = state.copy(chats = emptyList())
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Delete chat with", substring = true).assertDoesNotExist()
+        state = sampleState()
+        compose.waitForIdle()
+        compose.onNodeWithText("Delete chat with Ani?").assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(listOf("chat-3")), deleted)
+    }
+
+    @Test
+    fun folderDeleteDialogStaysAfterRecreate() {
+        val restore = StateRestorationTester(compose)
+        restore.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions, folders = folders) } }
+        compose.onNodeWithText("Work").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
     /** "Delete chat" names the chat and says what happens; a group's leaves it; Cancel deletes nothing. */
     @Test
     fun deleteDialogSaysWhatHappens() {

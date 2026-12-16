@@ -39,13 +39,14 @@ fun confirmAction(
 /**
  * ConversationFragment.clearHistoryDialog for the chat and the profile: the same calls in the same
  * order; [onDone] gets whether the chat was closed (left, for a group) as well. The title names [c];
- * the confirmation does nothing once [stillShown] says the host shows another chat.
+ * the confirmation does nothing once [stillShown] says the host shows another chat. [ticked]: the checkbox at first.
  */
 fun confirmClearHistory(
     activity: Activity,
     c: Conversation,
     service: () -> XmppConnectionService?,
     stillShown: () -> Boolean = { true },
+    ticked: Boolean = false,
     onDone: (closed: Boolean) -> Unit,
 ): AlertDialog {
     val content = activity.layoutInflater.inflate(R.layout.tatrak_dialog_checkbox, null)
@@ -54,6 +55,7 @@ fun confirmClearHistory(
         if (c.mode == Conversation.MODE_MULTI) R.string.tatrak_clear_history_leave_group
         else R.string.tatrak_clear_history_close_chat
     )
+    close.isChecked = ticked
     return MaterialAlertDialogBuilder(activity)
         .setTitle(activity.getString(R.string.tatrak_clear_history_of, c.name))
         .setMessage(R.string.tatrak_clear_history_explained)
@@ -72,6 +74,10 @@ fun confirmClearHistory(
         }
         .show()
 }
+
+/** The checkbox of an open [confirmClearHistory], for its host's saved state; null when it is not open. */
+fun clearHistoryTicked(dialog: AlertDialog?): Boolean? =
+    dialog?.takeIf { it.isShowing }?.findViewById<CheckBox>(R.id.tatrak_checkbox)?.isChecked
 
 /** The text of the chat list's and the profile's "Delete chat" / "Leave group" (archiveConversation). */
 fun deleteChatTitle(context: Context, name: String, isGroup: Boolean): String =

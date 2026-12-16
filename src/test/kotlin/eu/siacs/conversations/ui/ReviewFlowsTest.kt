@@ -513,6 +513,37 @@ class ReviewFlowsTest {
         assertEquals(listOf(b.uuid), service.cleared)
     }
 
+    /** A rotation keeps the question and its checkbox; a second one before the backend is back does too. */
+    @Test
+    fun clearHistoryQuestionStaysAfterARotation() {
+        val a = service.chat(service.a, peer)
+        activity.switchToConversation(a)
+        fm.executePendingTransactions()
+        (main as ChatFragment).clearHistory()
+        shadowOf(Looper.getMainLooper()).idle()
+        val question = ShadowDialog.getLatestDialog() as AlertDialog
+        question.findViewById<android.widget.CheckBox>(R.id.tatrak_checkbox)!!.isChecked = true
+        controller.recreate()
+        controller.recreate()
+        fm.executePendingTransactions()
+        assertFalse(question.isShowing)
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onBackendConnected")
+        shadowOf(Looper.getMainLooper()).idle()
+        val again = ShadowDialog.getLatestDialog() as AlertDialog
+        assertNotSame(question, again)
+        assertTrue(again.isShowing)
+        assertTrue(again.findViewById<android.widget.CheckBox>(R.id.tatrak_checkbox)!!.isChecked)
+        again.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        // answered: the next rotation does not bring it back
+        controller.recreate()
+        fm.executePendingTransactions()
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onBackendConnected")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertSame(again, ShadowDialog.getLatestDialog())
+        assertEquals(emptyList<String>(), service.cleared)
+    }
+
     /** The same on the classic screen (OpenPGP chats): ConversationFragment.clearHistoryDialog. */
     @Test
     fun classicClearHistoryQuestionGoesWhenAnotherChatOpens() {

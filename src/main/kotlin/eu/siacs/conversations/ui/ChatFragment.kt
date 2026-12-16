@@ -10,6 +10,7 @@ import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.storage.MediaPrompts
 import am.cyberhayq.chat.ui.chat.CameraApps
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
+import am.cyberhayq.chat.ui.common.clearHistoryTicked
 import am.cyberhayq.chat.ui.common.confirmAction
 import am.cyberhayq.chat.ui.common.confirmClearHistory
 import am.cyberhayq.chat.ui.common.deleteFilesText
@@ -186,6 +187,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     private var voiceWarning: androidx.appcompat.app.AlertDialog? = null
     // open "Clear history" of the shown chat; dismissed when another chat is shown
     private var clearing: androidx.appcompat.app.AlertDialog? = null
+    /** "Clear history" open before a recreation: its chat and checkbox, until that chat is bound again. */
+    private var clearAgain: Pair<String, Boolean>? = null
 
     private val voiceBarActions by lazy { VoiceSession.barActions(requireActivity()) }
 
@@ -404,6 +407,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         // a share's question outlives a recreation (rotation, a changed style) as the classic previews do
         confirming = savedInstanceState?.let { BundleCompat.getParcelableArrayList(it, STATE_CONFIRM_ATTACHMENTS, Attachment::class.java) }
         confirmFor = savedInstanceState?.getString(STATE_CONFIRM_CHAT)
+        clearAgain = savedInstanceState?.getString(STATE_CLEAR_CHAT)?.let { it to savedInstanceState.getBoolean(STATE_CLEAR_TICKED) }
         // a rotation keeps them in the view model; this is for a recreated process. Held for their chat until it
         // binds: another chat may be bound first (an intent processed before the restore)
         savedInstanceState
@@ -516,6 +520,10 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         confirming?.let {
             outState.putParcelableArrayList(STATE_CONFIRM_ATTACHMENTS, ArrayList(it))
             outState.putString(STATE_CONFIRM_CHAT, confirmFor)
+        }
+        (clearHistoryTicked(clearing)?.let { ticked -> shownUuid()?.let { it to ticked } } ?: clearAgain)?.let { (chat, ticked) ->
+            outState.putString(STATE_CLEAR_CHAT, chat)
+            outState.putBoolean(STATE_CLEAR_TICKED, ticked)
         }
         val (previews, previewsFor) =
             if (viewModel.previews.isNotEmpty()) viewModel.previews to viewModel.conversation?.uuid
@@ -660,6 +668,10 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         service.notificationService.setOpenConversation(c)
         extras?.let { processExtras(c, it) }
         if (!confirmShown) confirming?.let { if (stillShowing(confirmFor)) confirmAttachments(it) else confirming = null }
+        clearAgain?.let { (chat, ticked) ->
+            clearAgain = null
+            if (stillShowing(chat)) showClearHistory(c, ticked)
+        }
         // work held until its chat is bound (a recreation): run in that chat, dropped in another; cleared first
         val held = viewModel.held
         if (held.isNotEmpty()) {
@@ -1735,8 +1747,11 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     /** ConversationFragment.clearHistoryDialog, including "end the conversation too". */
     override fun clearHistory() {
-        val c = conversation ?: return
-        clearing = confirmClearHistory(requireActivity(), c, { xmppConnectionService }, { isAdded && conversation?.uuid == c.uuid }) { closed ->
+        showClearHistory(conversation ?: return, ticked = false)
+    }
+
+    private fun showClearHistory(c: Conversation, ticked: Boolean) {
+        clearing = confirmClearHistory(requireActivity(), c, { xmppConnectionService }, { isAdded && conversation?.uuid == c.uuid }, ticked) { closed ->
             if (closed) {
                 (activity as? ConversationsActivity)?.onConversationArchived(c)
             } else {
@@ -2748,6 +2763,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         private const val STATE_CAMERA_DRAFTS = "tatrak_chat_camera_drafts"
         private const val STATE_CONFIRM_ATTACHMENTS = "tatrak_chat_confirm_attachments"
         private const val STATE_CONFIRM_CHAT = "tatrak_chat_confirm_chat"
+        private const val STATE_CLEAR_CHAT = "tatrak_chat_clear_chat"
+        private const val STATE_CLEAR_TICKED = "tatrak_chat_clear_ticked"
         private const val STATE_TRUST_CHAT = "tatrak_chat_trust_chat"
         private const val STATE_RESULT_CHAT = "tatrak_chat_result_chat"
         private const val STATE_TRUST_TEXT = "tatrak_chat_trust_text"
