@@ -13,8 +13,12 @@
 - Saving one file from a chat or the media viewer shows the full path it was saved to.
 - Saved files keep the name the sender gave them when the message carries one (`Tatrak_<date>` when it
   does not).
+- Floating bars: the name Tatrak at the top of the chat list stands on the background, without a bubble
+  of its own.
 
 ### Fixes
+- Slate and Sea: no empty strip above the bottom bar; the chats run down to it, beside the new chat
+  button.
 - Swipe back in a chat: a second finger on the screen cancels the swipe; it could close the chat
   after a short movement.
 
@@ -28,15 +32,12 @@
   choice under it (Neutral, Warm, Accent-tinted). Your chosen style stays as it was.
 - Floating bars in Telegram and Slate and Sea are now opaque, without blur; glass bars belong to the
   Glass style. "Blur under bars" shows only in Glass.
-- Floating bars: the name Tatrak at the top of the chat list stands on the background, without a bubble
-  of its own.
 - Glass without floating bars is glass too: the full-width top bar, the tabs, the chat's banner and
   the message field let the content under them show through, and "Blur under bars" applies to them.
 - Chats with floating or glass bars in a low window (a phone on its side): the emoji panel no longer
   covers the header and its back button.
 - Slate and Sea: the long search field above the bottom bar is gone; search is the top bar's
-  button, as in the other styles. The chats now run down to the bottom bar, beside the new chat
-  button.
+  button, as in the other styles.
 - Floating bottom bar: hold Profile, slide to an account and lift the finger there to choose it, in
   one gesture, as in Telegram. Lifting the finger anywhere else leaves the account menu open.
 - A short animated tour before the first login: no phone number, chats encrypted on your phone,
