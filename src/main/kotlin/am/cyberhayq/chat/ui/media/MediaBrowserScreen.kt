@@ -287,7 +287,7 @@ private fun FileRow(item: MediaItem, selected: Boolean, onClick: () -> Unit, onL
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.name, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.name, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) // the real extension stays in view
             Spacer(Modifier.height(2.dp))
             Text(item.details, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }

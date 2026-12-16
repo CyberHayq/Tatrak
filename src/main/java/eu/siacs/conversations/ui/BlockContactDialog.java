@@ -51,7 +51,6 @@ public final class BlockContactDialog {
         builder.setView(binding.getRoot());
 
         final var account = blockable.getAccount();
-        final var manager = account.getXmppConnection().getManager(BlockingManager.class);
 
         final String value;
         @StringRes int res;
@@ -66,8 +65,7 @@ public final class BlockContactDialog {
                     isBlocked
                             ? R.string.tatrak_unblock_participant_explained
                             : R.string.tatrak_block_participant_explained;
-        } else if (blockable.getAddress().getLocal() == null
-                || manager.isBlocked(blockable.getAddress().getDomain())) {
+        } else if (shownAddress.getLocal() == null) { // Tatrak: the address sent, not a second look at the list
             builder.setTitle(
                     isBlocked ? R.string.action_unblock_domain : R.string.action_block_domain);
             value = blockable.getAddress().getDomain().toString();
@@ -113,7 +111,9 @@ public final class BlockContactDialog {
                     } else {
                         boolean toastShown = false;
                         if (xmppActivity.xmppConnectionService.sendBlockRequest(
-                                blockable, binding.reportSpam.isChecked(), serverMsgId)) {
+                                new RawBlockable(account, shownAddress),
+                                binding.reportSpam.isChecked(),
+                                serverMsgId)) {
                             Toast.makeText(
                                             xmppActivity,
                                             R.string.corresponding_chats_closed,

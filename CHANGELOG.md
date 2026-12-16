@@ -14,7 +14,7 @@
 - Saved files keep the name the sender gave them when the message carries one (`Tatrak_<date>` when it
   does not).
 - Media browser: files and audio are listed under the name the sender gave them, or `Tatrak_<date>`,
-  instead of the app's internal name.
+  instead of the app's internal name. A long name is shortened in the middle, so its extension shows.
 - Floating bars: the name Tatrak at the top of the chat list stands on the background, without a bubble
   of its own.
 
@@ -26,7 +26,8 @@
 - Removing someone from a group no longer also kicks another person who took their nickname while the
   dialog was open.
 - "Unblock contact" no longer unblocks the whole server when the server was blocked from another device
-  while the dialog was open; a message says that the block list has changed.
+  while the dialog was open; a message says that the block list has changed. Blocking likewise blocks only
+  the address shown.
 - A file download cancelled at the wrong moment can be started again; it stayed stuck until Tatrak was
   restarted.
 - Russian: deleting 21, 31 and so on files says how many are deleted.

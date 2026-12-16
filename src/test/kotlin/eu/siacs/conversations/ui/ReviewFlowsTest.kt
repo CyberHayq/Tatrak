@@ -1779,6 +1779,22 @@ class ReviewFlowsTest {
         )
     }
 
+    /** Nothing the block list does between the last check and the request widens the block to the domain. */
+    @Test
+    fun blockingSendsTheShownAddress() {
+        val requests = recordRequests()
+        val blocklist = ReflectionHelpers.getField<MutableCollection<Jid>>(service.a.xmppConnection.getManager(BlockingManager::class.java), "blocklist")
+        val contact = service.a.roster.getContact(peer)
+        var looks = 0
+        val blockable =
+            object : eu.siacs.conversations.entities.Blockable by contact {
+                override fun getBlockedAddress(): Jid = contact.blockedAddress.also { if (++looks == 2) blocklist += peer.domain }
+            }
+        BlockContactDialog.show(activity, blockable)
+        confirmLatestDialog()
+        assertEquals(peer, requests.single().getExtension(im.conversations.android.xmpp.model.blocking.Block::class.java).items.single().jid)
+    }
+
     @Test
     fun removingFromARoomBansTheRealAddressAndKicksNoNickname() {
         val requests = recordRequests()
