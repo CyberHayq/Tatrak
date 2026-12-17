@@ -376,7 +376,7 @@ fun ChatListScreen(
     // Telegram's SearchViewPager: the chats and messages, then the files by type; a search opens on the first page
     val searchPager = key(searching) { rememberPagerState { 1 + MediaTab.entries.size } }
     val onFiles = searching && state.loaded && searchPager.currentPage > 0
-    // on start too: the viewer may have deleted a file
+    // on start too: files may have come or gone meanwhile
     LifecycleStartEffect(onFiles, state.selectedAccount) {
         if (onFiles) actions.loadSearchMedia()
         onStopOrDispose {}
@@ -983,7 +983,8 @@ private fun SearchFiles(tab: MediaTab, media: MediaState, query: String, actions
     if (media.loaded && shown.isEmpty()) {
         EmptyText(stringResource(if (query.isEmpty()) R.string.tatrak_media_empty else R.string.tatrak_nothing_found), Modifier.fillMaxSize().padding(pad))
     } else {
-        MediaList(tab, shown, actions::searchMediaThumbnail, actions::openSearchMedia, pad = pad)
+        // a lazy list holds on to its first visible row: without the key the rows a shorter text brings back above it stay out of view
+        key(query) { MediaList(tab, shown, actions::searchMediaThumbnail, actions::openSearchMedia, pad = pad) }
     }
 }
 

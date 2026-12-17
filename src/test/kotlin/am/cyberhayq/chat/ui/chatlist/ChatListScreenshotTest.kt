@@ -726,6 +726,22 @@ class ChatListScreenshotTest {
         compose.onNodeWithText("Nothing found").assertDoesNotExist()
     }
 
+    /** Clearing the text shows the newest file again, not the one the text had left on top. */
+    @Test
+    fun searchFilesStartAtTheTopAfterAnotherText() {
+        val files = (1..40).map { MediaItem("f$it", MediaTab.FILES, "file $it.pdf", "", R.drawable.ic_description_48dp) }
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                ChatListScreen(sampleState(), NoListActions, initialQuery = "", media = MediaState(files, loaded = true))
+            }
+        }
+        compose.onNodeWithText("Files").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("30")
+        compose.onNodeWithText("file 30.pdf").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextReplacement("")
+        compose.onNodeWithText("file 1.pdf").assertIsDisplayed()
+    }
+
     /** A folder opens as a screen of its own, so a swipe back returns to the list. */
     @Test
     fun folderOpensItsOwnScreen() {
