@@ -24,7 +24,7 @@ public class ViewUtil {
     /**
      * Tatrak: with the chat's account uuid and address the in-app viewer swipes through that chat's
      * media even when the message is not loaded (media browser); with allChats it swipes through
-     * the media of all chats.
+     * the media of all chats (of the account, if given).
      */
     public static void view(
             final Context context,

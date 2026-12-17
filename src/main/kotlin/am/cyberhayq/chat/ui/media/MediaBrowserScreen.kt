@@ -33,9 +33,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,7 +126,6 @@ interface MediaActions {
 @Composable
 fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modifier = Modifier) {
     val pager = rememberPagerState { MediaTab.entries.size }
-    val scope = rememberCoroutineScope()
     var selection by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // drop keys of deleted files
     val present = remember(state.items) { state.items.mapTo(HashSet()) { it.key } }
@@ -145,17 +146,7 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
             },
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
-                PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = tabFill) {
-                    MediaTab.entries.forEach { t ->
-                        Tab(
-                            selected = t.ordinal == pager.currentPage,
-                            onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } },
-                            text = { Text(stringResource(t.label)) },
-                            selectedContentColor = MaterialTheme.colorScheme.primary,
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                PagerTabs(MediaTab.entries.map { it.label }, pager, tabFill, MaterialTheme.colorScheme.onSurfaceVariant) { HorizontalDivider() }
             },
         ) { top ->
             // swipes between the tabs as the Calls screen's pager
@@ -164,25 +155,69 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
                 val shown = byTab[tab].orEmpty()
                 if (state.loaded && shown.isEmpty()) {
                     EmptyText(stringResource(R.string.tatrak_media_empty), Modifier.fillMaxSize().padding(top = top))
-                } else if (tab == MediaTab.MEDIA) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(GRID_COLUMNS),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-                        contentPadding = PaddingValues(top = top),
-                    ) {
-                        items(shown, key = { it.key }) { item ->
-                            GridCell(item, item.key in selection, actions, { open(item.key) }, { toggle(item.key) })
-                        }
-                    }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(top = top)) {
-                        items(shown, key = { it.key }) { item ->
-                            FileRow(item, item.key in selection, { open(item.key) }, { toggle(item.key) })
-                        }
-                    }
+                    MediaList(
+                        tab,
+                        shown,
+                        actions::thumbnail,
+                        open,
+                        Modifier.navigationBarsPadding(),
+                        PaddingValues(top = top),
+                        selection,
+                        toggle,
+                    )
                 }
+            }
+        }
+    }
+}
+
+/** The tabs over [pager]'s pages; a tap scrolls it there. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PagerTabs(labels: List<Int>, pager: PagerState, fill: Color, muted: Color, divider: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = fill, divider = divider) {
+        labels.forEachIndexed { index, label ->
+            Tab(
+                selected = index == pager.currentPage,
+                onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                text = { Text(stringResource(label)) },
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = muted,
+            )
+        }
+    }
+}
+
+/** [items] of [tab]: the photo and video grid, or the file rows. Without [onLongClick] nothing is selected. */
+@Composable
+internal fun MediaList(
+    tab: MediaTab,
+    items: List<MediaItem>,
+    thumbnail: suspend (key: String, sizePx: Int) -> Bitmap?,
+    onClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    pad: PaddingValues = PaddingValues(),
+    selection: Set<String> = emptySet(),
+    onLongClick: ((String) -> Unit)? = null,
+) {
+    if (tab == MediaTab.MEDIA) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(GRID_COLUMNS),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = modifier.fillMaxSize(),
+            contentPadding = pad,
+        ) {
+            items(items, key = { it.key }) { item ->
+                GridCell(item, item.key in selection, thumbnail, { onClick(item.key) }, onLongClick?.let { { it(item.key) } })
+            }
+        }
+    } else {
+        LazyColumn(modifier.fillMaxSize(), contentPadding = pad) {
+            items(items, key = { it.key }) { item ->
+                FileRow(item, item.key in selection, { onClick(item.key) }, onLongClick?.let { { it(item.key) } })
             }
         }
     }
@@ -229,14 +264,14 @@ private fun SelectionBar(
 private fun GridCell(
     item: MediaItem,
     selected: Boolean,
-    actions: MediaActions,
+    thumbnail: suspend (key: String, sizePx: Int) -> Bitmap?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
 ) {
     val px = with(LocalDensity.current) { GRID_THUMBNAIL_DP.dp.toPx().roundToInt() }
     val bitmap by
         produceState<Bitmap?>(null, item.key, item.thumbnail) {
-            value = if (item.thumbnail) actions.thumbnail(item.key, px) else null
+            value = if (item.thumbnail) thumbnail(item.key, px) else null
         }
     Box(
         Modifier.aspectRatio(1f)
@@ -267,7 +302,7 @@ private fun GridCell(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FileRow(item: MediaItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun FileRow(item: MediaItem, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =

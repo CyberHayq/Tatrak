@@ -1,5 +1,13 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.compose.runtime.key
+import android.graphics.Bitmap
+import am.cyberhayq.chat.ui.media.PagerTabs
+import am.cyberhayq.chat.ui.media.MediaTab
+import am.cyberhayq.chat.ui.media.MediaState
+import am.cyberhayq.chat.ui.media.MediaList
+import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.update.UpdateNotice
 import am.cyberhayq.chat.update.rememberPendingRelease
 import am.cyberhayq.chat.ui.chat.NoVoiceBar
@@ -221,6 +229,13 @@ interface ChatListActions {
     /** A found message: opens its chat scrolled to it. */
     fun openMessage(key: String) {}
 
+    /** Loads the files of the search's Media, Files and Audio tabs; the result comes as the screen's `media`. */
+    fun loadSearchMedia() {}
+
+    fun openSearchMedia(key: String) {}
+
+    suspend fun searchMediaThumbnail(key: String, sizePx: Int): Bitmap? = null
+
     /** Long press on a chat's avatar: Telegram's preview, which leaves the chat unread. */
     fun previewChat(uuid: String) {}
 
@@ -253,6 +268,8 @@ fun ChatListScreen(
     /** The folder tabs (issue #14); the stored ones by default. */
     folders: FolderSetup = ChatFolders.remember(),
     onOpenActivity: (() -> Unit)? = null,
+    /** The files for the search's Media, Files and Audio tabs. */
+    media: MediaState = MediaState(),
 ) {
     val drawer = rememberDrawerController()
     val connections = remember(state.connections, state.selectedAccount) {
@@ -354,6 +371,15 @@ fun ChatListScreen(
         val text = if (searching) query.trim() else ""
         if (text.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
         actions.searchMessages(text)
+    }
+
+    // Telegram's SearchViewPager: the chats and messages, then the files by type; a search opens on the first page
+    val searchPager = key(searching) { rememberPagerState { 1 + MediaTab.entries.size } }
+    val onFiles = searching && state.loaded && searchPager.currentPage > 0
+    // on start too: the viewer may have deleted a file
+    LifecycleStartEffect(onFiles, state.selectedAccount) {
+        if (onFiles) actions.loadSearchMedia()
+        onStopOrDispose {}
     }
 
     // created once: new lambdas on every snapshot would make every visible row recompose
@@ -469,7 +495,16 @@ fun ChatListScreen(
             // "All" alone is no choice: no tab bar until there is a second tab, and no empty floating pill
             val oneTab = folderTabs.size < 2
             val tabs: (@Composable () -> Unit)? =
-                if (searching || inArchive || (oneTab && rememberPendingRelease() == null)) null
+                if (searching) {
+                    {
+                        PagerTabs(
+                            listOf(R.string.tatrak_search_section_chats) + MediaTab.entries.map { it.label },
+                            searchPager,
+                            chatColors.topBar.copy(alpha = if (floating || glass) 0f else 1f),
+                            chatColors.onTopBarMuted,
+                        ) {}
+                    }
+                } else if (inArchive || (oneTab && rememberPendingRelease() == null)) null
                 else {
                     {
                         Column {
@@ -589,12 +624,16 @@ fun ChatListScreen(
                                 remember(all, query) {
                                     if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), true) }
                                 }
-                            if (query.isBlank()) {
-                                ChatList(found, null, rowCallbacks, selected, listModifier, EmptyKind.NOTHING_FOUND, dock = if (slate) false else null, pad = pad)
-                            } else {
-                                // no new chat button over the results: their usual end
-                                val resultsPad = if (glass) PaddingValues(top = padding.calculateTopPadding(), bottom = nav + SearchResultsEnd) else pad
-                                SearchResults(found, messages, query, rowCallbacks, selected, actions::openMessage, listModifier, resultsPad)
+                            // no new chat button over the results: their usual end
+                            val resultsPad = if (glass) PaddingValues(top = padding.calculateTopPadding(), bottom = nav + SearchResultsEnd) else pad
+                            HorizontalPager(searchPager, listModifier) { page ->
+                                if (page > 0) {
+                                    SearchFiles(MediaTab.entries[page - 1], media, query.trim(), actions, resultsPad ?: PaddingValues(bottom = nav + SearchResultsEnd))
+                                } else if (query.isBlank()) {
+                                    ChatList(found, null, rowCallbacks, selected, Modifier.fillMaxSize(), EmptyKind.NOTHING_FOUND, dock = if (slate) false else null, pad = pad)
+                                } else {
+                                    SearchResults(found, messages, query, rowCallbacks, selected, actions::openMessage, Modifier.fillMaxSize(), resultsPad)
+                                }
                             }
                         }
                         inArchive -> {
@@ -934,6 +973,17 @@ private fun SearchResults(
                 SearchResultRow(result, messages.terms, formatter.format(result.timestamp), onMessage, null)
             }
         }
+    }
+}
+
+/** The search's page of [tab]'s files: those with [query] in their name, or all of them without one, as in Telegram. */
+@Composable
+private fun SearchFiles(tab: MediaTab, media: MediaState, query: String, actions: ChatListActions, pad: PaddingValues) {
+    val shown = remember(media.items, tab, query) { media.items.filter { it.tab == tab && it.name.contains(query, true) } }
+    if (media.loaded && shown.isEmpty()) {
+        EmptyText(stringResource(if (query.isEmpty()) R.string.tatrak_media_empty else R.string.tatrak_nothing_found), Modifier.fillMaxSize().padding(pad))
+    } else {
+        MediaList(tab, shown, actions::searchMediaThumbnail, actions::openSearchMedia, pad = pad)
     }
 }
 

@@ -28,7 +28,7 @@ class AllChatsMediaTest {
                     "('fwd-new','/f.jpg','chat-b',1,0,7)",
             )
             val rows =
-                db.rawQuery(ALL_CHATS_FILES_SQL, null).use { c ->
+                db.rawQuery(allChatsFilesSql(), null).use { c ->
                     buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(2)) }
                 }
             assertEquals(listOf("fwd-new" to "chat-b", "b-new" to "chat-b", "a-mid" to "chat-a", "a-old" to "chat-a"), rows)
@@ -40,8 +40,20 @@ class AllChatsMediaTest {
         SQLiteDatabase.create(null).use { db ->
             db.execSQL("CREATE TABLE messages(uuid TEXT, relativeFilePath TEXT, conversationUuid TEXT, type INTEGER, deleted INTEGER, timeSent INTEGER)")
             db.execSQL("INSERT INTO messages VALUES('1','/m.jpg','c',1,0,5),('2','/z.jpg','c',1,0,5),('3','/a.jpg','c',1,0,5)")
-            val rows = db.rawQuery(ALL_CHATS_FILES_SQL, null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            val rows = db.rawQuery(allChatsFilesSql(), null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
             assertEquals(listOf("3", "2", "1"), rows) // newest first
+        }
+    }
+
+    /** The search under one account: no other account's files, and its own newest message of a file both have. */
+    @Test fun filesOfOneAccount() {
+        SQLiteDatabase.create(null).use { db ->
+            db.execSQL("CREATE TABLE messages(uuid TEXT, relativeFilePath TEXT, conversationUuid TEXT, type INTEGER, deleted INTEGER, timeSent INTEGER)")
+            db.execSQL("CREATE TABLE conversations(uuid TEXT, accountUuid TEXT)")
+            db.execSQL("INSERT INTO conversations VALUES('chat-a','one'),('chat-b','two')")
+            db.execSQL("INSERT INTO messages VALUES('1','/a.jpg','chat-a',1,0,1),('2','/b.jpg','chat-b',1,0,2),('3','/c.jpg','chat-a',1,0,3),('4','/c.jpg','chat-b',1,0,4)")
+            val rows = db.rawQuery(allChatsFilesSql(oneAccount = true), arrayOf("one")).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+            assertEquals(listOf("3", "1"), rows)
         }
     }
 }

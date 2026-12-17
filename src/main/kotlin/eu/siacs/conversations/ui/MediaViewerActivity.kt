@@ -97,7 +97,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
         loadStarted = true
         if (allChats) {
             Thread {
-                val all = allChatsAttachments(service)
+                val all = allChatsAttachments(service, intent.getStringExtra(EXTRA_ACCOUNT))
                 runOnUiThread {
                     chats.complete(all.associate { it.attachment.uuid.toString() to it.chat })
                     publish(uuid, all.map { it.attachment })

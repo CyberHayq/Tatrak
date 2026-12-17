@@ -209,6 +209,7 @@ is still pending. Planned features have no committed release dates.
 | Own chat folders: tabs of chosen chats, built-in folders hidden or reordered | 🧪 In testing |
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
 | Swipe back one level from Settings and its subpages | 🧪 In testing |
+| Media, Files and Audio tabs in the chat list search, filtered by file name | 🧪 In testing |
 | Optional time zone in each account's profile, used in one-to-one night-time hints | 🧪 In testing |
 | Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |
 | Replies, reactions, editing, delete for everyone, sticker packs, search across conversations | 🧪 In testing |

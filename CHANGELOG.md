@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Interface
+- Search in the chat list has tabs: Chats, Media, Files and Audio. The file tabs show the files of all
+  chats, newest first, and the search text filters them by name.
+
 ## 0.8.1
 
 ### Interface

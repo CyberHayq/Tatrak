@@ -141,6 +141,11 @@ while it is being swiped.
   the chat list's account naming convention (bare JID for duplicate or blank names). The label
   participates in the accessible row text; message UUIDs still drive opening and menu actions.
   One-account scopes and in-chat search omit the account line.
+- Search tabs (2026-12-17): while searching, the folder row is Chats / Media / Files / Audio
+  (`PagerTabs`, shared with the media browser) over a pager. The file tabs use `allChatsAttachments`
+  within the account filter (`SearchMedia.kt`), loaded when one is first shown and again on return to
+  the screen. The text filters by file name; with no text all files show. A tap opens the file; there
+  is no selection here, the media browser has it.
 - `LazyColumn` with `key = uuid` and a fixed `contentType`, pencil FAB for a new chat,
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in

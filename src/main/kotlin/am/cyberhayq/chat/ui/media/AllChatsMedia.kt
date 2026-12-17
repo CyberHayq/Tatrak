@@ -17,13 +17,15 @@ class ChatAttachment(val attachment: Attachment, val chat: String)
  * "+deleted" keeps the planner off the deleted index: deleted=0 matches nearly every message, so
  * without the chat filter that index would walk the whole table (monocles hit this).
  */
-internal const val ALL_CHATS_FILES_SQL =
+internal fun allChatsFilesSql(oneAccount: Boolean = false) =
     "select uuid,relativeFilePath,conversationUuid,max(timeSent) as newest from messages where type in (1,2,5)" +
-        " and +deleted=0 and relativeFilePath is not null GROUP BY relativeFilePath ORDER BY newest desc, rowid desc"
+        " and +deleted=0 and relativeFilePath is not null" +
+        (if (oneAccount) " and conversationUuid in (select uuid from conversations where accountUuid=?)" else "") +
+        " GROUP BY relativeFilePath ORDER BY newest desc, rowid desc"
 
-/** Every file of every chat, newest first. Blocking: call it off the main thread. */
-fun allChatsAttachments(service: XmppConnectionService): List<ChatAttachment> =
-    service.databaseBackend.readableDatabase.rawQuery(ALL_CHATS_FILES_SQL, emptyArray<String>()).use { cursor ->
+/** Every file of every chat (of [account], a uuid, if given), newest first. Blocking: call it off the main thread. */
+fun allChatsAttachments(service: XmppConnectionService, account: String? = null): List<ChatAttachment> =
+    service.databaseBackend.readableDatabase.rawQuery(allChatsFilesSql(account != null), listOfNotNull(account).toTypedArray()).use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
                 val path = cursor.getString(1)

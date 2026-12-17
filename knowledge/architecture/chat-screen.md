@@ -491,7 +491,8 @@ filter, plus each file's chat uuid, run on its own thread like `getAttachments`.
 keeps SQLite off the deleted index, which would walk every message without the chat filter (the
 cause of monocles' "slow first load of the global media gallery"). File rows end with the chat's
 name; `ViewUtil.view(…, allChats = true)` makes `MediaViewerActivity` load the same list, and its
-top bar names the chat after the date when it differs from the sender's name.
+top bar names the chat after the date when it differs from the sender's name. With an account
+(a file opened from the chat list search under an account filter) both lists hold that account's files.
 
 ### Camera app selection
 

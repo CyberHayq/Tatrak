@@ -1,5 +1,9 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import androidx.compose.ui.test.hasSetTextAction
+import am.cyberhayq.chat.ui.media.MediaTab
+import am.cyberhayq.chat.ui.media.MediaState
+import am.cyberhayq.chat.ui.media.MediaItem
 import am.cyberhayq.chat.activity.ActivityStore
 import androidx.compose.ui.platform.LocalView
 import android.view.View
@@ -674,6 +678,52 @@ class ChatListScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_search_messages.png")
+    }
+
+    /** The search's file tabs: loaded when first shown, then by name; a tap opens the file, the first tab has the chats again. */
+    @Test
+    fun searchFiles() = searchFiles(TatrakStyle.TELEGRAM, false)
+
+    @Test
+    fun searchFilesFloating() = searchFiles(TatrakStyle.GLASS, true)
+
+    private fun searchFiles(style: TatrakStyle, floating: Boolean) {
+        val files =
+            listOf(
+                MediaItem("m1", MediaTab.MEDIA, "IMG_1.jpg", "", R.drawable.ic_image_48dp),
+                MediaItem("f1", MediaTab.FILES, "Report.pdf", "1.2 MB · 30.10.26 · Ani", R.drawable.ic_description_48dp),
+                MediaItem("f2", MediaTab.FILES, "photos.zip", "34 MB · 12.10.26 · Gor", R.drawable.ic_archive_48dp),
+            )
+        var media by mutableStateOf(MediaState())
+        val opened = mutableListOf<String>()
+        val actions =
+            object : ChatListActions by NoListActions {
+                override fun loadSearchMedia() {
+                    media = MediaState(files, loaded = true)
+                }
+
+                override fun openSearchMedia(key: String) {
+                    opened += key
+                }
+            }
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = style, floatingBars = floating) {
+                ChatListScreen(sampleState(), actions, initialQuery = "", media = media)
+            }
+        }
+        assertFalse(media.loaded)
+        compose.onNodeWithText("Files").performClick()
+        compose.onNodeWithText("photos.zip").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_search_files_${if (floating) "floating" else "classic"}.png")
+        compose.onNode(hasSetTextAction()).performTextReplacement("report")
+        compose.onNodeWithText("photos.zip").assertDoesNotExist()
+        compose.onNodeWithText("Report.pdf").performClick()
+        assertEquals(listOf("f1"), opened)
+        compose.onNode(hasSetTextAction()).performTextReplacement("zzz")
+        compose.onNodeWithText("Nothing found").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Ani")
+        compose.onNodeWithText("Chats").performClick()
+        compose.onNodeWithText("Nothing found").assertDoesNotExist()
     }
 
     @Test
@@ -1484,7 +1534,7 @@ class ChatListScreenshotTest {
         compose.onAllNodesWithContentDescription("Search").assertCountEquals(1)
         compose.onNodeWithContentDescription("Search").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Chats").assertDoesNotExist()
+        compose.onNodeWithText("Contacts").assertDoesNotExist() // "Chats" is a search tab too
         compose.onNodeWithContentDescription("New chat").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_search.png")
     }

@@ -121,6 +121,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     private val messageResults by lazy {
         MessageSearchResults(appLanguageContext(requireContext()), lifecycleScope, { xmppConnectionService }, true)
     }
+    private val searchMedia by lazy { SearchMedia(lifecycleScope) }
     private data class SearchRequest(
         val service: XmppConnectionService,
         val terms: List<String>,
@@ -202,6 +203,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                 TatrakTheme {
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     val messages by messageResults.state.collectAsStateWithLifecycle()
+                    val media by searchMedia.state.collectAsStateWithLifecycle()
                     val floating = LocalFloatingBars.current
                     val docked = hasMainTabs()
                     val order = DockItems.remember()
@@ -267,6 +269,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                     voiceBar = voiceBar,
                                                     voiceBarActions = voiceBarActions,
                                                     onOpenActivity = { showActivity = true },
+                                                    media = media,
                                                 )
                                             }
                                         }
@@ -511,6 +514,15 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                 )
         MessageSearchResults.openAt(requireContext(), conversation, message.uuid)
     }
+
+    override fun loadSearchMedia() {
+        xmppConnectionService?.let { searchMedia.load(appLanguageContext(requireContext()), it) }
+    }
+
+    override fun openSearchMedia(key: String) = searchMedia.open(requireContext(), key)
+
+    override suspend fun searchMediaThumbnail(key: String, sizePx: Int): Bitmap? =
+        xmppConnectionService?.let { searchMedia.thumbnail(it, key, sizePx) }
 
     override fun newChat() = StartConversationActivity.launch(requireContext())
 

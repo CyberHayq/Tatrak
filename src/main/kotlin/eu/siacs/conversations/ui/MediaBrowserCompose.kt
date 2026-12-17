@@ -8,6 +8,7 @@ import am.cyberhayq.chat.ui.media.MediaState
 import am.cyberhayq.chat.ui.media.MediaTab
 import am.cyberhayq.chat.ui.media.allChatsAttachments
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
+import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
 import androidx.compose.runtime.getValue
@@ -86,46 +87,9 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
         // file sizes, dates and names touch the disk
         building =
             activity.lifecycleScope.launch {
-                val items = withContext(Dispatchers.IO) { all.map { item(it, names, fileChats, database) } }
+                val items = withContext(Dispatchers.IO) { all.map { mediaItem(activity, it, fileChats[it.uuid.toString()]?.let(names::get), database) } }
                 state.value = state.value.copy(items = items, loaded = true)
             }
-    }
-
-    private fun item(
-        attachment: Attachment,
-        chatNames: Map<String, String>,
-        fileChats: Map<String, String>,
-        database: DatabaseBackend?,
-    ): MediaItem {
-        val type = MediaBrowserActivity.typeOf(attachment)
-        val tab =
-            when (type) {
-                MediaBrowserActivity.FilterType.IMAGES, MediaBrowserActivity.FilterType.VIDEOS -> MediaTab.MEDIA
-                MediaBrowserActivity.FilterType.AUDIO -> MediaTab.AUDIO
-                else -> MediaTab.FILES
-            }
-        val uri = attachment.uri
-        val file = if (uri.scheme == "file") uri.path?.let(::File) else null
-        val details =
-            if (file != null && file.exists()) {
-                UIHelper.filesizeToString(am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().length(file)) + " · " +
-                    DateFormat.getDateInstance(DateFormat.SHORT).format(Date(file.lastModified()))
-            } else {
-                attachment.mime.orEmpty()
-            }
-        val chat = fileChats[attachment.uuid.toString()]?.let(chatNames::get)
-        return MediaItem(
-            key = attachment.uuid.toString(),
-            tab = tab,
-            name =
-                // the grid shows no names, so it needs no lookup
-                if (file == null || tab == MediaTab.MEDIA) uri.lastPathSegment ?: attachment.mime.orEmpty()
-                else MediaProvider.listedName(activity, database?.getAnnouncedFileName(file), file),
-            details = if (chat == null) details else "$details · $chat",
-            icon = MediaAdapter.getImageDrawable(attachment),
-            video = type == MediaBrowserActivity.FilterType.VIDEOS,
-            thumbnail = attachment.renderThumbnail(),
-        )
     }
 
     private fun selected(keys: Set<String>): List<Attachment> = keys.mapNotNull { attachments[it] }
@@ -150,10 +114,50 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
     override suspend fun thumbnail(key: String, sizePx: Int): Bitmap? {
         val attachment = attachments[key] ?: return null
         val service = activity.xmppConnectionService ?: return null
-        // FileBackend keeps the previews in the app's bitmap cache
-        return withContext(mediaDecodeDispatcher) {
-            currentCoroutineContext().ensureActive()
-            runCatching { service.fileBackend.getPreviewForUri(attachment, sizePx, false) }.getOrNull()
-        }
+        return mediaThumbnail(service, attachment, sizePx)
     }
 }
+
+/** [attachment] as a list shows it. The grid shows no names: a photo or video gets its real one only if [named]. Touches the disk. */
+internal fun mediaItem(
+    context: Context,
+    attachment: Attachment,
+    chat: String?,
+    database: DatabaseBackend?,
+    named: Boolean = false,
+): MediaItem {
+    val type = MediaBrowserActivity.typeOf(attachment)
+    val tab =
+        when (type) {
+            MediaBrowserActivity.FilterType.IMAGES, MediaBrowserActivity.FilterType.VIDEOS -> MediaTab.MEDIA
+            MediaBrowserActivity.FilterType.AUDIO -> MediaTab.AUDIO
+            else -> MediaTab.FILES
+        }
+    val uri = attachment.uri
+    val file = if (uri.scheme == "file") uri.path?.let(::File) else null
+    val details =
+        if (file != null && file.exists()) {
+            UIHelper.filesizeToString(am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().length(file)) + " · " +
+                DateFormat.getDateInstance(DateFormat.SHORT).format(Date(file.lastModified()))
+        } else {
+            attachment.mime.orEmpty()
+        }
+    return MediaItem(
+        key = attachment.uuid.toString(),
+        tab = tab,
+        name =
+            if (file == null || (tab == MediaTab.MEDIA && !named)) uri.lastPathSegment ?: attachment.mime.orEmpty()
+            else MediaProvider.listedName(context, database?.getAnnouncedFileName(file), file),
+        details = if (chat == null) details else "$details · $chat",
+        icon = MediaAdapter.getImageDrawable(attachment),
+        video = type == MediaBrowserActivity.FilterType.VIDEOS,
+        thumbnail = attachment.renderThumbnail(),
+    )
+}
+
+/** [attachment]'s preview; FileBackend keeps it in the app's bitmap cache. */
+internal suspend fun mediaThumbnail(service: XmppConnectionService, attachment: Attachment, sizePx: Int): Bitmap? =
+    withContext(mediaDecodeDispatcher) {
+        currentCoroutineContext().ensureActive()
+        runCatching { service.fileBackend.getPreviewForUri(attachment, sizePx, false) }.getOrNull()
+    }
