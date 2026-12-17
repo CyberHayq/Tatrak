@@ -54,6 +54,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -724,6 +725,22 @@ class ChatListScreenshotTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("Ani")
         compose.onNodeWithText("Chats").performClick()
         compose.onNodeWithText("Nothing found").assertDoesNotExist()
+        // the row: "Ani" is in the search field too
+        compose.onNode(hasText("Ani") and hasClickAction() and !hasSetTextAction()).assertIsDisplayed()
+    }
+
+    /** The selection bar's archive and delete are for chats: a file tab ends the selection. */
+    @Test
+    fun aFileTabEndsTheSelection() {
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                ChatListScreen(sampleState(), NoListActions, initialQuery = "", media = MediaState(loaded = true))
+            }
+        }
+        compose.onNode(hasText("Ani") and hasClickAction()).performTouchInput { longClick() }
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Files").performClick()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     /** Clearing the text shows the newest file again, not the one the text had left on top. */

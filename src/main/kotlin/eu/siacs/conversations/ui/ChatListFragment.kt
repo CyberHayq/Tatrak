@@ -330,6 +330,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     override fun onBackendConnected() {
         xmppConnectionService?.let(VoiceSession::bound)
+        if (searchMediaWaits) loadSearchMedia()
         refresh()
     }
 
@@ -515,8 +516,13 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         MessageSearchResults.openAt(requireContext(), conversation, message.uuid)
     }
 
+    /** A recreated screen shows its file tab before the service is bound: loaded once it is. */
+    private var searchMediaWaits = false
+
     override fun loadSearchMedia() {
-        xmppConnectionService?.let { searchMedia.load(appLanguageContext(requireContext()), it) }
+        val service = xmppConnectionService
+        searchMediaWaits = service == null
+        if (service != null) searchMedia.load(appLanguageContext(requireContext()), service)
     }
 
     override fun openSearchMedia(key: String) = searchMedia.open(requireContext(), key)

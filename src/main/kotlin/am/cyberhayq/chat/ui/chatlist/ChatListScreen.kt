@@ -1,6 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.key
 import android.graphics.Bitmap
 import am.cyberhayq.chat.ui.media.PagerTabs
@@ -376,11 +376,13 @@ fun ChatListScreen(
     // Telegram's SearchViewPager: the chats and messages, then the files by type; a search opens on the first page
     val searchPager = key(searching) { rememberPagerState { 1 + MediaTab.entries.size } }
     val onFiles = searching && state.loaded && searchPager.currentPage > 0
-    // on start too: files may have come or gone meanwhile
-    LifecycleStartEffect(onFiles, state.selectedAccount) {
+    // on resume too: files may have come or gone meanwhile (the list stays started under the translucent viewer)
+    LifecycleResumeEffect(onFiles, state.selectedAccount) {
         if (onFiles) actions.loadSearchMedia()
-        onStopOrDispose {}
+        onPauseOrDispose {}
     }
+    // the selection bar acts on chats, which the file tabs do not show
+    LaunchedEffect(onFiles) { if (onFiles) clearSelection() }
 
     // created once: new lambdas on every snapshot would make every visible row recompose
     val currentSelectionMode by rememberUpdatedState(selectionMode)

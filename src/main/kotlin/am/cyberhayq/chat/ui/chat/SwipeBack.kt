@@ -80,10 +80,11 @@ class SwipeBackLayout(
     val exclusions = HashMap<Any, Rect>()
 
     /**
-     * Whole window: whether the drag is the swipe's although a child takes it. A pager on its first page takes a
-     * rightward drag too, as Compose does not ask it whether it can scroll that way.
+     * Whole window, set by a screen with a pager: whether a rightward drag is the swipe's. On the last page that way it is
+     * although the pager takes the drag (Compose does not ask it whether it can scroll there); on the others it is the
+     * pager's, even where a fast drag's first move is past [startSlop] before the pager has seen it.
      */
-    var overChild: () -> Boolean = { false }
+    var overChild: (() -> Boolean)? = null
 
     private val dispatcher = activity.onBackPressedDispatcher
     private val startSlop = 0.4f / 2.54f * resources.displayMetrics.xdpi
@@ -185,6 +186,10 @@ class SwipeBackLayout(
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
                 if (dx >= startSlop && abs(dx) / 3 > abs(dy)) {
+                    if (overChild?.invoke() == false) {
+                        tracking = false
+                        return false
+                    }
                     start(ev)
                     return true
                 }
@@ -207,7 +212,7 @@ class SwipeBackLayout(
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         if (fragmentTransition) {
             parent?.requestDisallowInterceptTouchEvent(disallowIntercept)
-        } else if (!disallowIntercept || !overChild()) {
+        } else if (!disallowIntercept || overChild?.invoke() != true) {
             if (disallowIntercept) releaseTracking()
             super.requestDisallowInterceptTouchEvent(disallowIntercept)
         }

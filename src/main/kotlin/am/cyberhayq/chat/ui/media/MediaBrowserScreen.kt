@@ -129,7 +129,7 @@ interface MediaActions {
 fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modifier = Modifier) {
     val pager = rememberPagerState { MediaTab.entries.size }
     var selection by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    SwipeGate { forward -> !forward && !pager.canScrollBackward }
+    SwipeGate { forward -> !(if (forward) pager.canScrollForward else pager.canScrollBackward) }
     BlockSwipeBack(selection.isNotEmpty())
     // drop keys of deleted files
     val present = remember(state.items) { state.items.mapTo(HashSet()) { it.key } }

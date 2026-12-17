@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.unit.LayoutDirection
 import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,28 +45,40 @@ class SwipeBackWindowTest {
     /** Unsaved changes, an open search: back is theirs, so is the swipe. */
     @Test fun aScreenThatOwnsBackStays() = swipe(page = 0, closes = false, ownsBack = true)
 
-    private fun swipe(page: Int, closes: Boolean, ownsBack: Boolean = false) {
+    /** A fast drag whose first move is past the swipe's slop: the pager has not claimed it yet. */
+    @Test fun fastDragOnTheSecondPageStays() = swipe(page = 1, closes = false, steps = 3)
+
+    @Test fun fastDragOnTheFirstPageCloses() = swipe(page = 0, closes = true, steps = 3)
+
+    /** Right to left the next page is on the left, so a rightward drag turns to it. */
+    @Test fun rightToLeftTurnsToTheNextPage() = swipe(page = 0, closes = false, rtl = true, endPage = 1)
+
+    @Test fun rightToLeftLastPageCloses() = swipe(page = 1, closes = true, rtl = true, endPage = 1)
+
+    private fun swipe(page: Int, closes: Boolean, ownsBack: Boolean = false, steps: Int = 30, rtl: Boolean = false, endPage: Int = 0) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         try {
             val pager = PagerState(currentPage = page) { 2 }
             activity.setContent {
-                SwipeBackScope {
-                    BackHandler(enabled = ownsBack) {}
-                    SwipeGate { forward -> !forward && !pager.canScrollBackward }
-                    HorizontalPager(pager) { Box(Modifier.fillMaxSize()) }
+                CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    SwipeBackScope {
+                        BackHandler(enabled = ownsBack) {}
+                        SwipeGate { forward -> !(if (forward) pager.canScrollForward else pager.canScrollBackward) }
+                        HorizontalPager(pager) { Box(Modifier.fillMaxSize()) }
+                    }
                 }
             }
             val window = activity.swipeBackWindow()
             frames()
             val width = window.width
             send(activity, MotionEvent.ACTION_DOWN, width * 0.2f)
-            // small steps: the pager passes its own, smaller slop and claims the drag first
-            for (step in 1..30) send(activity, MotionEvent.ACTION_MOVE, width * (0.2f + step * 0.02f))
+            // in small steps the pager passes its own, smaller slop and claims the drag first
+            for (step in 1..steps) send(activity, MotionEvent.ACTION_MOVE, width * (0.2f + step * 0.6f / steps))
             send(activity, MotionEvent.ACTION_UP, width * 0.8f)
             frames()
             assertEquals(closes, activity.isFinishing)
-            assertEquals(0, pager.currentPage)
+            assertEquals(endPage, pager.currentPage)
         } finally {
             controller.pause().stop().destroy()
         }

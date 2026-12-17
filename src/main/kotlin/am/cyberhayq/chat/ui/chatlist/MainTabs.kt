@@ -142,9 +142,11 @@ internal val LocalTabSwipeGate = staticCompositionLocalOf<TabSwipeGate?> { null 
 internal fun SwipeGate(canLeave: (forward: Boolean) -> Boolean) {
     val gate = LocalTabSwipeGate.current
     val window = LocalSwipeBack.current
+    // the swipe back goes right, which is towards the next page in a right-to-left layout
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     SideEffect {
         gate?.canLeave = canLeave
-        window?.overChild = { canLeave(false) }
+        window?.overChild = { canLeave(rtl) }
     }
 }
 

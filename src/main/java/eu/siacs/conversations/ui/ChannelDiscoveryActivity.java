@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui;
 
 import am.cyberhayq.chat.ui.chat.SwipeBackKt;
+import am.cyberhayq.chat.ui.chat.SwipeBackLayout;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -57,6 +58,9 @@ public class ChannelDiscoveryActivity extends XmppActivity
 
     private boolean optedIn = false;
 
+    /** Tatrak: off while the search is open, which back closes first. */
+    private SwipeBackLayout swipeBack;
+
     @Override
     protected void refreshUiReal() {}
 
@@ -78,7 +82,7 @@ public class ChannelDiscoveryActivity extends XmppActivity
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         binding = DataBindingUtil.setContentView(this, R.layout.activity_channel_discovery);
-        SwipeBackKt.swipeBackWindow(this); // Tatrak
+        this.swipeBack = SwipeBackKt.swipeBackWindow(this);
         setSupportActionBar(binding.toolbar);
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
         configureActionBar(getSupportActionBar(), true);
@@ -132,11 +136,13 @@ public class ChannelDiscoveryActivity extends XmppActivity
         }
         mSearchEditText.setOnEditorActionListener(this);
         mMenuSearchView.setOnActionExpandListener(this);
+        swipeBack.setDragEnabled(!mMenuSearchView.isActionViewExpanded());
         return true;
     }
 
     @Override
     public boolean onMenuItemActionExpand(@NonNull MenuItem item) {
+        swipeBack.setDragEnabled(false);
         mSearchEditText.post(() -> {
             mSearchEditText.requestFocus();
             final InputMethodManager imm =
@@ -148,6 +154,7 @@ public class ChannelDiscoveryActivity extends XmppActivity
 
     @Override
     public boolean onMenuItemActionCollapse(@NonNull MenuItem item) {
+        swipeBack.setDragEnabled(true);
         final InputMethodManager imm =
                 (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         imm.hideSoftInputFromWindow(
