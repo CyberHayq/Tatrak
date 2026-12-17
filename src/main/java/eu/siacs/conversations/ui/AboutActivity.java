@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.ui.chat.SwipeBackKt;
 import static eu.siacs.conversations.ui.XmppActivity.configureActionBar;
 
 import android.os.Bundle;
@@ -19,6 +20,7 @@ public class AboutActivity extends ActionBarActivity {
 
         final ActivityAboutBinding binding =
                 DataBindingUtil.setContentView(this, R.layout.activity_about);
+        SwipeBackKt.swipeBackWindow(this); // Tatrak
         // Tatrak: own header (translated) and licence text instead of upstream pref_about_message
         final var text =
                 new SpannableString(

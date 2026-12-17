@@ -2,6 +2,8 @@ package eu.siacs.conversations.ui;
 
 import static eu.siacs.conversations.utils.StringUtils.changed;
 
+import am.cyberhayq.chat.ui.chat.SwipeBackKt;
+import am.cyberhayq.chat.ui.chat.SwipeBackLayout;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
@@ -69,6 +71,7 @@ public class ConferenceDetailsActivity extends XmppActivity
     private MediaAdapter mMediaAdapter;
     private UserPreviewAdapter mUserPreviewAdapter;
     private String uuid = null;
+    private SwipeBackLayout swipeBack; // Tatrak: off while the name and topic are edited, as back
 
     private final FutureCallback<Void> renameCallback =
             new FutureCallback<Void>() {
@@ -216,6 +219,7 @@ public class ConferenceDetailsActivity extends XmppActivity
         final var showMore =
                 savedInstanceState != null && savedInstanceState.getBoolean("show_more");
         this.binding = DataBindingUtil.setContentView(this, R.layout.activity_muc_details);
+        this.swipeBack = SwipeBackKt.swipeBackWindow(this);
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
         this.binding.changeConferenceButton.setOnClickListener(this.mChangeConferenceSettings);
         setSupportActionBar(binding.toolbar);
@@ -366,6 +370,7 @@ public class ConferenceDetailsActivity extends XmppActivity
         if (this.binding.mucEditor.getVisibility() == View.GONE) {
             final MucOptions mucOptions = mConversation.getMucOptions();
             this.binding.mucEditor.setVisibility(View.VISIBLE);
+            this.swipeBack.setDragEnabled(false);
             this.binding.mucDisplay.setVisibility(View.GONE);
             this.binding.editMucNameButton.setImageResource(R.drawable.ic_cancel_24dp);
             this.binding.editMucNameButton.setContentDescription(getString(R.string.cancel));
@@ -407,6 +412,7 @@ public class ConferenceDetailsActivity extends XmppActivity
 
     private void hideEditor() {
         this.binding.mucEditor.setVisibility(View.GONE);
+        this.swipeBack.setDragEnabled(true);
         this.binding.mucDisplay.setVisibility(View.VISIBLE);
         this.binding.editMucNameButton.setImageResource(R.drawable.ic_edit_24dp);
         this.binding.editMucNameButton.setContentDescription(

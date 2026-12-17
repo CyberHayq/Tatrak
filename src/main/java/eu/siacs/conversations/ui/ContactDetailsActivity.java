@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.ui.chat.SwipeBackKt;
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.DialogInterface;
@@ -249,6 +250,7 @@ public class ContactDetailsActivity extends OmemoActivity
         }
         this.messageFingerprint = getIntent().getStringExtra("fingerprint");
         this.binding = DataBindingUtil.setContentView(this, R.layout.activity_contact_details);
+        SwipeBackKt.swipeBackWindow(this); // Tatrak
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
 
         setSupportActionBar(binding.toolbar);

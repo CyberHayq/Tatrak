@@ -1,7 +1,7 @@
 package am.cyberhayq.chat.ui.settings
 
-import am.cyberhayq.chat.ui.chat.LocalSwipeBack
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout
+import am.cyberhayq.chat.ui.chat.SwipeBackScope
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.animation.Animator
 import android.content.Context
@@ -12,10 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.core.content.res.use
 import androidx.fragment.app.Fragment
 import eu.siacs.conversations.ui.dragAnimator
@@ -27,12 +24,8 @@ import eu.siacs.conversations.ui.dragAnimator
  */
 @Composable
 fun SettingsContent(content: @Composable () -> Unit) {
-    val view = LocalView.current
-    val swipeBack = remember(view) {
-        generateSequence(view) { it.parent as? View }.filterIsInstance<SwipeBackLayout>().firstOrNull()
-    }
     TatrakTheme {
-        CompositionLocalProvider(LocalSwipeBack provides swipeBack) {
+        SwipeBackScope {
             Box(Modifier.consumeWindowInsets(WindowInsets.navigationBars)) { content() }
         }
     }

@@ -81,6 +81,16 @@ sources:
   A committed swipe calls `finish()`: from Android 14 `onBackPressed()` only asks the system to
   finish, so the window would come back for a moment. Touches are swallowed while the window settles.
   The style card carousel keeps its own horizontal gesture.
+- The other separate activities use the same whole-activity mode (2026-12-17): `swipeBackWindow()`
+  (`SwipeBack.kt`) puts the layout around the content that is already set. `composeOver` calls it for
+  its screens; folders, calls, profile, About, change password, contact and group details and channel
+  discovery call it themselves. An enabled back callback (unsaved folder, open search) stops the
+  swipe, as does the open group name editor.
+- A child that claims the drag keeps it, so text fields and carousels work. The exception is a pager
+  on its first page: it takes a rightward drag too, though it has nowhere to go. `SwipeGate` therefore
+  also tells the layout (`overChild`) when the page may be left to the right.
+- No swipe back on purpose: account editing (unsaved form), trust and certificate screens, the call,
+  scanner, recorder, media viewer, maps, onboarding, backup import, update and storage screens.
 - The chat's glass surfaces (composer, reply block, banner) cast their shadow with `outerShadow`
   (`FloatingBars.kt`), clipped to outside the shape: a Surface's `shadowElevation` is drawn under a
   translucent fill too and shows through it, on a phone as a lighter box in a tall message field.

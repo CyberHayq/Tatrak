@@ -3,6 +3,7 @@ package am.cyberhayq.chat.ui.chat
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import am.cyberhayq.chat.ui.settings.windowBackground
 import android.annotation.SuppressLint
 import android.graphics.Rect
 import android.os.Build
@@ -19,6 +20,7 @@ import android.window.OnBackInvokedCallback
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -75,6 +78,12 @@ class SwipeBackLayout(
 
     /** Areas with their own horizontal gestures (voice seek bar, emoji panel), in this view's coordinates. */
     val exclusions = HashMap<Any, Rect>()
+
+    /**
+     * Whole window: whether the drag is the swipe's although a child takes it. A pager on its first page takes a
+     * rightward drag too, as Compose does not ask it whether it can scroll that way.
+     */
+    var overChild: () -> Boolean = { false }
 
     private val dispatcher = activity.onBackPressedDispatcher
     private val startSlop = 0.4f / 2.54f * resources.displayMetrics.xdpi
@@ -164,7 +173,7 @@ class SwipeBackLayout(
                 // the system's back zone (gesture navigation) is left to the system, as in Telegram:
                 // starting ours there too would run both back gestures at once
                 val edge = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.systemGestures())?.left ?: 0
-                tracking = swipeEnabled && dragEnabled && !pageAbove() && ev.rawX >= edge && exclusions.values.none { it.contains(ev.x.toInt(), ev.y.toInt()) }
+                tracking = swipeEnabled && dragEnabled && !levelAbove() && ev.rawX >= edge && exclusions.values.none { it.contains(ev.x.toInt(), ev.y.toInt()) }
                 velocity?.recycle()
                 velocity = VelocityTracker.obtain().also { it.addMovement(ev) }
             }
@@ -198,7 +207,7 @@ class SwipeBackLayout(
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         if (fragmentTransition) {
             parent?.requestDisallowInterceptTouchEvent(disallowIntercept)
-        } else {
+        } else if (!disallowIntercept || !overChild()) {
             if (disallowIntercept) releaseTracking()
             super.requestDisallowInterceptTouchEvent(disallowIntercept)
         }
@@ -245,9 +254,14 @@ class SwipeBackLayout(
         if (fragmentTransition) dispatcher.dispatchOnBackStarted(event(ev))
     }
 
-    /** A whole activity's layout leaves the drag to the page on the fragment back stack, which has its own. */
-    private fun pageAbove(): Boolean =
-        !fragmentTransition && ((activity as? FragmentActivity)?.supportFragmentManager?.backStackEntryCount ?: 0) > 0
+    /**
+     * A whole activity's layout would close every level at once: it leaves the drag to the page on the fragment back
+     * stack, which has its own, and waits while something in the screen owns back (a search, unsaved changes).
+     */
+    private fun levelAbove(): Boolean =
+        !fragmentTransition &&
+            (dispatcher.hasEnabledCallbacks() ||
+                ((activity as? FragmentActivity)?.supportFragmentManager?.backStackEntryCount ?: 0) > 0)
 
     /** The screen the pop brings back; the FragmentManager adds it to the container when back starts. */
     private fun below(): View? = container?.let { c -> (0 until c.childCount).map(c::getChildAt).firstOrNull { it !== this } }
@@ -393,7 +407,27 @@ class SwipeBackLayout(
     }
 }
 
+/** Puts the activity's content, already set, into a swipe back that closes the activity. */
+fun ComponentActivity.swipeBackWindow(): SwipeBackLayout {
+    val content = findViewById<ViewGroup>(android.R.id.content)
+    val screen = content.getChildAt(0)
+    content.removeView(screen)
+    return SwipeBackLayout(this, fragmentTransition = false).also {
+        it.background = windowBackground(this)
+        it.addView(screen)
+        content.addView(it)
+    }
+}
+
 val LocalSwipeBack = compositionLocalOf<SwipeBackLayout?> { null }
+
+/** Provides [LocalSwipeBack] from the layout this composition's view sits in. */
+@Composable
+fun SwipeBackScope(content: @Composable () -> Unit) {
+    val view = LocalView.current
+    val layout = remember(view) { generateSequence(view) { it.parent as? View }.filterIsInstance<SwipeBackLayout>().firstOrNull() }
+    CompositionLocalProvider(LocalSwipeBack provides layout, content = content)
+}
 
 /** Keeps swipe-back from starting inside this element, which handles horizontal drags itself. */
 fun Modifier.swipeBackExclusion(): Modifier = composed {

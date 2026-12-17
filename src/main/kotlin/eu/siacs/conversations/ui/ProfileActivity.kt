@@ -16,6 +16,8 @@ import am.cyberhayq.chat.ui.profile.ProfileScreen
 import am.cyberhayq.chat.ui.profile.ProfileState
 import am.cyberhayq.chat.ui.state.SnapshotSource
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.chat.SwipeBackScope
+import am.cyberhayq.chat.ui.chat.swipeBackWindow
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -83,9 +85,10 @@ class ProfileActivity :
         setContent {
             TatrakTheme {
                 val state by source.state.collectAsStateWithLifecycle()
-                ProfileScreen(state, this)
+                SwipeBackScope { ProfileScreen(state, this) }
             }
         }
+        swipeBackWindow()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

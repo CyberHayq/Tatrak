@@ -726,6 +726,21 @@ class ChatListScreenshotTest {
         compose.onNodeWithText("Nothing found").assertDoesNotExist()
     }
 
+    /** A folder opens as a screen of its own, so a swipe back returns to the list. */
+    @Test
+    fun folderOpensItsOwnScreen() {
+        val opened = mutableListOf<String>()
+        val actions =
+            object : ChatFoldersActions by NoFolderActions {
+                override fun open(folder: String) {
+                    opened += folder
+                }
+            }
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatFoldersScreen(folders, allChats(), actions) } }
+        compose.onNodeWithText("Work").performClick()
+        assertEquals(listOf("work"), opened)
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun chatListSearchNothingDark() {

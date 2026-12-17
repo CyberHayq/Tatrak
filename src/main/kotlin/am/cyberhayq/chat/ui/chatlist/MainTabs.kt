@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.chat.LocalSwipeBack
+import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutQuint
@@ -129,14 +131,21 @@ internal class TabSwipeGate {
     var canLeave: (forward: Boolean) -> Boolean = { true }
 }
 
-/** Null outside [MainTabs] (Calls opened from the menu), so nothing outlives such a page. */
+/** Null outside [MainTabs] (Calls opened from the menu). */
 internal val LocalTabSwipeGate = staticCompositionLocalOf<TabSwipeGate?> { null }
 
-/** Sets the page's [TabSwipeGate] after every composition, so it reads the page's latest state. */
+/**
+ * Sets the page's [TabSwipeGate] after every composition, so it reads the page's latest state. On a screen of its own the
+ * swipe back asks it too ([SwipeBackLayout.overChild]).
+ */
 @Composable
 internal fun SwipeGate(canLeave: (forward: Boolean) -> Boolean) {
-    val gate = LocalTabSwipeGate.current ?: return
-    SideEffect { gate.canLeave = canLeave }
+    val gate = LocalTabSwipeGate.current
+    val window = LocalSwipeBack.current
+    SideEffect {
+        gate?.canLeave = canLeave
+        window?.overChild = { canLeave(false) }
+    }
 }
 
 /** The dock items with a page: a swipe passes over those that open a screen, as Telegram's over its Settings. */

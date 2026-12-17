@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.ui.chat.SwipeBackKt;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
@@ -95,6 +96,7 @@ public class ChangePasswordActivity extends XmppActivity {
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         this.binding = DataBindingUtil.setContentView(this, R.layout.activity_change_password);
+        SwipeBackKt.swipeBackWindow(this); // Tatrak
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
         setSupportActionBar(binding.toolbar);
         configureActionBar(getSupportActionBar());

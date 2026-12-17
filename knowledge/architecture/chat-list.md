@@ -307,9 +307,9 @@ The owner's decisions and what was taken from Telegram are in the plan.[^folders
   picker of every chat with check marks and search, refreshed when the screen starts; it does not
   listen for conversation updates, which would silence incoming messages), Save in the top bar (disabled without a
   name, without a chat, or for an existing folder without a change), Back with changes asks to
-  save or discard, Delete folder for an existing one. The chat list opens the activity straight
-  into an editor (`ChatFoldersActivity.launch(context, folder, chats)`); closing that editor
-  closes the activity.[^folderscreen]
+  save or discard, Delete folder for an existing one. The editor is always an
+  activity of its own, over the list or the chat list (`ChatFoldersActivity.launch(context, folder,
+  chats)`), so Back and the swipe back close it (2026-12-17).[^folderscreen]
 - **Tests.** `ChatFoldersTest` (parse, defaults, order, hide and restore, delete selecting the
   previous tab, pruning, chat delete, name length); `ChatListScreenshotTest` `chat_folders_*`
   screenshots light and dark (tabs, tab menu, empty folder, Add to folder, settings, editor,

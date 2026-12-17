@@ -1,6 +1,8 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.chat.SwipeBackScope
+import am.cyberhayq.chat.ui.chat.swipeBackWindow
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -26,9 +28,10 @@ class ChatFoldersActivity : XmppActivity(), ChatFoldersActions {
             TatrakTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val all = remember(state.chats, state.archived) { state.chats + state.archived }
-                ChatFoldersScreen(ChatFolders.remember(), all, this, startFolder = folder, startChats = chats)
+                SwipeBackScope { ChatFoldersScreen(ChatFolders.remember(), all, this, startFolder = folder, startChats = chats) }
             }
         }
+        swipeBackWindow()
     }
 
     override fun onBackendConnected() {
@@ -40,6 +43,8 @@ class ChatFoldersActivity : XmppActivity(), ChatFoldersActions {
     }
 
     override fun save(change: (FolderSetup) -> FolderSetup) = ChatFolders.write(this, change, xmppConnectionService)
+
+    override fun open(folder: String) = launch(this, folder)
 
     override fun close() = finish()
 

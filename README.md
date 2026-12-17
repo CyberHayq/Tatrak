@@ -208,7 +208,7 @@ is still pending. Planned features have no committed release dates.
 | Chat folders (All, Personal, Groups, Unread), archive, pin, mute, select several chats | ✅ Verified |
 | Own chat folders: tabs of chosen chats, built-in folders hidden or reordered | 🧪 In testing |
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
-| Swipe back one level from Settings and its subpages | 🧪 In testing |
+| Swipe back one level from Settings, folders, calls, details, search, media and About | 🧪 In testing |
 | Media, Files and Audio tabs in the chat list search, filtered by file name | 🧪 In testing |
 | Optional time zone in each account's profile, used in one-to-one night-time hints | 🧪 In testing |
 | Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |

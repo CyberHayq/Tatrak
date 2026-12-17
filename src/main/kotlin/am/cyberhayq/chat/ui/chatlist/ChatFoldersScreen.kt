@@ -73,6 +73,9 @@ interface ChatFoldersActions {
     /** Applies [change] to the stored folders. */
     fun save(change: (FolderSetup) -> FolderSetup)
 
+    /** The editor of [folder] ([ChatFoldersScreen]'s `startFolder`), as a screen of its own. */
+    fun open(folder: String) {}
+
     fun close()
 }
 
@@ -81,9 +84,8 @@ private const val NEW = ""
 
 /**
  * Settings → Chat folders (issue #14): the tabs in order, reordered by a long press and drag, the
- * recommended (hidden) built-ins, and the folder editor with its chat picker. [startFolder] opens
- * that folder's editor, [startChats] a new folder with those chats picked; closing it then closes
- * the screen. [chats] is every chat, archived included.
+ * recommended (hidden) built-ins; or the folder editor with its chat picker: [startFolder] opens
+ * that folder's, [startChats] a new folder with those chats picked. [chats] is every chat, archived included.
  */
 @Composable
 fun ChatFoldersScreen(
@@ -94,20 +96,15 @@ fun ChatFoldersScreen(
     startChats: List<String>? = null,
     initialPicker: Boolean = false,
 ) {
-    val direct = startFolder != null || startChats != null
-    var editing by rememberSaveable { mutableStateOf(startFolder ?: startChats?.let { NEW }) }
     val byUuid = remember(chats) { chats.associateBy { it.uuid } }
-    fun leaveEditor() {
-        if (direct) actions.close() else editing = null
-    }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-        val id = editing
+        val id = startFolder ?: startChats?.let { NEW }
         val original = id?.let(setup::folder)
         if (id == null) {
-            FolderList(setup, byUuid, actions, onOpen = { editing = it })
+            FolderList(setup, byUuid, actions, onOpen = actions::open)
         } else if (id != NEW && original == null) {
             // deleted meanwhile (from the tab menu, another window)
-            LaunchedEffect(id) { leaveEditor() }
+            LaunchedEffect(id) { actions.close() }
         } else {
             key(id) {
                 FolderEditor(
@@ -119,13 +116,13 @@ fun ChatFoldersScreen(
                     onSave = { folder ->
                         // a folder deleted meanwhile (tab menu, another window) is not brought back
                         actions.save { if (original != null && it.folder(id) == null) it else it.saved(folder) }
-                        leaveEditor()
+                        actions.close()
                     },
                     onDelete = {
                         actions.save { it.deleted(id) }
-                        leaveEditor()
+                        actions.close()
                     },
-                    onClose = ::leaveEditor,
+                    onClose = actions::close,
                 )
             }
         }
@@ -353,7 +350,7 @@ private fun FolderEditor(
     val canSave = ChatFolder.nameFits(name) && picked.any { it in byUuid } && (original == null || changed)
     fun save() = onSave(ChatFolder(original?.id ?: ChatFolder.newId(), name.trim(), picked))
 
-    BackHandler(enabled = !picking) { if (changed) askDiscard = true else onClose() }
+    BackHandler(enabled = !picking && changed) { askDiscard = true }
     if (picking) {
         ChatPicker(chats, picked, onToggle = { uuid -> picked = if (uuid in picked) picked - uuid else picked + uuid }) { picking = false }
         return

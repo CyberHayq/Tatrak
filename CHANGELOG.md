@@ -3,8 +3,12 @@
 ## Unreleased
 
 ### Interface
+- Swipe right to go back on the other screens too (issue #28): folders, calls, profile, group and
+  contact details, search, media, share, block list, About and more. On Android 11 and later the
+  previous screen shows under the finger.
 - Search in the chat list has tabs: Chats, Media, Files and Audio. The file tabs show the files of all
   chats, newest first, and the search text filters them by name.
+- Opening a folder from the folder list is a screen of its own; Back returns to the list.
 
 ## 0.8.1
 

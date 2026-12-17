@@ -10,6 +10,8 @@ import am.cyberhayq.chat.ui.calls.CallsState
 import am.cyberhayq.chat.ui.common.AVATAR_SIZE
 import am.cyberhayq.chat.ui.state.SnapshotSource
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.chat.SwipeBackScope
+import am.cyberhayq.chat.ui.chat.swipeBackWindow
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -41,9 +43,10 @@ class CallsActivity : XmppActivity(), XmppConnectionService.OnConversationUpdate
         setContent {
             TatrakTheme {
                 val state by list.state.collectAsStateWithLifecycle()
-                CallsScreen(state, list)
+                SwipeBackScope { CallsScreen(state, list) }
             }
         }
+        swipeBackWindow()
     }
 
     override fun onBackendConnected() = list.invalidate()
