@@ -40,6 +40,22 @@ EGM can be checked against the same probes (the probes stay in the development r
 | 7, 9: structural, style | sonnet, medium | - |
 | 9: implementation-readiness, codebase-details | opus, high | gpt-6.2-sol, high |
 
+- **Feature plan set (trial from 2026-12-18)**: for a new feature's plan, run five reviewers
+  instead of the full table:
+  1. Zoom-out (Claude Opus, high).
+  2. Codebase-details (Claude Opus, high).
+  3. One Codex instance covering design and implementation readiness together (both standards
+     in one brief; model and effort asked of the owner as usual).
+  4. Structural and style in one Sonnet run (medium).
+  5. Comprehension (Claude Opus, medium), optional when only the team reads the plan.
+
+  Claude implementation-readiness and the second and third Codex instances are left out.
+  Reason: in the first full run (scheduled messages plan, 10 instances), the same model
+  returned nearly the same findings under different lenses. All three Codex reports matched.
+  The three code-grounded Opus reports shared about 70% of their findings. All six
+  code-grounded instances found the same three blockers. Each vendor still found one thing
+  the other missed, so one instance per vendor stays. Judge the set after a few plans, and
+  record in `knowledge/log.md` any finding a later round or the code shows it missed.
 - A document about Tatrak's own storage or encryption (database, attachments, backup/import)
   gets Codex `gpt-6.3-astra` at high instead of `gpt-6.2-sol` (`-m` and
   `model_reasoning_effort` in the command below).
