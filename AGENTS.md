@@ -110,6 +110,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 ## Handing work to another agent
 
+- Briefs to other agents (subagents, Codex, other sessions) are in English, and ask the agent to
+  think, write and report in English too (owner, 2026-12-18); the main session tells the owner in Russian.
 - A task brief given to another agent (another session, Codex, a subagent) always says where
   to report: the finished agent sends its report **both to the owner and to the agent that
   handed the task over** (for an Orca terminal:
