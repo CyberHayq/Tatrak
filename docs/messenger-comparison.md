@@ -105,7 +105,7 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | External service integrations (conditional) | fewer than Conversations | few | server; discovery service and media integrations on use | more (stickers, maps, account service) | prav.app registration; discovery service on use | configured XMPP/email; first-party push; integrations on use |
 | Protocol and crypto code changed vs. Conversations | yes; storage encryption I/O, backup, retraction and setup changes | – | yes | yes | yes; Prav/Quicksy setup and retraction changes | N/A |
 | **Protocol** |  |  |  |  |  |  |
-| Advertised XEPs | 94 in tatrak.doap | 76 in the XEP comparison, 2026-12-05 | 63 in DOAP (not runtime capabilities) | 112 | not enumerated in prav.doap | no DOAP XEP inventory found |
+| Advertised XEPs (declared in DOAP / found in code) | 94 declared (78 complete, 16 partial), all found in code; 4 more in code but not declared (0013, 0158, 0178, 0231) | 76 declared (71 complete, 5 partial), all found in code; 19 more in code but not declared (`513a741`) | 63 declared in DOAP; code not checked | 112 declared (77 complete, 35 partial); 3 more in code but not declared (`1a2643f`) | not enumerated in prav.doap | no DOAP XEP inventory found |
 | Multiple accounts | ✅ | ✅ | ✅ | ✅ | ◐ flavour-dependent; Conversations flavour has account management | ◐ registered-account switching; concurrency not established |
 | Group chats / channels | ✅ | ✅ | ✅ | ✅ | ✅ MUC | ✅ groups |
 | UnifiedPush | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ no UnifiedPush integration found; own push |
@@ -122,6 +122,12 @@ feature flags and unresolved boundaries. Gesture smoothness was not measured.
 SimpleX feature claims are also listed in its inspected README; Axichat lists calls as planned.
 See the
 [XEP comparison](../knowledge/protocol/xep-support.md) for the original XMPP review.
+
+"Found in code" (2026-12-18): for each XEP a client's DOAP declares, the source was searched for the
+code that does what the XEP is about (its namespace in use, or the implementing class). It shows that
+the feature exists, not that it follows the latest version of the XEP. "In code but not declared"
+counts XEPs whose namespace or implementation is in use while the DOAP does not list them. Tatrak's
+own XEPs were checked line by line on 2026-12-05.
 
 Local database encryption protects text, metadata and keys stored **inside the database**.
 It does not automatically encrypt separate photos, videos, documents or thumbnails. The
