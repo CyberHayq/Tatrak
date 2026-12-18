@@ -221,7 +221,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 Before running `/egm:egm-review` or starting any Goldfish reviewer, read
 `knowledge/ops/egm-review-routing.md`: who runs each reviewer with which model and effort, how
-the main session replaces `egm-synthesizer`, and the isolated Codex command.
+the main session replaces `egm-synthesizer`, and the isolated Codex command. Every new feature's
+plan: ask the owner whether to run an EGM review on it before coding starts (owner, 2026-12-18).
 
 ## After every piece of work
 
