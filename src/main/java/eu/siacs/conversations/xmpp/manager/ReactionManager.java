@@ -1,5 +1,6 @@
 package eu.siacs.conversations.xmpp.manager;
 
+import am.cyberhayq.chat.notifications.ReactionNotifications;
 import android.util.Log;
 import com.google.common.base.Strings;
 import com.google.common.collect.Collections2;
@@ -71,6 +72,8 @@ public class ReactionManager extends AbstractManager {
                                     counterpart,
                                     user == null ? null : user.getRealJid(),
                                     occupantId);
+                    // Tatrak: notify about reactions to our own messages (old reactions still set)
+                    ReactionNotifications.onReactions(service, message, combinedReactions, query);
                     message.setReactions(combinedReactions);
                     this.getDatabase().updateMessage(message, false);
                     this.service.updateConversationUi();
@@ -135,6 +138,8 @@ public class ReactionManager extends AbstractManager {
                             reactions.getReactions(),
                             isReceived,
                             reactionFrom);
+            // Tatrak: notify about reactions to our own messages (old reactions still set)
+            ReactionNotifications.onReactions(service, message, combinedReactions, query);
             message.setReactions(combinedReactions);
             this.service.updateMessage(message, false);
         }

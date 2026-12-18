@@ -82,6 +82,13 @@
         android:key="notifications_from_strangers"
         android:summary="@string/pref_notifications_from_strangers_summary"
         android:title="@string/pref_notifications_from_strangers" />
+    <!-- Tatrak: notifications for reactions to the user's own messages -->
+    <SwitchPreferenceCompat
+        android:defaultValue="@bool/tatrak_reaction_notifications"
+        android:icon="@drawable/ic_add_reaction_24dp"
+        android:key="tatrak_reaction_notifications"
+        android:summary="@string/tatrak_reaction_notifications_summary"
+        android:title="@string/tatrak_reaction_notifications" />
     <SwitchPreferenceCompat
         android:defaultValue="@bool/tatrak_hide_notification_text"
         android:icon="@drawable/ic_visibility_24dp"

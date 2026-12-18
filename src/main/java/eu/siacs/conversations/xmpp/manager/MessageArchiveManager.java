@@ -2,6 +2,7 @@ package eu.siacs.conversations.xmpp.manager;
 
 import static eu.siacs.conversations.utils.Random.SECURE_RANDOM;
 
+import am.cyberhayq.chat.notifications.ReactionNotifications;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import com.google.common.base.Preconditions;
@@ -383,6 +384,8 @@ public class MessageArchiveManager extends AbstractManager {
                             + !done
                             + " count="
                             + count);
+            // Tatrak: publish the reactions this catch-up changed (they are not counted as messages)
+            ReactionNotifications.finishCatchup(mXmppConnectionService, query);
             if (query.isCatchup() && query.getActualMessageCount() > 0) {
                 mXmppConnectionService.getNotificationService().finishBacklog(true, getAccount());
             }
@@ -420,6 +423,8 @@ public class MessageArchiveManager extends AbstractManager {
         Log.d(Config.LOGTAG, getAccount().getJid().asBareJid() + ": killing mam query prematurely");
         query.callback = null;
         this.finalizeQuery(query, false);
+        // Tatrak: publish the reactions this catch-up changed (they are not counted as messages)
+        ReactionNotifications.finishCatchup(mXmppConnectionService, query);
         if (query.isCatchup() && query.getActualMessageCount() > 0) {
             mXmppConnectionService.getNotificationService().finishBacklog(true, getAccount());
         }

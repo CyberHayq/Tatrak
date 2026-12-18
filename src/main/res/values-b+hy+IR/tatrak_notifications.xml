@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_reaction_notifications">Արձագանքներ</string>
+    <string name="tatrak_reaction_notifications_summary">Ծանուցել, երբ արձագանքում են ձեր հաղորդագրութեանը</string>
+    <string name="tatrak_reaction_to_your_message">%1$s ձեր «%2$s» հաղորդագրութեանը</string>
+</resources>

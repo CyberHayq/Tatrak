@@ -222,6 +222,7 @@ is still pending. Planned features have no committed release dates.
 | Under "All accounts", each chat shows its account: avatar badge, name or both (Appearance) | 🧪 In testing |
 | Corner rounding of message bubbles and floating bars, from square to round (Appearance) | 🧪 In testing |
 | Frequently used reactions in the message menu; reactions show who reacted (avatars on the reaction, the full list on a long press) | 🧪 In testing |
+| Notifications for reactions to your messages, removed when the reaction is taken back (Settings → Notifications → Reactions) | 🧪 In testing |
 | Updates from GitHub releases inside the app (beta versions optional), release signature checked | 🧪 In testing |
 | Private messages to a group participant from the chat (text and replies) | 🧪 In testing |
 | App language chosen in the settings, on every Android version | ✅ Verified |

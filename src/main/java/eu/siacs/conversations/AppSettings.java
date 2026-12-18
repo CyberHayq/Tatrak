@@ -57,6 +57,8 @@ public class AppSettings {
     public static final String ALLOW_SCREENSHOTS = "allow_screenshots";
     public static final String HISTORY_NOTICES = "tatrak_history_notices";
     public static final String HIDE_NOTIFICATION_TEXT = "tatrak_hide_notification_text";
+    // Tatrak: notifications for reactions to our own messages
+    public static final String REACTION_NOTIFICATIONS = "tatrak_reaction_notifications";
     public static final String RINGTONE = "call_ringtone";
     public static final String DISPLAY_ENTER_KEY = "display_enter_key";
     public static final String ENTER_IS_SEND = "enter_is_send";
@@ -172,6 +174,11 @@ public class AppSettings {
 
     public boolean isHideNotificationText() {
         return getBooleanPreference(HIDE_NOTIFICATION_TEXT, R.bool.tatrak_hide_notification_text);
+    }
+
+    // Tatrak: notifications for reactions to our own messages
+    public boolean isReactionNotifications() {
+        return getBooleanPreference(REACTION_NOTIFICATIONS, R.bool.tatrak_reaction_notifications);
     }
 
     public boolean isAllowScreenshots() {

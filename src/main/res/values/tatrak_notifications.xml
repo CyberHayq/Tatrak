@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="tatrak_reaction_notifications">true</bool>
+    <string name="tatrak_reaction_notifications">Reactions</string>
+    <string name="tatrak_reaction_notifications_summary">Notify when someone reacts to your message</string>
+    <!-- 1: the emoji, 2: the start of the message or its kind (photo, file) -->
+    <string name="tatrak_reaction_to_your_message">%1$s to your message \"%2$s\"</string>
+</resources>

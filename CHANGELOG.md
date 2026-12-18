@@ -23,6 +23,11 @@
   still hands it to another app (issue #30).
 - Files ending in `.vob` are recognised as video.
 
+### Notifications
+- A reaction to your message gives a notification ("👍 to your message …"), in chats and groups, as in
+  Telegram. Taking the reaction back removes it; muted chats stay silent. Settings → Notifications →
+  Reactions turns it off.
+
 ## 0.8.1
 
 ### Interface

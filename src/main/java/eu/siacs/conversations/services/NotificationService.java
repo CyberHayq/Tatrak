@@ -2,6 +2,7 @@ package eu.siacs.conversations.services;
 
 import static eu.siacs.conversations.utils.Compatibility.s;
 
+import am.cyberhayq.chat.notifications.ReactionNotifications;
 import am.cyberhayq.chat.ui.settings.LanguageSettingsKt;
 import android.Manifest;
 import android.app.Notification;
@@ -498,7 +499,10 @@ public class NotificationService {
         final Conversation conversation = (Conversation) message.getConversation();
         return message.getStatus() == Message.STATUS_RECEIVED
                 && !conversation.isMuted()
-                && (conversation.alwaysNotify() || wasHighlightedOrPrivate(message))
+                && (conversation.alwaysNotify()
+                        || wasHighlightedOrPrivate(message)
+                        // Tatrak: a reaction to our own message counts as a mention
+                        || ReactionNotifications.isReaction(message))
                 && (!conversation.isWithStranger() || appSettings.isNotificationsFromStrangers())
                 && message.getType() != Message.TYPE_RTP_SESSION;
     }
@@ -920,12 +924,16 @@ public class NotificationService {
     }
 
     public void clear(final Message message) {
+        // Tatrak: a removed message takes the reaction notifications that quote it
+        ReactionNotifications.onCleared(this, message);
         synchronized (this.notifications) {
             final var conversation = message.getConversation().getUuid();
             final var list = this.notifications.get(conversation);
             if (list != null && list.remove(message)) {
                 if (list.isEmpty()) {
                     this.notifications.remove(conversation);
+                    // Tatrak: the chat's own notification goes with its last message
+                    cancel(conversation, NOTIFICATION_ID);
                 }
                 updateNotification(false);
             }
@@ -1020,6 +1028,14 @@ public class NotificationService {
 
     public void updateNotification() {
         synchronized (notifications) {
+            updateNotification(false);
+        }
+    }
+
+    /** Tatrak: changes a message on the stack and redraws without a sound, under the stack lock. */
+    public void updateNotification(final Runnable change) {
+        synchronized (notifications) {
+            change.run();
             updateNotification(false);
         }
     }
@@ -1409,7 +1425,9 @@ public class NotificationService {
                             .setShowsUserInterface(false)
                             .build();
             final String replyLabel = tatrakLanguage().getString(R.string.reply);
-            final String lastMessageUuid = Iterables.getLast(messages).getUuid();
+            // Tatrak: a reaction notification is no anchor; with only those, no reply or mark-read
+            final Message anchor = ReactionNotifications.lastRealMessage(messages);
+            final String lastMessageUuid = anchor == null ? null : anchor.getUuid();
             final NotificationCompat.Action replyAction =
                     new NotificationCompat.Action.Builder(
                                     R.drawable.ic_send_24dp,
@@ -1426,13 +1444,16 @@ public class NotificationService {
                                     createReplyIntent(conversation, lastMessageUuid, true))
                             .addRemoteInput(remoteInput)
                             .build();
-            notificationBuilder.extend(
-                    new NotificationCompat.WearableExtender().addAction(wearReplyAction));
-            int addedActionsCount = 1;
-            notificationBuilder.addAction(markReadAction);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                notificationBuilder.addAction(replyAction);
-                ++addedActionsCount;
+            int addedActionsCount = 0;
+            if (anchor != null) { // Tatrak
+                notificationBuilder.extend(
+                        new NotificationCompat.WearableExtender().addAction(wearReplyAction));
+                addedActionsCount = 1;
+                notificationBuilder.addAction(markReadAction);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    notificationBuilder.addAction(replyAction);
+                    ++addedActionsCount;
+                }
             }
 
             if (displaySnoozeAction(messages)) {

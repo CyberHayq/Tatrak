@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_reaction_notifications">Реакции</string>
+    <string name="tatrak_reaction_notifications_summary">Уведомлять, когда на ваше сообщение реагируют</string>
+    <string name="tatrak_reaction_to_your_message">%1$s на ваше сообщение «%2$s»</string>
+</resources>
