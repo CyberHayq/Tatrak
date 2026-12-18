@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0-beta.1
 
 ### Interface
 - Swipe right to go back on the other screens too (issue #28): folders, calls, profile, group and
