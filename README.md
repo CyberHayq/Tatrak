@@ -247,7 +247,6 @@ is still pending. Planned features have no committed release dates.
 | Feature | Status |
 |---|---|
 | Simple sign-up: a provider suggested for you, no jargon on the way | 🗓️ Planned |
-| Media, Files and Audio filters in the chat list search, as in Telegram | 🗓️ Planned |
 | "Invite a friend" where people look for it: contacts and profile, not only the side menu | 🗓️ Planned |
 | Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
 | A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
