@@ -70,9 +70,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,7 +93,12 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -290,10 +297,10 @@ private fun Chrome(key: String, position: Int, count: Int, actions: ViewerAction
 
 /** A missing or undecodable file: say so and offer another app instead of spinning forever. */
 @Composable
-private fun BoxScope.LoadFailed(openWith: () -> Unit) {
-    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+internal fun BoxScope.LoadFailed(message: Int = R.string.tatrak_viewer_load_failed, openWith: () -> Unit) {
+    Column(Modifier.align(Alignment.Center).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(painterResource(R.drawable.ic_error_24dp), null, tint = Color.White, modifier = Modifier.size(48.dp))
-        Text(stringResource(R.string.tatrak_viewer_load_failed), color = Color.White, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(message), color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
         TextButton(onClick = openWith) { Text(stringResource(R.string.open_with), color = Color.White) }
     }
 }
@@ -360,13 +367,32 @@ private fun VideoPage(
     dismiss: Dismiss,
 ) {
     var started by remember { mutableStateOf(false) }
+    var skip by remember { mutableStateOf<Skip?>(null) }
+    // a string res id: a failed read while playing (a damaged part of the file) or a format the phone cannot play
+    var failed by remember { mutableIntStateOf(0) }
     // leaving the page stops playback
-    LaunchedEffect(current) { if (!current) started = false }
+    LaunchedEffect(current) {
+        if (!current) {
+            started = false
+            skip = null
+            failed = 0
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxPx = maxOf(constraints.maxWidth, constraints.maxHeight).coerceAtMost(MAX_DECODE_PX)
-        Gestures(zoomable = false, current = current, onTap = onTap, dismiss = dismiss) {
-            if (started) {
-                VideoPlayer(item, chrome, actions)
+        val width = constraints.maxWidth
+        // as in Telegram, a double tap on the left or right third jumps back or ahead; the middle does nothing
+        val onDoubleTap: ((Offset) -> Unit)? =
+            if (!started || failed != 0) null
+            else { p ->
+                val by = skipFor(p.x, width)
+                if (by != 0) skip = Skip(by, (skip?.id ?: 0) + 1)
+            }
+        Gestures(zoomable = false, current = current, onTap = onTap, dismiss = dismiss, onDoubleTap = onDoubleTap) {
+            if (started && failed != 0) {
+                LoadFailed(failed) { actions.openWith(item.key) }
+            } else if (started) {
+                VideoSurface(item, chrome, actions, skip) { failed = it }
             } else {
                 val poster by produceState<ViewerImage?>(null, item.key) { value = actions.image(item.key, maxPx) }
                 (poster as? ViewerImage.Still)?.let {
@@ -398,14 +424,39 @@ private fun PlayButton(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** A failed read while playing (a damaged part of the file) replaces the player with [LoadFailed]. */
+/** A double-tap jump of [by] ms; [id] tells two equal jumps in a row apart. */
+@Immutable private data class Skip(val by: Int, val id: Int)
+
+/** The jump for a double tap at [x] on a page [width] wide: back on the left third, ahead on the right one. */
+internal fun skipFor(x: Float, width: Int): Int =
+    when {
+        width <= 0 -> 0
+        x < width / 3f -> -SKIP_MS
+        x > width * 2 / 3f -> SKIP_MS
+        else -> 0
+    }
+
+/** "-10 s" or "+10 s" on the tapped side, fading out; the sides are physical, as the tap zones are. */
 @Composable
-private fun VideoPlayer(item: ViewerItem, chrome: Boolean, actions: ViewerActions) {
-    var failed by remember(item.key) { mutableStateOf(false) }
-    if (failed) {
-        Box(Modifier.fillMaxSize()) { LoadFailed { actions.openWith(item.key) } }
-    } else {
-        VideoSurface(item, chrome, actions) { failed = true }
+internal fun BoxScope.SkipHint(by: Int) {
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(600)
+        visible = false
+    }
+    AnimatedVisibility(
+        visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = Modifier.align(if (by < 0) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight).padding(horizontal = 32.dp),
+    ) {
+        Text(
+            stringResource(if (by < 0) R.string.tatrak_viewer_skip_back else R.string.tatrak_viewer_skip_ahead),
+            color = Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 16.dp, vertical = 10.dp),
+        )
     }
 }
 
@@ -423,7 +474,7 @@ private class VideoSession(context: Context) {
         AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
             .setOnAudioFocusChangeListener { change ->
-                if ((change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) && !released) player.pause()
+                if ((change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) && !released) pause()
             }
             .build()
 
@@ -433,12 +484,53 @@ private class VideoSession(context: Context) {
         return !released
     }
 
+    /**
+     * Set by [start], cleared by every pause, the end and an error: isPlaying may still say true
+     * right after a pause, and a speed set on a paused player starts it again.
+     */
+    var shouldPlay = false
+        private set
+
+    /** The speed shown; a speed the device rejects goes back to the one playing. */
+    var speed by mutableFloatStateOf(1f)
+    private var applied = 1f
+
     fun start() {
+        shouldPlay = true
         audio.requestAudioFocus(focus) // like VideoView, plays even when focus is refused
         player.start()
+        applySpeed()
+    }
+
+    fun pause() {
+        shouldPlay = false
+        player.pause()
+    }
+
+    /** The video ended or failed: the player stopped by itself. */
+    fun stopped() {
+        shouldPlay = false
+    }
+
+    /** Takes [next] now while playing, otherwise at the next [start]. */
+    fun changeSpeed(next: Float) {
+        speed = next
+        if (shouldPlay && !released) applySpeed()
+    }
+
+    private fun applySpeed() {
+        try {
+            player.playbackParams = player.playbackParams.setSpeed(speed)
+            applied = speed
+        } catch (e: IllegalArgumentException) {
+            speed = applied // the device cannot play at this speed
+        } catch (e: IllegalStateException) {
+            speed = applied
+        }
     }
 
     @Synchronized fun release() {
+        shouldPlay = false
         released = true
         player.release()
         audio.abandonAudioFocusRequest(focus)
@@ -447,7 +539,7 @@ private class VideoSession(context: Context) {
 }
 
 @Composable
-private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActions, onFailed: () -> Unit) {
+private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActions, skip: Skip?, onFailed: (Int) -> Unit) {
     val context = LocalContext.current
     val session = remember(item.key) { VideoSession(context) }
     var prepared by remember { mutableStateOf(false) }
@@ -456,11 +548,22 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
     var position by remember { mutableIntStateOf(0) }
     var duration by remember { mutableIntStateOf(0) }
     var seeking by remember { mutableStateOf<Float?>(null) }
+    var hint by remember { mutableStateOf<Skip?>(null) }
+    // the double tap's jump and TalkBack's: only a done one shows its hint
+    val skipBy = { by: Int ->
+        val done = prepared && !session.released && duration > 0
+        if (done) {
+            position = (session.player.currentPosition + by).coerceIn(0, duration)
+            session.player.seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
+            hint = Skip(by, (hint?.id ?: 0) + 1)
+        }
+        done
+    }
     DisposableEffect(session) { onDispose { session.release() } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, session) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && prepared && !session.released) session.player.pause()
+            if (event == Lifecycle.Event.ON_PAUSE && prepared && !session.released) session.pause()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -474,7 +577,7 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
             }
         if (taken == false || session.released) return@LaunchedEffect
         val opened = session.media
-        if (opened == null) { onFailed(); return@LaunchedEffect }
+        if (opened == null) { onFailed(R.string.tatrak_viewer_load_failed); return@LaunchedEffect }
         session.player.apply {
             setDataSource(opened.dataSource())
             setOnPreparedListener {
@@ -485,8 +588,15 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
             }
             setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) aspect = w.toFloat() / h }
             // the platform may report a file damaged in the middle as a normal end
-            setOnCompletionListener { if (opened.failed) onFailed() else playing = false }
-            setOnErrorListener { _, _, _ -> onFailed(); true }
+            setOnCompletionListener {
+                session.stopped()
+                if (opened.failed) onFailed(R.string.tatrak_viewer_load_failed) else playing = false
+            }
+            setOnErrorListener { _, what, extra ->
+                session.stopped()
+                onFailed(videoError(opened.failed, what, extra))
+                true
+            }
             prepareAsync()
         }
     }
@@ -499,6 +609,8 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
             delay(200)
         }
     }
+    // a tap while the video is still opening is dropped, as is its hint
+    LaunchedEffect(skip) { skip?.let { skipBy(it.by) } }
     Box(Modifier.fillMaxSize()) {
         AndroidView(
             factory = { ctx ->
@@ -535,47 +647,111 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 60.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            ) {
-                IconButton(onClick = {
-                    if (!prepared || session.released) return@IconButton
-                    val player = session.player
-                    if (player.isPlaying) player.pause() else session.start()
-                    playing = player.isPlaying
-                }) {
-                    Icon(
-                        painterResource(if (playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp),
-                        stringResource(if (playing) R.string.tatrak_viewer_pause else R.string.tatrak_viewer_play),
-                        tint = Color.White,
-                    )
-                }
-                Text(time(position), color = Color.White, fontSize = 13.sp)
-                Slider(
-                    value = seeking ?: if (duration > 0) position.toFloat() / duration else 0f,
-                    onValueChange = { seeking = it },
-                    onValueChangeFinished = {
-                        val target = seeking
-                        if (target != null && duration > 0 && prepared && !session.released) {
-                            position = (target * duration).toInt()
-                            session.player.seekTo(position)
-                        }
-                        seeking = null
-                    },
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color.White,
-                            inactiveTrackColor = Color.White.copy(alpha = 0.3f),
-                        ),
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                )
-                Text(time(duration), color = Color.White, fontSize = 13.sp)
-            }
+            VideoBar(
+                playing = playing,
+                position = position,
+                duration = duration,
+                progress = seeking ?: if (duration > 0) position.toFloat() / duration else 0f,
+                speed = session.speed,
+                onPlayPause = {
+                    if (prepared && !session.released) {
+                        if (session.shouldPlay) session.pause() else session.start()
+                        playing = session.shouldPlay
+                    }
+                },
+                onSeek = { seeking = it },
+                onSeekDone = {
+                    val target = seeking
+                    if (target != null && duration > 0 && prepared && !session.released) {
+                        position = (target * duration).toInt()
+                        session.player.seekTo(position)
+                    }
+                    seeking = null
+                },
+                onSpeed = { session.changeSpeed(SPEEDS[(SPEEDS.indexOf(session.speed) + 1) % SPEEDS.size]) },
+                onSkip = skipBy,
+            )
+        }
+        hint?.let { key(it.id) { SkipHint(it.by) } }
+    }
+}
+
+/**
+ * The text for a player error: a read that failed, a media server that died and an I/O, timeout or
+ * damaged-stream error say the video could not be opened; the rest is a format the phone cannot play.
+ */
+internal fun videoError(readFailed: Boolean, what: Int, extra: Int): Int =
+    if (
+        readFailed ||
+            what == MediaPlayer.MEDIA_ERROR_SERVER_DIED ||
+            extra == MediaPlayer.MEDIA_ERROR_IO ||
+            extra == MediaPlayer.MEDIA_ERROR_TIMED_OUT ||
+            extra == MediaPlayer.MEDIA_ERROR_MALFORMED
+    ) R.string.tatrak_viewer_load_failed
+    else R.string.tatrak_viewer_video_unsupported
+
+/** Play / pause, time, the seek bar and the speed under a playing video. */
+@Composable
+internal fun VideoBar(
+    playing: Boolean,
+    position: Int,
+    duration: Int,
+    progress: Float,
+    speed: Float,
+    onPlayPause: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onSeekDone: () -> Unit,
+    onSpeed: () -> Unit,
+    onSkip: (Int) -> Boolean,
+) {
+    val back = stringResource(R.string.tatrak_viewer_skip_back)
+    val ahead = stringResource(R.string.tatrak_viewer_skip_ahead)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+    ) {
+        IconButton(onClick = onPlayPause) {
+            Icon(
+                painterResource(if (playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp),
+                stringResource(if (playing) R.string.tatrak_viewer_pause else R.string.tatrak_viewer_play),
+                tint = Color.White,
+            )
+        }
+        Text(time(position), color = Color.White, fontSize = 13.sp)
+        Slider(
+            value = progress,
+            onValueChange = onSeek,
+            onValueChangeFinished = onSeekDone,
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+                ),
+            // TalkBack's double tap activates the focused control, so the ±10 s jumps are actions here
+            modifier =
+                Modifier.weight(1f).padding(horizontal = 8.dp).semantics {
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(back) { onSkip(-SKIP_MS) },
+                            CustomAccessibilityAction(ahead) { onSkip(SKIP_MS) },
+                        )
+                },
+        )
+        Text(time(duration), color = Color.White, fontSize = 13.sp)
+        val label = speedLabel(speed)
+        val description = stringResource(R.string.tatrak_viewer_speed, label)
+        TextButton(onClick = onSpeed, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
+
+/** Telegram's order: 1×, 1.5×, 2×, then 0.5× and back. */
+private val SPEEDS = listOf(1f, 1.5f, 2f, 0.5f)
+
+internal fun speedLabel(speed: Float): String =
+    (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) + "×"
 
 private fun time(ms: Int): String {
     val s = ms / 1000
@@ -595,8 +771,11 @@ private fun Gestures(
     current: Boolean,
     onTap: () -> Unit,
     dismiss: Dismiss,
+    /** A double tap on a page that does not zoom (a playing video). */
+    onDoubleTap: ((Offset) -> Unit)? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
+    val doubleTap by rememberUpdatedState(onDoubleTap)
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -616,11 +795,11 @@ private fun Gestures(
     Box(
         Modifier.fillMaxSize()
             .onSizeChanged { size = it }
-            .pointerInput(zoomable) {
+            .pointerInput(zoomable, onDoubleTap != null) {
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap =
-                        if (!zoomable) null
+                        if (!zoomable) (if (onDoubleTap == null) null else { p -> doubleTap?.invoke(p) })
                         else { p ->
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val fromScale = scale
@@ -722,3 +901,4 @@ private const val DISMISS_FRACTION = 0.18f
 private const val DOUBLE_TAP_SCALE = 2.5f
 private const val MAX_SCALE = 5f
 private const val MAX_DECODE_PX = 4096
+private const val SKIP_MS = 10_000

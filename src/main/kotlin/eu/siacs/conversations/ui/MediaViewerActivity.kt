@@ -36,6 +36,7 @@ import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.persistance.FileBackend
 import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.ui.util.ViewUtil
+import eu.siacs.conversations.utils.MimeUtils
 import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.Jid
 import java.io.File
@@ -190,7 +191,9 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
 
     override fun openWith(key: String) {
         val entry = entries[key] ?: return
-        ViewUtil.viewExternally(this, entry.file, key, ViewUtil.nullToWildcard(entry.mime))
+        // the stored file's own type: one guessed from the sender's file name may be wrong, and the
+        // other app is the way out when it was
+        ViewUtil.viewExternally(this, entry.file, key, ViewUtil.nullToWildcard(MimeUtils.getMimeType(entry.file)))
     }
 
     override suspend fun info(key: String): ViewerInfo? {

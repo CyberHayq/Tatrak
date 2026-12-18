@@ -13,6 +13,14 @@
 - Appearance → Corners (issue #20): a slider from square to the usual rounding, in steps of 10 %,
   for the message bubbles and the floating bars (header, tabs, bottom bar, search and new chat
   buttons, message field, pinned and voice bars). The preview above follows it.
+- Video viewer (issue #30): playback speed 1×, 1.5×, 2× or 0.5× in the video bar, and a double tap on
+  the left or right side jumps 10 seconds back or ahead (TalkBack: actions on the seek bar).
+
+### Fixes
+- A video whose link has no file extension opens in Tatrak's own viewer when the sender named the file,
+  instead of another app (issue #30).
+- A video the phone cannot play says so in the viewer instead of "Could not open the file"; "Open with"
+  still hands it to another app (issue #30).
 
 ## 0.8.1
 

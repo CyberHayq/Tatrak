@@ -4,4 +4,8 @@
     <string name="tatrak_viewer_play">Նվագարկել</string>
     <string name="tatrak_viewer_pause">Դադար</string>
     <string name="tatrak_viewer_load_failed">Չհաջողվեց բացել ֆայլը</string>
+    <string name="tatrak_viewer_video_unsupported">Այս հեռախոսը չի կարող նվագարկել այս ձևաչափի տեսանյութը</string>
+    <string name="tatrak_viewer_speed">Նվագարկման արագություն՝ %1$s</string>
+    <string name="tatrak_viewer_skip_back">−10 վրկ</string>
+    <string name="tatrak_viewer_skip_ahead">+10 վրկ</string>
 </resources>

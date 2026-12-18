@@ -7,11 +7,13 @@ import android.net.Uri;
 import android.widget.Toast;
 import com.google.common.base.Strings;
 import eu.siacs.conversations.R;
+import eu.siacs.conversations.persistance.DatabaseBackend;
 import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.ui.MediaViewerActivity;
 import eu.siacs.conversations.utils.MimeUtils;
 import java.io.File;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public class ViewUtil {
 
@@ -37,7 +39,16 @@ public class ViewUtil {
             Toast.makeText(context, R.string.file_deleted, Toast.LENGTH_SHORT).show();
             return;
         }
-        final var mime = nullToWildcard(attachment.getMime());
+        final var known = attachment.getMime();
+        final var mime =
+                nullToWildcard(
+                        Strings.isNullOrEmpty(known) || WILDCARD.equals(known)
+                                ? mimeOf(
+                                        file,
+                                        () ->
+                                                DatabaseBackend.getInstance(context)
+                                                        .getAnnouncedFileName(file))
+                                : known);
         if (MediaViewerActivity.canShow(mime)) {
             context.startActivity(
                     MediaViewerActivity.intent(
@@ -60,7 +71,7 @@ public class ViewUtil {
             Toast.makeText(context, R.string.file_deleted, Toast.LENGTH_SHORT).show();
             return;
         }
-        final var mime = nullToWildcard(MimeUtils.getMimeType(file));
+        final var mime = nullToWildcard(mimeOf(file, message::getFileName));
         if (MediaViewerActivity.canShow(mime)) {
             final var chat = message.getConversation();
             context.startActivity(
@@ -83,6 +94,27 @@ public class ViewUtil {
         }
         final var mime = nullToWildcard(MimeUtils.getMimeType(file));
         view(context, file, uuid, mime);
+    }
+
+    /**
+     * Tatrak: the type from the stored file's extension; a file stored without a known one (a link
+     * without an extension, served as octet-stream) takes it from the name the sender announced
+     * (XEP-0446), so a video still opens in the app's own viewer. The name is looked up only then
+     * (a database read). Its extension is what follows the last dot of the literal name: it is a
+     * file name, not a URL, so '#' and '?' are part of it.
+     */
+    static String mimeOf(final File file, final Supplier<String> announcedName) {
+        final var mime = MimeUtils.getMimeType(file);
+        if (!Strings.isNullOrEmpty(mime)) {
+            return mime;
+        }
+        final var name = announcedName.get();
+        if (name == null) {
+            return mime;
+        }
+        final var base = name.substring(name.lastIndexOf('/') + 1);
+        final int dot = base.lastIndexOf('.');
+        return dot < 0 ? null : MimeUtils.guessMimeTypeFromExtension(base.substring(dot + 1));
     }
 
     public static String nullToWildcard(final String mime) {

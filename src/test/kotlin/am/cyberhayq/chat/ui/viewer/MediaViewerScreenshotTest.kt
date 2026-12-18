@@ -5,9 +5,25 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.media.MediaPlayer
+import androidx.compose.foundation.background
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.MediaViewerActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +92,106 @@ class MediaViewerScreenshotTest {
         compose.setContent { TatrakTheme(darkTheme = true) { MediaViewerScreen(ViewerState(items, start = 2), Fake) } }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/viewer_video.png")
+    }
+
+    /** Issue #30: the bar with the speed, and both double-tap hints while they show. */
+    @Test
+    fun videoBar() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TatrakTheme(darkTheme = true) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    SkipHint(-10_000)
+                    SkipHint(10_000)
+                    Box(Modifier.align(Alignment.BottomCenter)) {
+                        VideoBar(true, 83_000, 245_000, 0.34f, 1.5f, {}, {}, {}, {}, { false })
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/viewer_video_bar.png")
+    }
+
+    /** Issue #30: a video the phone's player rejects says so and still offers another app. */
+    @Test
+    fun videoUnsupported() {
+        compose.setContent {
+            TatrakTheme(darkTheme = true) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) { LoadFailed(R.string.tatrak_viewer_video_unsupported) {} }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/viewer_video_unsupported.png")
+    }
+
+    /** Codex review of issue #30: the tap zones are physical, so in RTL the hints stay on their side too. */
+    @Test
+    fun backHintStaysLeftInRtl() = assertHintSide(-10_000, R.string.tatrak_viewer_skip_back, left = true)
+
+    @Test
+    fun aheadHintStaysRightInRtl() = assertHintSide(10_000, R.string.tatrak_viewer_skip_ahead, left = false)
+
+    private fun assertHintSide(by: Int, text: Int, left: Boolean) {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TatrakTheme(darkTheme = true) { Box(Modifier.fillMaxSize()) { SkipHint(by) } }
+            }
+        }
+        val hint = compose.onNodeWithText(ApplicationProvider.getApplicationContext<Application>().getString(text)).getBoundsInRoot()
+        val middle = compose.onRoot().getBoundsInRoot().right / 2
+        assertEquals(left, hint.right < middle)
+        assertEquals(!left, hint.left > middle)
+    }
+
+    /** TalkBack's double tap activates the focused control, so the jumps are custom actions on the seek bar. */
+    @Test
+    fun talkBackJumps() {
+        val skips = mutableListOf<Int>()
+        compose.setContent {
+            TatrakTheme(darkTheme = true) {
+                VideoBar(true, 83_000, 245_000, 0.34f, 1f, {}, {}, {}, {}, { skips += it; true })
+            }
+        }
+        val actions =
+            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        compose.runOnIdle {
+            actions.first { it.label == context.getString(R.string.tatrak_viewer_skip_back) }.action()
+            actions.first { it.label == context.getString(R.string.tatrak_viewer_skip_ahead) }.action()
+        }
+        assertEquals(listOf(-10_000, 10_000), skips)
+    }
+
+    /** Only a format the phone cannot play says so; a dead media server, I/O or a damaged stream stays generic. */
+    @Test
+    fun playerErrors() {
+        val unsupported = R.string.tatrak_viewer_video_unsupported
+        val generic = R.string.tatrak_viewer_load_failed
+        assertEquals(unsupported, videoError(false, MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_UNSUPPORTED))
+        assertEquals(unsupported, videoError(false, MediaPlayer.MEDIA_ERROR_UNKNOWN, Int.MIN_VALUE))
+        assertEquals(generic, videoError(true, MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_UNSUPPORTED))
+        assertEquals(generic, videoError(false, MediaPlayer.MEDIA_ERROR_SERVER_DIED, 0))
+        assertEquals(generic, videoError(false, MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_IO))
+        assertEquals(generic, videoError(false, MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_TIMED_OUT))
+        assertEquals(generic, videoError(false, MediaPlayer.MEDIA_ERROR_UNKNOWN, MediaPlayer.MEDIA_ERROR_MALFORMED))
+    }
+
+    @Test
+    fun doubleTapThirds() {
+        assertEquals(-10_000, skipFor(100f, 900))
+        assertEquals(0, skipFor(450f, 900))
+        assertEquals(10_000, skipFor(800f, 900))
+        assertEquals(0, skipFor(10f, 0))
+    }
+
+    @Test
+    fun speedLabels() {
+        assertEquals("1×", speedLabel(1f))
+        assertEquals("1.5×", speedLabel(1.5f))
+        assertEquals("0.5×", speedLabel(0.5f))
+        assertEquals("2×", speedLabel(2f))
     }
 
     @Test

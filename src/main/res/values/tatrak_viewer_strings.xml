@@ -5,4 +5,8 @@
     <string name="tatrak_viewer_play">Play</string>
     <string name="tatrak_viewer_pause">Pause</string>
     <string name="tatrak_viewer_load_failed">Could not open the file</string>
+    <string name="tatrak_viewer_video_unsupported">This phone can\'t play this video format</string>
+    <string name="tatrak_viewer_speed">Playback speed: %1$s</string>
+    <string name="tatrak_viewer_skip_back">−10 s</string>
+    <string name="tatrak_viewer_skip_ahead">+10 s</string>
 </resources>
