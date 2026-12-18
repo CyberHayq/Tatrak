@@ -32,7 +32,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 - The main session commits finished, re-checked work (tests run, the checks below done) on its
   own judgement, in focused commits (owner, 2026-11-26); other agents commit only when asked.
-  Pushes and releases need the owner's yes.
+  Pushes and releases need the owner's yes. Before every commit go through
+  `knowledge/ops/done-checklist.md`.
 - Before every release, check the latest upstream changes in Conversations and monocles chat.
   Compare them with the last release review and the code Tatrak carries. Record the revisions
   checked and decide whether Tatrak needs a Conversations update, a focused backport, or no code
@@ -231,7 +232,8 @@ plan: ask the owner whether to run an EGM review on it before coding starts (own
 2. Update `knowledge/`: the concept pages touched, `knowledge/project/backlog.md` /
    `roadmap.md` for planned work, `knowledge/project/risks.md`, an entry in `knowledge/log.md`,
    and `knowledge/index.md` for new pages. The bundle follows OKF v0.2 (front matter with
-   `type`, `title`, `description`, `tags`, `status`, `generated`, `sources`).
+   `type`, `title`, `description`, `tags`, `status`, `generated`, `sources`). Then go through
+   `knowledge/ops/done-checklist.md`, with or without a commit; it holds the log rotation rule.
 3. When the owner asks to implement first and check on the emulator later, don't run emulator
    checks until asked; list what is unchecked in `risks.md`.
 
