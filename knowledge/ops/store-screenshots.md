@@ -262,3 +262,12 @@ change. Leave demo mode and restore A's `auto_time` at the end.
 - `send.py --file` uploads to `https://10.0.2.2:5281`, which inside the current container is
   refused (10.0.2.2 is the host there, and the port is published on 127.0.0.1 only);
   `seed_showcase.py` connects to 127.0.0.1 and checks the certificate against 10.0.2.2.
+- Re-captured 2026-12-18 (0.9.0-beta.1). Differences from the steps above:
+  - `adb shell input text` cannot type emoji, so Ani's lines went out without them.
+  - Leftover archives from an earlier run made `seed_showcase.sh history` skip the 1:1 chats;
+    `reset`, `setup` and a fresh login fixed it.
+  - Onboarding now has intro slides before "How would you like to start?"; Skip sits at a
+    different height on the two AVDs.
+  - "Restore backup" asks for the audio and photo permissions before the folder picker.
+  - Card 4 shows Style, Corners, Glass tint and Floating bars; "Blur under bars" no longer fits on
+    the same screen.
