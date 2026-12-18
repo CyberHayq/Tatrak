@@ -21,6 +21,7 @@
   instead of another app (issue #30).
 - A video the phone cannot play says so in the viewer instead of "Could not open the file"; "Open with"
   still hands it to another app (issue #30).
+- Files ending in `.vob` are recognised as video.
 
 ## 0.8.1
 

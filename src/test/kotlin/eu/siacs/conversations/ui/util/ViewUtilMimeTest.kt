@@ -36,4 +36,9 @@ class ViewUtilMimeTest {
         assertEquals("", ViewUtil.mimeOf(File("tatrak_1_abc")) { null })
         assertEquals(null, ViewUtil.mimeOf(File("tatrak_1_abc")) { "clip" })
     }
+
+    @Test
+    fun vobIsVideo() {
+        assertEquals("video/mpeg", ViewUtil.mimeOf(File("tatrak_1_abc.VOB"), null))
+    }
 }

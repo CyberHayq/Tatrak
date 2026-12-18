@@ -414,7 +414,8 @@ public final class MimeUtils {
         add("video/mpeg", "mpg");
         add("video/mpeg", "mpe");
         add("video/mp4", "mp4");
-        add("video/mpeg", "VOB");
+        // Tatrak: lower case, as the lookup lower-cases the extension
+        add("video/mpeg", "vob");
         add("video/quicktime", "qt");
         add("video/quicktime", "mov");
         add("video/vnd.mpegurl", "mxu");
