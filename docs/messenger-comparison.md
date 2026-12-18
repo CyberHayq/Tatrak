@@ -1,6 +1,6 @@
 # Tatrak messenger comparison
 
-This document retains the source-based feature comparison and its evidence limits, split out from the [product README](../README.md). The tables are snapshots of inspected Android source and project documentation, not a hands-on audit.
+This document retains the source-based feature comparison and its evidence limits, split out from the [product README](../README.md). The tables are snapshots of inspected Android source and project documentation, not a hands-on audit. Tatrak column last updated 2026-12-18 (Tatrak 0.8.1 plus unreleased changes); other columns date from the earlier inspections.
 
 ## How it compares
 
@@ -16,7 +16,7 @@ features that can be understood independently of a particular messaging protocol
 |  | **Tatrak** | **Signal** | **Molly** | **SimpleX Chat** | **Element X** |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | **Base** |  |  |  |  |  |
-| Based on | Conversations 2.21 | original | Signal | original | Matrix Rust SDK |
+| Based on | Conversations 2.21.5 | original | Signal | original | Matrix Rust SDK |
 | Focus | Telegram-style look and smoothness | private messaging | hardened Signal client | connections without user IDs | Matrix messaging |
 | Network | XMPP | Signal | Signal | SimpleX | Matrix |
 | Licence | GPLv3 | AGPL-3.0 | AGPL-3.0 | AGPL-3.0 | AGPL / commercial |
@@ -25,7 +25,7 @@ features that can be understood independently of a particular messaging protocol
 | Chat list folders (All / Personal / Groups / Unread) | ✅ | ✅ custom folders / filters | ✅ custom folders / filters | ◐ tags / preset filters | ◐ people, rooms, unread, favourites, spaces |
 | Archive that keeps the chat active | ✅ | ✅ | ✅ | not found in chat-list UI | not found; leaving a room is different |
 | Multi-select actions in the chat list | ✅ | ✅ | ✅ | not found in chat-list UI | not found for room list; message selection exists |
-| Themes and accent colours | own themes, accent picker, house palettes | light/dark; chat colours | light/dark; chat colours | custom themes, colours and wallpapers | system/light/dark/black; no accent picker found |
+| Themes and accent colours | own themes, accent picker, house palettes, corner rounding setting (in testing) | light/dark; chat colours | light/dark; chat colours | custom themes, colours and wallpapers | system/light/dark/black; no accent picker found |
 | Chat wallpapers | ✅ | ✅ | ✅ | ✅ | not found in appearance settings |
 | Swipe back to the chat list | ✅ | system Back; custom full-screen swipe not established | system Back; custom full-screen swipe not established | system Back; custom full-screen swipe not found | system Back; custom full-screen swipe not established |
 | **Messaging** |  |  |  |  |  |
@@ -60,7 +60,7 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 |  | **Tatrak** | **Conversations** | **Cheogram** | **monocles chat** | **Prav** | **Axichat** |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Base** |  |  |  |  |  |  |
-| Based on | Conversations 2.21 | original | fork of Conversations | Conversations → Cheogram → monocles (about 2.18) | Quicksy / Conversations | Flutter / moxxmpp / DeltaChat Core |
+| Based on | Conversations 2.21.5 | original | fork of Conversations | Conversations → Cheogram → monocles (about 2.18) | Quicksy / Conversations | Flutter / moxxmpp / DeltaChat Core |
 | Focus | Telegram-style look and smoothness | simple, reliable, battery-friendly | SMS / voice via JMP gateways | many extra features | accessible XMPP messaging | XMPP, email and calendar |
 | Network | XMPP | XMPP | XMPP | XMPP | XMPP | XMPP + SMTP/IMAP |
 | Licence | GPLv3 | GPLv3 | GPLv3 | AGPL-3.0 | GPLv3 | AGPL-3.0 |
@@ -69,7 +69,7 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | Chat list folders (All / Personal / Groups / Unread) | ✅ | ❌ | ❌ | ❌ | not found in overview UI | ◐ custom folders and filters |
 | Archive that keeps the chat active | ✅ | ❌ | ❌ | ❌ | ❌ closes/removes conversation; no archive folder | ✅ archived chat flag; no room leave |
 | Multi-select actions in the chat list | ✅ | ◐ | not found in overview UI | ◐ | not found in overview UI | ✅ selectedJids / bulk actions |
-| Themes and accent colours | own themes, accent picker, house palettes | dynamic colours | dynamic colours | dynamic colours | system/light/dark themes; no accent picker found | system/light/dark; themed colour schemes |
+| Themes and accent colours | own themes, accent picker, house palettes, corner rounding setting (in testing) | dynamic colours | dynamic colours | dynamic colours | system/light/dark themes; no accent picker found | system/light/dark; themed colour schemes |
 | Chat wallpapers | ✅ | ❌ | not found in interface settings | ✅ | not found in interface settings | no wallpaper option found |
 | Swipe back to the chat list | ✅ | ❌ | ❌ | ❌ | not found; list swipe archives a chat | ✅ adaptive swipe-back transition |
 | **Messaging** |  |  |  |  |  |  |
@@ -84,6 +84,8 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | Stories / status posts | ❌ | ❌ | ❌ | ✅ | no story publisher found | no story publisher found |
 | Search in one chat | ✅ | ✅ | ✅ | ✅ | ✅ conversation-scoped SearchActivity | ✅ ChatSearchCubit |
 | Search across all chats | ✅ | ✅ | ✅ | ✅ | ✅ SearchActivity | ✅ chats, email, calendar |
+| Search tabs for media, files and audio of all chats | ✅ (in testing) | ❔ | ❔ | ❔ | ❔ | ❔ |
+| Albums: several photos / videos in one message (XEP-0447) | ◐ in testing: send in one-to-one chats; receive in chats and groups | ❔ | ❔ | ❔ | ❔ | ❔ |
 | **Calls** |  |  |  |  |  |  |
 | Encrypted audio / video calls | ✅ | ✅ | ✅ | ✅ | ✅ Jingle / DTLS-SRTP | planned |
 | Tatrak call list / screen redesign | ✅ | ❌ | ❌ | ❌ | N/A Tatrak-specific design | N/A Tatrak-specific design |
@@ -103,7 +105,7 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | External service integrations (conditional) | fewer than Conversations | few | server; discovery service and media integrations on use | more (stickers, maps, account service) | prav.app registration; discovery service on use | configured XMPP/email; first-party push; integrations on use |
 | Protocol and crypto code changed vs. Conversations | yes; storage encryption I/O, backup, retraction and setup changes | – | yes | yes | yes; Prav/Quicksy setup and retraction changes | N/A |
 | **Protocol** |  |  |  |  |  |  |
-| Advertised XEPs | 72 + replies, retraction, stickers | 72 | 63 in DOAP (not runtime capabilities) | 112 | not enumerated in prav.doap | no DOAP XEP inventory found |
+| Advertised XEPs | 94 in tatrak.doap | 76 in the XEP comparison, 2026-12-05 | 63 in DOAP (not runtime capabilities) | 112 | not enumerated in prav.doap | no DOAP XEP inventory found |
 | Multiple accounts | ✅ | ✅ | ✅ | ✅ | ◐ flavour-dependent; Conversations flavour has account management | ◐ registered-account switching; concurrency not established |
 | Group chats / channels | ✅ | ✅ | ✅ | ✅ | ✅ MUC | ✅ groups |
 | UnifiedPush | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ no UnifiedPush integration found; own push |
