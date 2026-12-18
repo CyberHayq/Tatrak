@@ -23,7 +23,7 @@ Checked on 2026-12-05 against the XSF list and the current DOAP files of eight c
 
 | Client | XEPs declared |
 |--------|---------------|
-| **Tatrak** | **93** (78 before this check) |
+| **Tatrak** | **98** since 2026-12-18 (93 after this check, 78 before it) |
 | Conversations | 76 |
 | monocles chat | 112 |
 | Cheogram | 63 |
@@ -102,7 +102,6 @@ Features other clients have that Tatrak does not, declared by at least three of 
 | 0107 / 0118 User Mood / Tune | Gajim, Monal, Movim / monocles, Gajim, Movim | |
 | 0221 Data Forms Media | monocles, Cheogram, Gajim | Images in command forms; already used for registration CAPTCHA |
 | 0224 Attention | monocles, Cheogram, Gajim | "Buzz" a contact |
-| 0231 Bits of Binary | monocles, Gajim, Movim | Already used for registration CAPTCHA; stickers in monocles |
 | 0272 Muji | monocles, Dino, Movim | Group calls |
 | 0292 vCard4 | monocles, Gajim, Movim | |
 | 0374 OpenPGP for XMPP | Gajim, Monal, Profanity | Encryption: out of scope |
@@ -118,6 +117,7 @@ the table narrow; their versions are in their DOAP files.
 | XEP | Latest | Tatrak | Conversations | monocles | Other clients | Tatrak plan |
 |-----|--------|--------|---------------|----------|---------------|-------------|
 | [XEP-0004](https://xmpp.org/extensions/xep-0004.html) Data Forms | Final 2.13.2 | partial 2.13.2 | — | partial 2.13.2 | Cheogram, Gajim, Dino, Monal, Movim | Done: forms of ad-hoc commands (issue #8) |
+| [XEP-0013](https://xmpp.org/extensions/xep-0013.html) Flexible Offline Message Retrieval | Deprecated 1.3 | partial 1.3 | — | — | not rechecked | Declared 2026-12-18 (already used: the offline store is purged after MAM catch-up) |
 | [XEP-0027](https://xmpp.org/extensions/xep-0027.html) Current Jabber OpenPGP Usage | Obsolete 1.4 | complete 1.4 | complete 1.4 | complete 1.4 | Cheogram, Gajim, Dino, Monal, Profanity | Inherited |
 | [XEP-0030](https://xmpp.org/extensions/xep-0030.html) Service Discovery | Final 2.5.0 | complete 2.5rc3 | complete 2.5rc3 | complete 2.5.0 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
 | [XEP-0045](https://xmpp.org/extensions/xep-0045.html) Multi-User Chat | Draft 1.35.6 | complete 1.35.6 | complete 1.32.0 | complete 1.35.5 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
@@ -145,11 +145,13 @@ the table narrow; their versions are in their DOAP files.
 | [XEP-0122](https://xmpp.org/extensions/xep-0122.html) Data Forms Validation | Draft 1.0.2 | partial 1.0.2 | — | partial 1.0.2 | Cheogram | Done: keyboard by datatype, `<open/>` lists (with XEP-0050) |
 | [XEP-0153](https://xmpp.org/extensions/xep-0153.html) vCard-Based Avatars | Active 1.1.1 | partial 1.1.1 | partial 1.1 | partial 1.1.1 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
 | [XEP-0157](https://xmpp.org/extensions/xep-0157.html) Contact Addresses for XMPP Services | Active 1.1.1 | — | — | — | Gajim, Monal, Profanity, Movim | Not planned yet |
+| [XEP-0158](https://xmpp.org/extensions/xep-0158.html) CAPTCHA Forms | Draft 1.0.1 | partial 1.0.1 | — | — | not rechecked | Declared 2026-12-18 (already used: CAPTCHA during in-band registration) |
 | [XEP-0163](https://xmpp.org/extensions/xep-0163.html) Personal Eventing Protocol | Draft 1.2.2 | complete 1.2.2 | complete 1.2.1 | complete 1.2.2 | Cheogram, Gajim, Dino, Monal, Movim | Inherited |
 | [XEP-0166](https://xmpp.org/extensions/xep-0166.html) Jingle | Draft 1.1.2 | complete 1.1.2 | complete 1.1.2 | complete 1.1.2 | Cheogram, Dino | Inherited |
 | [XEP-0167](https://xmpp.org/extensions/xep-0167.html) Jingle RTP Sessions | Draft 1.2.3 | complete 1.2.3 | complete 1.2.1 | complete 1.2.3 | Cheogram, Dino, Monal, Movim | Inherited |
 | [XEP-0172](https://xmpp.org/extensions/xep-0172.html) User Nickname | Draft 1.1 | complete 1.1 | complete 1.1 | complete 1.1 | Cheogram, Gajim, Monal, Movim | Inherited |
 | [XEP-0176](https://xmpp.org/extensions/xep-0176.html) Jingle ICE-UDP Transport Method | Draft 1.1.1 | complete 1.1.1 | complete 1.1 | complete 1.1.1 | Cheogram, Dino, Monal, Movim | Inherited |
+| [XEP-0178](https://xmpp.org/extensions/xep-0178.html) Best Practices for Use of SASL EXTERNAL with Certificates | Active 1.2 | complete 1.2 | — | — | not rechecked | Declared 2026-12-18 (already used: accounts with a client certificate; the new onboarding has no certificate option) |
 | [XEP-0184](https://xmpp.org/extensions/xep-0184.html) Message Delivery Receipts | Draft 1.4.0 | complete 1.4.0 | complete 1.4.0 | complete 1.4.0 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
 | [XEP-0191](https://xmpp.org/extensions/xep-0191.html) Blocking Command | Draft 1.3 | complete 1.3 | complete 1.3 | complete 1.3 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
 | [XEP-0198](https://xmpp.org/extensions/xep-0198.html) Stream Management | Draft 1.6.3 | complete 1.6.3 | complete 1.6 | complete 1.6.3 | Cheogram, Gajim, Dino, Monal, Profanity | Inherited |
@@ -160,7 +162,7 @@ the table narrow; their versions are in their DOAP files.
 | [XEP-0221](https://xmpp.org/extensions/xep-0221.html) Data Forms Media Element | Draft 1.0 | — | — | partial 1.0 | Cheogram, Gajim | Not planned yet |
 | [XEP-0223](https://xmpp.org/extensions/xep-0223.html) Persistent Storage of Private Data via PubSub | Active 1.1.1 | complete 1.1.1 | complete 1.1 | complete 1.1.1 | Cheogram, Gajim, Dino, Monal, Movim | Inherited |
 | [XEP-0224](https://xmpp.org/extensions/xep-0224.html) Attention | Draft 1.0 | — | — | partial 1.0 | Cheogram, Gajim | Not planned yet |
-| [XEP-0231](https://xmpp.org/extensions/xep-0231.html) Bits of Binary | Draft 1.1 | — | — | partial 1.1 | Gajim, Movim | Not planned yet |
+| [XEP-0231](https://xmpp.org/extensions/xep-0231.html) Bits of Binary | Draft 1.1 | partial 1.1 | — | partial 1.1 | Gajim, Movim | Declared 2026-12-18 (already used: the registration CAPTCHA image) |
 | [XEP-0234](https://xmpp.org/extensions/xep-0234.html) Jingle File Transfer | Deferred 0.19.1 | complete 0.19.1 | complete 0.19.1 | complete 0.19.1 | Cheogram, Gajim, Dino, Monal | Inherited |
 | [XEP-0237](https://xmpp.org/extensions/xep-0237.html) Roster Versioning | Obsolete 1.3 | complete 1.3 | complete 1.3 | complete 1.3 | Cheogram, Gajim, Monal | Inherited |
 | [XEP-0245](https://xmpp.org/extensions/xep-0245.html) The /me Command | Active 1.0 | complete 1.0 | complete 1.0 | complete 1.0 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |

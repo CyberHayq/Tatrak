@@ -29,6 +29,11 @@
   Telegram. Taking the reaction back removes it; muted chats stay silent. Settings → Notifications →
   Reactions turns it off.
 
+### Protocol
+- `tatrak.doap` declares four extensions the app already used: XEP-0013 (purging the offline
+  store after archive catch-up), XEP-0158 and XEP-0231 (registration CAPTCHA) and XEP-0178
+  (accounts with a client certificate).
+
 ## 0.8.1
 
 ### Interface
