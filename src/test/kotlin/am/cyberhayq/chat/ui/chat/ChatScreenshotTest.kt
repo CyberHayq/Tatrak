@@ -457,6 +457,17 @@ class ChatScreenshotTest {
         assertEquals(Color.Blue.toArgb(), center().toArgb())
     }
 
+    /** Issue #29: a short quote over a long message spans the bubble, as Telegram's reply block. */
+    @Test fun replyQuoteSpansTheBubble() =
+        capture("chat_reply_wide", darkTheme = false) { s ->
+            privateChat(s).let { st ->
+                val answer =
+                    s.text("w1", true, GroupPosition.SINGLE, "Sending this one while the network is down, it will go out later", "09:21", status = DeliveryStatus.SENT)
+                        .copy(reply = ReplyHeader("Ani", "Ok", 0xFFE17076.toInt(), "m4"))
+                st.copy(items = listOf(answer) + st.items.filter { it is DateItem })
+            }
+        }
+
     /** A bubble and the composer panel answering a photo: both show its thumbnail. */
     private fun replyPhoto(name: String, darkTheme: Boolean) =
         capture(

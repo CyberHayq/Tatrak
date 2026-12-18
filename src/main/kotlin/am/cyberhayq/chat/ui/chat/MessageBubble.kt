@@ -651,6 +651,8 @@ private fun ReplyQuote(reply: ReplyHeader, messageKey: String, outgoing: Boolean
     val textColor = if (outgoing) TatrakTheme.chatColors.textOutgoing else TatrakTheme.chatColors.textIncoming
     Row(
         modifier
+            // as wide as the bubble, as Telegram's reply block (issue #29); a short quote no longer ends mid-bubble
+            .fillMaxWidth()
             .padding(bottom = 4.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(accent.copy(alpha = 0.12f))

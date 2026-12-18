@@ -9,6 +9,7 @@
 - Search in the chat list has tabs: Chats, Media, Files and Audio. The file tabs show the files of all
   chats, newest first, and the search text filters them by name.
 - Opening a folder from the folder list is a screen of its own; Back returns to the list.
+- A reply's quote of the answered message is as wide as the message bubble, as in Telegram (issue #29).
 
 ## 0.8.1
 
