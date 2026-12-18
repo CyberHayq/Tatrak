@@ -15,6 +15,7 @@
   buttons, message field, pinned and voice bars). The preview above follows it.
 - Video viewer (issue #30): playback speed 1×, 1.5×, 2× or 0.5× in the video bar, and a double tap on
   the left or right side jumps 10 seconds back or ahead (TalkBack: actions on the seek bar).
+- Tapping a call record in a chat offers an audio call back, or a return to the call that is running.
 
 ### Fixes
 - A video whose link has no file extension opens in Tatrak's own viewer when the sender named the file,

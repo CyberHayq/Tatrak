@@ -635,7 +635,7 @@ fun ChatScreen(
             val open = menu.value
             val menuItem = open?.let { (key) -> state.items.firstOrNull { it.key == key } as? MessageItem }
             if (open != null && menuItem != null) {
-                MessageMenu(menuItem, state.header.isGroup, actions, voice, anchor = open.second, onMoreReactions = { reactingTo = it }, onInfo = { infoFor = it }) { menu.value = null }
+                MessageMenu(menuItem, state.header.isGroup, actions, voice, anchor = open.second, onMoreReactions = { reactingTo = it }, onInfo = { infoFor = it }, canCall = state.header.canCall, ongoingCall = state.header.ongoingCall) { menu.value = null }
             }
         }
     }
