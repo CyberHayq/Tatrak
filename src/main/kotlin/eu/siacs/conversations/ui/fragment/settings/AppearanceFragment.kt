@@ -9,6 +9,7 @@ import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.theme.AvatarShape
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.FloatingBars
+import am.cyberhayq.chat.ui.theme.Corners
 import am.cyberhayq.chat.ui.chatlist.NewChatFab
 import am.cyberhayq.chat.ui.chatlist.SearchOnTop
 import am.cyberhayq.chat.ui.theme.NightBackground
@@ -106,6 +107,8 @@ class AppearanceFragment : Fragment() {
                         onAvatarShape = { AvatarShape.set(requireContext(), it) },
                         floatingBars = FloatingBars.remember(style),
                         onFloatingBars = { FloatingBars.set(requireContext(), it) },
+                        corners = Corners.remember(),
+                        onCorners = { Corners.set(requireContext(), it) },
                         searchOnTop = SearchOnTop.remember(),
                         onSearchOnTop = { SearchOnTop.set(requireContext(), it) },
                         newChatFab = NewChatFab.remember(),

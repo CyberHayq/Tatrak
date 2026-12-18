@@ -15,6 +15,7 @@ import am.cyberhayq.chat.ui.chatlist.ArchiveRow
 import am.cyberhayq.chat.ui.chatlist.ChatListItem
 import am.cyberhayq.chat.ui.chatlist.ChatRow
 import am.cyberhayq.chat.ui.chatlist.RowHeight
+import am.cyberhayq.chat.ui.theme.Corners
 import am.cyberhayq.chat.ui.theme.Accent
 import am.cyberhayq.chat.ui.theme.AvatarShape
 import am.cyberhayq.chat.ui.theme.BarBackdrop
@@ -536,6 +537,7 @@ private fun StylePhone(look: Look, name: String, avatar: ImageBitmap, messages: 
         avatarShape = AvatarShape.effective(look.style, null),
         floatingBars = FloatingBars.effective(look.style, null),
         barBlur = BarBlur.effective(null),
+        corners = Corners.DEFAULT,
     ) {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density * 0.66f, density.fontScale)) {

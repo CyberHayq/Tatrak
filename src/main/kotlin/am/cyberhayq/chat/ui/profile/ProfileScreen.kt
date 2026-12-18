@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.profile
 
 import am.cyberhayq.chat.ui.theme.groupedBackground
+import am.cyberhayq.chat.ui.theme.barShape
 import am.cyberhayq.chat.ui.chatlist.inErrorColor
 import am.cyberhayq.chat.ui.chat.ChatHeader
 import am.cyberhayq.chat.ui.chat.LetterAvatar
@@ -36,7 +37,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -303,6 +303,7 @@ private fun FloatingProfileButtons(actions: ProfileActions, backdrop: BarBackdro
     val bar = TatrakTheme.chatColors
     StatusBarIcons(dark = bar.topBar.luminance() > 0.5f)
     val fill = floatingBar(backdrop)
+    val pieceShape = barShape()
     Row(
         // the margins take touches too, as the other floating bars' do
         Modifier.fillMaxWidth()
@@ -310,13 +311,13 @@ private fun FloatingProfileButtons(actions: ProfileActions, backdrop: BarBackdro
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(start = 6.dp, end = 6.dp, top = FloatingTopMargin)
     ) {
-        Surface(shape = CircleShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.glassBackdrop(backdrop, CircleShape)) {
+        Surface(shape = pieceShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.glassBackdrop(backdrop, pieceShape)) {
             IconButton(onClick = actions::back) {
                 Icon(painterResource(R.drawable.ic_arrow_back_24dp), stringResource(R.string.tatrak_chat_back))
             }
         }
         Spacer(Modifier.weight(1f))
-        Surface(shape = CircleShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.glassBackdrop(backdrop, CircleShape)) {
+        Surface(shape = pieceShape, color = fill, contentColor = bar.onTopBar, shadowElevation = 3.dp, modifier = Modifier.glassBackdrop(backdrop, pieceShape)) {
             Row { ProfileMenu(actions) }
         }
     }

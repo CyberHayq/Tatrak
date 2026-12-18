@@ -290,6 +290,18 @@ Setting `tatrak_style` (`telegram`, `slate_sea` and the Glass keys below), read 
 
 `TatrakTheme` provides `LocalTatrakStyle` and `LocalTatrakFont` (Manrope family in Slate, null otherwise); composables read the locals, never the preference. Slate-only branches (the Telegram code path is the old code verbatim): chat list `bottomBar` with `ChatListBottomBar` (compose button, dock of four shortcuts, hidden by `dockVisible` while searching, in the archive or selecting; no FAB; search is the top bar's icon since the owner dropped Slate's search pill on 2026-12-14), `SlateComposer` in `Composer.kt` (pill over the wallpaper, insets outside the pill, reply or edit and emoji panels as separate blocks, recording halo and mic ring), `BubbleShape(soft = true)` with `bubbleRadii` (20 dp and 6 dp, no tail), a `Typography` with only the font family changed, `StyleCards` in Appearance (fixed preview colours mirroring the generator). The font is applied explicitly to `BodyStyle`, `MetaStyle` and the composer `BasicTextField`; XML screens keep the system font. Font facts: Manrope.
 
+## Corners (2026-12-18, issue #20)
+
+Appearance -> "Corners": a slider 0-100 % in steps of 10 (Telegram's "Message corners", 0-17 dp,
+sets the bubbles only; monocles has no setting). Key `tatrak_corners` (`Corners`); never set means
+100, the design as it was, so no migration. `TatrakTheme` provides `LocalCorners` (a fraction).
+It scales `bubbleRadii` (the small grouped radius never exceeds the big one, so 0 is square; the
+tail stays), the floating pieces through `barShape()` (circle at 100 %, `RoundedCornerShape` of
+half the percent below it: header pieces, folder tabs, bottom bar and its selection, search and
+new-chat buttons, profile header buttons) and the radii of the floating composer island, pinned
+banner and voice bar. Full-width bars, the classic FAB, avatars and inner elements (reply quote,
+reactions) keep their shapes.
+
 ## Glass, Warm Glass and Tinted Glass (2026-11-19)
 
 Plan and owner decisions: floating style (steps 1 and 2). Keys of

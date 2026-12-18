@@ -4,6 +4,7 @@ import am.cyberhayq.chat.ui.chatlist.inErrorColor
 import am.cyberhayq.chat.ui.common.MenuEntry
 import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.theme.contentOn
+import am.cyberhayq.chat.ui.theme.LocalCorners
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -1496,7 +1497,7 @@ private fun ChatNotice(notice: Int?, onShown: () -> Unit, modifier: Modifier = M
 }
 
 /** Telegram 13's pinned bar: min(18 dp, half its height), so not a capsule at 44 dp. */
-private val BannerShape = RoundedCornerShape(18.dp)
+private val BannerRadius = 18.dp
 
 /**
  * [floating]: a pill of its own under the header's (Telegram's pinned bar), in the composer's pill colour; over [backdrop]
@@ -1504,12 +1505,13 @@ private val BannerShape = RoundedCornerShape(18.dp)
  */
 @Composable
 private fun ChatBannerBar(banner: ChatBanner, blockMenu: BlockMenu?, actions: ChatActions, modifier: Modifier = Modifier, floating: Boolean = false, backdrop: BarBackdrop? = null) {
+    val shape = if (floating) RoundedCornerShape(BannerRadius * LocalCorners.current) else RectangleShape
     Surface(
         color =
             if (floating || LocalGlassBars.current) floatingPill(backdrop?.mode ?: BarBlur.OFF)
             else MaterialTheme.colorScheme.surface,
-        shape = if (floating) BannerShape else RectangleShape,
-        modifier = modifier.fillMaxWidth().outerShadow(2.dp, if (floating) BannerShape else RectangleShape).glassBackdrop(backdrop, if (floating) BannerShape else RectangleShape, rim = floating),
+        shape = shape,
+        modifier = modifier.fillMaxWidth().outerShadow(2.dp, shape).glassBackdrop(backdrop, shape, rim = floating),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -38,6 +38,8 @@ import am.cyberhayq.chat.ui.search.SearchResultRow
 import am.cyberhayq.chat.ui.search.SearchState
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.theme.barShape
+import androidx.compose.ui.graphics.Shape
 import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalBarBlur
@@ -592,7 +594,7 @@ fun ChatListScreen(
                                 Modifier.windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.End)).padding(end = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                if (fab) NewChatButton(actions::newChat, Modifier.size(48.dp))
+                                if (fab) NewChatButton(actions::newChat, Modifier.size(48.dp), barShape())
                                 if (!searchOnTop) FloatingSearchButton({ searching = true }, backdrop)
                             }
                         }
@@ -1024,10 +1026,10 @@ private val ClassicListEnd = 88.dp
 private val SearchResultsEnd = 16.dp
 
 @Composable
-private fun NewChatButton(onClick: () -> Unit, modifier: Modifier) {
+private fun NewChatButton(onClick: () -> Unit, modifier: Modifier, shape: Shape = CircleShape) {
     FloatingActionButton(
         onClick = onClick,
-        shape = CircleShape,
+        shape = shape,
         containerColor = fabFill(MaterialTheme.colorScheme.primary),
         contentColor = Color.White,
         modifier = modifier,

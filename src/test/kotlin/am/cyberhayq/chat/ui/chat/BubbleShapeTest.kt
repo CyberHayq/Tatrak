@@ -36,8 +36,36 @@ class BubbleShapeTest {
         assertEquals(20.dp to 6.dp, bubbleRadii(soft = true))
     }
 
+    /** "Corners" (issue #20) scales the big radius; the small one never exceeds it, so 0 % is square. */
+    @Test
+    fun cornersScaleRadii() {
+        assertEquals(8.5.dp to 6.dp, bubbleRadii(soft = false, corners = 0.5f))
+        assertEquals(0.dp to 0.dp, bubbleRadii(soft = true, corners = 0f))
+        assertTrue(bounds(BubbleShape(true, GroupPosition.SINGLE, corners = 0f)) is Outline.Generic)
+        // soft bubbles: half rounding halves the big corner, the grouped small one stays; 0 is square
+        val half = (bounds(BubbleShape(true, GroupPosition.FIRST, soft = true, corners = 0.5f)) as Outline.Rounded).roundRect
+        assertEquals(10f, half.topRightCornerRadius.x, 0.01f)
+        assertEquals(6f, half.bottomRightCornerRadius.x, 0.01f)
+        val square = (bounds(BubbleShape(false, GroupPosition.SINGLE, soft = true, corners = 0f)) as Outline.Rounded).roundRect
+        assertEquals(0f, square.topLeftCornerRadius.x, 0.01f)
+        assertEquals(0f, square.bottomRightCornerRadius.x, 0.01f)
+    }
+
     private fun bounds(shape: BubbleShape, w: Float = 200f, h: Float = 60f) =
         shape.createOutline(Size(w, h), LayoutDirection.Ltr, Density(1f))
+
+    /** The theme follows a stored "Corners" value live, as the Appearance slider writes it. */
+    @Test
+    fun themeFollowsStoredCorners() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        var seen = -1f
+        compose.setContent { TatrakTheme { seen = am.cyberhayq.chat.ui.theme.LocalCorners.current } }
+        compose.runOnIdle { assertEquals(1f, seen, 0f) }
+        am.cyberhayq.chat.ui.theme.Corners.set(app, 30)
+        compose.runOnIdle { assertEquals(0.3f, seen, 0.001f) }
+        am.cyberhayq.chat.ui.theme.Corners.set(app, 100)
+        compose.runOnIdle { assertEquals(1f, seen, 0f) }
+    }
 
     @Test
     fun softKeepsTheTailInsetAndGrouping() {

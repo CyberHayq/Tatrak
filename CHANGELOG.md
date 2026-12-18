@@ -10,6 +10,9 @@
   chats, newest first, and the search text filters them by name.
 - Opening a folder from the folder list is a screen of its own; Back returns to the list.
 - A reply's quote of the answered message is as wide as the message bubble, as in Telegram (issue #29).
+- Appearance → Corners (issue #20): a slider from square to the usual rounding, in steps of 10 %,
+  for the message bubbles and the floating bars (header, tabs, bottom bar, search and new chat
+  buttons, message field, pinned and voice bars). The preview above follows it.
 
 ## 0.8.1
 

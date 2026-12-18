@@ -3,6 +3,7 @@ package am.cyberhayq.chat.ui.chat
 import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.chatlist.PieceInset
 import am.cyberhayq.chat.ui.theme.BarBackdrop
+import am.cyberhayq.chat.ui.theme.LocalCorners
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakTheme
@@ -85,7 +86,7 @@ object NoVoiceBarActions : VoiceBarActions {
 }
 
 /** Telegram 13's pinned bar shape, as the chat's floating banner. */
-private val PillShape = RoundedCornerShape(18.dp)
+private val PillRadius = 18.dp
 
 /**
  * The mini player under a top bar: a strip in the top bar's colour, or with floating bars a pill of its own under the
@@ -96,10 +97,11 @@ fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop:
     val state by bar.collectAsState()
     val shown = state ?: return
     if (LocalFloatingBars.current) {
+        val shape = RoundedCornerShape(PillRadius * LocalCorners.current)
         Surface(
             color = floatingPill(backdrop?.mode ?: BarBlur.OFF),
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shape = PillShape,
+            shape = shape,
             shadowElevation = 2.dp,
             // the margins take touches too, as the header's: the list under them is faded out
             modifier =
@@ -107,7 +109,7 @@ fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop:
                     .sideInsets()
                     .padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset)
                     .fillMaxWidth()
-                    .glassBackdrop(backdrop, PillShape),
+                    .glassBackdrop(backdrop, shape),
         ) { VoiceBarContent(shown, actions) }
     } else {
         val colors = TatrakTheme.chatColors

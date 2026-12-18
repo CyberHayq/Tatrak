@@ -9,6 +9,7 @@ import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.theme.Corners
 import android.content.Context
 import android.app.Application
 import android.graphics.Bitmap
@@ -1694,10 +1695,11 @@ class ChatScreenshotTest {
         blur: BarBlur = BarBlur.OFF,
         privateTo: String? = null,
         rtl: Boolean = false,
+        corners: Int = Corners.DEFAULT,
         state: @Composable (Samples) -> ChatState,
     ) {
         compose.setContent {
-            TatrakTheme(darkTheme = darkTheme, style = style, accent = accent, nightBackground = nightBackground, floatingBars = floating, barBlur = blur) {
+            TatrakTheme(darkTheme = darkTheme, style = style, accent = accent, nightBackground = nightBackground, floatingBars = floating, barBlur = blur, corners = corners) {
               CompositionLocalProvider(LocalSwipeMethod provides swipe, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LocalLayoutDirection.current) {
                 backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 val samples = Samples(currentTextPalette())
@@ -1985,6 +1987,11 @@ class ChatScreenshotTest {
     }
 
     // ---- floating bars (step 4): header, banner and composer pills over the messages ----
+
+    /** "Corners" (issue #20): square and half-rounded bubbles, composer island and header pieces. */
+    @Test fun chatFloatingCorners0() = capture("chat_floating_corners_0", darkTheme = false, style = TatrakStyle.GLASS, floating = true, corners = 0) { privateChat(it) }
+    @Test fun chatFloatingCorners50() = capture("chat_floating_corners_50", darkTheme = false, style = TatrakStyle.GLASS, floating = true, corners = 50) { privateChat(it) }
+    @Test fun chatCorners0Telegram() = capture("chat_corners_0_telegram", darkTheme = false, corners = 0) { privateChat(it) }
 
     @Test fun chatFloatingGlassLight() = capture("chat_floating_glass_light", darkTheme = false, style = TatrakStyle.GLASS, floating = true) { privateChat(it) }
 

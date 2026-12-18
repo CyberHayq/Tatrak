@@ -16,6 +16,8 @@
     <!-- floating bars (Appearance switch; the chat list's bottom tab bar) -->
     <string name="tatrak_floating_bars">Плавающие панели</string>
     <string name="tatrak_floating_bars_summary">Панели парят над списком чатов, который плавно уходит под них</string>
+    <string name="tatrak_corners">Скругление углов</string>
+    <string name="tatrak_corners_summary">Сообщения и плавающие панели</string>
     <string name="tatrak_search_on_top">Поиск сверху</string>
     <string name="tatrak_search_on_top_summary">Кнопка поиска в верхней панели, а не над нижней плавающей</string>
     <string name="tatrak_new_chat_fab">Кнопка нового чата</string>

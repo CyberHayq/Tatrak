@@ -20,6 +20,10 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
@@ -195,6 +199,29 @@ class SettingsScreenshotTest {
         compose.onNodeWithText("Floating bars").assertIsOff()
         compose.onNodeWithText("Glass tint").assertDoesNotExist()
         compose.onNodeWithText("Blur under bars").assertDoesNotExist()
+    }
+
+    /** "Corners" (issue #20): the value at the slider's end; the preview bubbles follow it. */
+    @Test
+    fun appearanceCorners() {
+        var corners by mutableStateOf(50)
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, dynamicColors = false, corners = corners) {
+                AppearanceScreen(
+                    style = TatrakStyle.TELEGRAM, onStyle = {}, themes = listOf("light" to "Light"), theme = "light", onTheme = {},
+                    dynamicColorsAvailable = false, dynamicColors = false, onDynamicColors = {},
+                    nightBackground = NightBackground.BLUE_GREY, onNightBackground = {}, accent = Accent.BLUE, onAccent = {},
+                    wallpaper = null, onWallpaper = {}, onWallpaperPhoto = {},
+                    corners = corners, onCorners = { corners = it },
+                )
+            }
+        }
+        compose.onNodeWithText("50%").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Messages and floating bars").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_corners_50.png")
+        compose.onNodeWithContentDescription("Corners").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.runOnIdle { assertEquals(0, corners) }
+        compose.onNodeWithText("0%").assertIsDisplayed()
     }
 
     /** "Read marks in groups": three options, avatars chosen by default. */

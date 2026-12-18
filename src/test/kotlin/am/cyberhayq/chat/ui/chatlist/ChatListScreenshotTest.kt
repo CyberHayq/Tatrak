@@ -1673,6 +1673,19 @@ class ChatListScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
+    /** "Corners" (issue #20) on the floating header, tabs, search button and FAB. */
+    @Test
+    fun chatListFloatingCorners() {
+        var corners by mutableStateOf(0)
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, floatingBars = true, barBlur = BarBlur.OFF, corners = corners) { ChatListScreen(sampleState(), NoListActions) }
+        }
+        for (c in listOf(0, 50)) {
+            compose.runOnIdle { corners = c }
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_corners_$c.png")
+        }
+    }
+
     @Test
     fun chatListAccountBadge() = captureAccounts(AccountMark.BADGE, false, "chat_list_account_badge")
 

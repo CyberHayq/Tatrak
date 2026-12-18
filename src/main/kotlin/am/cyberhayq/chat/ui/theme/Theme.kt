@@ -245,6 +245,8 @@ fun TatrakTheme(
     floatingBars: Boolean = FloatingBars.remember(style),
     /** "Blur under bars" in effect (off below API 31); used only in the Glass styles. */
     barBlur: BarBlur = BarBlur.remember(),
+    /** [Corners] in percent. */
+    corners: Int = Corners.remember(),
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -293,6 +295,7 @@ fun TatrakTheme(
         LocalGlassBars provides (style.isGlass && !floatingBars),
         // only the Glass styles' bars are glass: no blur under the floating bars of the others
         LocalBarBlur provides if (style.isGlass) barBlur else BarBlur.OFF,
+        LocalCorners provides corners / 100f,
     ) {
         // always given: a theme inside another one would inherit the outer one's font
         val typography = remember(font) { if (font == null) Typography() else slateTypography(font) }

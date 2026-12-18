@@ -4,6 +4,7 @@ import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.LocalTatrakFont
+import am.cyberhayq.chat.ui.theme.LocalCorners
 import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
@@ -362,8 +363,10 @@ private fun SlateComposer(
     // the input's radius (Telegram's mention list does, its reply sits inside the island); Slate keeps its own
     val floating = LocalFloatingBars.current
     val side = if (floating) 7.dp else 10.dp
-    val inputShape = RoundedCornerShape(if (floating) InputRadius else 28.dp)
-    val block = RoundedCornerShape(if (floating) InputRadius else 16.dp)
+    // the "Corners" setting rounds the floating island only, as it does the other floating bars
+    val corners = if (floating) LocalCorners.current else 1f
+    val inputShape = RoundedCornerShape(if (floating) InputRadius * corners else 28.dp)
+    val block = RoundedCornerShape(if (floating) InputRadius * corners else 16.dp)
     Column(modifier.fillMaxWidth().windowInsetsPadding(insets)) {
         if (mentions != null) {
             // opaque, unlike the other pills: a blurred bubble behind the list showed as a white band across the names (owner, 2026-12-04)
@@ -408,7 +411,7 @@ private fun SlateComposer(
         }
         if (panelShown) {
             // floating: Telegram's panel under the keyboard island, 29 dp corners
-            val top = if (floating) 29.dp else 16.dp
+            val top = if (floating) 29.dp * corners else 16.dp
             Surface(color = pill, shape = RoundedCornerShape(topStart = top, topEnd = top), modifier = Modifier.fillMaxWidth(), content = panelContent)
         }
     }

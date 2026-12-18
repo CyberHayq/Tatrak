@@ -11,6 +11,7 @@ import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.LocalAvatarShape
 import am.cyberhayq.chat.ui.theme.LocalTatrakFont
 import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
+import am.cyberhayq.chat.ui.theme.LocalCorners
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -134,8 +135,11 @@ private val BodyStyle: TextStyle
 private val MetaStyle: TextStyle
     @Composable get() = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontFamily = LocalTatrakFont.current)
 
-/** Big and small corner radii; [soft] is the Slate and Sea bubble. */
-internal fun bubbleRadii(soft: Boolean): Pair<Dp, Dp> = (if (soft) SoftBubbleRadius else BubbleRadius) to BubbleRadiusSmall
+/** Big and small corner radii; [soft] is the Slate and Sea bubble, [corners] the "Corners" setting (the small one never exceeds the big one, as in Telegram). */
+internal fun bubbleRadii(soft: Boolean, corners: Float = 1f): Pair<Dp, Dp> {
+    val big = (if (soft) SoftBubbleRadius else BubbleRadius) * corners
+    return big to minOf(BubbleRadiusSmall, big)
+}
 
 private val SoftBubbleRadius = 20.dp
 
@@ -145,6 +149,8 @@ class BubbleShape(
     private val position: GroupPosition,
     /** Slate and Sea: larger corners and no tail (a small corner instead), same grouping and inset. */
     private val soft: Boolean = false,
+    /** The "Corners" setting, a fraction of the radii ([LocalCorners]). */
+    private val corners: Float = 1f,
 ) : Shape {
 
     override fun createOutline(
@@ -153,9 +159,10 @@ class BubbleShape(
         density: Density,
     ): Outline {
         val tail = with(density) { TailWidth.toPx() }
-        if (soft) return softOutline(size, tail, with(density) { bubbleRadii(true).first.toPx() }, with(density) { BubbleRadiusSmall.toPx() })
-        val big = with(density) { BubbleRadius.toPx() }
-        val small = with(density) { BubbleRadiusSmall.toPx() }
+        val (bigDp, smallDp) = bubbleRadii(soft, corners)
+        val big = with(density) { bigDp.toPx() }
+        val small = with(density) { smallDp.toPx() }
+        if (soft) return softOutline(size, tail, big, small)
         val left = if (outgoing) 0f else tail
         val right = if (outgoing) size.width - tail else size.width
         val bottom = size.height
@@ -530,7 +537,8 @@ fun Bubble(
             else -> chatColors.bubbleIncoming
         }
     val soft = LocalTatrakStyle.current == TatrakStyle.SLATE_SEA
-    val shape = remember(item.isOutgoing, item.position, soft) { BubbleShape(item.isOutgoing, item.position, soft) }
+    val corners = LocalCorners.current
+    val shape = remember(item.isOutgoing, item.position, soft, corners) { BubbleShape(item.isOutgoing, item.position, soft, corners) }
     val media = item.kind == MessageKind.IMAGE || item.kind == MessageKind.STICKER
     // a header or caption can be wider than the text: the bubble takes the widest part and the time sits at its right edge, as in Telegram
     val stretch = item.senderName != null || item.reply != null || item.caption != null || item.trustWarning != null || item.retractUnverified
@@ -1055,7 +1063,7 @@ private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Bool
         produceState(actions.cachedThumbnail(item.key), item.key) {
             if (value == null) value = actions.loadThumbnail(item.key, sizePx)
         }
-    val inner = bubbleRadii(LocalTatrakStyle.current == TatrakStyle.SLATE_SEA).first - 3.dp
+    val inner = (bubbleRadii(LocalTatrakStyle.current == TatrakStyle.SLATE_SEA, LocalCorners.current).first - 3.dp).coerceAtLeast(0.dp)
     Box(
         Modifier.size(width, height)
             .clip(RoundedCornerShape(inner))

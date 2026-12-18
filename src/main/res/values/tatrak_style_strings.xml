@@ -16,6 +16,9 @@
     <!-- floating bars (Appearance switch; the chat list's bottom tab bar) -->
     <string name="tatrak_floating_bars">Floating bars</string>
     <string name="tatrak_floating_bars_summary">Bars float over the chat list, which fades out under them</string>
+    <string name="tatrak_corners">Corners</string>
+    <string name="tatrak_corners_summary">Messages and floating bars</string>
+    <string name="tatrak_corners_value" translatable="false">%1$d%%</string>
     <string name="tatrak_search_on_top">Search at the top</string>
     <string name="tatrak_search_on_top_summary">The search button sits in the top bar instead of above the floating bottom bar</string>
     <string name="tatrak_new_chat_fab">New chat button</string>

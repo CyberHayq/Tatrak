@@ -5,6 +5,7 @@ import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalChatColors
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.theme.barShape
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
@@ -46,7 +47,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -179,8 +179,9 @@ internal fun FloatingTopBar(
             CompositionLocalProvider(LocalChatColors provides clear, LocalHeaderPills provides pills, content = content)
         }
         if (tabs != null) {
+            val bar = barShape()
             // 4 dp above and below: the tab indicator stays clear of the round ends
-            Box(Modifier.padding(start = 11.dp, end = 11.dp, top = 7.dp - PieceInset).shadow(3.dp, CircleShape).glassBackdrop(backdrop, CircleShape).background(fill).padding(vertical = 4.dp)) {
+            Box(Modifier.padding(start = 11.dp, end = 11.dp, top = 7.dp - PieceInset).shadow(3.dp, bar).glassBackdrop(backdrop, bar).background(fill).padding(vertical = 4.dp)) {
                 CompositionLocalProvider(LocalChatColors provides clear, content = tabs)
             }
         }
@@ -240,7 +241,7 @@ internal fun TatrakAppBar(
                     { HeaderPiece(pills) { navigationIcon() } },
                     {
                         HeaderPiece(pills, glass = titleGlass) {
-                            Box(Modifier.padding(PieceInset).clip(CircleShape).padding(horizontal = titlePad), contentAlignment = Alignment.CenterStart) { title() }
+                            Box(Modifier.padding(PieceInset).clip(barShape()).padding(horizontal = titlePad), contentAlignment = Alignment.CenterStart) { title() }
                         }
                     },
                     { HeaderPiece(pills) { Row(verticalAlignment = Alignment.CenterVertically, content = actions) } },
@@ -267,9 +268,10 @@ internal fun TatrakAppBar(
 /** One glass piece of the floating header: 46 dp of glass inside a 48 dp touch target, as tall as its content. */
 @Composable
 private fun HeaderPiece(pills: HeaderPills, glass: Boolean = true, content: @Composable () -> Unit) {
+    val shape = barShape()
     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         // empty (no actions): zero wide, so it draws nothing
-        if (glass) Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, CircleShape).glassBackdrop(pills.backdrop, CircleShape).background(pills.fill))
+        if (glass) Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, shape).glassBackdrop(pills.backdrop, shape).background(pills.fill))
         content()
     }
 }
@@ -293,6 +295,7 @@ internal fun FloatingBottomBar(
         exit = fadeOut() + slideOutVertically { it },
     ) {
         val bar = floatingBar(backdrop)
+        val shape = barShape()
         val sides = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
         Row(
             Modifier.fillMaxWidth()
@@ -300,8 +303,8 @@ internal fun FloatingBottomBar(
                 .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 .pageDock()
-                .shadow(3.dp, CircleShape)
-                .glassBackdrop(backdrop, CircleShape)
+                .shadow(3.dp, shape)
+                .glassBackdrop(backdrop, shape)
                 .background(bar)
                 .padding(4.dp)
         ) {
@@ -313,13 +316,14 @@ internal fun FloatingBottomBar(
 /** Chats' round glass search button over the floating bar, under the compose button (owner, 2026-12-08). */
 @Composable
 internal fun FloatingSearchButton(onClick: () -> Unit, backdrop: BarBackdrop?, modifier: Modifier = Modifier) {
+    val shape = barShape()
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = shape,
         color = floatingBar(backdrop),
         contentColor = TatrakTheme.chatColors.onTopBar,
         shadowElevation = 3.dp,
-        modifier = modifier.size(48.dp).glassBackdrop(backdrop, CircleShape),
+        modifier = modifier.size(48.dp).glassBackdrop(backdrop, shape),
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_search_24dp), stringResource(R.string.search)) }
     }
@@ -440,7 +444,7 @@ private fun RowScope.DockItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
             Modifier.weight(1f)
-                .then(if (capsule) Modifier.clip(CircleShape).background(mark) else Modifier.clip(RoundedCornerShape(16.dp)))
+                .then(if (capsule) Modifier.clip(barShape()).background(mark) else Modifier.clip(RoundedCornerShape(16.dp)))
                 .then(if (onLongClick != null) Modifier.onGloballyPositioned { bounds = it.boundsInRoot() } else Modifier)
                 .then(if (slide != null) Modifier.slideToMenu(slide) { bounds.topLeft } else Modifier)
                 .combinedClickable(

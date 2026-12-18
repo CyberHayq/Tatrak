@@ -14,6 +14,13 @@ import android.os.Build
 import am.cyberhayq.chat.ui.theme.AvatarShape
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.FloatingBars
+import am.cyberhayq.chat.ui.theme.Corners
+import am.cyberhayq.chat.ui.theme.LocalCorners
+import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
+import am.cyberhayq.chat.ui.chat.bubbleRadii
+import am.cyberhayq.chat.ui.chat.swipeBackExclusion
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
@@ -86,6 +93,8 @@ fun AppearanceScreen(
     onAvatarShape: (AvatarShape) -> Unit = {},
     floatingBars: Boolean = FloatingBars.effective(style, null),
     onFloatingBars: (Boolean) -> Unit = {},
+    corners: Int = Corners.DEFAULT,
+    onCorners: (Int) -> Unit = {},
     searchOnTop: Boolean = false,
     onSearchOnTop: (Boolean) -> Unit = {},
     newChatFab: Boolean = true,
@@ -124,6 +133,7 @@ fun AppearanceScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 )
             }
+            CornersRow(corners, onCorners)
             // dynamic colours drop the style's surfaces, so the tint would change nothing
             if (style.isGlass && !dynamic) {
                 Section(R.string.tatrak_glass_tint)
@@ -228,6 +238,29 @@ fun AppearanceScreen(
             Section(R.string.tatrak_wallpaper)
             WallpaperGrid(wallpaper, forChat = false, onPick = { it?.let(onWallpaper) }, onPhoto = onWallpaperPhoto)
         }
+    }
+}
+
+/** Telegram's "Message corners": a slider with the value at its end; the preview above follows it. */
+@Composable
+private fun CornersRow(corners: Int, onCorners: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.tatrak_corners), fontSize = 16.sp)
+                Text(stringResource(R.string.tatrak_corners_summary), fontSize = 13.sp, lineHeight = SettingsSummaryLineHeight, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(stringResource(R.string.tatrak_corners_value, corners), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        val title = stringResource(R.string.tatrak_corners)
+        Slider(
+            value = corners.toFloat(),
+            onValueChange = { v -> (v / Corners.STEP).roundToInt().times(Corners.STEP).let { if (it != corners) onCorners(it) } },
+            valueRange = 0f..100f,
+            steps = 100 / Corners.STEP - 1,
+            // a rightward drag would otherwise start the page's swipe back
+            modifier = Modifier.swipeBackExclusion().semantics { contentDescription = title },
+        )
     }
 }
 
@@ -340,7 +373,7 @@ private fun Bubble(text: String, background: Color, color: Color, alignment: Ali
             fontSize = 15.sp,
             modifier =
                 Modifier.widthIn(max = 260.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(bubbleRadii(LocalTatrakStyle.current == TatrakStyle.SLATE_SEA, LocalCorners.current).first))
                     .background(background)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
         )
