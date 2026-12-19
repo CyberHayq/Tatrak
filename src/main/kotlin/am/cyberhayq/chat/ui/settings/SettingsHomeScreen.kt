@@ -4,6 +4,9 @@ import am.cyberhayq.chat.ui.theme.groupedBackground
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import am.cyberhayq.chat.ui.chat.LetterAvatar
+import am.cyberhayq.chat.ui.chatlist.AllAccountsIcon
+import androidx.compose.ui.res.stringResource
+import eu.siacs.conversations.R
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +47,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 
-@Immutable data class AccountHeader(val name: String, val address: String, val avatar: Bitmap?, val color: Int)
+/** [all]: the app shows every account ("All accounts"), drawn with the account switcher's icon instead of one account. */
+@Immutable data class AccountHeader(val name: String, val address: String, val avatar: Bitmap?, val color: Int, val all: Boolean = false)
 
 /** [tint] colours the icon tile, as in Telegram's settings list. */
 @Immutable
@@ -77,27 +81,7 @@ fun SettingsHomeScreen(
             // always present: an item inserted above the first visible one would open scrolled past it
             item(key = "account") {
                 if (account != null) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface)
-                                .clickable(role = Role.Button, onClick = onAccount)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                    ) {
-                        LetterAvatar(account.avatar, account.name.take(1).uppercase(), account.color, 64.dp, 26.sp)
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(account.name, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                account.address,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                    AccountHeaderRow(account, onAccount)
                 } else {
                     Spacer(Modifier.fillMaxWidth().height(92.dp).background(MaterialTheme.colorScheme.surface))
                 }
@@ -107,6 +91,45 @@ fun SettingsHomeScreen(
                 items(rows, key = { it.title }) { row -> SettingsRowItem(row, divider = row !== rows.last()) }
                 if (index != sections.lastIndex) item(key = "gap$index") { Spacer(Modifier.height(10.dp)) }
             }
+        }
+    }
+}
+
+/**
+ * The account row on top of the settings home and of the chat list's Settings and My profile pages; [status] (with its
+ * [statusColor]) is a line under the address, as the Accounts screen shows the connection.
+ */
+@Composable
+fun AccountHeaderRow(account: AccountHeader, onClick: () -> Unit, status: String? = null, statusColor: Color = Color.Unspecified) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        if (account.all) AllAccountsIcon(64.dp)
+        else LetterAvatar(account.avatar, account.name.take(1).uppercase(), account.color, 64.dp, 26.sp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (account.all) stringResource(R.string.tatrak_all_accounts) else account.name,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!account.all) {
+                Text(
+                    account.address,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (status != null) Text(status, fontSize = 14.sp, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

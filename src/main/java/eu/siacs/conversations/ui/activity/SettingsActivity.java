@@ -19,6 +19,9 @@ import java.util.Collections;
 
 public class SettingsActivity extends XmppActivity {
 
+    /** Tatrak: the settings page to open first, by its row's title ({@link SettingsHomeFragment#page}); never stored. */
+    public static final String EXTRA_PAGE = "tatrak_settings_page";
+
     @Override
     protected void refreshUiReal() {}
 
@@ -52,7 +55,9 @@ public class SettingsActivity extends XmppActivity {
                 .equals(categories)) {
             preferenceFragment = new NotificationsSettingsFragment();
         } else {
-            preferenceFragment = null;
+            // Tatrak: a row of the chat list's Settings page opens its page as the first one; an unknown value opens home
+            preferenceFragment =
+                    intent == null ? null : SettingsHomeFragment.page(intent.getIntExtra(EXTRA_PAGE, 0));
         }
 
         final var fragmentManager = getSupportFragmentManager();
