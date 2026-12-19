@@ -151,7 +151,7 @@ internal fun SwipeGate(canLeave: (forward: Boolean) -> Boolean) {
 }
 
 /** The dock items with a page: a swipe passes over those that open a screen, as Telegram's over its Settings. */
-private val PAGES = setOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS)
+private val PAGES = setOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.SETTINGS)
 
 /**
  * The [page] of [tab]; on a switch the old and the new page slide side by side a full width, the new one in from the side

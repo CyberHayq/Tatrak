@@ -47,6 +47,9 @@ import am.cyberhayq.chat.ui.chatlist.MainTabs
 import am.cyberhayq.chat.ui.chatlist.hasMainTabs
 import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.profileIsSettings
+import am.cyberhayq.chat.ui.chatlist.SettingsPage
+import am.cyberhayq.chat.ui.chatlist.ChatListState
+import eu.siacs.conversations.ui.fragment.settings.settingsSections
 import am.cyberhayq.chat.ui.chatlist.showArchiveUndo
 import am.cyberhayq.chat.ui.newchat.NewChatScreen
 import am.cyberhayq.chat.ui.settings.appLanguageContext
@@ -61,7 +64,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import am.cyberhayq.chat.ui.chat.PreviewCovered
 import android.os.Handler
 import android.os.Looper
-import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
@@ -283,8 +285,11 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             val calls by callList.state.collectAsStateWithLifecycle()
                                             CallsScreen(calls, callList, dock = dock(page), scrollToTop = scrollToTop, voiceBar = voiceBar, voiceBarActions = voiceBarActions)
                                         }
+                                        MainTab.SETTINGS -> settingsPage(state, dock(page))
+                                        // the classic bar's Profile is the Settings page while the bar has no Settings item
+                                        MainTab.PROFILE -> if (profileIsSettings(floating, order)) settingsPage(state, dock(page))
                                         // open their screens instead (selectTab)
-                                        MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA -> Unit
+                                        MainTab.SAVED, MainTab.MEDIA -> Unit
                                     }
                                 }
                                 if (shown != MainTab.CHATS) {
@@ -393,10 +398,6 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         // the dock's Saved messages and Media: the drawer's screens
         if (selected == MainTab.SAVED) return openSavedMessages()
         if (selected == MainTab.MEDIA) return openMedia()
-        // the classic bar's Settings and the dock's own: the drawer's settings screen, sliding up over the list (owner's choice: one settings screen, its own animation)
-        if (selected == MainTab.PROFILE || selected == MainTab.SETTINGS) {
-            return openSettings(ActivityOptionsCompat.makeCustomAnimation(requireContext(), R.anim.tatrak_settings_enter, R.anim.tatrak_hold).toBundle())
-        }
         if (selected == tab) {
             requestContactsPermissionIfVisible()
             scrollToTop++
@@ -647,6 +648,21 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     /** The drawer's and the dock's one way to Settings; the dock passes its slide-up [options]. */
     private fun openSettings(options: Bundle?) = startActivity(Intent(requireContext(), SettingsActivity::class.java), options)
+
+    /** The dock's Settings page: the settings home's rows, each opening its page as the first of a `SettingsActivity`. */
+    @Composable
+    private fun settingsPage(state: ChatListState, dock: @Composable (BarBackdrop?) -> Unit) =
+        SettingsPage(
+            state.account,
+            ::manageAccounts,
+            {
+                settingsSections(requireContext()) { title ->
+                    startActivity(Intent(requireContext(), SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, title))
+                }
+            },
+            dock,
+            scrollToTop,
+        )
 
     /** Same two calls as the Appearance screen's theme choice. */
     override fun toggleNightMode() {
