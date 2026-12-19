@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.accounts.AccountEntry
+import am.cyberhayq.chat.ui.accounts.color
 import am.cyberhayq.chat.ui.common.ScrollToTopOn
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
@@ -16,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import am.cyberhayq.chat.ui.theme.groupedBackground
@@ -51,5 +54,42 @@ fun SettingsPage(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground),
     ) { top ->
         SettingsHomeScreen(account?.headerRow(), onAccount, rows, top = top, list = list)
+    }
+}
+
+/**
+ * The dock's My profile page: [account] with [profile]'s connection line, as the Accounts screen shows it, and one
+ * action. With a [profile] it is "Edit account" ([onEdit], the account screen); without (several accounts on "All
+ * accounts", or none) it is "All accounts" ([onAll], the account list). The header does the same as the action.
+ */
+@Composable
+fun ProfilePage(
+    account: AccountHeader?,
+    profile: AccountEntry?,
+    onEdit: () -> Unit,
+    onAll: () -> Unit,
+    dock: @Composable (BarBackdrop?) -> Unit,
+    scrollToTop: Int = 0,
+) {
+    val action = if (profile != null) onEdit else onAll
+    val row =
+        if (profile != null) SettingsRow(R.drawable.ic_edit_24dp, stringResource(R.string.tatrak_edit_account), null, Color(0xFF3E88F7), onEdit)
+        else SettingsRow(R.drawable.ic_group_24dp, stringResource(R.string.tatrak_all_accounts), null, Color(0xFF8E8E93), onAll)
+    val list = rememberLazyListState()
+    ScrollToTopOn(scrollToTop, list)
+    TatrakScaffold(
+        topBar = { TatrakTopBar(title = stringResource(R.string.tatrak_my_profile), onBack = null) },
+        bottomBar = dock,
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground),
+    ) { top ->
+        SettingsHomeScreen(
+            account?.headerRow(),
+            action,
+            listOf(listOf(row)),
+            top = top,
+            list = list,
+            status = profile?.status,
+            statusColor = profile?.statusKind?.color() ?: Color.Unspecified,
+        )
     }
 }

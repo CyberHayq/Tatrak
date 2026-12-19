@@ -149,7 +149,7 @@ private fun AccountRow(account: AccountEntry, actions: AccountsActions) {
 }
 
 @Composable
-private fun AccountStatus.color() =
+internal fun AccountStatus.color() =
     when (this) {
         AccountStatus.CONNECTED -> MaterialTheme.colorScheme.primary
         AccountStatus.QUIET -> MaterialTheme.colorScheme.onSurfaceVariant

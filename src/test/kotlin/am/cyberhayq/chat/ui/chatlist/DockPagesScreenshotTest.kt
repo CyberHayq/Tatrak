@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.accounts.AccountEntry
+import am.cyberhayq.chat.ui.accounts.AccountStatus
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.TatrakStyle
@@ -24,8 +26,11 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import eu.siacs.conversations.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -46,14 +51,22 @@ class DockPagesScreenshotTest {
 
     private val ani = AccountHeader("Ani", "ani@tatrak.am", null)
 
-    /** Floating: Glass with its dock; classic: Slate Sea's bar, the one classic layout with tabs ([hasMainTabs]). */
     private var back: OnBackPressedDispatcher? = null
 
-    /** Without [tab]: the Settings page's own (the classic bar's Profile is Settings while the bar has no Settings item). */
-    private fun show(floating: Boolean, dark: Boolean, tab: MainTab? = null, page: @Composable (dock: @Composable (BarBackdrop?) -> Unit) -> Unit) {
-        // floating: a dock with a Settings item of its own; classic: the default, where Profile stands for Settings
-        if (floating) DockItems.set(ApplicationProvider.getApplicationContext(), listOf(MainTab.CHATS, MainTab.CALLS, MainTab.SETTINGS, MainTab.MEDIA, MainTab.PROFILE))
-        else DockItems.set(ApplicationProvider.getApplicationContext(), listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.MEDIA, MainTab.PROFILE))
+    /**
+     * Floating: Glass with its dock; classic: Slate Sea's bar, the one classic layout with tabs ([hasMainTabs]). Without
+     * [tab]: the Settings page's item; the default classic [items] have no Settings, so there Profile is the Settings page.
+     */
+    private fun show(
+        floating: Boolean,
+        dark: Boolean,
+        tab: MainTab? = null,
+        items: List<MainTab> =
+            if (floating) listOf(MainTab.CHATS, MainTab.CALLS, MainTab.SETTINGS, MainTab.MEDIA, MainTab.PROFILE)
+            else listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.MEDIA, MainTab.PROFILE),
+        page: @Composable (dock: @Composable (BarBackdrop?) -> Unit) -> Unit,
+    ) {
+        DockItems.set(ApplicationProvider.getApplicationContext(), items)
         compose.setContent {
             TatrakTheme(
                 darkTheme = dark,
@@ -152,4 +165,42 @@ class DockPagesScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun mediaClassicDark() = mediaSelected(floating = false, dark = true, "dock_media_classic_dark")
+
+    private val online = AccountEntry("a", "ani@tatrak.am", "Online", AccountStatus.CONNECTED, enabled = true)
+
+    private fun profile(floating: Boolean, dark: Boolean, name: String) {
+        // a bar with a Settings item, so the classic one's Profile is My profile too
+        show(floating, dark, MainTab.PROFILE, listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.SETTINGS, MainTab.PROFILE)) {
+            ProfilePage(ani, online, {}, {}, it)
+        }
+        compose.onNodeWithText("Online").assertExists()
+        compose.onNodeWithText("Edit account").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test
+    fun profileFloating() = profile(floating = true, dark = false, "dock_profile_floating")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun profileFloatingDark() = profile(floating = true, dark = true, "dock_profile_floating_dark")
+
+    @Test
+    fun profileClassic() = profile(floating = false, dark = false, "dock_profile_classic")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun profileClassicDark() = profile(floating = false, dark = true, "dock_profile_classic_dark")
+
+    /** Several accounts on "All accounts": no account's status, and the account list as the only action. */
+    @Test
+    fun profileAllAccounts() {
+        var all = 0
+        show(floating = true, dark = false, MainTab.PROFILE) { ProfilePage(AccountHeader("Ani", "ani@tatrak.am", null, all = true), null, {}, { all++ }, it) }
+        compose.onNodeWithText("ani@tatrak.am").assertDoesNotExist()
+        compose.onNodeWithText("Edit account").assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_all_accounts.png")
+        compose.onAllNodesWithText("All accounts")[1].performClick()
+        assertEquals(1, all)
+    }
 }

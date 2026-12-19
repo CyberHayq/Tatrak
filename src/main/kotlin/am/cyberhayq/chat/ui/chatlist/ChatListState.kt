@@ -17,6 +17,7 @@ import eu.siacs.conversations.entities.MucOptions
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.manager.MultiUserChatManager
 import eu.siacs.conversations.R
+import am.cyberhayq.chat.ui.accounts.AccountEntry
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.accounts.ChatAccount
 import eu.siacs.conversations.entities.Account
@@ -26,6 +27,7 @@ import eu.siacs.conversations.entities.Message
 import am.cyberhayq.chat.ui.chat.formatDuration
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.SubscriptionRequests
+import eu.siacs.conversations.ui.accountEntry
 import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.manager.ChatStateManager
@@ -104,6 +106,8 @@ data class ChatListState(
     val accounts: List<AccountChoice> = emptyList(),
     /** The account the app is filtered to ([AccountFilter]); null: all. */
     val selectedAccount: String? = null,
+    /** My profile's account: the filtered one, else the only one; null on "All accounts" with several. */
+    val profile: AccountEntry? = null,
 )
 
 private val Whitespace = Regex("\\s+")
@@ -129,7 +133,8 @@ fun ChatListState.keepAvatars(previous: ChatListState): ChatListState {
     return copy(
         chats = chats.keep(),
         archived = archived.keep(),
-        account = account?.let { if (it.avatar == null) it.copy(avatar = previous.account?.avatar) else it },
+        // only the same account's picture: a switch never shows another account's avatar
+        account = account?.let { if (it.avatar == null && previous.account?.address == it.address) it.copy(avatar = previous.account.avatar) else it },
         accounts = accounts.map { a -> if (a.avatar == null) a.copy(avatar = previous.accounts.firstOrNull { it.uuid == a.uuid }?.avatar) else a },
     )
 }
@@ -202,6 +207,8 @@ object ChatListSnapshot {
                     )
                 },
             selectedAccount = only?.uuid,
+            // the account selectTab opened as Profile
+            profile = (only ?: service.accounts.singleOrNull())?.let { accountEntry(context, it) },
         )
     }
 

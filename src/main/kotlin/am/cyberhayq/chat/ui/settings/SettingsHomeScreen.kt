@@ -70,6 +70,9 @@ fun SettingsHomeScreen(
     /** In a [TatrakScaffold]: its floating top bar's height. */
     top: Dp = 0.dp,
     list: LazyListState = rememberLazyListState(),
+    /** A line under the account's address, see [AccountHeaderRow]. */
+    status: String? = null,
+    statusColor: Color = Color.Unspecified,
 ) {
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -81,7 +84,7 @@ fun SettingsHomeScreen(
             // always present: an item inserted above the first visible one would open scrolled past it
             item(key = "account") {
                 if (account != null) {
-                    AccountHeaderRow(account, onAccount)
+                    AccountHeaderRow(account, onAccount, status, statusColor)
                 } else {
                     Spacer(Modifier.fillMaxWidth().height(92.dp).background(MaterialTheme.colorScheme.surface))
                 }

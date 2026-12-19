@@ -47,6 +47,7 @@ import am.cyberhayq.chat.ui.chatlist.MainTabs
 import am.cyberhayq.chat.ui.chatlist.hasMainTabs
 import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.profileIsSettings
+import am.cyberhayq.chat.ui.chatlist.ProfilePage
 import am.cyberhayq.chat.ui.chatlist.SettingsPage
 import am.cyberhayq.chat.ui.media.MediaActions
 import am.cyberhayq.chat.ui.media.MediaBrowserScreen
@@ -217,7 +218,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     // a tab taken out of the dock while shown (or before a restore) leaves for Chats
                     LaunchedEffect(order) { if (tab !in order) tab = MainTab.CHATS }
                     val shown = if (docked && tab in order) tab else MainTab.CHATS
-                    val onTab = { selected: MainTab -> selectTab(selected, floating) }
+                    val onTab = { selected: MainTab -> selectTab(selected) }
                     val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop) } }
                     // ItemOptions' blur of the screen under the account switcher
                     val blur by animateDpAsState(if (switcher != null && LocalBarBlur.current != BarBlur.OFF) 12.dp else 0.dp, label = "blur")
@@ -290,7 +291,10 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                         }
                                         MainTab.SETTINGS -> settingsPage(state, dock(page))
                                         // the classic bar's Profile is the Settings page while the bar has no Settings item
-                                        MainTab.PROFILE -> if (profileIsSettings(floating, order)) settingsPage(state, dock(page))
+                                        MainTab.PROFILE ->
+                                            if (profileIsSettings(floating, order)) settingsPage(state, dock(page))
+                                            // the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
+                                            else ProfilePage(state.account, state.profile, ::editProfile, ::manageAccounts, dock(page), scrollToTop)
                                         MainTab.MEDIA -> {
                                             // as the search's file tabs load it: on first show, on return and with the account
                                             LifecycleResumeEffect(Unit, state.selectedAccount) {
@@ -397,15 +401,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     }
 
     /** A dock tap: another tab slides in ([MainTabs]); the current one scrolls to the top. */
-    private fun selectTab(selected: MainTab, floating: Boolean = false) {
-        // Profile: the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
-        val profileIsSettings = profileIsSettings(floating, DockItems.get(requireContext()))
-        if (selected == MainTab.PROFILE && !profileIsSettings) {
-            val service = xmppConnectionService ?: return
-            val account = AccountFilter.selected(service) ?: service.accounts.singleOrNull()
-            if (account != null) requireXmppActivity().switchToAccount(account) else manageAccounts()
-            return
-        }
+    private fun selectTab(selected: MainTab) {
         // the dock's Saved messages: the chat itself, as the drawer opens it
         if (selected == MainTab.SAVED) return openSavedMessages()
         if (selected == tab) {
@@ -417,6 +413,13 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         if (selected == MainTab.CONTACTS) contactsTab.askForContactsPermissions()
         // a page once shown stays composed (MainTabs), so Contacts filters here, with its kept search, not only as it is first composed
         refreshTab()
+    }
+
+    /** My profile's "Edit account": the account [ChatListState.profile] shows, as the account list opens it. */
+    private fun editProfile() {
+        val service = xmppConnectionService ?: return
+        val account = AccountFilter.selected(service) ?: service.accounts.singleOrNull() ?: return
+        requireXmppActivity().switchToAccount(account)
     }
 
     /** The account switcher's choice: every tab shows that account (null: all) from now on, also after a restart. */

@@ -38,6 +38,17 @@ class KeepAvatarsTest {
     private fun bitmap() = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
 
     @Test
+    fun accountAvatarIsKeptOnlyForTheSameAddress() {
+        val picture = bitmap()
+        val before = ChatListState(account = AccountHeader("Ann", "ann@example.com", picture))
+        val same = ChatListState(account = AccountHeader("Ann", "ann@example.com", null)).keepAvatars(before)
+        assertSame(picture, same.account?.avatar)
+        // a switch to another account waits for its own picture instead of showing Ann's
+        val other = ChatListState(account = AccountHeader("Bob", "bob@example.com", null)).keepAvatars(before)
+        assertNull(other.account?.avatar)
+    }
+
+    @Test
     fun missingAvatarKeepsThePreviousOneAndNewAvatarsWin() {
         val old = bitmap()
         val fresh = bitmap()
