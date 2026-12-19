@@ -6,6 +6,11 @@
 - Video viewer (issue #30): pinch to zoom a playing video and pan it, as a photo; a double tap in the
   middle zooms in, and a double tap on a zoomed video goes back to fit. The playback speed opens a
   list (0.5×, 1×, 1.5×, 2×) with the current one checked, instead of stepping through them.
+- Settings, Media and Profile in the bottom bar are pages you can swipe to, as Chats, Contacts and
+  Calls are. Settings shows its sections under your account, and each opens as its own screen.
+  Media shows the files of the chosen account; press and hold to select, and Back clears the
+  selection first. Profile is a new "My profile" page with the account's connection status and
+  "Edit account" (under "All accounts": the account list). Saved messages still opens the chat.
 
 ## 0.9.0-beta.2
 

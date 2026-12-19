@@ -336,12 +336,13 @@ own.
   switches too (owner), as Telegram's `ViewPagerFixed`: `MainTabs` claims a mostly horizontal
   drag past the touch slop (`claimHorizontalDrag`, the drawer's), the next page follows the
   finger, and a fling or a third of the width switches (`drawerOpensOnRelease`, Telegram's
-  `width / 3`), else it springs back. The swipe passes over dock items without a page (Profile,
-  Settings, Saved, Media). A page decides whether a swipe may leave it (`SwipeGate`, Telegram's
+  `width / 3`), else it springs back. Since 2026-12-19 every dock item but Saved messages is a
+  page (`PAGES`); the swipe passes over Saved, and `nextPage` picks the page a swipe brings in.
+  A page decides whether a swipe may leave it (`SwipeGate`, Telegram's
   `canParentTabsSlide`): Chats only forward and only from the last folder, with no search,
   archive, selection or open menu (back stays the menu's and the folders'); Calls only from its
   first or last tab and not while its tab strip can scroll under the finger; Contacts unless
-  searching. A tap on the dock during a swipe aborts it before handling the tap, including when
+  searching; Media while no file is selected (its first Back clears the selection). A tap on the dock during a swipe aborts it before handling the tap, including when
   the current tab is tapped. Back on Chats aborts an active swipe and keeps Chats open.
   A cancelled touch springs back, and
   until the swipe settles its target is only drawn (CREATED, no semantics), so Back and TalkBack
@@ -381,14 +382,27 @@ own.
   The list activity serializes the Contacts and notification permission requests. An interrupted
   Contacts request can be retried by returning to or tapping Contacts.
 - **Calls** is `CallsScreen` over `CallList` (moved out of `CallsActivity`, which uses it too).
-- **Profile** (floating bar) and **Settings** (Slate and Sea's bar) have no page since
-  2026-12-03; `MainTab.PROFILE` stays only as the dock item and `selectTab` never makes it the
-  tab. Settings in the classic bar opens `SettingsActivity`, the drawer's settings screen, over the
-  list and without the dock, sliding up from the bottom (`tatrak_settings_enter` over
-  `tatrak_hold`; owner's choice "B": one settings screen); the drawer's Settings keeps the default
-  animation. Profile in the floating bar opens the account's own profile since 2026-12-04 (owner):
-  `XmppActivity.switchToAccount` (as upstream's `AccountUtils.launchManageAccount`) for the
-  filtered account or the only one, `manageAccounts()` under "All accounts".
+- **Dock pages (2026-12-19, owner; not yet verified on a device).** Settings, Media and Profile
+  are pages with the dock under them, as Telegram's Settings and Profile tabs (`DockPages.kt`, each a `TatrakScaffold` with the dock as its bottom
+  bar and no back arrow):
+  - **Settings** (`SettingsPage`): the settings home's rows (`settingsSections`) under the chat
+    list's account (`AccountHeaderRow`, shared with the settings home; "All accounts" shows the
+    switcher's icon). A row opens its page as the first of a `SettingsActivity`
+    (`SettingsActivity.EXTRA_PAGE`, an `R.string` id read through `SettingsHomeFragment.page`),
+    with the window animation every screen has; the drawer's Settings still opens the whole
+    `SettingsActivity`.
+  - **Media** (`MediaBrowserScreen` with a dock): the chat-list search's files
+    (`SearchMedia`, filtered by the account switcher), reloaded on every return and with the
+    account. Share, save and delete run through `MediaActionsHelper`, shared with
+    `MediaBrowserActivity`. The drawer's Media still opens the activity, unfiltered.
+  - **Profile** (`ProfilePage`, "My profile"): the account row with the connection line the
+    Accounts screen shows (`ChatListState.profile`, built with `accountEntry`) and "Edit
+    account", which opens the account's own profile with `XmppActivity.switchToAccount` (as
+    upstream's `AccountUtils.launchManageAccount`) for the filtered account or the only one.
+    Under "All accounts" with several, the page shows that state and offers the account list
+    (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
+    Settings item (`profileIsSettings`), else My profile.
+  - **Saved messages** stays the chat itself; a tap opens it as the drawer does.
 - The drawer has no Contacts in a layout with tabs (2026-12-08, owner): the tab is the one way
   there (`hasMainTabs`, shared with `ChatListFragment`); without tabs the drawer's Contacts opens
   `StartConversationActivity` in contacts-only mode (`EXTRA_CONTACTS`), as Telegram's
@@ -403,9 +417,8 @@ own.
   names, adds a missing Chats or Profile back at the end and cuts the rest to five. Both bars show
   the whole list (owner: nothing hidden, so no edit drops an unseen item): the classic bar's Profile
   stands for Settings only while the list has no Settings item (`profileIsSettings`); with one it is
-  Profile and opens the account, as on the floating bar. Dock Settings and the drawer's go through
-  the fragment's one `openSettings`, the dock passing its slide-up animation. Settings, Saved messages and Media have no page:
-  `selectTab` opens their screens over the list as the drawer does. `DockLabels`
+  My profile, as on the floating bar. Saved messages is the one item without a page: `selectTab`
+  opens the chat as the drawer does. `DockLabels`
   (`tatrak_dock_labels`, on by default) hides the labels; the item's name stays its content
   description. Labels shrink from 12 sp (11 sp classic) to 9 sp before they are cut
   (`TextAutoSize`). The editor, `DockEditorSheet` (`DockEditor.kt`), is a bottom sheet opened from
@@ -587,7 +600,7 @@ on an outside open, and the pause without the floating dock.[^filtertest] See
 
 - A permanent "Saved messages" item in the side menu (after Calls, Telegram's order) and a first
   section in the Profile tab, which went away with that tab on 2026-12-03 (the dock's Profile
-  opens the settings screen now). The drawer item calls `ChatListActions.openSavedMessages`, which `ChatListFragment` implements as upstream's
+  is the Settings or My profile page now, see "Dock pages"). The drawer item calls `ChatListActions.openSavedMessages`, which `ChatListFragment` implements as upstream's
   "Note to self" (`ConversationsOverviewFragment`): `AccountFilter.writable` if the app is filtered
   to an enabled account, otherwise `AccountPickerDialog.Enabled` (it asks only with several
   enabled accounts); then `findOrCreateConversation(self.account, self.address, false, true)` and
@@ -622,6 +635,6 @@ on an outside open, and the pause without the floating dock.[^filtertest] See
 - Tests: `SavedMessagesTest` (pin creates and pins, pins an existing archived chat, account
   choice), `SavedMessagesFlowsTest` (the real `BindProcessor` pins at the first bind and not at
   the second; the picker with 0, 1 and 2 enabled accounts, a late answer after the list left, an
-  account disabled while the picker shows; the dock's Profile opening the settings screen; the empty
+  account disabled while the picker shows; the dock's Profile as a page and My profile's Edit account; the empty
   self-chat's MAM query once MAM is known, not twice, not after a clear),
   `ChatListScreenshotTest.drawerSavedMessages` and the drawer shots.
