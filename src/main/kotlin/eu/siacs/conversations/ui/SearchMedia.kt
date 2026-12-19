@@ -53,6 +53,9 @@ internal class SearchMedia(private val scope: CoroutineScope) {
         ViewUtil.view(context, attachments[key] ?: return, account, null, true)
     }
 
+    /** The file behind a shown [key], for the Media tab's share, save and delete. */
+    fun attachment(key: String): Attachment? = attachments[key]
+
     suspend fun thumbnail(service: XmppConnectionService, key: String, sizePx: Int): Bitmap? =
         attachments[key]?.let { mediaThumbnail(service, it, sizePx) }
 }

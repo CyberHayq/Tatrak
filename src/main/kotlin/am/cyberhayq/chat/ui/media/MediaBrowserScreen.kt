@@ -5,6 +5,10 @@ import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.ui.common.listBottom
+import am.cyberhayq.chat.ui.common.listPadding
+import am.cyberhayq.chat.ui.theme.BarBackdrop
+import androidx.activity.compose.BackHandler
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.common.MenuEntry
@@ -25,7 +29,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -124,13 +127,24 @@ interface MediaActions {
     suspend fun thumbnail(key: String, sizePx: Int): Bitmap?
 }
 
-/** Shared media of a chat: photo / video grid, file list and audio list, with multi-select. */
+/**
+ * Shared media of a chat: photo / video grid, file list and audio list, with multi-select. With a [dock] it is the chat
+ * list's Media tab: no back arrow, and Back first clears a selection.
+ */
 @Composable
-fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modifier = Modifier) {
+fun MediaBrowserScreen(
+    state: MediaState,
+    actions: MediaActions,
+    modifier: Modifier = Modifier,
+    dock: (@Composable (BarBackdrop?) -> Unit)? = null,
+) {
     val pager = rememberPagerState { MediaTab.entries.size }
     var selection by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    SwipeGate { forward -> !(if (forward) pager.canScrollForward else pager.canScrollBackward) }
+    // the main tabs' swipe only past the first and the last media tab, and never while files are selected
+    SwipeGate { forward -> selection.isEmpty() && !(if (forward) pager.canScrollForward else pager.canScrollBackward) }
     BlockSwipeBack(selection.isNotEmpty())
+    // the Activity's own Back finishes it, as before; a tab's Back would otherwise go to Chats with the files still selected
+    BackHandler(dock != null && selection.isNotEmpty()) { selection = emptySet() }
     // drop keys of deleted files
     val present = remember(state.items) { state.items.mapTo(HashSet()) { it.key } }
     LaunchedEffect(present) { if (!present.containsAll(selection)) selection = selection.intersect(present) }
@@ -143,11 +157,12 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
         TatrakScaffold(
             topBar = {
                 if (selection.isEmpty()) {
-                    TatrakTopBar(title = stringResource(if (state.allChats) R.string.tatrak_media_tab_media else R.string.media_browser), onBack = actions::back)
+                    TatrakTopBar(title = stringResource(if (state.allChats) R.string.tatrak_media_tab_media else R.string.media_browser), onBack = if (dock == null) actions::back else null)
                 } else {
                     SelectionBar(selection, byTab[MediaTab.entries[pager.currentPage]].orEmpty(), actions) { selection = it }
                 }
             },
+            bottomBar = dock,
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
                 PagerTabs(MediaTab.entries.map { it.label }, pager, tabFill, MaterialTheme.colorScheme.onSurfaceVariant) { HorizontalDivider() }
@@ -158,15 +173,15 @@ fun MediaBrowserScreen(state: MediaState, actions: MediaActions, modifier: Modif
                 val tab = MediaTab.entries[page]
                 val shown = byTab[tab].orEmpty()
                 if (state.loaded && shown.isEmpty()) {
-                    EmptyText(stringResource(R.string.tatrak_media_empty), Modifier.fillMaxSize().padding(top = top))
+                    EmptyText(stringResource(R.string.tatrak_media_empty), Modifier.fillMaxSize().padding(listPadding(top)))
                 } else {
                     MediaList(
                         tab,
                         shown,
                         actions::thumbnail,
                         open,
-                        Modifier.navigationBarsPadding(),
-                        PaddingValues(top = top),
+                        Modifier.listBottom(),
+                        listPadding(top),
                         selection,
                         toggle,
                     )

@@ -48,6 +48,9 @@ import am.cyberhayq.chat.ui.chatlist.hasMainTabs
 import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.profileIsSettings
 import am.cyberhayq.chat.ui.chatlist.SettingsPage
+import am.cyberhayq.chat.ui.media.MediaActions
+import am.cyberhayq.chat.ui.media.MediaBrowserScreen
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import am.cyberhayq.chat.ui.chatlist.ChatListState
 import eu.siacs.conversations.ui.fragment.settings.settingsSections
 import am.cyberhayq.chat.ui.chatlist.showArchiveUndo
@@ -288,8 +291,16 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                         MainTab.SETTINGS -> settingsPage(state, dock(page))
                                         // the classic bar's Profile is the Settings page while the bar has no Settings item
                                         MainTab.PROFILE -> if (profileIsSettings(floating, order)) settingsPage(state, dock(page))
-                                        // open their screens instead (selectTab)
-                                        MainTab.SAVED, MainTab.MEDIA -> Unit
+                                        MainTab.MEDIA -> {
+                                            // as the search's file tabs load it: on first show, on return and with the account
+                                            LifecycleResumeEffect(Unit, state.selectedAccount) {
+                                                loadSearchMedia()
+                                                onPauseOrDispose {}
+                                            }
+                                            MediaBrowserScreen(media, mediaPage, dock = dock(page))
+                                        }
+                                        // a chat, opened as a row tap does (selectTab)
+                                        MainTab.SAVED -> Unit
                                     }
                                 }
                                 if (shown != MainTab.CHATS) {
@@ -395,9 +406,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             if (account != null) requireXmppActivity().switchToAccount(account) else manageAccounts()
             return
         }
-        // the dock's Saved messages and Media: the drawer's screens
+        // the dock's Saved messages: the chat itself, as the drawer opens it
         if (selected == MainTab.SAVED) return openSavedMessages()
-        if (selected == MainTab.MEDIA) return openMedia()
         if (selected == tab) {
             requestContactsPermissionIfVisible()
             scrollToTop++
@@ -518,6 +528,29 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                 )
         MessageSearchResults.openAt(requireContext(), conversation, message.uuid)
     }
+
+    /** The dock's Media tab: the search's files of the filtered account, with the media browser's own actions. */
+    private val mediaPage =
+        object : MediaActions {
+            private val files by lazy { MediaActionsHelper(requireXmppActivity(), null, ::loadSearchMedia) }
+
+            private fun selected(keys: Set<String>) = keys.mapNotNull(searchMedia::attachment)
+
+            // a tab has no back arrow: Back goes to Chats (MainTabs)
+            override fun back() = Unit
+
+            override fun open(key: String) = openSearchMedia(key)
+
+            override fun share(keys: Set<String>) = files.share(selected(keys))
+
+            override fun save(keys: Set<String>) = files.save(selected(keys))
+
+            override fun delete(keys: Set<String>) = files.delete(selected(keys))
+
+            override fun canSave(keys: Set<String>) = files.canSave(selected(keys))
+
+            override suspend fun thumbnail(key: String, sizePx: Int) = searchMediaThumbnail(key, sizePx)
+        }
 
     /** A recreated screen shows its file tab before the service is bound: loaded once it is. */
     private var searchMediaWaits = false
