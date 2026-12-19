@@ -547,13 +547,20 @@ fun ChatScreen(
                         ChatTopBar(state.header, state.composer.encryption, actions, preview) { wallpaperOpen = true }
                     }
                 }
+                // read through a State, so a new message does not make a new onMenu and recompose every row
+                val headerState = rememberUpdatedState(state.header)
                 val messages: @Composable (PaddingValues?) -> Unit = { bars ->
                     key(state.conversationUuid) {
                         MessageList(
                             state, actions, voice, focus, onFocused, seenMentions,
                             selection = remember(selected) { selected.map { it.key } },
                             onSelectionChange = { if (!preview) selection = it },
-                            onMenu = { item, bubble -> if (!selecting && !preview) menu.value = item.key to bounds(screen[0], bubble) },
+                            onMenu = { item, bubble ->
+                                if (selecting || preview) Unit
+                                // a call record's only action is the call back, and that asks for confirmation itself (RtpCallStarter)
+                                else if (item.kind == MessageKind.CALL) { if (headerState.value.ongoingCall) actions.returnToCall() else if (headerState.value.canCall) actions.call(false) }
+                                else menu.value = item.key to bounds(screen[0], bubble)
+                            },
                             // while selecting the chips have no long press: a press anywhere on a row toggles it
                             onReactors = if (preview || selecting) null else { item, emoji -> reactorsFor = listOf(item.key, emoji) },
                             onReaders = if (preview || selecting) null else { item -> readersFor = item.key },
@@ -656,7 +663,7 @@ fun ChatScreen(
             val open = menu.value
             val menuItem = open?.let { (key) -> state.items.firstOrNull { it.key == key } as? MessageItem }
             if (open != null && menuItem != null) {
-                MessageMenu(menuItem, state.header.isGroup, actions, voice, anchor = open.second, onMoreReactions = { reactingTo = it }, onInfo = { infoFor = it }, canCall = state.header.canCall, ongoingCall = state.header.ongoingCall) { menu.value = null }
+                MessageMenu(menuItem, state.header.isGroup, actions, voice, anchor = open.second, onMoreReactions = { reactingTo = it }, onInfo = { infoFor = it }) { menu.value = null }
             }
         }
     }

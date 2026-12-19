@@ -212,6 +212,24 @@ class ChatScreenshotTest {
         }
     }
 
+    /** A tap on a call record calls back at once (the call asks for confirmation itself), with no menu between. */
+    private fun callRecordTap(ongoing: Boolean): List<String> {
+        val calls = mutableListOf<String>()
+        val actions = object : NoChatActions() {
+            override fun call(video: Boolean) { calls += "call video=$video" }
+            override fun returnToCall() { calls += "return" }
+        }
+        capture("chat_call_record_tap", darkTheme = false, tap = "Missed call", actions = actions) {
+            mediaChat(it).let { c -> c.copy(header = c.header.copy(canCall = true, ongoingCall = ongoing)) }
+        }
+        compose.onNodeWithText("Audio call").assertDoesNotExist()
+        return calls
+    }
+
+    @Test fun callRecordTapCallsBack() = assertEquals(listOf("call video=false"), callRecordTap(ongoing = false))
+
+    @Test fun callRecordTapReturnsToCall() = assertEquals(listOf("return"), callRecordTap(ongoing = true))
+
     @Test fun chatGroup() {
         capture("chat_group", darkTheme = false) { groupChat(it) }
         compose.onNodeWithContentDescription("Online").assertDoesNotExist()

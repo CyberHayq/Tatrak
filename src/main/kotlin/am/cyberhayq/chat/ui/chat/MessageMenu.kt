@@ -87,9 +87,6 @@ fun MessageMenu(
     anchor: Rect? = null,
     onMoreReactions: (String) -> Unit = {},
     onInfo: (String) -> Unit = {},
-    /** One-to-one chat: a call record offers an audio call; [ongoingCall] returns to the running one. */
-    canCall: Boolean = false,
-    ongoingCall: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
@@ -118,7 +115,7 @@ fun MessageMenu(
                         Bubble(item, actions, voice)
                     }
                 },
-                { MenuActions(item, actions, ::run, onInfo, canCall, ongoingCall, pop) },
+                { MenuActions(item, actions, ::run, onInfo, pop) },
             ),
         modifier =
             Modifier.fillMaxSize()
@@ -254,8 +251,6 @@ private fun MenuActions(
     actions: ChatActions,
     run: ((String) -> Unit) -> () -> Unit,
     onInfo: (String) -> Unit,
-    canCall: Boolean,
-    ongoingCall: Boolean,
     modifier: Modifier,
 ) {
     Surface(
@@ -271,14 +266,6 @@ private fun MenuActions(
             if (item.readByAvatars.isNotEmpty()) {
                 ReadByEntry(item, run(onInfo))
                 HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            if (item.kind == MessageKind.CALL && canCall) {
-                // the record does not keep whether it was a video call, so it offers an audio call
-                if (ongoingCall) {
-                    MenuEntry(R.drawable.ic_phone_in_talk_24dp, R.string.return_to_ongoing_call, run { actions.returnToCall() })
-                } else {
-                    MenuEntry(R.drawable.ic_call_24dp, R.string.audio_call, run { actions.call(false) })
-                }
             }
             if (can.canReply) MenuEntry(R.drawable.ic_reply_24dp, R.string.reply, run(actions::reply))
             if (can.canCopy) MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_to_clipboard, run(actions::copy))
