@@ -29,9 +29,7 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import eu.siacs.conversations.R
@@ -223,7 +221,8 @@ class DockPagesScreenshotTest {
         compose.onNodeWithText("ani@tatrak.am").assertDoesNotExist()
         compose.onNodeWithText("Edit account").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_all_accounts.png")
-        compose.onAllNodesWithText("All accounts")[1].performClick()
+        compose.onNodeWithText("All accounts").assertExists()
+        compose.onNodeWithText("Choose account").performClick()
         assertEquals(1, all)
     }
 
@@ -231,7 +230,8 @@ class DockPagesScreenshotTest {
     @Test
     fun profileNoAccounts() {
         show(floating = true, dark = false, MainTab.PROFILE) { ProfilePage(null, null, {}, {}, it, loaded = true) }
-        compose.onAllNodesWithText("All accounts").assertCountEquals(2)
+        compose.onNodeWithText("All accounts").assertExists()
+        compose.onNodeWithText("Choose account").assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_no_accounts.png")
     }
 }

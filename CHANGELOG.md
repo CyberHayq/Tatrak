@@ -10,7 +10,7 @@
   Calls are. Settings shows its sections under your account, and each opens as its own screen.
   Media shows the files of the chosen account; press and hold to select, and Back clears the
   selection first. Profile is a new "My profile" page with the account's connection status and
-  "Edit account" (under "All accounts": the account list). Saved messages still opens the chat.
+  "Edit account" (under "All accounts": "Choose account", the account list). Saved messages still opens the chat.
 
 ## 0.9.0-beta.2
 

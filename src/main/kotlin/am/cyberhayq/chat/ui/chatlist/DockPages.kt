@@ -60,7 +60,7 @@ fun SettingsPage(
 /**
  * The dock's My profile page: [account] with [profile]'s connection line, as the Accounts screen shows it, and one
  * action. With a [profile] it is "Edit account" ([onEdit], the account screen); without (several accounts on "All
- * accounts", or none) it is "All accounts" ([onAll], the account list). The header does the same as the action. Until
+ * accounts", or none) it is "Choose account" ([onAll], the account list) under an "All accounts" header. The header does the same as the action. Until
  * the chat list is [loaded] the header is a blank placeholder.
  */
 @Composable
@@ -76,7 +76,7 @@ fun ProfilePage(
     val action = if (profile != null) onEdit else onAll
     val row =
         if (profile != null) SettingsRow(R.drawable.ic_edit_24dp, stringResource(R.string.tatrak_edit_account), null, Color(0xFF3E88F7), onEdit)
-        else SettingsRow(R.drawable.ic_group_24dp, stringResource(R.string.tatrak_all_accounts), null, Color(0xFF8E8E93), onAll)
+        else SettingsRow(R.drawable.ic_group_24dp, stringResource(R.string.tatrak_choose_account), null, Color(0xFF8E8E93), onAll)
     val list = rememberLazyListState()
     ScrollToTopOn(scrollToTop, list)
     TatrakScaffold(

@@ -2,4 +2,5 @@
 <resources>
     <string name="tatrak_my_profile">Мой профиль</string>
     <string name="tatrak_edit_account">Изменить аккаунт</string>
+    <string name="tatrak_choose_account">Выбрать аккаунт</string>
 </resources>

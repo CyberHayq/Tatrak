@@ -2,4 +2,5 @@
 <resources>
     <string name="tatrak_my_profile">My profile</string>
     <string name="tatrak_edit_account">Edit account</string>
+    <string name="tatrak_choose_account">Choose account</string>
 </resources>

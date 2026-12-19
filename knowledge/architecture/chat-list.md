@@ -405,8 +405,8 @@ own.
     account", which opens the account's own profile with `XmppActivity.switchToAccount` (as
     upstream's `AccountUtils.launchManageAccount`) for the account the page shows; just after a
     switch, before the page shows the new account, the tap opens nothing. Under "All accounts"
-    with several, or with no account, the page shows the "All accounts" header and offers the
-    account list (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
+    with several, or with no account, the page shows the "All accounts" header and a "Choose account" row
+    that opens the account list (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
     Settings item (`profileIsSettings`), else My profile.
   - **Saved messages** stays the chat itself; a tap opens it as the drawer does.
 - The drawer has no Contacts in a layout with tabs (2026-12-08, owner): the tab is the one way
