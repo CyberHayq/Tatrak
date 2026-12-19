@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0-beta.4
 
 ### Calls
 - Tapping a call record in a one-to-one chat asks at once whether to call back, without a menu
