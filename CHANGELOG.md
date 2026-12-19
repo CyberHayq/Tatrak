@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0-beta.3
 
 ### Interface
 - Video viewer (issue #30): pinch to zoom a playing video and pan it, as a photo; a double tap in the
