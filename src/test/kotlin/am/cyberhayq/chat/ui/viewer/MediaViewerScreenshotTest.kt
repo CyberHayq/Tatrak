@@ -23,6 +23,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.MediaViewerActivity
 import org.junit.Assert.assertEquals
@@ -111,6 +118,32 @@ class MediaViewerScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(100)
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/viewer_video_bar.png")
+    }
+
+    /** Issue #30: the speed opens a list with the current speed checked; a pick reports its speed and closes the list. */
+    @Test
+    fun speedMenu() {
+        val picked = mutableListOf<Float>()
+        compose.setContent {
+            TatrakTheme(darkTheme = true) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    Box(Modifier.align(Alignment.BottomCenter)) {
+                        VideoBar(true, 83_000, 245_000, 0.34f, 1.5f, {}, {}, {}, { picked += it }, { false })
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Playback speed: 1.5×").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/viewer_video_speed_menu.png")
+        for (s in SPEEDS) {
+            val selected = compose.onNode(hasText(speedLabel(s)) and hasAnyAncestor(isPopup())).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
+            assertEquals(s == 1.5f, selected)
+        }
+        compose.onNode(hasText("0.5×") and hasAnyAncestor(isPopup())).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(0.5f), picked)
+        compose.onNode(isPopup()).assertDoesNotExist()
     }
 
     /** Issue #30: a video the phone's player rejects says so and still offers another app. */

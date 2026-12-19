@@ -96,6 +96,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -216,7 +219,7 @@ fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modi
     }
 }
 
-private class Dismiss(val drag: (Float) -> Unit, val release: () -> Unit)
+internal class Dismiss(val drag: (Float) -> Unit, val release: () -> Unit)
 
 @Composable
 private fun Chrome(key: String, position: Int, count: Int, actions: ViewerActions) {
@@ -367,32 +370,24 @@ private fun VideoPage(
     dismiss: Dismiss,
 ) {
     var started by remember { mutableStateOf(false) }
-    var skip by remember { mutableStateOf<Skip?>(null) }
     // a string res id: a failed read while playing (a damaged part of the file) or a format the phone cannot play
     var failed by remember { mutableIntStateOf(0) }
     // leaving the page stops playback
     LaunchedEffect(current) {
         if (!current) {
             started = false
-            skip = null
             failed = 0
         }
     }
+    if (started && failed == 0) {
+        VideoSurface(item, current, chrome, actions, onTap, dismiss) { failed = it }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxPx = maxOf(constraints.maxWidth, constraints.maxHeight).coerceAtMost(MAX_DECODE_PX)
-        val width = constraints.maxWidth
-        // as in Telegram, a double tap on the left or right third jumps back or ahead; the middle does nothing
-        val onDoubleTap: ((Offset) -> Unit)? =
-            if (!started || failed != 0) null
-            else { p ->
-                val by = skipFor(p.x, width)
-                if (by != 0) skip = Skip(by, (skip?.id ?: 0) + 1)
-            }
-        Gestures(zoomable = false, current = current, onTap = onTap, dismiss = dismiss, onDoubleTap = onDoubleTap) {
-            if (started && failed != 0) {
+        Gestures(zoomable = false, current = current, onTap = onTap, dismiss = dismiss) {
+            if (started) {
                 LoadFailed(failed) { actions.openWith(item.key) }
-            } else if (started) {
-                VideoSurface(item, chrome, actions, skip) { failed = it }
             } else {
                 val poster by produceState<ViewerImage?>(null, item.key) { value = actions.image(item.key, maxPx) }
                 (poster as? ViewerImage.Still)?.let {
@@ -539,7 +534,15 @@ private class VideoSession(context: Context) {
 }
 
 @Composable
-private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActions, skip: Skip?, onFailed: (Int) -> Unit) {
+private fun VideoSurface(
+    item: ViewerItem,
+    current: Boolean,
+    chrome: Boolean,
+    actions: ViewerActions,
+    onTap: () -> Unit,
+    dismiss: Dismiss,
+    onFailed: (Int) -> Unit,
+) {
     val context = LocalContext.current
     val session = remember(item.key) { VideoSession(context) }
     var prepared by remember { mutableStateOf(false) }
@@ -609,38 +612,54 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
             delay(200)
         }
     }
-    // a tap while the video is still opening is dropped, as is its hint
-    LaunchedEffect(skip) { skip?.let { skipBy(it.by) } }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { ctx ->
-                TextureView(ctx).apply {
-                    surfaceTextureListener =
-                        object : TextureView.SurfaceTextureListener {
-                            var surface: Surface? = null
-
-                            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-                                surface = Surface(texture).also { if (!session.released) session.player.setSurface(it) }
-                            }
-
-                            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
-
-                            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                                if (!session.released) session.player.setSurface(null)
-                                surface?.release()
-                                surface = null
-                                return true
-                            }
-
-                            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}
-                        }
-                }
+    // the bar and the hint sit beside the zoomed layer, not in it: they keep their size, and a pan
+    // of the zoomed video never gets the seek bar's touches
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = constraints.maxWidth
+        // as in Telegram, an unzoomed double tap on the left or right third jumps back or ahead and the
+        // middle zooms in; zoomed, it goes back to fit anywhere, as on a photo. A tap while the video
+        // is still opening is dropped, as is its hint.
+        Gestures(
+            zoomable = true,
+            current = current,
+            onTap = onTap,
+            dismiss = dismiss,
+            onDoubleTap = { p ->
+                val by = skipFor(p.x, width)
+                if (by != 0) skipBy(by)
+                by != 0
             },
-            // as VideoView did, the screen stays on while the video plays
-            update = { it.keepScreenOn = playing },
-            // the video's aspect ratio, as large as the page allows
-            modifier = Modifier.fillMaxSize().wrapContentSize().let { if (aspect > 0f) it.aspectRatio(aspect) else it },
-        )
+        ) {
+            AndroidView(
+                factory = { ctx ->
+                    TextureView(ctx).apply {
+                        surfaceTextureListener =
+                            object : TextureView.SurfaceTextureListener {
+                                var surface: Surface? = null
+
+                                override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                                    surface = Surface(texture).also { if (!session.released) session.player.setSurface(it) }
+                                }
+
+                                override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {}
+
+                                override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                                    if (!session.released) session.player.setSurface(null)
+                                    surface?.release()
+                                    surface = null
+                                    return true
+                                }
+
+                                override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}
+                            }
+                    }
+                },
+                // as VideoView did, the screen stays on while the video plays
+                update = { it.keepScreenOn = playing },
+                // the video's aspect ratio, as large as the page allows
+                modifier = Modifier.fillMaxSize().wrapContentSize().let { if (aspect > 0f) it.aspectRatio(aspect) else it },
+            )
+        }
         AnimatedVisibility(
             chrome,
             enter = fadeIn(),
@@ -668,7 +687,7 @@ private fun VideoSurface(item: ViewerItem, chrome: Boolean, actions: ViewerActio
                     }
                     seeking = null
                 },
-                onSpeed = { session.changeSpeed(SPEEDS[(SPEEDS.indexOf(session.speed) + 1) % SPEEDS.size]) },
+                onSpeed = session::changeSpeed,
                 onSkip = skipBy,
             )
         }
@@ -701,7 +720,7 @@ internal fun VideoBar(
     onPlayPause: () -> Unit,
     onSeek: (Float) -> Unit,
     onSeekDone: () -> Unit,
-    onSpeed: () -> Unit,
+    onSpeed: (Float) -> Unit,
     onSkip: (Int) -> Boolean,
 ) {
     val back = stringResource(R.string.tatrak_viewer_skip_back)
@@ -741,14 +760,36 @@ internal fun VideoBar(
         Text(time(duration), color = Color.White, fontSize = 13.sp)
         val label = speedLabel(speed)
         val description = stringResource(R.string.tatrak_viewer_speed, label)
-        TextButton(onClick = onSpeed, modifier = Modifier.semantics { contentDescription = description }) {
-            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            TextButton(
+                onClick = { menu = true },
+                modifier = Modifier.semantics {
+                    contentDescription = description
+                    role = Role.DropdownList
+                },
+            ) {
+                Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                SPEEDS.forEach { s ->
+                    DropdownMenuItem(
+                        text = { Text(speedLabel(s)) },
+                        onClick = {
+                            menu = false
+                            onSpeed(s)
+                        },
+                        trailingIcon = if (s == speed) ({ Icon(painterResource(R.drawable.ic_check_24dp), null) }) else null,
+                        modifier = Modifier.semantics { selected = s == speed },
+                    )
+                }
+            }
         }
     }
 }
 
-/** Telegram's order: 1×, 1.5×, 2×, then 0.5× and back. */
-private val SPEEDS = listOf(1f, 1.5f, 2f, 0.5f)
+/** The speeds offered, in Telegram's menu order. */
+internal val SPEEDS = listOf(0.5f, 1f, 1.5f, 2f)
 
 internal fun speedLabel(speed: Float): String =
     (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) + "×"
@@ -766,13 +807,13 @@ private fun time(ms: Int): String {
  * so the pager turns the page; a pan that reaches the edge midway stops there.
  */
 @Composable
-private fun Gestures(
+internal fun Gestures(
     zoomable: Boolean,
     current: Boolean,
     onTap: () -> Unit,
     dismiss: Dismiss,
-    /** A double tap on a page that does not zoom (a playing video). */
-    onDoubleTap: ((Offset) -> Unit)? = null,
+    /** A double tap on an unzoomed page; true when it took the tap (a video's jump), else the page zooms. */
+    onDoubleTap: ((Offset) -> Boolean)? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val doubleTap by rememberUpdatedState(onDoubleTap)
@@ -795,12 +836,13 @@ private fun Gestures(
     Box(
         Modifier.fillMaxSize()
             .onSizeChanged { size = it }
-            .pointerInput(zoomable, onDoubleTap != null) {
+            .pointerInput(zoomable) {
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap =
-                        if (!zoomable) (if (onDoubleTap == null) null else { p -> doubleTap?.invoke(p) })
-                        else { p ->
+                        if (!zoomable) null
+                        else zoom@{ p ->
+                            if (scale <= 1.05f && doubleTap?.invoke(p) == true) return@zoom
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val fromScale = scale
                             val fromOffset = offset
