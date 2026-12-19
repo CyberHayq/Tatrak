@@ -1,0 +1,21 @@
+# Tatrak: commands that cannot be undone or that staged other sessions' files (AGENTS.md "Commits").
+# Installed into every Codex home by tools/agent-setup/install.sh; Codex loads rules from its home,
+# so these apply to every project that Codex home works in.
+prefix_rule(pattern=["git", "add", ["-A", "--all", "-u", "--update", "."]], decision="forbidden",
+    justification="Tatrak's tree is shared by several sessions: stage your own files by name.")
+prefix_rule(pattern=["git", "add", "--", "."], decision="forbidden",
+    justification="Tatrak's tree is shared by several sessions: stage your own files by name.")
+prefix_rule(pattern=["git", "commit", ["-a", "--all", "-am", "-n", "--no-verify"]], decision="forbidden",
+    justification="Stage your own files by name; the pre-commit hook must run.")
+prefix_rule(pattern=["git", "reset", "--hard"], decision="forbidden",
+    justification="Discards uncommitted changes, possibly another session's.")
+prefix_rule(pattern=["git", "clean"], decision="forbidden",
+    justification="Deletes untracked files, possibly another session's.")
+prefix_rule(pattern=["git", "checkout", ["--", "."]], decision="forbidden",
+    justification="Discards uncommitted changes, possibly another session's.")
+prefix_rule(pattern=["git", "restore"], decision="forbidden",
+    justification="Discards uncommitted changes; unstage with git reset -- <file>.")
+prefix_rule(pattern=["git", "stash", ["drop", "clear"]], decision="forbidden",
+    justification="Deletes stashed work.")
+prefix_rule(pattern=["git", "push", ["-f", "--force", "--force-with-lease", "--no-verify"]], decision="forbidden",
+    justification="Pushes need the owner's yes and the pre-push signature check.")

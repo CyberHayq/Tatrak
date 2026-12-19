@@ -60,6 +60,7 @@ descriptor, and it then holds the lock for every Gradle run until the emulator e
 
 ```sh
 timeout 900 flock -o -w 800 ~/.cache/tatrak-heavy.lock bash -c '
+  [ "$(LC_ALL=C free -m | awk "/^Mem:/{print \$7}")" -ge 6144 ] || { echo "under 6 GB free: not starting"; exit 75; }
   setsid nohup $ANDROID_HOME/emulator/emulator -avd <avd> -port <port> -no-audio -no-boot-anim >emu.log 2>&1 </dev/null &
   for i in $(seq 1 120); do [ "$(adb -s emulator-<port> shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ] && break; sleep 3; done
   adb -s emulator-<port> install -r build/outputs/apk/conversationsFree/debug/*x86_64.apk'

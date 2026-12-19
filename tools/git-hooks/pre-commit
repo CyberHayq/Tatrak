@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Tatrak pre-commit (and pre-merge-commit): the staging checks from AGENTS.md "Commits", run for
+# every agent and person. Activated by tools/agent-setup/install.sh (core.hooksPath).
+set -eo pipefail # a failed git diff or perl stops the commit instead of passing it
+fail=0
+
+# Added lines only, told apart from the diff headers by position (after a hunk header).
+added() { perl -CSD -ne 'if (/^diff --git /) { $h = 0; next } if (/^\+\+\+ b\/(.*?)\t?$/ && !$h) { $f = $1; next }
+  if (/^@@/) { $h = 1; next } print "$f: $_" if $h && /^\+/'; }
+
+# upstream SVGs in art/ carry upstream authors' paths
+home=$(git diff --cached -U0 --no-color --no-ext-diff -- . ':(exclude)art/*.svg' | added |
+  perl -ne 'print if m{/home/[A-Za-z0-9._-]+/}')
+if [ -n "$home" ]; then
+  echo "pre-commit: staged lines contain a /home/<user>/ path; use a repo-relative path or ~/:" >&2
+  printf '%s\n' "$home" | head -20 >&2
+  fail=1
+fi
+
+md=$(git diff --cached -U0 --no-color --no-ext-diff -- '*.md' | added |
+  perl -CSD -ne 'print if /[\x{0400}-\x{04FF}]/')
+if [ -n "$md" ]; then
+  echo "pre-commit: .md files must be English; Cyrillic on staged lines:" >&2
+  printf '%s\n' "$md" | head -20 >&2
+  fail=1
+fi
+
+# Whitespace errors, except while finishing a merge (upstream files are not ours to tidy).
+if [ ! -e "$(git rev-parse --git-path MERGE_HEAD)" ]; then
+  git diff --cached --check >&2 || fail=1
+fi
+
+[ "$fail" = 0 ] || echo "pre-commit: fix the lines above and stage again." >&2
+exit "$fail"

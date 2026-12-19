@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Tatrak pre-push: every commit this push publishes carries an SSH signature header
+# (AGENTS.md "Commits": re-sign unsigned commits with `git commit-tree -S` before pushing).
+# Commits already on any remote (origin, upstream Conversations) are not checked.
+# It checks that a signature is there, not whose it is or whether it verifies.
+set -uo pipefail
+zero=0000000000000000000000000000000000000000
+unsigned=""
+while read -r _lref lsha _rref rsha; do
+  [ "$lsha" = "$zero" ] && continue # branch deletion
+  not=(--remotes)
+  # a remote tip this clone never fetched is not an object here; the remote refs still bound it
+  [ "$rsha" != "$zero" ] && git cat-file -e "$rsha^{commit}" 2>/dev/null && not+=("$rsha")
+  commits=$(git rev-list "$lsha" --not "${not[@]}") ||
+    { echo "pre-push: cannot list the commits to push; fetch and try again" >&2; exit 1; }
+  for c in $commits; do
+    git cat-file commit "$c" | sed '/^$/q' | grep -q '^gpgsig -----BEGIN SSH SIGNATURE-----' ||
+      unsigned+="$(git log -1 --format='%h %s' "$c")"$'\n'
+  done
+done
+if [ -n "$unsigned" ]; then
+  echo "pre-push: unsigned commits; re-sign them (AGENTS.md \"Commits\") before pushing:" >&2
+  printf '%s' "$unsigned" >&2
+  exit 1
+fi

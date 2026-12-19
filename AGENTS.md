@@ -39,17 +39,18 @@ pointer here. When every rule earns its place, the owner raises the limit.
   checked and decide whether Tatrak needs a Conversations update, a focused backport, or no code
   change for this release. Review monocles for relevant fixes and interoperability changes.
 - The owner signs commits with a hardware key. When the key does not answer, commit unsigned
-  (`git -c commit.gpgsign=false commit`), but before any push re-sign every unpushed commit and
-  check each one carries `BEGIN SSH SIGNATURE` (`git cat-file commit <sha>`; `%G?` shows N
-  without an allowed-signers file). Re-sign by recreating the commits with the same trees
+  (`git -c commit.gpgsign=false commit`), but re-sign every unpushed commit before a push (the
+  pre-push hook refuses unsigned ones). Re-sign by recreating the commits with the same trees
   (`git commit-tree -S`), so a merge is not redone (owner, 2026-11-27).
 - Code copied from another project (see reference clones below) names its source (project,
   file, commit) in the commit message.
 - Nothing committed contains an absolute path that shows a user name (`/home/<user>/...`): use
   repository-relative paths, or `~/` for files outside the repo. Every `.md` file is English:
-  translate Codex reports that come back in Russian and quotes of the owner's words. Check before
-  staging: `git grep --cached -n "/home/"` (upstream SVGs in `art/` excepted) and
-  `git grep --cached -lP '[\x{0400}-\x{04FF}]' -- '*.md'`.
+  translate Codex reports that come back in Russian and quotes of the owner's words. The
+  pre-commit hook checks the staged lines for both.
+- Rules a tool can check are enforced by one (`knowledge/ops/agent-setup.md`: git hooks, deny
+  rules, `tools/run-heavy.sh`); a new machine runs `tools/agent-setup/install.sh`. When an agent
+  misses a rule, first ask whether a check can catch it, then add a line here.
 - Tests use generated media, never the owner's personal files (`~/Pictures` and the like).
 - Every commit goes to the public repository with its message (`knowledge/ops/public-export.md`).
   Private `knowledge/` pages (outside `PUBLIC_KNOWLEDGE` in `tools/public-export/export.py`) may
@@ -160,20 +161,16 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 ## Parallel work (owner, 2026-11-20)
 
-- Never two builds or heavy jobs at once (owner, 2026-11-27): every Gradle command, emulator run
-  and other heavy job takes one machine-wide lock, so the second one waits instead of starting:
-  `flock -w 1800 ~/.cache/tatrak-heavy.lock ./gradlew ...` (the same for emulator scripts). Every
-  brief says so. An emulator started under the lock is started with `flock -o` and `setsid nohup`,
-  or it keeps the lock as long as it runs (`knowledge/ops/test-environment.md`; on 2026-11-28 a
-  leftover emulator blocked every build for over half an hour). A `pgrep` wait is not enough: two
-  agents can both see no build and start together
-  (and `gradlew` runs the wrapper as `java -jar gradle/wrapper/gradle-wrapper.jar`, so the old
-  `GradleWrapperMain` pattern never matched; parallel builds ran out of memory, 2026-11-27). At
-  most two or three agents at once.
-- Before every test run, build or new emulator, check free memory with `free -m` (owner,
-  2026-12-14), after taking the lock: the "available" column must cover the job (a Gradle run about
-  5 GB, an emulator 2 to 4 GB) with 2 GB to spare. If it does not, do not start: stop the emulators
-  you started yourself, or tell the owner what holds the memory. Every brief says so.
+- Never two builds or heavy jobs at once (owner, 2026-11-27; parallel builds ran out of memory):
+  run every Gradle command and other heavy job through `tools/run-heavy.sh -- <command>`. It takes
+  the machine-wide lock `~/.cache/tatrak-heavy.lock` (a `pgrep` wait lets two agents start
+  together), then checks that free memory covers the job with 2 GB to spare (owner, 2026-12-14;
+  `--mem`, default 5000 MB for Gradle), and sets a time limit. When memory is short it refuses:
+  stop the emulators you started yourself, or tell the owner what holds the memory. An emulator
+  takes the same lock with `flock -o` and `setsid nohup` instead
+  (`knowledge/ops/test-environment.md`; on 2026-11-28 a leftover emulator held the lock for half an
+  hour) and, after taking the lock, needs 2 to 4 GB free for it plus 2 GB spare. Every brief says
+  so. At most two or three agents at once.
 - The briefs name the shared files a task may touch (`tatrak_strings.xml`, `ChatFragment.kt`,
   `knowledge/log.md`, `risks.md`, `backlog.md`): agents only append to the knowledge pages, and
   the main session merges the branches and resolves conflicts there.
@@ -203,6 +200,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - Pass the model and effort explicitly: a Claude subagent started without them inherits the main
   session's model and effort.
 - Sonnet gets no Compose state or other logic changes; it missed a state bug in `DrawerHost`.
+- A review brief points the reviewer to `REVIEW.md` (what counts as critical, how to report).
 - A Codex brief for code says to call the legacy methods as they are, not rewrite them (a Codex
   fix batch once replaced the legacy Settings intent and lost the profile media fallback).
 - A non-trivial change is reviewed by the other vendor's model than the one that wrote it
@@ -266,15 +264,14 @@ runbook in `knowledge/ops/` or `knowledge/build/`, and its config files live in 
 `knowledge/ops/test-environment.md`.
 
 ```sh
-# JDK 25 lives in ~/.jdks on the dev machine, or in /usr/lib/jvm elsewhere: use whichever exists
-for j in ~/.jdks/jdk-25* /usr/lib/jvm/java-25-openjdk; do [ -d "$j" ] && export JAVA_HOME=$j && break; done
-./gradlew -q compileConversationsFreeDebugJavaWithJavac 2>&1 | grep -E "^e:|error:"   # compile check
-./gradlew -q testConversationsFreeDebugUnitTest      # all tests; add --rerun if a parallel run broke the results dir
+# run-heavy.sh takes the lock, checks memory, sets JAVA_HOME (JDK 25) and ANDROID_HOME when unset
+tools/run-heavy.sh -- ./gradlew -q compileConversationsFreeDebugJavaWithJavac 2>&1 | grep -E "^e:|error:|run-heavy"
+tools/run-heavy.sh -- ./gradlew -q testConversationsFreeDebugUnitTest   # all tests; --rerun if a parallel run broke the results dir
 grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
   build/test-results/testConversationsFreeDebugUnitTest/*.xml \
   | awk -F'"' '{t+=$2;f+=$6;e+=$8} END{print "tests",t,"failures",f,"errors",e}'
-./gradlew -q assembleConversationsFreeDebug          # APKs in build/outputs/apk/conversationsFree/debug/ (x86_64 for the emulator)
-./gradlew assembleConversationsFreeBenchmark         # optimised build for speed checks
+tools/run-heavy.sh -- ./gradlew -q assembleConversationsFreeDebug   # APKs in build/outputs/apk/conversationsFree/debug/ (x86_64 for the emulator)
+tools/run-heavy.sh -- ./gradlew assembleConversationsFreeBenchmark    # optimised build for speed checks
 ```
 
 - Android SDK is `~/Android/Sdk`, or `~/Android` on a machine where it was unpacked straight there:
