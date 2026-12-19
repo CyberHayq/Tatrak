@@ -1815,7 +1815,7 @@ class ReviewFlowsTest {
     }
 
     private fun selectTab(tab: MainTab) {
-        ReflectionHelpers.callInstanceMethod<Unit>(main, "selectTab", ClassParameter.from(MainTab::class.java, tab), ClassParameter.from(Boolean::class.javaPrimitiveType, false))
+        ReflectionHelpers.callInstanceMethod<Unit>(main, "selectTab", ClassParameter.from(MainTab::class.java, tab))
     }
 
     private fun selectAccount(uuid: String) {

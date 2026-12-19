@@ -197,34 +197,37 @@ class SavedMessagesFlowsTest {
         assertTrue(main is ChatListFragment)
     }
 
-    private fun selectTab(tab: MainTab, floating: Boolean) = ReflectionHelpers.callInstanceMethod<Unit>(
-        main, "selectTab", ClassParameter.from(MainTab::class.java, tab), ClassParameter.from(Boolean::class.javaPrimitiveType, floating),
-    )
+    private fun selectTab(tab: MainTab) = ReflectionHelpers.callInstanceMethod<Unit>(main, "selectTab", ClassParameter.from(MainTab::class.java, tab))
 
+    private fun tab() = ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab")
+
+    /** Profile is a page now (the Settings page on a classic bar without a Settings item, else My profile): a tap opens no screen. */
     @Test
-    fun theClassicBarsSettingsItemOpensTheSettingsScreen() {
-        selectTab(MainTab.PROFILE, floating = false)
-        assertEquals(SettingsActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
-        // no page of its own: the list stays on Chats
-        assertEquals(MainTab.CHATS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
+    fun theProfileItemIsAPage() {
+        // the start's own screens (the storage notice) are not the tap's
+        shadowOf(activity).clearNextStartedActivities()
+        selectTab(MainTab.PROFILE)
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(MainTab.PROFILE, tab())
     }
 
+    /** My profile's Edit account opens the filtered account's profile, as the Profile item did. */
     @Test
-    fun theClassicBarsProfileBesideASettingsItemOpensTheProfile() {
-        am.cyberhayq.chat.ui.chatlist.DockItems.set(activity, listOf(MainTab.CHATS, MainTab.SETTINGS, MainTab.PROFILE))
+    fun myProfilesEditAccountOpensTheFilteredAccountsProfile() {
         AccountFilter.select(activity, service.b.uuid)
-        selectTab(MainTab.PROFILE, floating = false)
-        assertEquals(EditAccountActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
-    }
-
-    @Test
-    fun theFloatingBarsProfileItemOpensTheFilteredAccountsProfile() {
-        AccountFilter.select(activity, service.b.uuid)
-        selectTab(MainTab.PROFILE, floating = true)
+        selectTab(MainTab.PROFILE)
+        ReflectionHelpers.callInstanceMethod<Unit>(main, "editProfile")
         val started = shadowOf(activity).nextStartedActivity
         assertEquals(EditAccountActivity::class.java.name, started.component?.className)
         assertEquals(service.b.jid.asBareJid().toString(), started.getStringExtra("jid"))
-        assertEquals(MainTab.CHATS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
+    }
+
+    /** Under "All accounts" with several the page offers the account list instead; Edit account has no account to open. */
+    @Test
+    fun myProfilesEditAccountUnderAllAccountsOpensNothing() {
+        shadowOf(activity).clearNextStartedActivities()
+        ReflectionHelpers.callInstanceMethod<Unit>(main, "editProfile")
+        assertNull(shadowOf(activity).nextStartedActivity)
     }
 
     /** The drawer's Contacts opens the contacts-only screen, its New chat (button hidden) the full one. */
@@ -241,13 +244,6 @@ class SavedMessagesFlowsTest {
         val newChat = shadowOf(activity).nextStartedActivity
         assertEquals(StartConversationActivity::class.java.name, newChat.component?.className)
         assertFalse(newChat.hasExtra(NewChatCompose.EXTRA_CONTACTS))
-    }
-
-    @Test
-    fun theFloatingBarsProfileItemUnderAllAccountsOpensTheAccountList() {
-        selectTab(MainTab.PROFILE, floating = true)
-        // by name: ManageAccountActivity exists only in the conversations flavours
-        assertEquals("eu.siacs.conversations.ui.ManageAccountActivity", shadowOf(activity).nextStartedActivity.component?.className)
     }
 
     /** Waits for the work queued on DATABASE_READER before now (a serial executor). */

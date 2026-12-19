@@ -133,6 +133,18 @@ class AccountFilterTest {
         assertNull(all.selectedAccount)
     }
 
+    /** My profile's account: the chosen one, else the only one; none under "All accounts" with several. */
+    @Test
+    fun myProfileFollowsTheChosenAccount() {
+        AccountFilter.select(context, a.uuid)
+        assertEquals(a.uuid, snapshot(Service()).profile?.key)
+        AccountFilter.select(context, null)
+        val all = snapshot(Service())
+        assertNull(all.profile)
+        assertTrue(all.account!!.all)
+        assertEquals(a.uuid, snapshot(Service(listOf(a))).profile?.key)
+    }
+
     /** Rows name their account only under "All accounts" with several accounts, disabled ones and the archive included. */
     @Test
     fun rowsCarryTheirAccountOnlyUnderAllAccounts() {
