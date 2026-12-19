@@ -216,19 +216,44 @@ class SavedMessagesFlowsTest {
     fun myProfilesEditAccountOpensTheFilteredAccountsProfile() {
         AccountFilter.select(activity, service.b.uuid)
         selectTab(MainTab.PROFILE)
-        ReflectionHelpers.callInstanceMethod<Unit>(main, "editProfile")
+        editProfile(service.b.uuid)
         val started = shadowOf(activity).nextStartedActivity
         assertEquals(EditAccountActivity::class.java.name, started.component?.className)
         assertEquals(service.b.jid.asBareJid().toString(), started.getStringExtra("jid"))
+    }
+
+    /** Just after a switch the page may still show the account before: its Edit account opens neither of them. */
+    @Test
+    fun myProfilesEditAccountOfTheAccountShownBeforeASwitchOpensNothing() {
+        AccountFilter.select(activity, service.b.uuid)
+        selectTab(MainTab.PROFILE)
+        // the switch to A, before the page shows it
+        AccountFilter.select(activity, service.a.uuid)
+        shadowOf(activity).clearNextStartedActivities()
+        editProfile(service.b.uuid)
+        assertNull(shadowOf(activity).nextStartedActivity)
     }
 
     /** Under "All accounts" with several the page offers the account list instead; Edit account has no account to open. */
     @Test
     fun myProfilesEditAccountUnderAllAccountsOpensNothing() {
         shadowOf(activity).clearNextStartedActivities()
-        ReflectionHelpers.callInstanceMethod<Unit>(main, "editProfile")
+        editProfile(null)
         assertNull(shadowOf(activity).nextStartedActivity)
     }
+
+    /** The switcher's choice empties the Media page's files at once, though the page is not shown (it stays composed). */
+    @Test
+    fun anAccountSwitchDropsTheMediaOfTheAccountBefore() {
+        val media = ReflectionHelpers.callInstanceMethod<SearchMedia>(main, "getSearchMedia")
+        val file = am.cyberhayq.chat.ui.media.MediaItem("f", am.cyberhayq.chat.ui.media.MediaTab.MEDIA, "IMG.jpg", "", R.drawable.ic_image_48dp)
+        media.state.value = am.cyberhayq.chat.ui.media.MediaState(listOf(file), loaded = true, allChats = true, account = service.a.uuid)
+        ReflectionHelpers.callInstanceMethod<Unit>(main, "selectAccount", ClassParameter.from(String::class.java, service.b.uuid))
+        assertEquals(am.cyberhayq.chat.ui.media.MediaState(allChats = true, account = service.b.uuid), media.state.value)
+    }
+
+    private fun editProfile(uuid: String?) =
+        ReflectionHelpers.callInstanceMethod<Unit>(main, "editProfile", ReflectionHelpers.ClassParameter.from(String::class.java, uuid))
 
     /** The drawer's Contacts opens the contacts-only screen, its New chat (button hidden) the full one. */
     @Test

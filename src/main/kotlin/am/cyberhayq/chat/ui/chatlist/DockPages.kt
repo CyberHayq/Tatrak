@@ -60,7 +60,8 @@ fun SettingsPage(
 /**
  * The dock's My profile page: [account] with [profile]'s connection line, as the Accounts screen shows it, and one
  * action. With a [profile] it is "Edit account" ([onEdit], the account screen); without (several accounts on "All
- * accounts", or none) it is "All accounts" ([onAll], the account list). The header does the same as the action.
+ * accounts", or none) it is "All accounts" ([onAll], the account list). The header does the same as the action. Until
+ * the chat list is [loaded] the header is a blank placeholder.
  */
 @Composable
 fun ProfilePage(
@@ -70,6 +71,7 @@ fun ProfilePage(
     onAll: () -> Unit,
     dock: @Composable (BarBackdrop?) -> Unit,
     scrollToTop: Int = 0,
+    loaded: Boolean = true,
 ) {
     val action = if (profile != null) onEdit else onAll
     val row =
@@ -83,7 +85,8 @@ fun ProfilePage(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground),
     ) { top ->
         SettingsHomeScreen(
-            account?.headerRow(),
+            // no account at all: "All accounts", as the action
+            account?.headerRow() ?: if (loaded) HeaderRow("", "", null, 0, all = true) else null,
             action,
             listOf(listOf(row)),
             top = top,

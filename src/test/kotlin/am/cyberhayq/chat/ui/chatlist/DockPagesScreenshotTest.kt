@@ -8,6 +8,10 @@ import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +29,7 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -155,6 +160,24 @@ class DockPagesScreenshotTest {
         assertFalse(back!!.hasEnabledCallbacks())
     }
 
+    /** A recreated page starts with no files: the restored selection waits for them instead of being dropped. */
+    @Test
+    fun mediaSelectionOutlivesRecreation() {
+        var state by mutableStateOf(media)
+        val restore = StateRestorationTester(compose)
+        restore.setContent { TatrakTheme { MediaBrowserScreen(state, NoMediaActions) } }
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))[0].performTouchInput { longClick() }
+        compose.onNodeWithText("1").assertExists()
+        state = MediaState(allChats = true)
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("1").assertExists()
+        state = media
+        compose.onNodeWithText("1").assertExists()
+        // a load without the file drops it
+        state = media.copy(items = media.items.drop(1))
+        compose.onNodeWithText("1").assertDoesNotExist()
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun mediaFloatingDark() = mediaSelected(floating = true, dark = true, "dock_media_floating_dark")
@@ -202,5 +225,13 @@ class DockPagesScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_all_accounts.png")
         compose.onAllNodesWithText("All accounts")[1].performClick()
         assertEquals(1, all)
+    }
+
+    /** No account at all: the "All accounts" header over the account list's action, not a blank one. */
+    @Test
+    fun profileNoAccounts() {
+        show(floating = true, dark = false, MainTab.PROFILE) { ProfilePage(null, null, {}, {}, it, loaded = true) }
+        compose.onAllNodesWithText("All accounts").assertCountEquals(2)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_no_accounts.png")
     }
 }

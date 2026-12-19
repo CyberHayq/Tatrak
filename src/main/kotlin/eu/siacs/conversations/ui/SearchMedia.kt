@@ -23,14 +23,18 @@ internal class SearchMedia(private val scope: CoroutineScope) {
     private var account: String? = null
     private var loading: Job? = null
 
+    /** Main thread: drops the files and the load of the account shown so far, as the switcher chooses [selected]. */
+    fun reset(selected: String?) {
+        loading?.cancel()
+        account = selected
+        attachments = emptyMap()
+        state.value = MediaState(allChats = true, account = selected)
+    }
+
     /** Main thread: the service's chat list is not safe to walk elsewhere. */
     fun load(context: Context, service: XmppConnectionService) {
         val selected = AccountFilter.selected(service)?.uuid
-        if (selected != account) {
-            account = selected
-            attachments = emptyMap()
-            state.value = MediaState(allChats = true)
-        }
+        if (selected != account) reset(selected)
         val names = service.conversations.associate { it.uuid to it.name.toString() }
         loading?.cancel()
         loading =
@@ -44,7 +48,7 @@ internal class SearchMedia(private val scope: CoroutineScope) {
                         }
                     }
                 attachments = files.associate { it.attachment.uuid.toString() to it.attachment }
-                state.value = MediaState(items, loaded = true, allChats = true)
+                state.value = MediaState(items, loaded = true, allChats = true, account = selected)
             }
     }
 

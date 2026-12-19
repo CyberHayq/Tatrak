@@ -107,6 +107,8 @@ data class MediaState(
     val loaded: Boolean = false,
     /** The files of every chat, not of one. */
     val allChats: Boolean = false,
+    /** The chat list's Media tab: the account the files are of (null: all accounts). */
+    val account: String? = null,
 )
 
 interface MediaActions {
@@ -145,9 +147,9 @@ fun MediaBrowserScreen(
     BlockSwipeBack(selection.isNotEmpty())
     // the Activity's own Back finishes it, as before; a tab's Back would otherwise go to Chats with the files still selected
     BackHandler(dock != null && selection.isNotEmpty()) { selection = emptySet() }
-    // drop keys of deleted files
+    // drop keys of deleted files; only once loaded, as a recreated screen starts empty
     val present = remember(state.items) { state.items.mapTo(HashSet()) { it.key } }
-    LaunchedEffect(present) { if (!present.containsAll(selection)) selection = selection.intersect(present) }
+    LaunchedEffect(present, state.loaded) { if (state.loaded && !present.containsAll(selection)) selection = selection.intersect(present) }
     val byTab = remember(state.items) { state.items.groupBy { it.tab } }
     val toggle: (String) -> Unit = { key -> selection = if (key in selection) selection - key else selection + key }
     val open: (String) -> Unit = { key -> if (selection.isEmpty()) actions.open(key) else toggle(key) }

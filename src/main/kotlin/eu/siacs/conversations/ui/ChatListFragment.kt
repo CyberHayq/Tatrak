@@ -51,6 +51,8 @@ import am.cyberhayq.chat.ui.chatlist.ProfilePage
 import am.cyberhayq.chat.ui.chatlist.SettingsPage
 import am.cyberhayq.chat.ui.media.MediaActions
 import am.cyberhayq.chat.ui.media.MediaBrowserScreen
+import am.cyberhayq.chat.ui.media.MediaState
+import androidx.compose.runtime.key
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import am.cyberhayq.chat.ui.chatlist.ChatListState
 import eu.siacs.conversations.ui.fragment.settings.settingsSections
@@ -294,14 +296,17 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                         MainTab.PROFILE ->
                                             if (profileIsSettings(floating, order)) settingsPage(state, dock(page))
                                             // the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
-                                            else ProfilePage(state.account, state.profile, ::editProfile, ::manageAccounts, dock(page), scrollToTop)
-                                        MainTab.MEDIA -> {
+                                            else ProfilePage(state.account, state.profile, { editProfile(state.profile?.key) }, ::manageAccounts, dock(page), scrollToTop, state.loaded)
+                                        // another account: a new selection and media tab, as the page stays composed (MainTabs)
+                                        MainTab.MEDIA -> key(state.selectedAccount) {
                                             // as the search's file tabs load it: on first show, on return and with the account
-                                            LifecycleResumeEffect(Unit, state.selectedAccount) {
+                                            LifecycleResumeEffect(Unit) {
                                                 loadSearchMedia()
                                                 onPauseOrDispose {}
                                             }
-                                            MediaBrowserScreen(media, mediaPage, dock = dock(page))
+                                            // never the files of another account, also during a swipe before the page resumes
+                                            val files = if (media.account == state.selectedAccount) media else MediaState(allChats = true, account = state.selectedAccount)
+                                            MediaBrowserScreen(files, mediaPage, dock = dock(page))
                                         }
                                         // a chat, opened as a row tap does (selectTab)
                                         MainTab.SAVED -> Unit
@@ -415,10 +420,12 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         refreshTab()
     }
 
-    /** My profile's "Edit account": the account [ChatListState.profile] shows, as the account list opens it. */
-    private fun editProfile() {
+    /** My profile's "Edit account": the account [ChatListState.profile] shows ([uuid]), as the account list opens it. */
+    private fun editProfile(uuid: String?) {
         val service = xmppConnectionService ?: return
         val account = AccountFilter.selected(service) ?: service.accounts.singleOrNull() ?: return
+        // the page still shows the account chosen before (the snapshot lags a switch): nothing opens until it shows this one
+        if (account.uuid != uuid) return refresh()
         requireXmppActivity().switchToAccount(account)
     }
 
@@ -426,6 +433,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     private fun selectAccount(uuid: String?) {
         AccountFilter.select(requireContext(), uuid)
         (activity as? ConversationsActivity)?.reconcileSecondaryAccount()
+        // the Media page keeps no file of the account left, whether shown, swiped to or not composed yet
+        searchMedia.reset(xmppConnectionService?.let { AccountFilter.selected(it)?.uuid } ?: uuid)
         refresh()
         // the tabs not shown come in with it
         contactsTab.filter()
