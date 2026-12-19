@@ -23,8 +23,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - A short approval approves only the action it names: "write" approves writing, not launching
   the agents or committing; Codex runs, commits, pushes and installs need their own yes (on
   2026-11-10 a "write" also launched two Codex reviews and spent the owner's limit).
-- Decisions go to the owner one at a time: one question, a concrete example, every difference
-  between the options and a recommendation. No bundled questions.
+- Decisions go to the owner one at a time: one question, an example, every difference, a
+  recommendation. The `knowledge/` page that records one keeps the rejected options and why.
 - Tatrak has some users (owner, 2026-12-05): a schema or storage change needs an upgrade path that
   keeps their data (a new `onUpgrade` step, never a change to an existing version).
 
