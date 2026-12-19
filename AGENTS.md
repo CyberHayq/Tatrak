@@ -14,8 +14,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 - Reply in Russian (the owner writes Russian). Code, code comments, commit messages and the
   `knowledge/` bundle are in English.
-- Report results as they are: what was built, what was tested and how, what was not checked.
-  Everything unchecked or risky also goes into `knowledge/project/risks.md`.
+- Report results as they are: what was built, tested (and how), not checked, and what surprised
+  you. Everything unchecked or risky also goes into `knowledge/project/risks.md`.
 - A report that mentions a screenshot (Roborazzi, emulator, a crop) gives the full path of each
   file it names, so the owner can open it (owner, 2026-11-28).
 - A question is not an instruction: "what if we commit X?" gets an answer (can it be done, pros,
@@ -253,6 +253,9 @@ being run after every one-line fix):
 
 - Find the root cause before fixing: reproduce, measure, then change one thing. Remove temporary
   probes afterwards.
+- Tests first (owner, 2026-12-20): before a feature or bug fix in app code, the plan lists tests
+  for its real scenarios (the bug; process death, no network, a disabled account where they apply),
+  shows them failing now and waits for the owner's yes. No test is weakened to make a change pass.
 - Judge speed on the `benchmark` build, not on debug (debug is 3–4× slower); see
   `knowledge/build/build-setup.md`.
 

@@ -20,6 +20,7 @@ costliest failures are the silent ones.
 - Several accounts, a disabled account, no network, a slow network.
 - That a test reproduces the scenario it claims to cover; for a bug fix, that it fails on the old
   code.
+- That no test was weakened, deleted or re-recorded to make the change pass.
 - That a fix did not add a regression next to it, when reviewing a fix round.
 
 ## How to report
