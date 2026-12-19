@@ -32,9 +32,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Tatrak: the Compose media browser of [MediaBrowserActivity]. Loading, sharing, saving and deleting
- * (with its confirmation dialog) stay in the activity; this class sorts what the activity loaded
- * into tabs and passes the selection back.
+ * Tatrak: the Compose media browser of [MediaBrowserActivity]. Loading stays in the activity;
+ * sharing, saving and deleting (with their confirmation dialogs) are [MediaActionsHelper]'s, which
+ * the chat list's Media page shares; this class sorts what the activity loaded into tabs and passes
+ * the selection back.
  */
 internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) : MediaActions {
 

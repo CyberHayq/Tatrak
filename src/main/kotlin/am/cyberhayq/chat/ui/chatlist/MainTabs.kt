@@ -50,7 +50,7 @@ import androidx.lifecycle.compose.rememberLifecycleOwner
 
 /**
  * Telegram's main tabs (`MainTabsActivity`): the chat list and the screens its dock switches to, all one level.
- * [SETTINGS], [SAVED] and [MEDIA] are dock items without a page: they open their screens over the list, as the drawer does.
+ * [SAVED] is the one dock item without a page: it opens the chat itself, as the drawer does.
  */
 enum class MainTab {
     CHATS,
@@ -150,8 +150,19 @@ internal fun SwipeGate(canLeave: (forward: Boolean) -> Boolean) {
     }
 }
 
-/** The dock items with a page: a swipe passes over those that open a screen, as Telegram's over its Settings. */
+/** The dock items with a page: all but Saved messages, which a swipe passes over, as Telegram's over a screen it opens. */
 private val PAGES = (MainTab.entries - MainTab.SAVED).toSet()
+
+/**
+ * The page a swipe from [shown] brings in, the next ([forward]) or the previous one in [order], Saved skipped; null at
+ * either end, from Saved, or while [shown]'s gate ([canLeave], see [SwipeGate]) keeps the swipe.
+ */
+internal fun nextPage(order: List<MainTab>, shown: MainTab, forward: Boolean, canLeave: ((Boolean) -> Boolean)?): MainTab? {
+    val pages = order.filter { it in PAGES }
+    if (shown !in pages) return null
+    val next = pages.getOrNull(pages.indexOf(shown) + if (forward) 1 else -1) ?: return null
+    return next.takeIf { canLeave?.invoke(forward) != false }
+}
 
 /**
  * The [page] of [tab]; on a switch the old and the new page slide side by side a full width, the new one in from the side
@@ -257,11 +268,8 @@ fun MainTabs(
             canClaim = { dx ->
                 // in RTL the next tab lies to the left, so a finger moving right brings it in
                 val forward = if (rtl) dx > 0f else dx < 0f
-                val pages = currentOrder.filter { it in PAGES }
-                val next = pages.getOrNull(pages.indexOf(shown) + if (forward) 1 else -1)
-                target[0] = next
-                swipe != null && from == null && !swiping && next != null && shown in pages &&
-                    gates[shown]?.canLeave?.invoke(forward) != false
+                swipe != null && from == null && !swiping &&
+                    nextPage(currentOrder, shown, forward, gates[shown]?.canLeave).also { target[0] = it } != null
             },
             onStart = {
                 val next = target[0]!!

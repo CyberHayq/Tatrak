@@ -203,8 +203,8 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
         });
         binding.media.setAdapter(mMediaAdapter);
         GridManager.setupLayoutManager(this, binding.media, R.dimen.browser_media_size);
-        // Tatrak: Compose screen with tabs over the hidden classic grid; the actions below are
-        // shared, the Compose screen keeps its own selection and passes it in
+        // Tatrak: Compose screen with tabs over the hidden classic grid; share, save and delete
+        // run through MediaActionsHelper, the Compose screen keeps its own selection and passes it in
         compose = new MediaBrowserCompose(this);
         compose.attach(binding.getRoot());
     }

@@ -680,10 +680,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         (activity as? QrCodeScanningActivity)?.requestPermissionAndScanQrCode()
     }
 
-    override fun openSettings() = openSettings(null)
-
-    /** The drawer's and the dock's one way to Settings; the dock passes its slide-up [options]. */
-    private fun openSettings(options: Bundle?) = startActivity(Intent(requireContext(), SettingsActivity::class.java), options)
+    /** The drawer's Settings: the whole `SettingsActivity`, opened as every other screen. */
+    override fun openSettings() = startActivity(Intent(requireContext(), SettingsActivity::class.java))
 
     /** The dock's Settings page: the settings home's rows, each opening its page as the first of a `SettingsActivity`. */
     @Composable
