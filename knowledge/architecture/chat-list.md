@@ -389,18 +389,24 @@ own.
     list's account (`AccountHeaderRow`, shared with the settings home; "All accounts" shows the
     switcher's icon). A row opens its page as the first of a `SettingsActivity`
     (`SettingsActivity.EXTRA_PAGE`, an `R.string` id read through `SettingsHomeFragment.page`),
-    with the window animation every screen has; the drawer's Settings still opens the whole
-    `SettingsActivity`.
+    with the window animation every screen has; the page is placed once the service is bound,
+    since its preferences call the service on a change. The drawer's Settings still opens the
+    whole `SettingsActivity`.
   - **Media** (`MediaBrowserScreen` with a dock): the chat-list search's files
     (`SearchMedia`, filtered by the account switcher), reloaded on every return and with the
-    account. Share, save and delete run through `MediaActionsHelper`, shared with
+    account. The page stays composed off screen, so the switcher's choice empties `SearchMedia`
+    at once (`reset`), the page renders files only when `MediaState.account` matches the account
+    it shows, and another account starts a new selection. A selection survives a recreation: the
+    keys of deleted files are dropped only once the files are loaded. Share, save and delete run
+    through `MediaActionsHelper`, shared with
     `MediaBrowserActivity`. The drawer's Media still opens the activity, unfiltered.
   - **Profile** (`ProfilePage`, "My profile"): the account row with the connection line the
     Accounts screen shows (`ChatListState.profile`, built with `accountEntry`) and "Edit
     account", which opens the account's own profile with `XmppActivity.switchToAccount` (as
-    upstream's `AccountUtils.launchManageAccount`) for the filtered account or the only one.
-    Under "All accounts" with several, the page shows that state and offers the account list
-    (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
+    upstream's `AccountUtils.launchManageAccount`) for the account the page shows; just after a
+    switch, before the page shows the new account, the tap opens nothing. Under "All accounts"
+    with several, or with no account, the page shows the "All accounts" header and offers the
+    account list (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
     Settings item (`profileIsSettings`), else My profile.
   - **Saved messages** stays the chat itself; a tap opens it as the drawer does.
 - The drawer has no Contacts in a layout with tabs (2026-12-08, owner): the tab is the one way
