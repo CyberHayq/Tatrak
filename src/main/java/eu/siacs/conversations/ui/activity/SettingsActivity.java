@@ -25,9 +25,17 @@ public class SettingsActivity extends XmppActivity {
     @Override
     protected void refreshUiReal() {}
 
+    // Tatrak: the EXTRA_PAGE page, placed once the service is bound (its preferences call it on a change)
+    private Fragment startPage;
+
     @Override
     protected void onBackendConnected() {
         final var fragmentManager = getSupportFragmentManager();
+        if (startPage != null && !fragmentManager.isStateSaved()) {
+            fragmentManager.beginTransaction().replace(R.id.fragment_container, startPage).commit();
+            startPage = null;
+            return;
+        }
         final var currentFragment = fragmentManager.findFragmentById(R.id.fragment_container);
         if (currentFragment instanceof XmppPreferenceFragment xmppPreferenceFragment) {
             xmppPreferenceFragment.onBackendConnected();
@@ -51,18 +59,22 @@ public class SettingsActivity extends XmppActivity {
         final var intent = getIntent();
         final var categories = intent == null ? Collections.emptySet() : intent.getCategories();
         final Fragment preferenceFragment;
+        final Fragment page;
         if (ImmutableSet.of(Notification.INTENT_CATEGORY_NOTIFICATION_PREFERENCES)
                 .equals(categories)) {
             preferenceFragment = new NotificationsSettingsFragment();
+            page = null;
         } else {
             // Tatrak: a row of the chat list's Settings page opens its page as the first one; an unknown value opens home
-            preferenceFragment =
-                    intent == null ? null : SettingsHomeFragment.page(intent.getIntExtra(EXTRA_PAGE, 0));
+            preferenceFragment = null;
+            page = intent == null ? null : SettingsHomeFragment.page(intent.getIntExtra(EXTRA_PAGE, 0));
         }
 
         final var fragmentManager = getSupportFragmentManager();
         final var currentFragment = fragmentManager.findFragmentById(R.id.fragment_container);
-        if (currentFragment == null) {
+        if (currentFragment == null && page != null) {
+            startPage = page;
+        } else if (currentFragment == null) {
             fragmentManager
                     .beginTransaction()
                     .replace(
