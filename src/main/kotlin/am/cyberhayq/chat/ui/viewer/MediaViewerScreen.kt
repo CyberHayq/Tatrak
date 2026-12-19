@@ -112,6 +112,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import eu.siacs.conversations.R
 import kotlin.math.abs
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -194,6 +195,7 @@ fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modi
                             scope.launch { animate(dragY, 0f) { v, _ -> dragY = v } }
                         }
                     },
+                    cancel = { scope.launch { animate(dragY, 0f) { v, _ -> dragY = v } } },
                 )
             }
         val fade = (1f - abs(dragY) / (height * 0.6f)).coerceIn(0f, 1f)
@@ -219,7 +221,8 @@ fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modi
     }
 }
 
-internal class Dismiss(val drag: (Float) -> Unit, val release: () -> Unit)
+/** [release] when the finger lifts; [cancel] when the page's gestures go away mid-drag (playback failed): back, never close. */
+internal class Dismiss(val drag: (Float) -> Unit, val release: () -> Unit, val cancel: () -> Unit)
 
 @Composable
 private fun Chrome(key: String, position: Int, count: Int, actions: ViewerActions) {
@@ -612,24 +615,12 @@ private fun VideoSurface(
             delay(200)
         }
     }
-    // the bar and the hint sit beside the zoomed layer, not in it: they keep their size, and a pan
-    // of the zoomed video never gets the seek bar's touches
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val width = constraints.maxWidth
-        // as in Telegram, an unzoomed double tap on the left or right third jumps back or ahead and the
-        // middle zooms in; zoomed, it goes back to fit anywhere, as on a photo. A tap while the video
-        // is still opening is dropped, as is its hint.
-        Gestures(
-            zoomable = true,
-            current = current,
-            onTap = onTap,
-            dismiss = dismiss,
-            onDoubleTap = { p ->
-                val by = skipFor(p.x, width)
-                if (by != 0) skipBy(by)
-                by != 0
-            },
-        ) {
+    VideoGestures(
+        current = current,
+        onTap = onTap,
+        dismiss = dismiss,
+        onSkip = skipBy,
+        video = {
             AndroidView(
                 factory = { ctx ->
                     TextureView(ctx).apply {
@@ -659,7 +650,8 @@ private fun VideoSurface(
                 // the video's aspect ratio, as large as the page allows
                 modifier = Modifier.fillMaxSize().wrapContentSize().let { if (aspect > 0f) it.aspectRatio(aspect) else it },
             )
-        }
+        },
+    ) {
         AnimatedVisibility(
             chrome,
             enter = fadeIn(),
@@ -692,6 +684,41 @@ private fun VideoSurface(
             )
         }
         hint?.let { key(it.id) { SkipHint(it.by) } }
+    }
+}
+
+/**
+ * A playing video's page: [video] zooms with [Gestures]; [controls] (the bar, the jump hint) sit
+ * beside the zoomed layer, not in it, so they keep their size and a pan of the zoomed video never
+ * gets the seek bar's touches. As in Telegram, an unzoomed double tap on the left or right third
+ * jumps back or ahead through [onSkip] and the middle zooms in; zoomed, it goes back to fit
+ * anywhere, as on a photo.
+ */
+@Composable
+internal fun VideoGestures(
+    current: Boolean,
+    onTap: () -> Unit,
+    dismiss: Dismiss,
+    onSkip: (Int) -> Boolean,
+    video: @Composable BoxScope.() -> Unit,
+    controls: @Composable BoxScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = constraints.maxWidth
+        Gestures(
+            zoomable = true,
+            current = current,
+            onTap = onTap,
+            dismiss = dismiss,
+            onDoubleTap = { p ->
+                // a jump while the video is still opening is dropped, as is its hint
+                val by = skipFor(p.x, width)
+                if (by != 0) onSkip(by)
+                by != 0
+            },
+            content = video,
+        )
+        controls()
     }
 }
 
@@ -822,8 +849,11 @@ internal fun Gestures(
     var size by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
     val slop = LocalViewConfiguration.current.touchSlop
+    // the double tap's zoom; a pan, a pinch or leaving the page stops it
+    var zoomAnimation by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(current) {
         if (!current) {
+            zoomAnimation?.cancel()
             scale = 1f
             offset = Offset.Zero
         }
@@ -842,15 +872,16 @@ internal fun Gestures(
                     onDoubleTap =
                         if (!zoomable) null
                         else zoom@{ p ->
-                            if (scale <= 1.05f && doubleTap?.invoke(p) == true) return@zoom
+                            if (scale <= FIT_SCALE && doubleTap?.invoke(p) == true) return@zoom
                             val center = Offset(size.width / 2f, size.height / 2f)
                             val fromScale = scale
                             val fromOffset = offset
-                            val toScale = if (scale > 1.05f) 1f else DOUBLE_TAP_SCALE
+                            val toScale = if (scale > FIT_SCALE) 1f else DOUBLE_TAP_SCALE
                             // keep the tapped point under the finger
                             val q = (p - center - fromOffset) / fromScale
                             val toOffset = clamp(p - center - q * toScale, toScale)
-                            scope.launch {
+                            zoomAnimation?.cancel()
+                            zoomAnimation = scope.launch {
                                 animate(0f, 1f) { f, _ ->
                                     scale = lerp(fromScale, toScale, f)
                                     offset = lerp(fromOffset, toOffset, f)
@@ -866,54 +897,71 @@ internal fun Gestures(
                     var travel = Offset.Zero
                     var handoff = false
                     var panned = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pressed = event.changes.count { it.pressed }
-                        if (pressed == 0) break
-                        if (mode == Mode.UNDECIDED && event.changes.any { it.isConsumed }) mode = Mode.PASS
-                        if (mode == Mode.PASS) continue
-                        if (zoomable && (pressed >= 2 || scale > 1.01f) && mode != Mode.DISMISS) mode = Mode.TRANSFORM
-                        when (mode) {
-                            Mode.TRANSFORM -> {
-                                val zoom = event.calculateZoom()
-                                val pan = event.calculatePan()
-                                // one finger that starts by pushing a zoomed photo past its side edge turns the page:
-                                // leave the events unconsumed for the pager until the finger lifts. Decided once, so
-                                // a pan that reaches the edge midway does not hand its speed to the pager.
-                                if (pressed > 1) handoff = false
-                                else if (!handoff && !panned) {
-                                    val maxX = size.width * (scale - 1f) / 2f
-                                    val atEdge = (pan.x > 0 && offset.x >= maxX - 0.5f) || (pan.x < 0 && offset.x <= -maxX + 0.5f)
-                                    handoff = atEdge && abs(pan.x) > abs(pan.y)
-                                }
-                                if (handoff) continue
-                                if (zoom != 1f || pan != Offset.Zero) {
-                                    val center = Offset(size.width / 2f, size.height / 2f)
-                                    val centroid = event.calculateCentroid(useCurrent = true)
-                                    val newScale = (scale * zoom).coerceIn(1f, MAX_SCALE)
-                                    val q = (centroid - center - offset) / scale
-                                    offset = clamp(centroid - center - q * newScale + pan, newScale)
-                                    scale = newScale
-                                    panned = true
-                                    event.changes.forEach { it.consume() }
-                                }
+                    var lifted = false
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.count { it.pressed }
+                            if (pressed == 0) {
+                                // Compose ends a cut-short gesture (the page went away, a system cancel) with an up it
+                                // has already consumed; a real lift arrives unconsumed
+                                lifted = event.changes.none { it.isConsumed }
+                                break
                             }
-                            Mode.DISMISS -> {
-                                event.changes.firstOrNull()?.let {
-                                    dismiss.drag(it.positionChange().y)
-                                    it.consume()
+                            if (mode == Mode.UNDECIDED && event.changes.any { it.isConsumed }) mode = Mode.PASS
+                            if (mode == Mode.PASS) continue
+                            if (zoomable && (pressed >= 2 || scale > FIT_SCALE) && mode != Mode.DISMISS) mode = Mode.TRANSFORM
+                            when (mode) {
+                                Mode.TRANSFORM -> {
+                                    val zoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    // one finger moves a zoomed page only past the touch slop, so a shaky tap stays a tap
+                                    if (pressed == 1 && !panned && !handoff) {
+                                        travel += pan
+                                        if (travel.getDistance() <= slop) continue
+                                    }
+                                    // one finger that starts by pushing a zoomed photo past its side edge turns the page:
+                                    // leave the events unconsumed for the pager until the finger lifts. Decided once, so
+                                    // a pan that reaches the edge midway does not hand its speed to the pager.
+                                    if (pressed > 1) handoff = false
+                                    else if (!handoff && !panned) {
+                                        val maxX = size.width * (scale - 1f) / 2f
+                                        val atEdge =
+                                            (travel.x > 0 && offset.x >= maxX - 0.5f) || (travel.x < 0 && offset.x <= -maxX + 0.5f)
+                                        handoff = atEdge && abs(travel.x) > abs(travel.y)
+                                    }
+                                    if (handoff) continue
+                                    if (zoom != 1f || pan != Offset.Zero) {
+                                        zoomAnimation?.cancel()
+                                        val center = Offset(size.width / 2f, size.height / 2f)
+                                        val centroid = event.calculateCentroid(useCurrent = true)
+                                        val newScale = (scale * zoom).coerceIn(1f, MAX_SCALE)
+                                        val q = (centroid - center - offset) / scale
+                                        offset = clamp(centroid - center - q * newScale + pan, newScale)
+                                        scale = newScale
+                                        panned = true
+                                        event.changes.forEach { it.consume() }
+                                    }
                                 }
-                            }
-                            else -> {
-                                travel += event.changes.first().positionChange()
-                                if (travel.getDistance() > slop) {
-                                    mode = if (abs(travel.y) > abs(travel.x)) Mode.DISMISS else Mode.PASS
+                                Mode.DISMISS -> {
+                                    event.changes.firstOrNull()?.let {
+                                        dismiss.drag(it.positionChange().y)
+                                        it.consume()
+                                    }
+                                }
+                                else -> {
+                                    travel += event.changes.first().positionChange()
+                                    if (travel.getDistance() > slop) {
+                                        mode = if (abs(travel.y) > abs(travel.x)) Mode.DISMISS else Mode.PASS
+                                    }
                                 }
                             }
                         }
+                    } finally {
+                        // a drag cut short (playback failed mid-drag) puts the page back and never closes it
+                        if (mode == Mode.DISMISS) if (lifted) dismiss.release() else dismiss.cancel()
                     }
-                    if (mode == Mode.DISMISS) dismiss.release()
-                    if (scale < 1.01f) {
+                    if (scale < FIT_SCALE) {
                         scale = 1f
                         offset = Offset.Zero
                     }
@@ -941,6 +989,8 @@ private enum class Mode {
 
 private const val DISMISS_FRACTION = 0.18f
 private const val DOUBLE_TAP_SCALE = 2.5f
+/** At or below this the page counts as fitted: one finger turns pages, a double tap may jump, a lift snaps to 1x. */
+private const val FIT_SCALE = 1.05f
 private const val MAX_SCALE = 5f
 private const val MAX_DECODE_PX = 4096
 private const val SKIP_MS = 10_000

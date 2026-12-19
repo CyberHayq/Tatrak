@@ -29,6 +29,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.test.isPopup
 import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.MediaViewerActivity
@@ -133,9 +135,16 @@ class MediaViewerScreenshotTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Playback speed: 1.5×").performClick()
+        val button = compose.onNodeWithContentDescription("Playback speed: 1.5×")
+        assertEquals(Role.DropdownList, button.fetchSemanticsNode().config[SemanticsProperties.Role])
+        button.performClick()
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/viewer_video_speed_menu.png")
+        val labels =
+            compose.onAllNodes(hasClickAction() and hasAnyAncestor(isPopup())).fetchSemanticsNodes().map {
+                it.config[SemanticsProperties.Text].joinToString()
+            }
+        assertEquals(listOf("0.5×", "1×", "1.5×", "2×"), labels)
         for (s in SPEEDS) {
             val selected = compose.onNode(hasText(speedLabel(s)) and hasAnyAncestor(isPopup())).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Selected) { false }
             assertEquals(s == 1.5f, selected)
