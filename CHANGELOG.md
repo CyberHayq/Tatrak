@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0-beta.2
+
+### Interface
+- Scheduled messages (issue #31): hold the send button and choose "Schedule message" to send the text
+  at a chosen date and time, as in Telegram. The phone sends it, encrypted as the chat is. A bar
+  above the message field lists the scheduled messages, with Send now, Change time and Delete.
+  Deleting a chat or clearing its history can delete them too.
+- Activity categories use the same swipeable tabs and floating bars as Calls.
+- Calls and Activity: no stray line under the tabs.
+
 ## 0.9.0-beta.1
 
 ### Interface

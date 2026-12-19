@@ -127,6 +127,7 @@ while it is being swiped.
   version line when the window is too short for them (2026-12-08).[^screen]
 - Activity opens from the drawer or the pending-events row. It filters invitation, contact request
   and current account problem rows across all accounts. Back restores the chat list's saved state.
+  Its tabs support horizontal swipes and use the same bar styles as Calls.
   A contact request waiting for server redelivery can be dismissed locally. Room-mediated
   invitations show the reported inviter's address and initials.
   Activity feed.

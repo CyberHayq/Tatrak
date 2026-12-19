@@ -147,6 +147,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -221,6 +224,12 @@ interface ChatListActions {
 
     /** Conversations' "end conversation": closes the chat and leaves group chats. */
     fun delete(uuids: List<String>)
+
+    /** The scheduled messages of these chats, for the delete dialog's "Also delete N scheduled messages". */
+    fun scheduledCount(uuids: List<String>): Int = 0
+
+    /** That checkbox ticked: their scheduled messages go too, after [delete]. */
+    fun deleteScheduled(uuids: List<String>) {}
 
     /**
      * Full-text search over the messages of all chats (debounced by the screen); blank stops it.
@@ -728,6 +737,8 @@ fun ChatListScreen(
     // restored before the list has loaded: shown once its chats are known
     deleteDialog?.takeIf { uuids -> uuids.any { it in byUuid } }?.let { uuids ->
         val one = uuids.singleOrNull()?.let(byUuid::get)
+        val scheduled = remember(uuids) { actions.scheduledCount(uuids) }
+        var alsoScheduled by rememberSaveable(uuids) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { deleteDialog = null },
             title = {
@@ -740,18 +751,32 @@ fun ChatListScreen(
                 )
             },
             text = {
-                Text(
-                    if (one != null) {
-                        deleteChatText(context, one.title, one.isGroup)
-                    } else {
-                        stringResource(R.string.tatrak_delete_chats_explained)
+                Column {
+                    Text(
+                        if (one != null) {
+                            deleteChatText(context, one.title, one.isGroup)
+                        } else {
+                            stringResource(R.string.tatrak_delete_chats_explained)
+                        }
+                    )
+                    if (scheduled > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(alsoScheduled, role = Role.Checkbox) { alsoScheduled = it },
+                        ) {
+                            Checkbox(checked = alsoScheduled, onCheckedChange = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(pluralStringResource(R.plurals.tatrak_scheduled_also_delete, scheduled, scheduled))
+                        }
                     }
-                )
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         actions.delete(uuids)
+                        if (alsoScheduled && scheduled > 0) actions.deleteScheduled(uuids)
                         deleteDialog = null
                         clearSelection()
                     }

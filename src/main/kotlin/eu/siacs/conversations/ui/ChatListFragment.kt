@@ -1,5 +1,7 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.scheduled.ScheduledDispatcher
+import am.cyberhayq.chat.ui.chat.scheduledFor
 import am.cyberhayq.chat.activity.ActivityStore
 import am.cyberhayq.chat.ui.common.confirmAction
 import am.cyberhayq.chat.ui.accounts.AccountMark
@@ -692,6 +694,14 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             (activity as? OnConversationArchived)?.onConversationArchived(it)
         }
         ChatFolders.removeChats(requireContext(), uuids)
+    }
+
+    override fun scheduledCount(uuids: List<String>): Int =
+        xmppConnectionService?.let { service -> uuids.sumOf { scheduledFor(service, it).size } } ?: 0
+
+    override fun deleteScheduled(uuids: List<String>) {
+        val service = xmppConnectionService ?: return
+        uuids.forEach { ScheduledDispatcher.get(service).deleteForConversation(it) }
     }
 
     override fun saveFolders(change: (FolderSetup) -> FolderSetup) = ChatFolders.write(requireContext(), change, xmppConnectionService)

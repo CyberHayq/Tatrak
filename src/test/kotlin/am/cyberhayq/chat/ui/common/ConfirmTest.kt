@@ -1,6 +1,13 @@
 package am.cyberhayq.chat.ui.common
 
+import am.cyberhayq.chat.scheduled.ScheduledDispatcher
+import am.cyberhayq.chat.scheduled.ScheduledStore
+import am.cyberhayq.chat.storage.media.supportDatabase
 import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import android.view.View
+import android.view.ViewGroup
+import com.google.common.util.concurrent.MoreExecutors
 import android.content.DialogInterface
 import android.os.Looper
 import android.widget.CheckBox
@@ -228,6 +235,58 @@ class ConfirmTest {
     }
 
     @Test fun clearHistoryLight() = clearHistory("confirm_clear_history")
+
+    @Test
+    fun clearHistoryWithScheduled() {
+        val activity = activity()
+        confirmClearHistory(activity, conversation(Conversational.MODE_SINGLE), { null }, scheduled = 2) {}
+        idle()
+        captureScreenRoboImage("build/outputs/roborazzi/confirm_clear_history_scheduled.png")
+    }
+
+    private fun View.checkBoxes(): List<CheckBox> =
+        when (this) {
+            is CheckBox -> listOf(this)
+            is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).checkBoxes() }
+            else -> emptyList()
+        }
+
+    /** "Also delete N scheduled messages": unticked keeps the rows; ticked deletes them after the legacy calls. */
+    @Test
+    fun clearHistoryAlsoDeletesScheduledWhenTicked() {
+        val activity = activity()
+        val service = Recorder()
+        service.restoredFromDatabaseLatch.countDown()
+        val sqlite = SQLiteDatabase.create(null).also { ScheduledStore.createTable(supportDatabase(it)) }
+        val dispatcher = ScheduledDispatcher(service, ScheduledStore { supportDatabase(sqlite) }, MoreExecutors.newDirectExecutorService())
+        ScheduledDispatcher.instance = dispatcher
+        try {
+            val c = conversation(Conversational.MODE_SINGLE)
+            repeat(2) { dispatcher.store.insert(c.uuid, 0, "ani@example.com", "hi $it", 0, Long.MAX_VALUE / 2, 0) }
+            fun clear(tick: Boolean) {
+                confirmClearHistory(activity, c, { service }, scheduled = 2) {}
+                idle()
+                val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
+                val boxes = dialog.window!!.decorView.checkBoxes()
+                assertEquals(listOf("Also delete the chat from my list", "Also delete 2 scheduled messages"), boxes.map { it.text.toString() })
+                assertFalse(boxes[1].isChecked)
+                // the host's saved state reads the first box
+                boxes[0].isChecked = true
+                assertEquals(true, clearHistoryTicked(dialog))
+                boxes[0].isChecked = false
+                boxes[1].isChecked = tick
+                dialog.click(DialogInterface.BUTTON_POSITIVE)
+            }
+            clear(tick = false)
+            assertEquals(2, dispatcher.store.forConversation(c.uuid).size)
+            clear(tick = true)
+            assertEquals(listOf("clear", "clear"), service.calls)
+            assertTrue(dispatcher.store.forConversation(c.uuid).isEmpty())
+        } finally {
+            ScheduledDispatcher.instance = null
+            sqlite.close()
+        }
+    }
 
     @Test @Config(qualifiers = "+night") fun clearHistoryDark() = clearHistory("confirm_clear_history_dark")
 

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_scheduled_not_sent">%1$s: отложенное сообщение не отправлено</string>
+    <string name="tatrak_scheduled_not_sent_text">Откройте чат, чтобы отправить его сейчас или удалить.</string>
+    <string name="tatrak_scheduled_sent">%1$s: отложенное сообщение отправлено</string>
+    <string name="tatrak_scheduled_new_key_contact">%1$s: появился новый ключ. Сообщение смогут прочитать только доверенные устройства. Нажмите, чтобы проверить ключи.</string>
+    <string name="tatrak_scheduled_new_key_own">У этого аккаунта появился новый ключ. Сообщение смогут прочитать только доверенные устройства. Нажмите, чтобы проверить ключи.</string>
+    <string name="tatrak_scheduled_menu">Отложить сообщение</string>
+    <string name="tatrak_scheduled_next">Далее</string>
+    <string name="tatrak_scheduled_pick_time">Отправить в</string>
+    <string name="tatrak_scheduled_schedule">Отложить</string>
+    <string name="tatrak_scheduled_too_soon">Выберите время хотя бы на минуту позже текущего</string>
+    <string name="tatrak_scheduled_zone">Время указано по поясу «%1$s», %2$s.</string>
+    <string name="tatrak_scheduled_by_phone">Отправит этот телефон. Если он будет выключен или без сети, сообщение уйдёт позже.</string>
+    <string name="tatrak_scheduled_may_be_late">Может уйти на несколько минут позже.</string>
+    <string name="tatrak_scheduled_allow_exact">Разрешить точные будильники</string>
+    <plurals name="tatrak_scheduled_count">
+        <item quantity="one">%d отложенное сообщение</item>
+        <item quantity="few">%d отложенных сообщения</item>
+        <item quantity="many">%d отложенных сообщений</item>
+        <item quantity="other">%d отложенного сообщения</item>
+    </plurals>
+    <string name="tatrak_scheduled_count_blocked">Отложено: %1$d, не отправлено: %2$d</string>
+    <plurals name="tatrak_scheduled_count_not_sent">
+        <item quantity="one">%d отложенное сообщение не отправлено</item>
+        <item quantity="few">%d отложенных сообщения не отправлены</item>
+        <item quantity="many">%d отложенных сообщений не отправлено</item>
+        <item quantity="other">%d отложенного сообщения не отправлено</item>
+    </plurals>
+    <string name="tatrak_scheduled_title">Отложенные сообщения</string>
+    <string name="tatrak_scheduled_send_now">Отправить сейчас</string>
+    <string name="tatrak_scheduled_change_time">Изменить время</string>
+    <string name="tatrak_scheduled_sending">Отправляется</string>
+    <string name="tatrak_scheduled_changed">Это сообщение уже отправляется или изменилось. Проверьте его ещё раз.</string>
+    <string name="tatrak_scheduled_failed">Не удалось отложить сообщение</string>
+    <string name="tatrak_scheduled_reason_unavailable">Не отправлено: чат удалён или аккаунт отключён.</string>
+    <string name="tatrak_scheduled_reason_encryption">Не отправлено: в чате изменилось шифрование.</string>
+    <string name="tatrak_scheduled_reason_chat">Не отправлено: чат изменился.</string>
+    <string name="tatrak_scheduled_reason_trust">Не отправлено: нужно решить, доверять ли новому ключу.</string>
+    <string name="tatrak_scheduled_reason_network">Не отправлено: не удалось связаться с устройствами получателя.</string>
+    <string name="tatrak_scheduled_reason_participant">Не отправлено: вы не участник группы.</string>
+    <string name="tatrak_scheduled_reason_unclear">Отправка прервалась, поэтому сообщение могло уйти. Проверьте чат, прежде чем отправлять его снова.</string>
+    <plurals name="tatrak_scheduled_also_delete">
+        <item quantity="one">Также удалить %d отложенное сообщение</item>
+        <item quantity="few">Также удалить %d отложенных сообщения</item>
+        <item quantity="many">Также удалить %d отложенных сообщений</item>
+        <item quantity="other">Также удалить %d отложенного сообщения</item>
+    </plurals>
+</resources>

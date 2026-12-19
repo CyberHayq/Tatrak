@@ -159,6 +159,7 @@ fun CallsScreen(
                     scrollState = strip,
                     containerColor = tabFill,
                     edgePadding = 0.dp,
+                    divider = {},
                 ) {
                     CallsTab.entries.forEach { t ->
                         Tab(

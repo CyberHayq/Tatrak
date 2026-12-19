@@ -8,6 +8,11 @@ import am.cyberhayq.chat.ui.common.MenuEntry
 import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.storage.MediaPrompts
+import am.cyberhayq.chat.scheduled.ScheduledDispatcher
+import am.cyberhayq.chat.scheduled.ScheduledStore
+import am.cyberhayq.chat.ui.chat.SchedulePick
+import am.cyberhayq.chat.ui.chat.ScheduleTime
+import am.cyberhayq.chat.ui.chat.scheduledFor
 import am.cyberhayq.chat.ui.chat.CameraApps
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.common.clearHistoryTicked
@@ -143,6 +148,7 @@ import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -177,6 +183,12 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         data class Text(override val chat: String?, val to: Jid?, val text: String, val reply: String?, val editing: String?) : AfterTrust
 
         data class Attachments(val attachments: List<Attachment>, override val chat: String?) : AfterTrust
+
+        /** Schedule message: the composer's [text] it confirmed, for [due]. */
+        data class Schedule(override val chat: String?, val text: String, val due: Long) : AfterTrust
+
+        /** The scheduled sheet's Send now, for row [uuid] as the user saw it. */
+        data class SendScheduled(override val chat: String?, val uuid: String, val state: Int, val reason: Int) : AfterTrust
     }
 
     private val viewModelLazy = lazy { ViewModelProvider(this)[ChatViewModel::class.java] }
@@ -243,6 +255,17 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     else -> sendMessage()
                 }
             is AfterTrust.Attachments -> if (stillShowing(pending.chat)) commitAttachments(pending.attachments)
+            is AfterTrust.Schedule -> {
+                val c = conversation
+                when {
+                    !stillShowing(pending.chat) || c == null -> Unit
+                    viewModel.input.text != pending.text || !schedulable(c, pending.text) -> notSent()
+                    // the time passed while the trust screen was open: the picker again, with the old choice
+                    pending.due < System.currentTimeMillis() + ScheduleTime.MIN_AHEAD_MS -> viewModel.schedulePick = SchedulePick(pending.due, c.uuid, text = pending.text)
+                    else -> scheduleComposer(c, pending.due)
+                }
+            }
+            is AfterTrust.SendScheduled -> conversation?.takeIf { stillShowing(pending.chat) }?.let { sendScheduledNow(it, pending.uuid, pending.state, pending.reason) }
             null -> Unit
         }
     }
@@ -398,6 +421,11 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     ?: state.getStringArray(STATE_TRUST_TEXT)?.let { (text, to, reply, editing) ->
                         AfterTrust.Text(chat, to?.let { Jid.of(it) }, text.orEmpty(), reply, editing)
                     }
+                    ?: state.getString(STATE_TRUST_SCHEDULE_TEXT)?.let { AfterTrust.Schedule(chat, it, state.getLong(STATE_TRUST_SCHEDULE_DUE)) }
+                    ?: state.getString(STATE_TRUST_SEND_SCHEDULED)?.let { uuid ->
+                        val (rowState, reason) = state.getIntArray(STATE_TRUST_SEND_SCHEDULED_SEEN) ?: intArrayOf(0, 0)
+                        AfterTrust.SendScheduled(chat, uuid, rowState, reason)
+                    }
             trustApproved = state.getBoolean(STATE_TRUST_APPROVED)
             state.getBundle(STATE_RESULT_CHAT)?.let { resultFor = it }
             pendingAttachments = BundleCompat.getParcelableArrayList(state, STATE_PENDING_ATTACHMENTS, Attachment::class.java)
@@ -463,6 +491,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                                 onNoticeShown = { viewModel.notice = null },
                                 seenMentions = viewModel.seenMentions,
                                 startAt = startAt,
+                                schedulePick = viewModel.schedulePick,
                             )
                             CommandsOverlay()
                         }
@@ -507,6 +536,14 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         when (val trust = afterTrust) {
             is AfterTrust.Attachments -> outState.putParcelableArrayList(STATE_TRUST_ATTACHMENTS, ArrayList(trust.attachments))
             is AfterTrust.Text -> outState.putStringArray(STATE_TRUST_TEXT, arrayOf(trust.text, trust.to?.toString(), trust.reply, trust.editing))
+            is AfterTrust.Schedule -> {
+                outState.putString(STATE_TRUST_SCHEDULE_TEXT, trust.text)
+                outState.putLong(STATE_TRUST_SCHEDULE_DUE, trust.due)
+            }
+            is AfterTrust.SendScheduled -> {
+                outState.putString(STATE_TRUST_SEND_SCHEDULED, trust.uuid)
+                outState.putIntArray(STATE_TRUST_SEND_SCHEDULED_SEEN, intArrayOf(trust.state, trust.reason))
+            }
             null -> Unit
         }
         afterTrust?.let { outState.putString(STATE_TRUST_CHAT, it.chat) }
@@ -780,6 +817,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         val c = conversation ?: return
         val service = xmppConnectionService ?: return
+        // Tatrak: the composer's text is being written as a scheduled message; Send would send it twice
+        if (viewModel.scheduling == c.uuid) return
         // the composer and the send target must agree; when something ended or changed the target behind the composer
         // (a late callback of an older fragment), nothing is sent and the composer follows the target
         if (syncPrivate(c)) {
@@ -826,6 +865,117 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         service.sendMessage(message)
         messageSent(c)
+    }
+
+    // --- scheduled messages ------------------------------------------------------------------
+
+    override fun scheduleMessage() {
+        val c = conversation ?: return
+        val text = viewModel.input.text
+        if (!schedulable(c, text) || viewModel.scheduling == c.uuid) return
+        viewModel.schedulePick = SchedulePick(ScheduleTime.default(System.currentTimeMillis(), ZoneId.systemDefault()), c.uuid, text = text)
+    }
+
+    override fun dismissSchedulePick() {
+        viewModel.schedulePick = null
+    }
+
+    override fun schedulePicked(pick: SchedulePick, due: Long) {
+        viewModel.schedulePick = null
+        val c = conversation ?: return
+        if (!stillShowing(pick.chat)) return
+        val uuid = pick.uuid
+        if (uuid == null) {
+            // the composer changed while the picker was open (a share appended to it, say): not this text
+            if (viewModel.input.text != pick.text) notSent() else scheduleComposer(c, due)
+        } else {
+            xmppConnectionService?.let { whenApplied(ScheduledDispatcher.get(it).reschedule(uuid, due, pick.state, pick.reason)) }
+        }
+    }
+
+    /**
+     * The composer as Schedule message takes it: text only (no reply, edit, attachments, recording or private message),
+     * in a chat the user writes in, plaintext or OMEMO.
+     */
+    private fun schedulable(c: Conversation, text: String): Boolean =
+        text.isNotBlank() && viewModel.previews.isEmpty() && viewModel.reply == null && c.correctingMessage == null &&
+            privateTarget(c) == null && !voiceRecorder.state.value.active &&
+            (c.mode != Conversation.MODE_MULTI || c.mucOptions.participating()) &&
+            (c.nextEncryption == Message.ENCRYPTION_NONE || c.nextEncryption == Message.ENCRYPTION_AXOLOTL)
+
+    /**
+     * [sendMessage]'s checks in its order (the private-message target, the trust screen), then the row; the composer and
+     * the draft are emptied only once the row is written and while the composer still holds the text.
+     */
+    private fun scheduleComposer(c: Conversation, due: Long) {
+        val service = xmppConnectionService ?: return
+        if (syncPrivate(c)) {
+            Toast.makeText(requireContext(), R.string.tatrak_chat_recipient_changed, Toast.LENGTH_LONG).show()
+            refresh()
+            return
+        }
+        val text = viewModel.input.text
+        if (!schedulable(c, text)) {
+            notSent()
+            return
+        }
+        if (trustKeysIfNeeded(c, AfterTrust.Schedule(c.uuid, text, due))) return
+        if (viewModel.scheduling != null) return
+        viewModel.scheduling = c.uuid
+        Futures.addCallback(
+            ScheduledDispatcher.get(service).schedule(c, text, due),
+            object : FutureCallback<String> {
+                override fun onSuccess(result: String) {
+                    viewModel.scheduling = null
+                    if (isAdded && showing(c) && viewModel.input.text == text) messageSent(c)
+                }
+
+                override fun onFailure(t: Throwable) {
+                    viewModel.scheduling = null
+                    context?.let { Toast.makeText(it, R.string.tatrak_scheduled_failed, Toast.LENGTH_LONG).show() }
+                }
+            },
+            ContextCompat.getMainExecutor(requireContext()),
+        )
+    }
+
+    /** Send now: the trust screen when keys need a decision, as for a send; never the composer's text. */
+    override fun sendScheduledNow(row: ScheduledStore.Row) {
+        val c = conversation ?: return
+        if (row.conversation != c.uuid) return
+        sendScheduledNow(c, row.uuid, row.state, row.reason)
+    }
+
+    private fun sendScheduledNow(c: Conversation, uuid: String, state: Int, reason: Int) {
+        if (trustKeysIfNeeded(c, AfterTrust.SendScheduled(c.uuid, uuid, state, reason))) return
+        xmppConnectionService?.let { whenApplied(ScheduledDispatcher.get(it).sendNow(uuid, state, reason)) }
+    }
+
+    override fun changeScheduledTime(row: ScheduledStore.Row) {
+        val c = conversation ?: return
+        if (row.conversation != c.uuid) return
+        viewModel.schedulePick = SchedulePick(row.due, c.uuid, row.uuid, row.state, row.reason)
+    }
+
+    override fun deleteScheduled(row: ScheduledStore.Row) {
+        xmppConnectionService?.let { whenApplied(ScheduledDispatcher.get(it).delete(row.uuid, row.state, row.reason)) }
+    }
+
+    /** A row operation found the row changed (or being sent) since the user saw it: nothing was done, and it says so. */
+    private fun whenApplied(result: ListenableFuture<Boolean>) {
+        Futures.addCallback(
+            result,
+            object : FutureCallback<Boolean> {
+                override fun onSuccess(applied: Boolean) {
+                    if (!applied) context?.let { Toast.makeText(it, R.string.tatrak_scheduled_changed, Toast.LENGTH_LONG).show() }
+                }
+
+                override fun onFailure(t: Throwable) {
+                    context?.let { Toast.makeText(it, R.string.tatrak_scheduled_changed, Toast.LENGTH_LONG).show() }
+                }
+            },
+            ContextCompat.getMainExecutor(requireContext()),
+        )
     }
 
     /** XEP-0461 reference to [parent]; null when it has no [replyId] yet, then only the quote is sent. */
@@ -1751,7 +1901,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     }
 
     private fun showClearHistory(c: Conversation, ticked: Boolean) {
-        clearing = confirmClearHistory(requireActivity(), c, { xmppConnectionService }, { isAdded && conversation?.uuid == c.uuid }, ticked) { closed ->
+        clearing = confirmClearHistory(requireActivity(), c, { xmppConnectionService }, { isAdded && conversation?.uuid == c.uuid }, ticked, scheduledCount(c)) { closed ->
             if (closed) {
                 (activity as? ConversationsActivity)?.onConversationArchived(c)
             } else {
@@ -1760,6 +1910,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             }
         }
     }
+
+    private fun scheduledCount(c: Conversation): Int = xmppConnectionService?.let { scheduledFor(it, c.uuid).size } ?: 0
 
     override fun toggleBlock() {
         val c = conversation ?: return
@@ -2768,6 +2920,10 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         private const val STATE_TRUST_CHAT = "tatrak_chat_trust_chat"
         private const val STATE_RESULT_CHAT = "tatrak_chat_result_chat"
         private const val STATE_TRUST_TEXT = "tatrak_chat_trust_text"
+        private const val STATE_TRUST_SCHEDULE_TEXT = "tatrak_chat_trust_schedule_text"
+        private const val STATE_TRUST_SCHEDULE_DUE = "tatrak_chat_trust_schedule_due"
+        private const val STATE_TRUST_SEND_SCHEDULED = "tatrak_chat_trust_send_scheduled"
+        private const val STATE_TRUST_SEND_SCHEDULED_SEEN = "tatrak_chat_trust_send_scheduled_seen"
         private const val STATE_TRUST_APPROVED = "tatrak_chat_trust_approved"
         private const val STATE_PENDING_ATTACHMENTS = "tatrak_chat_pending_attachments"
         private const val STATE_PENDING_CHAT = "tatrak_chat_pending_chat"

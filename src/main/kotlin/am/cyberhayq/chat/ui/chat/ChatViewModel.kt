@@ -97,6 +97,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         am.cyberhayq.chat.storage.media.TemporaryMedia.deleteDrafts(cameraDrafts, previews + held)
     }
 
+    /** The open schedule picker (Schedule message or Change time); reopened with its old choice after the trust screen. */
+    var schedulePick by mutableStateOf<SchedulePick?>(null)
+
+    /** The chat whose composer text is being written as a scheduled message; Send and Schedule wait for it. */
+    var scheduling: String? = null
+
     /** A message to scroll to once the list has it; cleared by the screen when done. */
     var focus by mutableStateOf<MessageFocus?>(null)
 

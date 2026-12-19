@@ -715,6 +715,8 @@ public class XmppConnectionService extends Service {
                     stopSelf();
                 }
                 return START_NOT_STICKY;
+            case am.cyberhayq.chat.scheduled.ScheduledAlarm.ACTION:
+                break; // Tatrak: the scheduled messages run below, as on every start
         }
         final var extras = intent == null ? null : intent.getExtras();
         final var accountExtra = extras == null ? null : extras.getString("account");
@@ -734,6 +736,7 @@ public class XmppConnectionService extends Service {
         } catch (final RejectedExecutionException e) {
             Log.e(Config.LOGTAG, "can not schedule connection states manager");
         }
+        am.cyberhayq.chat.scheduled.ScheduledDispatcher.get(this).runReady(); // Tatrak: due scheduled messages
         if (SystemClock.elapsedRealtime() - mLastExpiryRun.get() >= Config.EXPIRY_INTERVAL) {
             expireOldMessages();
         }
@@ -2148,6 +2151,7 @@ public class XmppConnectionService extends Service {
     }
 
     public void sendUnsentMessages(final Conversation conversation) {
+        am.cyberhayq.chat.scheduled.ScheduledDispatcher.get(this).runReady(); // Tatrak: scheduled messages wait for the same moments
         conversation.findWaitingMessages(message -> sendMessage(message, true, true, false));
     }
 

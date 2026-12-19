@@ -34,6 +34,8 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Tatrak: scheduled messages go out on time when the user allows exact alarms -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!--    New permissions required to run as foreground service on Android 14.
             SYSTEM_EXEMPTED is used when the app is on the doze allow list. This is normal
@@ -184,6 +186,8 @@
                 <action android:name="android.intent.action.ACTION_SHUTDOWN" />
                 <action android:name="android.media.RINGER_MODE_CHANGED" />
                 <action android:name="android.intent.action.AIRPLANE_MODE_CHANGED" />
+                <!-- Tatrak: scheduled messages re-arm their alarm when exact alarms are allowed or revoked -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

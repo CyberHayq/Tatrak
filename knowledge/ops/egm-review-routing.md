@@ -36,9 +36,9 @@ EGM can be checked against the same probes (the probes stay in the development r
 |---|---|---|
 | 5, 8: zoom-out | opus, high | - |
 | 6: comprehension | opus, medium | - |
-| 7: design | opus, high | gpt-6.2-sol, high |
+| 7: design | opus, high | gpt-6.3-astra, medium |
 | 7, 9: structural, style | sonnet, medium | - |
-| 9: implementation-readiness, codebase-details | opus, high | gpt-6.2-sol, high |
+| 9: implementation-readiness, codebase-details | opus, high | gpt-6.3-astra, medium |
 
 - **Feature plan set (trial from 2026-12-18)**: for a new feature's plan, run five reviewers
   instead of the full table:
@@ -57,8 +57,8 @@ EGM can be checked against the same probes (the probes stay in the development r
   the other missed, so one instance per vendor stays. Judge the set after a few plans, and
   record in `knowledge/log.md` any finding a later round or the code shows it missed.
 - A document about Tatrak's own storage or encryption (database, attachments, backup/import)
-  gets Codex `gpt-6.3-astra` at high instead of `gpt-6.2-sol` (`-m` and
-  `model_reasoning_effort` in the command below).
+  gets Codex at high instead of medium (`model_reasoning_effort` in the command below; owner,
+  2026-12-19).
 - These are starting efforts. Raise a lens to xhigh only after a later round or the owner finds
   something it missed, and say so in `knowledge/log.md`.
 - Each finding in the report names its reviewer, instance (Claude or Codex), model, effort and
@@ -72,7 +72,7 @@ EGM can be checked against the same probes (the probes stay in the development r
 
   ```sh
   orca terminal create --worktree current --title "goldfish <lens> (codex)" --command \
-    "codex exec --ephemeral -s read-only -m gpt-6.2-sol -c model_reasoning_effort=high \
+    "codex exec --ephemeral -s read-only -m gpt-6.3-astra -c model_reasoning_effort=medium \
      -c features.memories=false -c features.apps=false -c features.plugins=false \
      -c features.multi_agent=false -c features.goals=false -c features.image_generation=false \
      -c web_search=disabled -c project_doc_max_bytes=0 \

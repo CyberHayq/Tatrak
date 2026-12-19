@@ -642,6 +642,21 @@ Both screens use `ui/util/TrustKeysGate.java`, a verbatim extraction of
 `ConversationFragment.trustKeysIfNeeded`; `ChatFragment` launches the returned intent with
 the Activity Result API and retries the send on `RESULT_OK`.
 
+## Scheduled messages (issue #31)
+
+A long press on the send button offers "Schedule message" for plain text (no reply, edit,
+attachments, recording or private message; `ComposerInfo.canSchedule` plus the composer's own
+conditions). `SchedulePicker.kt` shows a Material3 date picker, then a time picker. The rules for
+the default time, the bounds and daylight-saving changes are in `ScheduleTime`. `ChatFragment`
+passes the text through the same trust check as a send (`AfterTrust.Schedule`) and hands it to
+`ScheduledDispatcher`. The composer is cleared only once the row is written.
+
+`ChatState.scheduled` holds the chat's rows from the dispatcher's memory. The context panel above
+the composer counts them and opens `ScheduledSheet.kt`, which offers Send now, Change time and
+Delete. Each action passes the state the user saw, and a changed row shows a toast. The
+clear-history, delete-chat and leave-group dialogs get an unticked "Also delete N scheduled
+messages" checkbox.
+
 # Frame times (emulator)
 
 Benchmark build (`assembleConversationsFreeBenchmark`: R8, baseline profile, debug-signed,

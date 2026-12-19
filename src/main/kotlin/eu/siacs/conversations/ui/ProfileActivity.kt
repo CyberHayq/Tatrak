@@ -4,8 +4,10 @@ import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import am.cyberhayq.chat.ui.chatlist.styledAddress
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.common.clearHistoryTicked
-import am.cyberhayq.chat.ui.common.confirmAction
 import am.cyberhayq.chat.ui.common.confirmClearHistory
+import am.cyberhayq.chat.ui.common.confirmDeleteChat
+import am.cyberhayq.chat.ui.chat.scheduledFor
+import am.cyberhayq.chat.scheduled.ScheduledDispatcher
 import am.cyberhayq.chat.ui.common.deleteChatText
 import am.cyberhayq.chat.ui.common.deleteChatTitle
 import am.cyberhayq.chat.ui.profile.MEDIA_THUMBNAIL_DP
@@ -347,19 +349,23 @@ class ProfileActivity :
     }
 
     private fun showClearHistory(c: Conversation, ticked: Boolean) {
-        clearing = confirmClearHistory(this, c, { xmppConnectionService }, ticked = ticked) { closed -> if (closed) finish() else refreshUi() }
+        clearing = confirmClearHistory(this, c, { xmppConnectionService }, ticked = ticked, scheduled = scheduledCount(c)) { closed -> if (closed) finish() else refreshUi() }
     }
+
+    private fun scheduledCount(c: Conversation): Int = xmppConnectionService?.let { scheduledFor(it, c.uuid).size } ?: 0
 
     /** Like deleting from the chat list; the chat screen closes itself when it sees it gone. */
     override fun deleteChat() {
         val c = conversation ?: return
         val name = c.name.toString()
         val group = c.mode == Conversation.MODE_MULTI
-        deleting = confirmAction(this, deleteChatTitle(this, name, group), deleteChatText(this, name, group), if (group) R.string.leave else R.string.tatrak_delete) {
-            val service = xmppConnectionService ?: return@confirmAction
+        val button = if (group) R.string.leave else R.string.tatrak_delete
+        deleting = confirmDeleteChat(this, deleteChatTitle(this, name, group), deleteChatText(this, name, group), button, scheduledCount(c)) { alsoScheduled ->
+            val service = xmppConnectionService ?: return@confirmDeleteChat
             c.tatrakArchivedAt = null
             service.archiveConversation(c)
             ChatFolders.removeChats(this, listOf(c.uuid))
+            if (alsoScheduled) ScheduledDispatcher.get(service).deleteForConversation(c.uuid)
             finish()
         }
     }

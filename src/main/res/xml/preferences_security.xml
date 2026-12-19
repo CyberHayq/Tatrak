@@ -15,6 +15,13 @@
             android:key="btbv"
             android:summary="@string/pref_blind_trust_before_verification_summary"
             android:title="@string/pref_blind_trust_before_verification" />
+        <!-- Tatrak: scheduled messages and undecided keys; the key is stored on devices -->
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/tatrak_scheduled_ask_new_keys"
+            android:icon="@drawable/ic_schedule_24dp"
+            android:key="tatrak_scheduled_ask_new_keys"
+            android:summary="@string/tatrak_scheduled_ask_new_keys_summary"
+            android:title="@string/tatrak_scheduled_ask_new_keys" />
 
     </PreferenceCategory>
     <PreferenceCategory

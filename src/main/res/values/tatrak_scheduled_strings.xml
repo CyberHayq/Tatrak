@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_scheduled_not_sent">Scheduled message to %1$s not sent</string>
+    <string name="tatrak_scheduled_not_sent_text">Open the chat to send it now or delete it.</string>
+    <string name="tatrak_scheduled_sent">Scheduled message to %1$s sent</string>
+    <string name="tatrak_scheduled_new_key_contact">%1$s has a new key. Only trusted devices can read the message. Tap to review the keys.</string>
+    <string name="tatrak_scheduled_new_key_own">This account has a new key. Only trusted devices can read the message. Tap to review the keys.</string>
+    <string name="tatrak_scheduled_menu">Schedule message</string>
+    <string name="tatrak_scheduled_next">Next</string>
+    <string name="tatrak_scheduled_pick_time">Send at</string>
+    <string name="tatrak_scheduled_schedule">Schedule</string>
+    <string name="tatrak_scheduled_too_soon">Pick a time at least a minute from now</string>
+    <string name="tatrak_scheduled_zone">Times are in %1$s time, %2$s.</string>
+    <string name="tatrak_scheduled_by_phone">Sent by this phone. If it is off or offline then, it is sent later.</string>
+    <string name="tatrak_scheduled_may_be_late">May be sent a few minutes late.</string>
+    <string name="tatrak_scheduled_allow_exact">Allow exact alarms</string>
+    <plurals name="tatrak_scheduled_count">
+        <item quantity="one">%d scheduled message</item>
+        <item quantity="other">%d scheduled messages</item>
+    </plurals>
+    <string name="tatrak_scheduled_count_blocked">%1$d scheduled, %2$d not sent</string>
+    <plurals name="tatrak_scheduled_count_not_sent">
+        <item quantity="one">%d scheduled message not sent</item>
+        <item quantity="other">%d scheduled messages not sent</item>
+    </plurals>
+    <string name="tatrak_scheduled_title">Scheduled messages</string>
+    <string name="tatrak_scheduled_send_now">Send now</string>
+    <string name="tatrak_scheduled_change_time">Change time</string>
+    <string name="tatrak_scheduled_sending">Being sent</string>
+    <string name="tatrak_scheduled_changed">This message is being sent or has changed. Check it again.</string>
+    <string name="tatrak_scheduled_failed">Could not schedule the message</string>
+    <string name="tatrak_scheduled_reason_unavailable">Not sent: the chat was deleted or the account is disabled.</string>
+    <string name="tatrak_scheduled_reason_encryption">Not sent: the chat\'s encryption changed.</string>
+    <string name="tatrak_scheduled_reason_chat">Not sent: the chat changed.</string>
+    <string name="tatrak_scheduled_reason_trust">Not sent: a new key needs your decision.</string>
+    <string name="tatrak_scheduled_reason_network">Not sent: the recipient\'s devices could not be reached.</string>
+    <string name="tatrak_scheduled_reason_participant">Not sent: you are not a participant of the group.</string>
+    <string name="tatrak_scheduled_reason_unclear">Sending was interrupted, so the message may have been sent. Check the chat before you send it again.</string>
+    <plurals name="tatrak_scheduled_also_delete">
+        <item quantity="one">Also delete %d scheduled message</item>
+        <item quantity="other">Also delete %d scheduled messages</item>
+    </plurals>
+</resources>

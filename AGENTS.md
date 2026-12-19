@@ -191,7 +191,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 | A feature or fix with a written plan and no state or logic change (layout, resources, screenshot tests, plain Kotlin); a trial from 2026-11-27, judged by Codex findings against Opus | Claude Sonnet 5.5 subagent | high |
 | Mechanical work: strings and translations, screenshot tests, throwaway probes, emulator checks | Claude Sonnet 5.5 | medium |
 | Search and reading for the main session (where code is, who calls it, reference clones, long logs); never code | Claude Haiku 5.5; Claude Sonnet 5.5 when the reading must judge (how another app built a feature, its fix history) | medium |
-| Measurements on the `benchmark` build, a batch of fixes in its own worktree | Codex `gpt-6.2-sol` | high |
+| Measurements on the `benchmark` build, a batch of fixes in its own worktree | Codex `gpt-6.3-astra` | medium |
 | Very complex work: Tatrak's own storage and encryption code, migrations, races | Claude Opus 5.5 subagent writes, Codex `gpt-6.3-astra` reviews | high / high |
 | Small fixes to storage or encryption code from a review whose findings already give the fix | Claude Opus 5.5 (main session) | xhigh |
 | A bug whose root cause the main session did not find | Codex `gpt-6.3-astra` | high |
@@ -206,7 +206,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - A Codex brief for code says to call the legacy methods as they are, not rewrite them (a Codex
   fix batch once replaced the legacy Settings intent and lost the profile media fallback).
 - A non-trivial change is reviewed by the other vendor's model than the one that wrote it
-  (Claude's by Codex `gpt-6.2-sol` high, Codex's by the main session).
+  (Claude's by Codex `gpt-6.3-astra`, "very complex" row high, else medium; Codex's by the main session).
 - Before starting any Codex review (EGM Goldfish reviewers included), ask the owner which Codex
   model and effort to use, with the table's choice as the recommendation (owner, 2026-11-26).
 - When Codex is out of limits, do not start an Opus instance in its place: run the Claude

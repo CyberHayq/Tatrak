@@ -28,7 +28,8 @@ public class SystemEventReceiver extends BroadcastReceiver {
                     Intent.ACTION_AIRPLANE_MODE_CHANGED,
                     XmppConnectionService.ACTION_PING,
                     XmppConnectionService.ACTION_PING_IDLE,
-                    XmppConnectionService.ACTION_POST_CONNECTIVITY_CHANGE);
+                    XmppConnectionService.ACTION_POST_CONNECTIVITY_CHANGE,
+                    am.cyberhayq.chat.scheduled.ScheduledAlarm.ACTION); // Tatrak: scheduled messages
 
     @Override
     public void onReceive(final Context context, final Intent intent) {
@@ -42,8 +43,16 @@ public class SystemEventReceiver extends BroadcastReceiver {
             Log.d(Config.LOGTAG, "EventReceiver ignored " + action + " during backup import");
             if (XmppConnectionService.ACTION_PING.equals(action)
                     || XmppConnectionService.ACTION_PING_IDLE.equals(action)) {
-                retryLater(context, action);
+                retryLater(context, action, 0);
+            } else if (am.cyberhayq.chat.scheduled.ScheduledAlarm.ACTION.equals(action)) {
+                // Tatrak: scheduled messages, retried with their own request code
+                retryLater(context, action, am.cyberhayq.chat.scheduled.ScheduledAlarm.REQUEST_CODE);
             }
+            return;
+        }
+        if (AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action)) {
+            // Tatrak: re-arm the scheduled messages alarm as exact, later on the dispatcher thread
+            am.cyberhayq.chat.scheduled.ScheduledDispatcher.reconcileFromReceiver(context);
             return;
         }
         if (ALLOWED_ACTIONS.contains(action)
@@ -61,7 +70,8 @@ public class SystemEventReceiver extends BroadcastReceiver {
     }
 
     /** Tatrak: a ping alarm re-arms itself only when it is handled, so a dropped one comes back in a minute. */
-    private static void retryLater(final Context context, final String action) {
+    private static void retryLater(
+            final Context context, final String action, final int requestCode) {
         final var intent = new Intent(context, SystemEventReceiver.class).setAction(action);
         try {
             context.getSystemService(AlarmManager.class)
@@ -70,7 +80,7 @@ public class SystemEventReceiver extends BroadcastReceiver {
                             SystemClock.elapsedRealtime() + 60_000L,
                             PendingIntent.getBroadcast(
                                     context,
-                                    0,
+                                    requestCode,
                                     intent,
                                     PendingIntent.FLAG_IMMUTABLE
                                             | PendingIntent.FLAG_UPDATE_CURRENT));

@@ -1,14 +1,20 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.activity.ActivityStore
+import am.cyberhayq.chat.ui.common.EmptyText
+import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.ui.common.listBottom
+import am.cyberhayq.chat.ui.common.listPadding
+import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,28 +23,32 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import eu.siacs.conversations.R
+import kotlinx.coroutines.launch
 
 data class ActivityItem(
     val entry: ActivityStore.Entry,
@@ -70,43 +80,65 @@ internal fun ActivityFeedScreen(
 ) {
     BackHandler(onBack = onBack)
     SwipeGate { false }
-    var filter by rememberSaveable { mutableStateOf(ActivityFilter.ALL) }
-    val events = when (filter) {
-        ActivityFilter.ALL -> entries
-        ActivityFilter.INVITATIONS -> entries.filter { it.entry.invite() }
-        ActivityFilter.REQUESTS -> entries.filterNot { it.entry.invite() }
-        ActivityFilter.ACCOUNTS -> emptyList()
-    }
-    val accounts = if (filter == ActivityFilter.ALL || filter == ActivityFilter.ACCOUNTS) connections else emptyList()
-    Scaffold(
+    val pager = rememberPagerState { ActivityFilter.entries.size }
+    val scope = rememberCoroutineScope()
+    val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
+    TatrakScaffold(
         topBar = { TatrakTopBar(stringResource(R.string.tatrak_activity_title), onBack) },
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        tabs = {
+            PrimaryScrollableTabRow(
+                selectedTabIndex = pager.currentPage,
+                modifier = Modifier.windowInsetsPadding(sideInsets),
+                containerColor = tabFill,
+                edgePadding = 0.dp,
+                divider = {},
             ) {
-                items(ActivityFilter.entries, key = { it.name }) { tab ->
-                    FilterChip(tab == filter, { filter = tab }, { Text(stringResource(tab.title)) })
+                ActivityFilter.entries.forEach { tab ->
+                    Tab(
+                        selected = tab.ordinal == pager.currentPage,
+                        onClick = { scope.launch { pager.animateScrollToPage(tab.ordinal) } },
+                        text = { Text(stringResource(tab.title), maxLines = 1) },
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            LazyColumn {
+        },
+    ) { top ->
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f).windowInsetsPadding(sideInsets),
+            key = { ActivityFilter.entries[it] },
+        ) { page ->
+            val filter = ActivityFilter.entries[page]
+            val events = remember(entries, filter) {
+                when (filter) {
+                    ActivityFilter.ALL -> entries
+                    ActivityFilter.INVITATIONS -> entries.filter { it.entry.invite() }
+                    ActivityFilter.REQUESTS -> entries.filterNot { it.entry.invite() }
+                    ActivityFilter.ACCOUNTS -> emptyList()
+                }
+            }
+            val accounts = if (filter == ActivityFilter.ALL || filter == ActivityFilter.ACCOUNTS) connections else emptyList()
+            if (loaded && events.isEmpty() && accounts.isEmpty()) {
+                EmptyText(
+                    stringResource(R.string.tatrak_activity_empty),
+                    Modifier.fillMaxSize().padding(top = top).listBottom(),
+                )
+            } else LazyColumn(
+                modifier = Modifier.fillMaxSize().listBottom(),
+                contentPadding = listPadding(top),
+            ) {
                 items(events, key = { it.entry.token() }) { item ->
-                    ActivityRow(item, onAccept, onReject, onDismiss)
+                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                        ActivityRow(item, onAccept, onReject, onDismiss)
+                    }
                     HorizontalDivider()
                 }
                 items(accounts, key = { it.uuid }) { connection ->
                     AccountConnectionRow(connection, onAccount)
-                }
-                if (loaded && events.isEmpty() && accounts.isEmpty()) {
-                    item {
-                        Text(
-                            stringResource(R.string.tatrak_activity_empty),
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
         }

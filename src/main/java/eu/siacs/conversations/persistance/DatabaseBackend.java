@@ -81,7 +81,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 65; // Tatrak: 65 adds the local activity feed
+    public static final int DATABASE_VERSION = 66; // Tatrak: 65 adds the local activity feed, 66 scheduled messages
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -622,6 +622,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         for (final String sql : ADD_SFS_ID) db.execSQL(sql); // Tatrak
         db.execSQL(ADD_SFS_SOURCE_ID); // Tatrak
         am.cyberhayq.chat.activity.ActivityStore.createTable(db);
+        am.cyberhayq.chat.scheduled.ScheduledStore.createTable(db); // Tatrak: scheduled messages
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1257,6 +1258,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         }
         if (oldVersion < 65 && newVersion >= 65) {
             am.cyberhayq.chat.activity.ActivityStore.createTable(db);
+        }
+        if (oldVersion < 66 && newVersion >= 66) {
+            am.cyberhayq.chat.scheduled.ScheduledStore.createTable(db); // Tatrak: scheduled messages
         }
     }
 
@@ -2164,6 +2168,15 @@ public class DatabaseBackend extends SQLiteOpenHelper {
             }
         }
         throw new IllegalStateException("No message found with uuid");
+    }
+
+    // Tatrak: whether a message row exists; getMessageWithUuid throws when it does not (scheduled messages)
+    public boolean hasMessageWithUuid(final String uuid) {
+        try (final Cursor cursor =
+                getReadableDatabase()
+                        .rawQuery("SELECT 1 FROM messages WHERE uuid=? LIMIT 1", new String[] {uuid})) {
+            return cursor.moveToFirst();
+        }
     }
 
     public ListenableFuture<Message> getMessageWithUuidFuture(

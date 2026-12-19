@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.scheduled.ScheduledStore
 import am.cyberhayq.chat.ui.chatlist.inErrorColor
 import am.cyberhayq.chat.ui.common.MenuEntry
 import am.cyberhayq.chat.ui.common.sideInsets
@@ -354,6 +355,21 @@ interface ChatActions {
 
     /** The loaded chat has made its initial scroll; the next layout shows its first messages. */
     fun listReady() {}
+
+    /** The send button's long-press menu: opens the schedule picker for the composer's text. */
+    fun scheduleMessage() {}
+
+    /** The picker's choice for [pick], already within its bounds. */
+    fun schedulePicked(pick: SchedulePick, due: Long) {}
+
+    fun dismissSchedulePick() {}
+
+    /** The scheduled sheet's buttons, with the row as the user saw it. */
+    fun sendScheduledNow(row: ScheduledStore.Row) {}
+
+    fun changeScheduledTime(row: ScheduledStore.Row) {}
+
+    fun deleteScheduled(row: ScheduledStore.Row) {}
 }
 
 /** Does nothing (no read markers either): the chat preview's actions and the tests' base. */
@@ -449,6 +465,8 @@ fun ChatScreen(
     /** The voice mini bar under the header, above the banner (the default shows none). */
     voiceBar: StateFlow<VoiceBarState?> = NoVoiceBar,
     voiceBarActions: VoiceBarActions = NoVoiceBarActions,
+    /** The open schedule picker; its state lives with the host, which reopens it after the trust screen. */
+    schedulePick: SchedulePick? = null,
 ) {
     val menu = remember(state.conversationUuid) { mutableStateOf<Pair<String, Rect>?>(null) }
     val menuKey = remember(menu) { derivedStateOf { menu.value?.first } }
@@ -463,6 +481,7 @@ fun ChatScreen(
     // key of the avatar read row whose readers sheet is open
     var readersFor by rememberSaveable(state.conversationUuid) { mutableStateOf<String?>(null) }
     var wallpaperOpen by rememberSaveable { mutableStateOf(false) }
+    var scheduledOpen by rememberSaveable(state.conversationUuid) { mutableStateOf(false) }
     var selection by rememberSaveable(state.conversationUuid) { mutableStateOf(emptyList<String>()) }
     // newest first like the list; messages that left the list drop out
     val selected = remember(selection, state.items) {
@@ -560,6 +579,8 @@ fun ChatScreen(
                             previews = previews,
                             newest = state.items.firstNotNullOfOrNull { it as? MessageItem }?.key,
                             backdrop = backdrop,
+                            scheduled = state.scheduled,
+                            onScheduled = { scheduledOpen = true },
                         )
                     }
                 }
@@ -648,6 +669,8 @@ fun ChatScreen(
             onDismiss = { wallpaperOpen = false },
         )
     }
+    if (scheduledOpen && !preview) ScheduledSheet(state.scheduled, actions) { scheduledOpen = false }
+    schedulePick?.let { pick -> key(pick) { SchedulePicker(pick, { actions.schedulePicked(pick, it) }, actions::dismissSchedulePick) } }
     reactingTo?.let { uuid ->
         ReactionSheet(reactionPicker, onPick = { actions.addReaction(uuid, it) }, onDismiss = { reactingTo = null })
     }

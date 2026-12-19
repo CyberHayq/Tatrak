@@ -144,7 +144,7 @@ class ChatListScreenshotTest {
             connections = listOf(AccountConnection("second", "me@two.example", eu.siacs.conversations.entities.Account.State.UNAUTHORIZED)),
         )
         compose.setContent {
-            TatrakTheme(darkTheme = false) {
+            TatrakTheme(darkTheme = true, style = TatrakStyle.GLASS, floatingBars = true, barBlur = BarBlur.OFF) {
                 if (showActivity) {
                     ActivityFeedScreen(state.connections, state.loaded, { showActivity = false }, actions::openAccount)
                 } else {
@@ -197,7 +197,8 @@ class ChatListScreenshotTest {
         compose.onNodeWithText("Group invitation").assertIsDisplayed()
         compose.onNodeWithText("Waiting for the server to confirm the request").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/activity_feed_pending.png")
-        compose.onNodeWithText("Invitations").performClick()
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Invitations").assertIsSelected()
         compose.onNodeWithText("Contact request").assertDoesNotExist()
         compose.onNodeWithText("Join").performClick()
         compose.onNodeWithText("Dismiss").performClick()
@@ -218,6 +219,9 @@ class ChatListScreenshotTest {
         compose.onNodeWithText("Account problems").performClick()
         compose.onNodeWithText("Contact request").assertDoesNotExist()
         compose.onNodeWithText("me@two.example: Unauthorized").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.onNodeWithText("Contact requests").assertIsSelected()
+        compose.onNodeWithText("Allow").assertIsDisplayed()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.scheduled.ScheduledStore
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.chatTitle
 import am.cyberhayq.chat.ui.chatlist.styledChatTitle
@@ -454,6 +455,11 @@ data class ComposerInfo(
     val mentions: Boolean = false,
     /** The build may read phone contacts: the attach menu offers Contact, as ConversationFragment does. */
     val contacts: Boolean = false,
+    /**
+     * The chat allows scheduling (plaintext or OMEMO, writable, no edit); the composer adds its own conditions (text,
+     * no reply, attachments, recording or private message) before the send button offers it.
+     */
+    val canSchedule: Boolean = false,
 )
 
 @Immutable
@@ -477,6 +483,8 @@ data class ChatState(
     /** The open composer's reply target if its thumbnail is available in this snapshot. */
     val replyThumbnailUuid: String? = null,
     val contactZone: ZoneId? = null,
+    /** This chat's scheduled messages in due order, from the dispatcher's memory. */
+    val scheduled: List<ScheduledStore.Row> = emptyList(),
 )
 
 /** Inputs of [ChatSnapshot.build] that come from the UI rather than the service. */
@@ -587,6 +595,7 @@ object ChatSnapshot {
             replyThumbnailUuid = params.replyUuid?.takeIf { uuid ->
                 messages.firstOrNull { it.uuid == uuid }?.let(::hasReplyThumbnail) == true
             },
+            scheduled = if (params.preview) emptyList() else scheduledFor(service, conversation.uuid),
         )
     }
 
@@ -773,6 +782,9 @@ object ChatSnapshot {
             editing = correcting?.let { EditPreview(it.uuid, UIHelper.shorten(it.bodyWithoutReplyFallback).toString()) },
             mentions = isGroup && participating,
             contacts = QuickConversationsService.isContactListIntegration(context),
+            canSchedule =
+                participating && correcting == null &&
+                    (conversation.nextEncryption == Message.ENCRYPTION_NONE || conversation.nextEncryption == Message.ENCRYPTION_AXOLOTL),
         )
     }
 

@@ -2,4 +2,6 @@
 <resources>
     <string name="tatrak_hide_notification_text">Скрывать текст сообщений в уведомлениях</string>
     <string name="tatrak_hide_notification_text_summary">В уведомлении видны только название чата и число новых сообщений. Кнопки «Ответить» и «Прочитано» не показываются.</string>
+    <string name="tatrak_scheduled_ask_new_keys">Спрашивать перед отправкой отложенных сообщений на новые ключи</string>
+    <string name="tatrak_scheduled_ask_new_keys_summary">Если в чате есть ключ, о котором вы ещё не решили, отложенное сообщение не отправится само. Когда выключено, оно уйдёт только на доверенные устройства, а вы получите уведомление.</string>
 </resources>

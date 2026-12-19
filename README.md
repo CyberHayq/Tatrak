@@ -97,7 +97,8 @@ covers Cheogram, monocles chat, Prav and Axichat.
 - 🔔 **UnifiedPush notifications.** Push notification support without a Google account; Tatrak
   can also wake other apps as a UnifiedPush distributor and lists the apps registered with it.
 - 💬 **Everyday messaging.** Replies, reactions, read marks in groups, editing, delete for
-  everyone, sticker packs, search across conversations, and encrypted audio and video calls.
+  everyone, sticker packs, scheduled messages, search across conversations, and encrypted audio
+  and video calls.
 - 💾 **Backups.** Back up your chats, or bring them over from a Conversations or monocles chat
   backup.
 - **Activity.** Find contact requests, group invitations and account problems in

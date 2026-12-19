@@ -2,11 +2,15 @@
 
 package am.cyberhayq.chat.ui.common
 
+import am.cyberhayq.chat.scheduled.ScheduledDispatcher
 import am.cyberhayq.chat.ui.chatlist.ChatFolders
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import android.view.LayoutInflater
+import android.view.View
 import android.widget.CheckBox
+import android.widget.LinearLayout
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -37,9 +41,35 @@ fun confirmAction(
         .show()
 
 /**
+ * [confirmAction] for the chat list's and the profile's "Delete chat" / "Leave group": with [scheduled] scheduled
+ * messages it adds the unticked "Also delete N scheduled messages", whose state [action] gets.
+ */
+fun confirmDeleteChat(
+    context: Context,
+    title: CharSequence?,
+    text: CharSequence,
+    @StringRes button: Int,
+    scheduled: Int,
+    action: (deleteScheduled: Boolean) -> Unit,
+): AlertDialog {
+    if (scheduled == 0) return confirmAction(context, title, text, button) { action(false) }
+    val content = LayoutInflater.from(context).inflate(R.layout.tatrak_dialog_checkbox, null)
+    val also = content.findViewById<CheckBox>(R.id.tatrak_checkbox)
+    also.text = context.resources.getQuantityString(R.plurals.tatrak_scheduled_also_delete, scheduled, scheduled)
+    return MaterialAlertDialogBuilder(context)
+        .setTitle(title)
+        .setMessage(text)
+        .setView(content)
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(button) { _, _ -> action(also.isChecked) }
+        .show()
+}
+
+/**
  * ConversationFragment.clearHistoryDialog for the chat and the profile: the same calls in the same
  * order; [onDone] gets whether the chat was closed (left, for a group) as well. The title names [c];
  * the confirmation does nothing once [stillShown] says the host shows another chat. [ticked]: the checkbox at first.
+ * With [scheduled] scheduled messages a second, unticked checkbox deletes them too, after the other calls.
  */
 fun confirmClearHistory(
     activity: Activity,
@@ -47,6 +77,7 @@ fun confirmClearHistory(
     service: () -> XmppConnectionService?,
     stillShown: () -> Boolean = { true },
     ticked: Boolean = false,
+    scheduled: Int = 0,
     onDone: (closed: Boolean) -> Unit,
 ): AlertDialog {
     val content = activity.layoutInflater.inflate(R.layout.tatrak_dialog_checkbox, null)
@@ -56,10 +87,26 @@ fun confirmClearHistory(
         else R.string.tatrak_clear_history_close_chat
     )
     close.isChecked = ticked
+    // shortcut: not kept across a recreation (it comes back unticked, the safe side); keep it like [ticked] if missed
+    val also =
+        if (scheduled == 0) null
+        else
+            activity.layoutInflater.inflate(R.layout.tatrak_dialog_checkbox, null).findViewById<CheckBox>(R.id.tatrak_checkbox).apply {
+                // [clearHistoryTicked] finds the first box by its id
+                id = View.generateViewId()
+                text = activity.resources.getQuantityString(R.plurals.tatrak_scheduled_also_delete, scheduled, scheduled)
+            }
+    val view =
+        if (also == null) content
+        else LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(content)
+            addView(also.parent as View)
+        }
     return MaterialAlertDialogBuilder(activity)
         .setTitle(activity.getString(R.string.tatrak_clear_history_of, c.name))
         .setMessage(R.string.tatrak_clear_history_explained)
-        .setView(content)
+        .setView(view)
         .setNegativeButton(R.string.cancel, null)
         .setPositiveButton(R.string.tatrak_delete) { _, _ ->
             if (!stillShown()) return@setPositiveButton
@@ -70,6 +117,7 @@ fun confirmClearHistory(
                 // closed like the list's Delete: it leaves its folders (issue #14)
                 ChatFolders.removeChats(activity, listOf(c.uuid))
             }
+            if (also?.isChecked == true) ScheduledDispatcher.get(s).deleteForConversation(c.uuid)
             onDone(close.isChecked)
         }
         .show()
