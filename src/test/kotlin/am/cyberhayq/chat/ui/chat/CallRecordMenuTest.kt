@@ -62,6 +62,23 @@ class CallRecordMenuTest {
         compose.onNodeWithText("Audio call").assertDoesNotExist()
     }
 
+    /** The snapshot gives a call record no other action ([MessageActions.NONE]): a tap still opens its menu, not in a group. */
+    private fun tapRecord(isGroup: Boolean, selecting: Boolean = false): Int {
+        var menus = 0
+        compose.setContent { TatrakTheme(darkTheme = false) {
+            MessageRow(record.copy(actions = MessageActions.NONE), isGroup, NoChatActions(), MutableStateFlow(VoicePlayback()),
+                onMenu = { _, _ -> menus++ }, onSelect = {}, onSwipeReply = {}, selecting = selecting)
+        } }
+        compose.onNodeWithText("Missed call").performClick()
+        return menus
+    }
+
+    @Test fun aTapOnTheRecordOpensItsMenu() = assertEquals(1, tapRecord(isGroup = false))
+
+    @Test fun noMenuOnAGroupsRecord() = assertEquals(0, tapRecord(isGroup = true))
+
+    @Test fun noMenuWhileSelecting() = assertEquals(0, tapRecord(isGroup = false, selecting = true))
+
     @Test fun noCallOnOtherMessages() {
         show(record.copy(kind = MessageKind.TEXT, call = null), canCall = true, ongoing = false)
         compose.onNodeWithText("Audio call").assertDoesNotExist()

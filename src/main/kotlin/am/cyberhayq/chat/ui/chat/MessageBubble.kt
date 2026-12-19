@@ -411,7 +411,8 @@ fun MessageRow(
                             // media keep their own tap; the rest opens the menu (Telegram)
                             onClick =
                                 when {
-                                    !item.actions.any -> open ?: {}
+                                    // a call record has no other action: its menu offers the call back (MessageMenu)
+                                    !item.actions.any -> if (item.kind == MessageKind.CALL && !isGroup && !selecting) openMenu else open ?: {}
                                     selecting -> select
                                     else -> open ?: openMenu
                                 },

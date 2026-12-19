@@ -12,6 +12,10 @@
   selection first. Profile is a new "My profile" page with the account's connection status and
   "Edit account" (under "All accounts": "Choose account", the account list). Saved messages still opens the chat.
 
+### Fixes
+- Tapping a call record in a one-to-one chat opens its menu with "Audio call" again; it did
+  nothing, so the call back added in 0.9.0-beta.1 could not be reached.
+
 ## 0.9.0-beta.2
 
 ### Interface

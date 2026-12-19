@@ -344,7 +344,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   Call records get no key line. In a one-to-one chat a call record's menu starts with "Audio call"
   (`ChatActions.call(false)`, the header button's flow), or "Return to ongoing call" while a call
   runs: the record keeps no video flag, so it cannot call back the same way Telegram does
-  (owner, 2026-12-18). `ContactDetailsActivity` lists the message's key even when it is
+  (owner, 2026-12-18). A call record has no other action (`MessageActions.NONE`), so
+  `MessageRow` opens its menu on a tap by its kind (one-to-one chat, not while selecting).
+  `ContactDetailsActivity` lists the message's key even when it is
   inactive and inactive devices are hidden (Tatrak edit).
 - Retractions (XEP-0424) of OMEMO messages need proof: the retraction must be encrypted with the
   message's key (or come from one of our own trusted devices), else the message stays and the
