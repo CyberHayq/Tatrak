@@ -1,5 +1,8 @@
 package am.cyberhayq.chat.ui.viewer
 
+import am.cyberhayq.chat.ui.theme.rememberPreference
+import androidx.compose.runtime.SideEffect
+import androidx.preference.PreferenceManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
@@ -164,6 +167,16 @@ interface ViewerActions {
     fun videoFile(key: String): File?
 }
 
+internal object VideoAutoplay {
+    const val KEY = "tatrak_autoplay_videos"
+
+    @Composable
+    fun rememberEnabled(): Boolean = rememberPreference(KEY) { it.getBoolean(KEY, false) }
+
+    fun set(context: Context, enabled: Boolean) =
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, enabled).apply()
+}
+
 /**
  * Tatrak: the full-screen photo and video viewer. Swipe sideways through the chat's media, pinch or
  * double-tap to zoom, swipe down to close, tap to show or hide the bars.
@@ -174,6 +187,9 @@ fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modi
         Box(modifier.fillMaxSize().background(Color.Black))
         return
     }
+    val autoplay = VideoAutoplay.rememberEnabled()
+    // Keep the one-shot outside the pager: loading the gallery changes the tapped item's index.
+    var opening by rememberSaveable { mutableStateOf(true) }
     var chrome by rememberSaveable { mutableStateOf(true) }
     var dragY by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
@@ -209,7 +225,9 @@ fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modi
             val item = state.items[page]
             val current = pager.settledPage == page
             if (item.video) {
-                VideoPage(item, current, chrome, actions, { chrome = !chrome }, dismiss)
+                val first = opening && current && page == state.start
+                if (first) SideEffect { opening = false }
+                VideoPage(item, current, autoplay || first, chrome, actions, { chrome = !chrome }, dismiss)
             } else {
                 ImagePage(item, current, actions, { chrome = !chrome }, dismiss)
             }
@@ -367,21 +385,15 @@ private fun ImagePage(item: ViewerItem, current: Boolean, actions: ViewerActions
 private fun VideoPage(
     item: ViewerItem,
     current: Boolean,
+    autoplay: Boolean,
     chrome: Boolean,
     actions: ViewerActions,
     onTap: () -> Unit,
     dismiss: Dismiss,
 ) {
-    var started by remember { mutableStateOf(false) }
-    // a string res id: a failed read while playing (a damaged part of the file) or a format the phone cannot play
-    var failed by remember { mutableIntStateOf(0) }
-    // leaving the page stops playback
-    LaunchedEffect(current) {
-        if (!current) {
-            started = false
-            failed = 0
-        }
-    }
+    // Sample autoplay only on entry. Leaving disposes the player and resets this visit's error.
+    var failed by rememberSaveable(current) { mutableIntStateOf(0) }
+    var started by remember(current) { mutableStateOf(current && (autoplay || failed != 0)) }
     if (started && failed == 0) {
         VideoSurface(item, current, chrome, actions, onTap, dismiss) { failed = it }
         return
@@ -401,7 +413,7 @@ private fun VideoPage(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                PlayButton(Modifier.align(Alignment.Center)) { started = true }
+                PlayButton(Modifier.align(Alignment.Center)) { if (current) started = true }
             }
         }
     }

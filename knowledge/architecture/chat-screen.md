@@ -650,7 +650,9 @@ the Activity Result API and retries the send on `RESULT_OK`.
 
 A long press on the send button offers "Schedule message" for plain text (no reply, edit,
 attachments, recording or private message; `ComposerInfo.canSchedule` plus the composer's own
-conditions). `SchedulePicker.kt` shows a Material3 date picker, then a time picker. The rules for
+conditions). The menu is not focusable (`PopupProperties(focusable = false)`), so the text
+field keeps focus and an open keyboard stays up, as in Telegram (issue #31, 2026-12-19).
+`SchedulePicker.kt` shows a Material3 date picker, then a time picker. The rules for
 the default time, the bounds and daylight-saving changes are in `ScheduleTime`. `ChatFragment`
 passes the text through the same trust check as a send (`AfterTrust.Schedule`) and hands it to
 `ScheduledDispatcher`. The composer is cleared only once the row is written.

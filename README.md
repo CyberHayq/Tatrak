@@ -211,7 +211,7 @@ is still pending. Planned features have no committed release dates.
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
 | Swipe back one level from Settings, folders, calls, details, search, media and About | 🧪 In testing |
 | Media, Files and Audio tabs in the chat list search, filtered by file name | 🧪 In testing |
-| Videos play in the app's own viewer: pinch to zoom, a list of speeds from 0.5× to 2×; unzoomed, a double tap on the left or right side jumps 10 seconds and one in the middle zooms in, and a double tap on a zoomed video goes back to fit | 🧪 In testing |
+| Videos play in the app's own viewer and start at once when opened from the chat (a setting also starts the ones you swipe to): pinch to zoom, a list of speeds from 0.5× to 2×; unzoomed, a double tap on the left or right side jumps 10 seconds and one in the middle zooms in, and a double tap on a zoomed video goes back to fit | 🧪 In testing |
 | Optional time zone in each account's profile, used in one-to-one night-time hints | 🧪 In testing |
 | Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |
 | Replies, reactions, editing, delete for everyone, sticker packs, search across conversations | 🧪 In testing |

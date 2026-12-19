@@ -1,6 +1,11 @@
 package am.cyberhayq.chat.ui.viewer
 
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -98,9 +103,45 @@ class MediaViewerScreenshotTest {
 
     @Test
     fun video() {
-        compose.setContent { TatrakTheme(darkTheme = true) { MediaViewerScreen(ViewerState(items, start = 2), Fake) } }
+        compose.setContent { TatrakTheme(darkTheme = true) { MediaViewerScreen(ViewerState(items, start = 1), Fake) } }
+        compose.onRoot().performTouchInput { swipeLeft() }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/viewer_video.png")
+    }
+
+    @Test
+    fun autoplayOnlyOnEntry() {
+        val attempts = mutableListOf<String>()
+        val actions = object : ViewerActions by Fake {
+            override fun videoFile(key: String): java.io.File? {
+                attempts.add(key)
+                return null // playback fails, never retry during this visit
+            }
+        }
+        val opened = ViewerItem("v", video = true)
+        val state = mutableStateOf(ViewerState(listOf(opened)))
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { TatrakTheme(darkTheme = true) { MediaViewerScreen(state.value, actions) } }
+        compose.runOnIdle { state.value = ViewerState(listOf(items.first(), opened, ViewerItem("w", video = true)), start = 1) }
+        compose.waitForIdle()
+        fun next() = compose.onRoot().performTouchInput { swipeLeft() }
+        fun back() = compose.onRoot().performTouchInput { swipeRight() }
+        next()
+        restoration.emulateSavedInstanceStateRestore()
+        back()
+        compose.runOnIdle { assertEquals(listOf("v"), attempts) }
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        VideoAutoplay.set(context, true)
+        try {
+            compose.waitForIdle()
+            next()
+            compose.waitForIdle()
+            restoration.emulateSavedInstanceStateRestore()
+            back()
+            compose.runOnIdle { assertEquals(listOf("v", "w", "v"), attempts) }
+        } finally {
+            VideoAutoplay.set(context, false)
+        }
     }
 
     /** Issue #30: the bar with the speed, and both double-tap hints while they show. */

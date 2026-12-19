@@ -126,4 +126,7 @@
     <string name="tatrak_dialer_incoming">Входящие через приложение «Телефон»</string>
     <string name="tatrak_dialer_incoming_summary">Звонки с номеров шлюза принимает приложение «Телефон»</string>
     <string name="tatrak_dialer_no_settings">На этом телефоне нет экрана аккаунтов для звонков</string>
+    <string name="tatrak_viewer_playback">Воспроизведение</string>
+    <string name="tatrak_autoplay_videos">Автовоспроизведение видео</string>
+    <string name="tatrak_autoplay_videos_summary">Автоматически запускать видео при перелистывании в просмотрщике</string>
 </resources>

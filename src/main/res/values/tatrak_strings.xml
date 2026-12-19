@@ -131,4 +131,7 @@
     <string name="tatrak_dialer_incoming">Incoming calls through the Phone app</string>
     <string name="tatrak_dialer_incoming_summary">Calls from gateway numbers ring in the Phone app</string>
     <string name="tatrak_dialer_no_settings">This phone has no screen for calling accounts</string>
+    <string name="tatrak_viewer_playback">Playback</string>
+    <string name="tatrak_autoplay_videos">Autoplay videos</string>
+    <string name="tatrak_autoplay_videos_summary">Play videos automatically when you swipe to them in the media viewer</string>
 </resources>

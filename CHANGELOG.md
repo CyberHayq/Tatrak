@@ -6,6 +6,12 @@
 - Tapping a call record in a one-to-one chat asks at once whether to call back, without a menu
   first.
 
+### Interface
+- Video viewer (issue #30): a video opened from the chat starts playing at once; one tap is
+  enough. Videos you swipe to still wait for Play, unless Settings > Attachments > Playback >
+  "Autoplay videos" is on (off by default).
+- Scheduled messages (issue #31): holding the send button no longer hides the keyboard.
+
 ## 0.9.0-beta.3
 
 ### Interface

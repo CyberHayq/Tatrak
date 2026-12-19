@@ -131,6 +131,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.focus.FocusRequester
@@ -694,7 +695,12 @@ private fun SendButton(editing: Boolean, schedulable: Boolean, onSchedule: () ->
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
-        DropdownMenu(expanded = menu && schedulable, onDismissRequest = { menu = false }) {
+        // not focusable: the text field keeps focus, so an open keyboard stays up (as Telegram; issue #31)
+        DropdownMenu(
+            expanded = menu && schedulable,
+            onDismissRequest = { menu = false },
+            properties = PopupProperties(focusable = false),
+        ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.tatrak_scheduled_menu)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_schedule_24dp), contentDescription = null) },

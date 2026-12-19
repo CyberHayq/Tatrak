@@ -49,4 +49,13 @@
             android:summary="@string/tatrak_voice_microphone_summary"
             android:title="@string/tatrak_voice_microphone" />
     </PreferenceCategory>
+    <!-- Tatrak: playback in the full-screen viewer. -->
+    <PreferenceCategory android:title="@string/tatrak_viewer_playback">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:icon="@drawable/ic_movie_24dp"
+            android:key="tatrak_autoplay_videos"
+            android:title="@string/tatrak_autoplay_videos"
+            android:summary="@string/tatrak_autoplay_videos_summary" />
+    </PreferenceCategory>
 </PreferenceScreen>
