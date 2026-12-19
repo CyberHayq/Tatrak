@@ -7,13 +7,11 @@ import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.Button;
-import android.widget.Toast;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.view.ActionMode;
-import androidx.core.content.ContextCompat;
 import androidx.databinding.DataBindingUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.common.base.Enums;
@@ -21,12 +19,8 @@ import com.google.common.base.Strings;
 import com.google.common.collect.Collections2;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.google.common.util.concurrent.FutureCallback;
-import com.google.common.util.concurrent.Futures;
 import eu.siacs.conversations.Config;
 import eu.siacs.conversations.R;
 import eu.siacs.conversations.databinding.ActivityMediaBrowserBinding;
@@ -35,15 +29,12 @@ import eu.siacs.conversations.databinding.ItemFilterTypeBinding;
 import eu.siacs.conversations.entities.Account;
 import eu.siacs.conversations.entities.Contact;
 import eu.siacs.conversations.entities.Conversation;
-import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.ui.adapter.MediaAdapter;
 import eu.siacs.conversations.ui.interfaces.OnMediaLoaded;
 import eu.siacs.conversations.ui.util.Attachment;
 import eu.siacs.conversations.ui.util.GridManager;
 import eu.siacs.conversations.ui.util.ViewUtil;
 import eu.siacs.conversations.xmpp.Jid;
-import java.io.File;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -168,6 +159,9 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
     private ActionMode actionMode;
     private EnumSet<FilterType> appliedFilter = EnumSet.allOf(FilterType.class);
     private MediaBrowserCompose compose;
+    // Tatrak: share, save and delete live in MediaActionsHelper, shared with the chat list's Media page
+    private final MediaActionsHelper mediaActions =
+            new MediaActionsHelper(this, this::finishSelection, this::reloadMediaFiles);
 
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
@@ -313,58 +307,11 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
 
     /** Whether some of the attachments are in private storage ("save" is shown for them). */
     boolean canSaveAttachments(final List<Attachment> attachments) {
-        final var service = xmppConnectionService;
-        if (service == null) {
-            return false;
-        }
-        final var storageLocations = service.getFileBackend().inferStorageLocation(attachments);
-        return !Collections2.filter(storageLocations, sl -> sl != null && !sl.sharedStorage())
-                .isEmpty();
+        return mediaActions.canSave(attachments);
     }
 
     void saveAttachments(final List<Attachment> attachments) {
-        // Tatrak: the first save warns that the copy is not encrypted
-        am.cyberhayq.chat.ui.storage.MediaPrompts.confirmSave(
-                this, () -> saveAttachmentsNow(attachments));
-    }
-
-    private void saveAttachmentsNow(final List<Attachment> attachments) {
-        final var fileBackend = xmppConnectionService.getFileBackend();
-        final var storageLocations = fileBackend.inferStorageLocation(attachments);
-        if (storageLocations.isEmpty()) {
-            return;
-        }
-        final var actionMode = this.actionMode;
-        if (actionMode != null) {
-            actionMode.finish();
-            this.mMediaAdapter.clearSelection();
-        }
-        final var future = fileBackend.saveInternalToExternal(storageLocations);
-        Futures.addCallback(
-                future,
-                new FutureCallback<>() {
-                    @Override
-                    public void onSuccess(List<File> result) {
-                        // Tatrak: says how many were saved, not how many were tried
-                        Toast.makeText(
-                                        getApplicationContext(),
-                                        am.cyberhayq.chat.ui.media.SaveResult.message(
-                                                getApplicationContext(), result),
-                                        Toast.LENGTH_LONG)
-                                .show();
-                    }
-
-                    @Override
-                    public void onFailure(@NonNull Throwable t) {
-                        Log.e(Config.LOGTAG, "could not save attachments", t);
-                        Toast.makeText(
-                                        getApplicationContext(),
-                                        R.string.could_not_save_files,
-                                        Toast.LENGTH_LONG)
-                                .show();
-                    }
-                },
-                ContextCompat.getMainExecutor(this));
+        mediaActions.save(attachments);
     }
 
     private void deleteSelectedAttachments() {
@@ -372,21 +319,7 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
     }
 
     void deleteAttachments(final List<Attachment> attachments) {
-        final var files =
-                Collections2.transform(
-                        Collections2.filter(
-                                attachments,
-                                a -> "file".equals(Objects.requireNonNull(a).getUri().getScheme())),
-                        a ->
-                                new File(
-                                        Objects.requireNonNull(
-                                                Objects.requireNonNull(a).getUri().getPath())));
-        if (files.isEmpty()) {
-            return;
-        }
-        // Tatrak: says that the files also go from the other messages that show them
-        am.cyberhayq.chat.ui.common.Confirm.confirmDeleteFiles(
-                this, files, () -> deleteMediaFiles(files));
+        mediaActions.delete(attachments);
     }
 
     private void selectAllAttachments() {
@@ -399,69 +332,21 @@ public class MediaBrowserActivity extends XmppActivity implements OnMediaLoaded 
         actionMode.invalidate();
     }
 
-    private void deleteMediaFiles(final Collection<File> files) {
-        final var actionMode = this.actionMode;
-        if (actionMode != null) {
-            actionMode.finish();
-            this.mMediaAdapter.clearSelection();
-        }
-        final var future = xmppConnectionService.deleteMediaFiles(files);
-        Futures.addCallback(
-                future,
-                new FutureCallback<>() {
-                    @Override
-                    public void onSuccess(Void result) {
-                        reloadMediaFiles();
-                    }
-
-                    @Override
-                    public void onFailure(@NonNull Throwable t) {
-                        Log.e(Config.LOGTAG, "could not delete files", t);
-                    }
-                },
-                ContextCompat.getMainExecutor(this));
-    }
-
     private void shareSelectedAttachments() {
         shareAttachments(this.mMediaAdapter.getSelectedAttachments());
     }
 
     void shareAttachments(final List<Attachment> attachments) {
-        if (attachments.isEmpty()) {
-            return;
+        mediaActions.share(attachments);
+    }
+
+    /** Before a save or a delete starts: the selection ends, as these actions always did. */
+    private void finishSelection() {
+        final var actionMode = this.actionMode;
+        if (actionMode != null) {
+            actionMode.finish();
+            this.mMediaAdapter.clearSelection();
         }
-        final var mimes =
-                ImmutableSet.copyOf(
-                        Lists.transform(
-                                attachments,
-                                a -> ViewUtil.nullToWildcard(Objects.requireNonNull(a).getMime())));
-        final var uris = new ArrayList<android.net.Uri>();
-        for (final Attachment a : attachments) {
-            try {
-                uris.add(
-                        FileBackend.getUriForUri(this, a.getUri())
-                                .buildUpon()
-                                .appendQueryParameter("uuid", a.getUuid().toString())
-                                .build());
-            } catch (final SecurityException e) {
-                // Tatrak: a file outside file_paths.xml (e.g. from a restored backup) is not shared
-                Toast.makeText(
-                                this,
-                                getString(R.string.no_permission_to_access_x, a.getUri().getPath()),
-                                Toast.LENGTH_SHORT)
-                        .show();
-                return;
-            }
-        }
-        final var intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-        if (mimes.size() == 1) {
-            intent.setType(Iterables.getOnlyElement(mimes));
-        } else {
-            intent.setType(ViewUtil.WILDCARD);
-        }
-        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(Intent.createChooser(intent, null));
     }
 
     public void onSaveInstanceState(@NonNull final Bundle bundle) {
