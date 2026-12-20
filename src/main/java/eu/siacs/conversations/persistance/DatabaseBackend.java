@@ -81,7 +81,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 67; // Tatrak: stable order for equal message timestamps
+    public static final int DATABASE_VERSION = 68; // Tatrak: index history pages by conversation and time
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -301,6 +301,10 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                     + "("
                     + Message.CONVERSATION
                     + ")";
+    // Tatrak: keep the original definition above for the v35 migration.
+    private static final String CREATE_MESSAGE_HISTORY_INDEX =
+            "CREATE INDEX message_conversation_index ON " + Message.TABLENAME
+                    + "(" + Message.CONVERSATION + ", " + Message.TIME_SENT + " DESC)";
     private static final String CREATE_MESSAGE_DELETED_INDEX =
             "CREATE INDEX message_deleted_index ON "
                     + Message.TABLENAME
@@ -608,7 +612,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                         + Conversation.UUID
                         + ") ON DELETE CASCADE);");
         db.execSQL(CREATE_MESSAGE_TIME_INDEX);
-        db.execSQL(CREATE_MESSAGE_CONVERSATION_INDEX);
+        db.execSQL(CREATE_MESSAGE_HISTORY_INDEX);
         db.execSQL(CREATE_MESSAGE_DELETED_INDEX);
         db.execSQL(CREATE_MESSAGE_RELATIVE_FILE_PATH_INDEX);
         db.execSQL(CREATE_MESSAGE_TYPE_INDEX);
@@ -1282,6 +1286,10 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         if (oldVersion < 67 && newVersion >= 67) {
             addMessageOrder(db);
         }
+        if (oldVersion < 68 && newVersion >= 68) {
+            db.execSQL("DROP INDEX IF EXISTS message_conversation_index");
+            db.execSQL(CREATE_MESSAGE_HISTORY_INDEX);
+        }
     }
 
     private void canonicalizeJids(SQLiteDatabase db) {
@@ -1588,7 +1596,8 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         }
         Cursor cursor =
                 db.query(
-                        Message.TABLENAME,
+                        // Tatrak: after ANALYZE the parent index can force a full history sort.
+                        Message.TABLENAME + " INDEXED BY message_conversation_index",
                         null,
                         where,
                         args,

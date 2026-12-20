@@ -7,11 +7,14 @@ import am.cyberhayq.chat.scheduled.TestApp
 import am.cyberhayq.chat.xmpp.OmemoAlbum
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Message
 import eu.siacs.conversations.xmpp.Jid
+import net.zetetic.database.sqlcipher.SQLiteQueryBuilder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +30,9 @@ import net.zetetic.database.sqlcipher.SQLiteDatabase as EncryptedDatabase
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(application = TestApp::class, sdk = [35], shadows = [OpenPlatformDatabase::class, PlatformDatabase::class])
 class HistoryPagingTest {
+    private val legacyIndex = "CREATE INDEX message_conversation_index ON messages(conversationUuid)"
+    private val historyIndex = "CREATE INDEX message_conversation_index ON messages(conversationUuid, timeSent DESC)"
+
     @Test fun pairAcrossPages() = checkPages((1..100).map { if (it == 51) 50 else it })
     @Test fun threePagesOfTies() = checkPages(List(107) { 100 })
     @Test fun deletedBoundary() = checkPages(List(51) { 100 }, deleteFirst = true)
@@ -44,6 +50,7 @@ class HistoryPagingTest {
             val columns = Message(chat, "fixture", Message.ENCRYPTION_NONE).contentValues.keySet()
                 .joinToString { if (it == Message.TIME_SENT) "$it INTEGER" else "$it TEXT" }
             db.execSQL("CREATE TABLE messages ($columns, ${Message.SHARED_STORAGE})")
+            db.execSQL(historyIndex)
             fun receive(body: String, time: Long, offset: Int? = null) {
                 val message = Message(chat, body, Message.ENCRYPTION_NONE).apply { setTime(time) }
                 if (offset == null) chat.add(message) else chat.prepend(offset, message)
@@ -68,13 +75,20 @@ class HistoryPagingTest {
 
     @Implements(value = EncryptedDatabase::class, isInAndroidSdk = false)
     class WritableDatabase {
+        companion object {
+            lateinit var lastQuery: Pair<String, Array<String>>
+        }
+
         private val db get() = PlatformDatabase.sqlite
         @Implementation fun execSQL(sql: String) = db.execSQL(sql)
         @Implementation fun execSQL(sql: String, args: Array<Any>) = db.execSQL(sql, args)
         @Implementation fun rawQuery(sql: String, args: Array<String>) = db.rawQuery(sql, args)
         @Implementation fun query(table: String, columns: Array<String>?, where: String, args: Array<String>,
-            group: String?, having: String?, order: String, limit: String) =
-            db.query(table, columns, where, args, group, having, order, limit)
+            group: String?, having: String?, order: String, limit: String): android.database.Cursor {
+            val sql = SQLiteQueryBuilder.buildQueryString(false, table, columns, where, group, having, order, limit)
+            lastQuery = sql to args
+            return db.rawQuery(sql, args)
+        }
         @Implementation fun beginTransaction() = db.beginTransaction()
         @Implementation fun setTransactionSuccessful() = db.setTransactionSuccessful()
         @Implementation fun endTransaction() = db.endTransaction()
@@ -89,15 +103,128 @@ class HistoryPagingTest {
         Conversation.STATUS_AVAILABLE, Conversation.MODE_SINGLE, Conversation.Attributes.parse(null))
     private fun Conversation.tied(body: String) = Message(this, body, Message.ENCRYPTION_NONE).apply { setTime(100) }
 
+    private fun SQLiteDatabase.restoreLegacyIndex() {
+        execSQL("DROP INDEX message_conversation_index")
+        execSQL(legacyIndex)
+    }
+
+    private fun SQLiteDatabase.indexKeys() =
+        rawQuery("PRAGMA index_xinfo(message_conversation_index)", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    if (cursor.getInt(5) == 1) add(cursor.getString(2) to cursor.getInt(3))
+                }
+            }
+        }
+
+    private fun SQLiteDatabase.checkHistoryIndex() {
+        assertEquals(listOf("conversationUuid" to 0, "timeSent" to 1), indexKeys())
+        assertEquals(68, DatabaseBackend.DATABASE_VERSION)
+    }
+
     @Test
     @Config(shadows = [WritableDatabase::class])
-    fun upgradeFrom66KeepsLegacyOrderEvenAfterEdits() {
+    fun freshHistoryPlansAfterAnalyze() = checkHistory(upgrade = false)
+
+    @Test
+    @Config(shadows = [WritableDatabase::class])
+    fun upgradeFrom67PreservesHistoryAndPlansAfterAnalyze() = checkHistory(upgrade = true)
+
+    private fun checkHistory(upgrade: Boolean) {
+        val backend = backend()
+        val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
+        SQLiteDatabase.create(null).use { db ->
+            PlatformDatabase.sqlite = db
+            backend.onCreate(encrypted)
+            if (upgrade) db.restoreLegacyIndex()
+            val chat = chat()
+            db.insertOrThrow("conversations", null, chat.contentValues)
+            val parent = chat.tied("parent").also { chat.add(it) }
+            val child = chat.tied("child").apply { parentUuid = parent.uuid }
+            val archive = chat.tied("archive").also { chat.prepend(0, it) }
+            val older = chat.tied("older").apply { setTime(50) }
+            val latest = chat.tied("latest").apply { setTime(200) }
+            for (message in listOf(latest, archive, older, parent, child)) backend.createMessage(message)
+            val other = chat.tied("other").contentValues.apply { put(Message.CONVERSATION, "other-chat") }
+            db.insertOrThrow("messages", null, other)
+            if (upgrade) backend.onUpgrade(encrypted, 67, 68)
+            db.execSQL("ANALYZE")
+
+            fun plan(sql: String, args: Array<String>) =
+                db.rawQuery("EXPLAIN QUERY PLAN $sql", args).use { cursor ->
+                    buildList { while (cursor.moveToNext()) add(cursor.getString(3)) }.joinToString()
+                }
+            fun checkPagePlan(predicate: String) {
+                val (sql, args) = WritableDatabase.lastQuery
+                assertTrue(sql, "INDEXED BY message_conversation_index" in sql)
+                val detail = plan(sql, args)
+                assertTrue(detail, "SEARCH messages USING INDEX message_conversation_index ($predicate)" in detail)
+                assertTrue(detail, "USE TEMP B-TREE FOR ORDER BY" !in detail)
+            }
+
+            val reader = chat()
+            val page = backend.getMessages(reader, 2)
+            assertEquals(listOf(parent.uuid, latest.uuid), page.map { it.uuid })
+            assertEquals(child.uuid, page.first().children.single().uuid)
+            checkPagePlan("conversationUuid=?")
+            page.forEachIndexed { index, message -> reader.prepend(index, message) }
+            val previous = backend.getMessages(reader, 2, page.first().timeSent)
+            assertEquals(listOf(older.uuid, archive.uuid), previous.map { it.uuid })
+            checkPagePlan("conversationUuid=? AND timeSent<?")
+            db.checkHistoryIndex()
+            val count = "SELECT count(*) FROM messages WHERE conversationUuid=?"
+            val args = arrayOf(chat.uuid)
+            val detail = plan(count, args)
+            assertTrue(detail, "USING COVERING INDEX message_conversation_index (conversationUuid=?)" in detail)
+            db.rawQuery(count, args).use { assertTrue(it.moveToFirst()); assertEquals(5, it.getInt(0)) }
+            db.rawQuery(count, arrayOf("other-chat")).use { assertTrue(it.moveToFirst()); assertEquals(1, it.getInt(0)) }
+        }
+    }
+
+    @Test
+    @Config(shadows = [WritableDatabase::class])
+    fun failedIndexCreationRollsBackWithUpgradeTransaction() {
+        SQLiteDatabase.create(null).use { db ->
+            PlatformDatabase.sqlite = db
+            // Missing timeSent makes CREATE INDEX fail after DROP inside the helper's transaction.
+            db.execSQL("CREATE TABLE messages(conversationUuid TEXT)")
+            db.execSQL(legacyIndex)
+            db.execSQL("INSERT INTO messages VALUES ('chat')")
+            val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
+            val failure = assertThrows(SQLiteException::class.java) {
+                db.beginTransaction()
+                try {
+                    backend().onUpgrade(encrypted, 67, 68)
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
+            assertTrue(failure.message.orEmpty().contains("timeSent"))
+            assertEquals(listOf("conversationUuid" to 0), db.indexKeys())
+            db.rawQuery("SELECT conversationUuid FROM messages", null).use {
+                assertTrue(it.moveToFirst())
+                assertEquals("chat", it.getString(0))
+            }
+        }
+    }
+
+    @Test
+    @Config(shadows = [WritableDatabase::class])
+    fun upgradeFrom66KeepsLegacyOrderEvenAfterEdits() = checkLegacyOrder(68)
+
+    @Test
+    @Config(shadows = [WritableDatabase::class])
+    fun upgradeStoppingAt67KeepsLegacyIndexAndOrder() = checkLegacyOrder(67)
+
+    private fun checkLegacyOrder(target: Int) {
         val backend = backend()
         val chat = chat()
         val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
         SQLiteDatabase.create(null).use { db ->
             PlatformDatabase.sqlite = db
             backend.onCreate(encrypted)
+            db.restoreLegacyIndex()
             db.execSQL("DROP TRIGGER tatrak_message_order_insert")
             db.execSQL("DROP TRIGGER tatrak_message_order_update")
             db.execSQL("ALTER TABLE conversations DROP COLUMN tatrak_message_order")
@@ -110,8 +237,9 @@ class HistoryPagingTest {
                 values.remove("tatrak_page_offset")
                 db.insertOrThrow("messages", null, values)
             }
-            assertEquals(67, DatabaseBackend.DATABASE_VERSION)
-            backend.onUpgrade(encrypted, 66, 67)
+            backend.onUpgrade(encrypted, 66, target)
+            if (target == 67) assertEquals(listOf("conversationUuid" to 0), db.indexKeys())
+            else db.checkHistoryIndex()
             val old = backend.getMessages(chat, 50)
             assertEquals(listOf("old2", "old1"), old.map { it.body })
             old.first().body = "edited"
@@ -240,6 +368,7 @@ class HistoryPagingTest {
             val values = Message(chat, "fixture", Message.ENCRYPTION_NONE).contentValues
             val columns = values.keySet().joinToString { if (it == Message.TIME_SENT) "$it INTEGER" else "$it TEXT" }
             db.execSQL("CREATE TABLE messages ($columns, ${Message.SHARED_STORAGE})")
+            db.execSQL(historyIndex)
             times.forEachIndexed { id, time ->
                 values.put(Message.UUID, id.toString())
                 values.put(Message.TIME_SENT, time)
