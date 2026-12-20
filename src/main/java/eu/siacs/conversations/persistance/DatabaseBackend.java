@@ -1548,7 +1548,8 @@ public class DatabaseBackend extends SQLiteOpenHelper {
     }
 
     public CopyOnWriteArrayList<Conversation> getConversations(int status) {
-        CopyOnWriteArrayList<Conversation> list = new CopyOnWriteArrayList<>();
+        // Tatrak: collect rows locally to avoid copying the list on every append.
+        final ArrayList<Conversation> list = new ArrayList<>();
         SQLiteDatabase db = this.getReadableDatabase();
         String[] selectionArgs = {Integer.toString(status)};
         Cursor cursor =
@@ -1571,7 +1572,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
             list.add(conversation);
         }
         cursor.close();
-        return list;
+        return new CopyOnWriteArrayList<>(list);
     }
 
     public ArrayList<Message> getMessages(Conversation conversations, int limit) {

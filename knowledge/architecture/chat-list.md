@@ -88,6 +88,12 @@ Why the fragment lives in `eu.siacs.conversations.ui`: see the
 [UI bridge decision](../decisions/ui-bridge-fragments.md).
 
 # Snapshot model
+During restore, `DatabaseBackend.getConversations(status)` collects valid rows in
+a local `ArrayList` and constructs one `CopyOnWriteArrayList` when the cursor closes.
+The query still orders by creation time descending. The service binds available
+chats to their accounts in its existing shared list. Archive callers still receive
+independent lists with snapshot iterators. No schema or data changes are needed.
+
 
 `ChatListItem` (all `@Immutable`) carries: `uuid`, `title`, `isGroup`, `preview`,
 `previewSender` (first name in groups, "You" for own messages), `isDraft`,

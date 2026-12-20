@@ -13,6 +13,7 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Loading large chat lists avoids copying the whole list for every chat restored.
 - Media search and the viewer prepare file lists in the background. Closing the viewer
   discards late results. If the all-chats lookup fails, the selected file stays open.
 - Switching accounts quickly no longer lets a late refresh replace the chat list with
