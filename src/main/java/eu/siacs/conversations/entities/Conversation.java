@@ -56,6 +56,7 @@ public class Conversation extends AbstractEntity
     public static final String CREATED = "created";
     public static final String MODE = "mode";
     public static final String ATTRIBUTES = "attributes";
+    public static final String MESSAGE_ORDER = "tatrak_message_order";
 
     protected final ArrayList<Message> messages = new ArrayList<>();
     public AtomicBoolean messagesLoaded = new AtomicBoolean(true);
@@ -111,7 +112,7 @@ public class Conversation extends AbstractEntity
     }
 
     public static Conversation fromCursor(final Cursor cursor) {
-        return new Conversation(
+        final var conversation = new Conversation(
                 cursor.getString(cursor.getColumnIndexOrThrow(UUID)),
                 cursor.getString(cursor.getColumnIndexOrThrow(NAME)),
                 cursor.getString(cursor.getColumnIndexOrThrow(CONTACT)),
@@ -121,6 +122,8 @@ public class Conversation extends AbstractEntity
                 cursor.getInt(cursor.getColumnIndexOrThrow(STATUS)),
                 cursor.getInt(cursor.getColumnIndexOrThrow(MODE)),
                 Attributes.parse(cursor.getString(cursor.getColumnIndexOrThrow(ATTRIBUTES))));
+        conversation.messageOrder = cursor.getLong(cursor.getColumnIndexOrThrow(MESSAGE_ORDER));
+        return conversation;
     }
 
     public static Message getLatestMarkableMessage(
@@ -1008,14 +1011,34 @@ public class Conversation extends AbstractEntity
                         Config.ALWAYS_NOTIFY_BY_DEFAULT || isPrivateAndNonAnonymous());
     }
 
+    // Tatrak: capture list order here, since database writes can run out of order.
+    private long messageOrder;
+    private long archivePage;
+
+    // Some legacy sends persist before add(). Reserve their position only once.
+    public long assignMessageOrder(Message message, boolean promoted) {
+        synchronized (this.messages) {
+            if (promoted || message.orderGroup == 0) {
+                message.orderGroup = ++messageOrder;
+                message.pageOffset = 0;
+            }
+            return message.orderGroup;
+        }
+    }
+
     public void add(Message message) {
         synchronized (this.messages) {
+            assignMessageOrder(message, false);
             this.messages.add(message);
         }
     }
 
     public void prepend(int offset, Message message) {
         synchronized (this.messages) {
+            // Each older MAM page starts at zero and arrives in forward order.
+            if (offset == 0 || archivePage == 0) archivePage = -(++messageOrder);
+            message.orderGroup = archivePage;
+            message.pageOffset = offset;
             this.messages.add(Math.min(offset, this.messages.size()), message);
         }
     }

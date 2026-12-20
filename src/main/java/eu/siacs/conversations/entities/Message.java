@@ -122,6 +122,9 @@ public class Message extends AbstractEntity
     public static final String SFS_ID = "tatrak_sfs_id";
     // Tatrak: an SFS source's stanza id, or (without an SFS id) a decrypted OMEMO part's attach-to id.
     public static final String SFS_SOURCE_ID = "tatrak_sfs_source_id";
+    // Tatrak: negative groups are older archive pages, positive groups are appends.
+    public static final String ORDER_GROUP = "tatrak_order_group";
+    public static final String PAGE_OFFSET = "tatrak_page_offset";
     public static final String ME_COMMAND = "/me ";
 
     public static final String ERROR_MESSAGE_CANCELLED = "eu.siacs.conversations.cancelled";
@@ -133,6 +136,8 @@ public class Message extends AbstractEntity
     protected String body;
     protected String encryptedBody;
     protected long timeSent;
+    long orderGroup;
+    int pageOffset;
     protected int encryption;
     protected int status;
     protected int type;
@@ -405,6 +410,8 @@ public class Message extends AbstractEntity
                         ? body.substring(0, Config.MAX_STORAGE_MESSAGE_CHARS)
                         : body);
         values.put(TIME_SENT, timeSent);
+        values.put(ORDER_GROUP, orderGroup);
+        values.put(PAGE_OFFSET, pageOffset);
         values.put(ENCRYPTION, encryption);
         values.put(STATUS, status);
         values.put(TYPE, type);

@@ -13,6 +13,7 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- New messages with matching timestamps keep their chat order after reopening, including older archive pages. Existing history keeps its previous order.
 - Scrolling back through local history now includes messages sent in the same millisecond across a page boundary.
 - Chat list search loads file names in batches instead of querying the database for every attachment.
 - Sending one video skips a redundant size check that could decode a second frame before upload.

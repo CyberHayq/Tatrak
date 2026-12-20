@@ -216,9 +216,14 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   pass does not evict the entries needed by the next pass.
 - History paging via `XmppConnectionService.loadMoreMessages`: database restoration starts with
   50 messages, paging prepends up to 50 at a time, and live messages append. Local reads include
-  the oldest loaded millisecond and skip UUIDs already loaded at that time. The database reads
-  tied rows in ascending rowid order before reversing each page for display. Archive requests
-  retain their original timestamp. The Compose screen does not
+  the oldest loaded millisecond and skip UUIDs already loaded at that time. Schema 67 records
+  the order of new messages with matching timestamps. A live or catchup message appends.
+  Loading older archive pages prepends each page while retaining the order within it.
+  An album file promoted to replace a retracted first file takes a new append position.
+  The database retains the largest group magnitude per conversation across restarts.
+  Rows from before the upgrade keep the previous reverse rowid display order since their
+  original arrival order cannot be recovered. Archive requests retain their original timestamp.
+  The Compose screen does not
   trim on exit, so 150 (`PAGE_SIZE * MAX_NUM_PAGES`) is not a continuous cap. The classic fragment
   calls `trim()` on reinitialization only when the conversation is read and it has extras.
 - The trust warning uses `ChatSnapshot.validInSession`, the `Message.isValidInSession` predicate

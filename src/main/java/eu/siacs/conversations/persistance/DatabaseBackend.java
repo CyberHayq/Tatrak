@@ -81,7 +81,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 66; // Tatrak: 65 adds the local activity feed, 66 scheduled messages
+    public static final int DATABASE_VERSION = 67; // Tatrak: stable order for equal message timestamps
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -331,6 +331,22 @@ public class DatabaseBackend extends SQLiteOpenHelper {
     // Tatrak: the source stanza can have a different id than the announced file.
     static final String ADD_SFS_SOURCE_ID =
             "ALTER TABLE messages ADD COLUMN " + Message.SFS_SOURCE_ID + " TEXT";
+
+    private static void addMessageOrder(SQLiteDatabase db) {
+        // Tatrak: remember the largest assigned group even when only the latest 50 rows reload.
+        db.execSQL("ALTER TABLE conversations ADD COLUMN " + Conversation.MESSAGE_ORDER + " INTEGER DEFAULT 0");
+        db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.ORDER_GROUP + " INTEGER DEFAULT 0");
+        db.execSQL("ALTER TABLE messages ADD COLUMN " + Message.PAGE_OFFSET + " INTEGER DEFAULT 0");
+        final String group = "NEW." + Message.ORDER_GROUP;
+        final String magnitude = "max(" + group + ", -" + group + ")";
+        final String advance = " ON messages BEGIN UPDATE conversations SET "
+                + Conversation.MESSAGE_ORDER + "=" + magnitude
+                + " WHERE uuid=NEW.conversationUuid AND " + Conversation.MESSAGE_ORDER + "<" + magnitude
+                + "; END;";
+        db.execSQL("CREATE TRIGGER tatrak_message_order_insert AFTER INSERT" + advance);
+        db.execSQL("CREATE TRIGGER tatrak_message_order_update AFTER UPDATE OF " + Message.ORDER_GROUP + advance);
+    }
+
     // Tatrak: a message's further files are read with it, never as messages of their own
     static final String TOP_LEVEL = " AND " + Message.PARENT_UUID + " IS NULL";
     // Tatrak: a message goes with its further files
@@ -623,6 +639,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         db.execSQL(ADD_SFS_SOURCE_ID); // Tatrak
         am.cyberhayq.chat.activity.ActivityStore.createTable(db);
         am.cyberhayq.chat.scheduled.ScheduledStore.createTable(db); // Tatrak: scheduled messages
+        addMessageOrder(db);
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1262,6 +1279,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         if (oldVersion < 66 && newVersion >= 66) {
             am.cyberhayq.chat.scheduled.ScheduledStore.createTable(db); // Tatrak: scheduled messages
         }
+        if (oldVersion < 67 && newVersion >= 67) {
+            addMessageOrder(db);
+        }
     }
 
     private void canonicalizeJids(SQLiteDatabase db) {
@@ -1392,6 +1412,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     public void createMessage(Message message) {
         stampTimeReceived(message, System.currentTimeMillis()); // Tatrak
+        if (message.getConversation() instanceof Conversation chat && message.getParentUuid() == null) {
+            chat.assignMessageOrder(message, false);
+        }
         SQLiteDatabase db = this.getWritableDatabase();
         // Tatrak: a message and its further files (XEP-0447) are stored together or not at all
         db.beginTransaction();
@@ -1571,7 +1594,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
                         args,
                         null,
                         null,
-                        Message.TIME_SENT + " DESC, rowid ASC",
+                        // We reverse the cursor below. Group zero keeps the old rowid order.
+                        Message.TIME_SENT + " DESC, CAST(" + Message.ORDER_GROUP + " AS INTEGER) DESC, "
+                                + Message.PAGE_OFFSET + " DESC, rowid ASC",
                         String.valueOf(limit + loaded.size()));
         CursorUtils.upgradeCursorWindowSize(cursor);
         final int uuid = cursor.getColumnIndexOrThrow(Message.UUID);
@@ -2088,9 +2113,14 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     // Tatrak: one statement, so a crash cannot leave the parts pointing at a retracted file.
     public void promoteOmemoAlbumPart(final Message parent, final Message head) {
+        // promoteNext appends the new head, even if it previously belonged to an archive page.
+        final long group = ((Conversation) parent.getConversation()).assignMessageOrder(head, true);
         getWritableDatabase().execSQL("UPDATE " + Message.TABLENAME + " SET " + Message.PARENT_UUID
-                + "=CASE WHEN uuid=? THEN NULL ELSE ? END WHERE " + Message.PARENT_UUID + "=?",
-                new Object[] {head.getUuid(), head.getUuid(), parent.getUuid()});
+                + "=CASE WHEN uuid=?1 THEN NULL ELSE ?1 END, "
+                + Message.ORDER_GROUP + "=CASE WHEN uuid=?1 THEN ?2 ELSE " + Message.ORDER_GROUP + " END, "
+                + Message.PAGE_OFFSET + "=CASE WHEN uuid=?1 THEN 0 ELSE " + Message.PAGE_OFFSET + " END "
+                + "WHERE " + Message.PARENT_UUID + "=?3",
+                new Object[] {head.getUuid(), group, parent.getUuid()});
     }
 
     public boolean linkOmemoAlbumPart(final Message part, final Message parent) {
@@ -2419,10 +2449,18 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         return rows == 1;
     }
 
+    // Tatrak: an edit or a stale copy must never replace the original insertion order.
+    private static ContentValues updateValues(Message message) {
+        final var values = message.getContentValues();
+        values.remove(Message.ORDER_GROUP);
+        values.remove(Message.PAGE_OFFSET);
+        return values;
+    }
+
     public boolean updateMessage(final Message message, final boolean includeBody) {
         final var db = this.getWritableDatabase();
         final String[] args = {message.getUuid()};
-        final var contentValues = message.getContentValues();
+        final var contentValues = updateValues(message);
         contentValues.remove(Message.UUID);
         // Tatrak: a download may still hold a copy of a part from before it was re-linked.
         // Only the insert or linkOmemoAlbumPart writes the album membership.
@@ -2444,7 +2482,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         try {
             forgetLateQuote(message);
             final int rows =
-                    db.update(Message.TABLENAME, message.getContentValues(), Message.UUID + "=?", args);
+                    db.update(Message.TABLENAME, updateValues(message), Message.UUID + "=?", args);
             db.setTransactionSuccessful();
             return rows == 1;
         } finally {
