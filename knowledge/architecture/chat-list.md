@@ -147,6 +147,10 @@ while it is being swiped.
   within the account filter (`SearchMedia.kt`), loaded on the way from Chats to a file tab and again when
   the screen resumes, not between the file tabs. Moving to one ends a chat selection. The text filters by file name; with no text all files show. A tap opens the file; there
   is no selection here, the media browser has it.
+  Search reads announced names in batches of up to 500 absolute file paths. As before, the
+  selected account scopes the file list. The newest matching message represents a forwarded
+  file, while its first non-null announced name by rowid can come from an older copy.
+  Missing names still use the media provider’s fallback.
 - `LazyColumn` with `key = uuid` and a fixed `contentType`, pencil FAB for a new chat,
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in

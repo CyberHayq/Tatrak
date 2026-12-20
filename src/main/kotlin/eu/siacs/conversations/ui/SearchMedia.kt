@@ -3,11 +3,13 @@ package eu.siacs.conversations.ui
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.media.MediaState
 import am.cyberhayq.chat.ui.media.allChatsAttachments
+import am.cyberhayq.chat.ui.media.announcedNames
 import android.content.Context
 import android.graphics.Bitmap
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.ui.util.ViewUtil
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,9 +44,17 @@ internal class SearchMedia(private val scope: CoroutineScope) {
                 val (files, items) =
                     withContext(Dispatchers.IO) {
                         val files = allChatsAttachments(service, selected)
-                        files to files.map {
-                            ensureActive()
-                            mediaItem(context, it.attachment, names[it.chat], service.databaseBackend, named = true)
+                        files to buildList(files.size) {
+                            // Bound both the SQLite bind count and the temporary name map.
+                            for (batch in files.asSequence().chunked(500)) {
+                                ensureActive()
+                                val announced = announcedNames(service, batch)
+                                val lookup = { file: File -> announced[file.absolutePath] }
+                                for (file in batch) {
+                                    ensureActive()
+                                    add(mediaItem(context, file.attachment, names[file.chat], named = true, announcedName = lookup))
+                                }
+                            }
                         }
                     }
                 attachments = files.associate { it.attachment.uuid.toString() to it.attachment }

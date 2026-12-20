@@ -14,7 +14,6 @@ import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import eu.siacs.conversations.persistance.DatabaseBackend
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.adapter.MediaAdapter
 import eu.siacs.conversations.ui.util.Attachment
@@ -88,7 +87,10 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
         // file sizes, dates and names touch the disk
         building =
             activity.lifecycleScope.launch {
-                val items = withContext(Dispatchers.IO) { all.map { mediaItem(activity, it, fileChats[it.uuid.toString()]?.let(names::get), database) } }
+                val items = withContext(Dispatchers.IO) {
+                    val lookup = { file: File -> database?.getAnnouncedFileName(file) }
+                    all.map { mediaItem(activity, it, fileChats[it.uuid.toString()]?.let(names::get), announcedName = lookup) }
+                }
                 state.value = state.value.copy(items = items, loaded = true)
             }
     }
@@ -124,8 +126,8 @@ internal fun mediaItem(
     context: Context,
     attachment: Attachment,
     chat: String?,
-    database: DatabaseBackend?,
     named: Boolean = false,
+    announcedName: (File) -> String?,
 ): MediaItem {
     val type = MediaBrowserActivity.typeOf(attachment)
     val tab =
@@ -148,7 +150,7 @@ internal fun mediaItem(
         tab = tab,
         name =
             if (file == null || (tab == MediaTab.MEDIA && !named)) uri.lastPathSegment ?: attachment.mime.orEmpty()
-            else MediaProvider.listedName(context, database?.getAnnouncedFileName(file), file),
+            else MediaProvider.listedName(context, announcedName(file), file),
         details = if (chat == null) details else "$details · $chat",
         icon = MediaAdapter.getImageDrawable(attachment),
         video = type == MediaBrowserActivity.FilterType.VIDEOS,

@@ -36,3 +36,16 @@ fun allChatsAttachments(service: XmppConnectionService, account: String? = null)
             }
         }
     }
+
+/** Same absolute-path lookup as DatabaseBackend.getAnnouncedFileName, including earlier forwards. */
+internal fun announcedNames(service: XmppConnectionService, batch: List<ChatAttachment>): Map<String, String> {
+    val paths = batch.map { requireNotNull(it.attachment.uri.path) }.toTypedArray()
+    // SQLite takes the name from the first non-null row for each path, even when the newest row has none.
+    val sql = "SELECT relativeFilePath, tatrak_file_name, min(rowid) FROM messages " +
+        "WHERE relativeFilePath IN (${paths.joinToString(",") { "?" }}) AND tatrak_file_name IS NOT NULL GROUP BY relativeFilePath"
+    return service.databaseBackend.readableDatabase.rawQuery(sql, paths).use { cursor ->
+        buildMap {
+            while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1))
+        }
+    }
+}
