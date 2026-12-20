@@ -87,10 +87,14 @@ class TemporaryMediaTest {
         // Send hands the draft to a message without discarding it: a later chat switch drops other previews only
         TemporaryMedia.deleteDrafts(drafts, emptyList())
         assertTrue(sentFile.exists())
-        // a preview of the plain capture (encryption failed) is not a draft
-        val plain = Attachment.of(UUID.randomUUID(), capture("IMG_2.jpg"), "image/jpeg")
+        // the plain capture (encryption failed) is a draft too: dropped, it goes at once, not after 24 hours
+        ready = null
+        val plainFile = capture("IMG_2.jpg")
+        assertNull(TemporaryMedia.encryptCapture(app, plainFile))
+        val plain = Attachment.of(UUID.randomUUID(), plainFile, "image/jpeg")
+        drafts += plain.uuid
         TemporaryMedia.deleteDrafts(drafts, listOf(plain))
-        assertTrue(File(camera, "IMG_2.jpg").exists())
+        assertFalse(plainFile.exists())
     }
 
     @Test

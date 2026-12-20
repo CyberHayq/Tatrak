@@ -7,6 +7,8 @@
   later the clipboard preview hides it instead of showing it on screen.
 - Choosing the Conversations backup format asks for confirmation first: its backups protect the
   account password with a much weaker key.
+- A camera photo that could not be encrypted is deleted when its draft is dropped, instead of
+  staying in the cache for up to a day.
 
 ## 0.9.0-beta.4
 

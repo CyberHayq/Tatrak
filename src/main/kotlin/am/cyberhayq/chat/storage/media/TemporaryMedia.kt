@@ -72,8 +72,8 @@ object TemporaryMedia {
 
     /**
      * Encrypts the camera's capture [plain] into the store, then deletes it. The store file, or null
-     * when that failed: the plain file then stays as the draft, the send encrypts it and the 24-hour
-     * cleanup bounds it.
+     * when that failed: the plain file then stays as the draft (a dropped draft deletes it, the send
+     * encrypts it, and the 24-hour cleanup bounds one left by a process death).
      */
     @JvmStatic
     fun encryptCapture(context: Context, plain: File): File? {

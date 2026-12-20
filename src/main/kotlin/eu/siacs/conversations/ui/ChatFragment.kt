@@ -297,7 +297,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                 viewModel.viewModelScope.launch {
                     val stored = withContext(Dispatchers.IO) { uri.path?.let { TemporaryMedia.encryptCapture(context, File(it)) } }
                     val added = Attachment.of(context, stored?.let(Uri::fromFile) ?: uri, Attachment.Type.IMAGE)
-                    if (stored != null) viewModel.cameraDrafts += added.map { it.uuid }
+                    viewModel.cameraDrafts += added.map { it.uuid } // the plain capture too: a dropped draft deletes it
                     // another chat opened meanwhile: addPreviews deletes the draft (the composer shown is the view
                     // model's, also when this fragment was recreated in between)
                     addPreviews(added, chat)

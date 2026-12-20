@@ -1167,9 +1167,8 @@ public class ConversationFragment extends XmppFragment
                                     requireContext(),
                                     stored == null ? takePhotoUri : Uri.fromFile(stored),
                                     Attachment.Type.IMAGE);
-                    if (stored != null) {
-                        cameraDrafts.add(added.get(0).getUuid());
-                    }
+                    // Tatrak: the plain capture too, so a dropped draft deletes it
+                    cameraDrafts.add(added.get(0).getUuid());
                     mediaPreviewAdapter.addMediaPreviews(added);
                     toggleInputMethod();
                 } else {

@@ -73,7 +73,9 @@ the points where they disagreed and every finding below against the code.
   the dialog records nothing; the user holds again, as after the microphone permission request
   (owner, 2026-11-09). Camera photos and transcoded videos keep a short-lived plain file
   (`cache/Camera`, `cache/tatrak_transcode/`), encrypted and deleted right after, leftovers deleted
-  at the next start.
+  at the next start (a capture only once older than 24 hours: a chat restored after a process death
+  may still await it). The camera app writes the photo itself, so this plain step cannot be skipped.
+  When encrypting the capture fails, the plain file is the draft: dropping the draft deletes it.
 - **OpenPGP:** I/O-only change in `crypto/PgpEngine.java` and `crypto/PgpDecryptionService.java`
   (streams from and to the encrypted store); OpenPGP itself unchanged.
 - **In-app video:** `MediaPlayer` on a `TextureView` with a `MediaDataSource` on every API level,
