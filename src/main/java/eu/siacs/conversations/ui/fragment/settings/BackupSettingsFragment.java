@@ -81,6 +81,7 @@ public class BackupSettingsFragment extends XmppPreferenceFragment {
         final ListPreference backupFormat = findPreference(AppSettings.BACKUP_FORMAT);
         if (backupFormat != null) {
             backupFormat.setValue(appSettings.getBackupFormat());
+            backupFormat.setOnPreferenceChangeListener(this::onBackupFormatChange);
         }
         backupLocation.setSummary(
                 getString(
@@ -92,6 +93,20 @@ public class BackupSettingsFragment extends XmppPreferenceFragment {
                 recurringBackup,
                 R.array.recurring_backup_values,
                 value -> timeframeValueToName(requireContext(), value));
+    }
+
+    // Tatrak: the Conversations format derives a much weaker key from the password, so it is confirmed first
+    private boolean onBackupFormatChange(final Preference preference, final Object value) {
+        if (!AppSettings.BACKUP_FORMAT_CONVERSATIONS.equals(value)) return true;
+        new MaterialAlertDialogBuilder(requireActivity())
+                .setTitle(R.string.tatrak_backup_weak_title)
+                .setMessage(R.string.tatrak_backup_weak_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(
+                        R.string.tatrak_backup_weak_use,
+                        (dialog, which) -> ((ListPreference) preference).setValue(AppSettings.BACKUP_FORMAT_CONVERSATIONS))
+                .show();
+        return false;
     }
 
     private boolean onBackupLocationPreferenceClicked(final Preference preference) {

@@ -27,4 +27,7 @@
     <string name="tatrak_restore_omemo_trust_summary">This device gets a new key; contacts you verified stay verified. Contacts see a new device of yours.</string>
     <string name="tatrak_restore_omemo_none">Nothing</string>
     <string name="tatrak_restore_omemo_none_summary">A new key, and every contact key has to be verified again.</string>
+    <string name="tatrak_backup_weak_title">Weaker protection</string>
+    <string name="tatrak_backup_weak_message">Backups in Conversations format are protected by your account password with a much weaker key. Anyone who gets the file can try passwords many times faster than with a Tatrak backup. Use this format only to move to Conversations, and keep the file private.</string>
+    <string name="tatrak_backup_weak_use">Use this format</string>
 </resources>

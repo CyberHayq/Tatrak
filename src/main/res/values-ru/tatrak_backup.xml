@@ -23,4 +23,7 @@
     <string name="tatrak_restore_omemo_trust_summary">У этого устройства будет новый ключ; проверенные контакты останутся проверенными. Контакты увидят ваше новое устройство.</string>
     <string name="tatrak_restore_omemo_none">Ничего</string>
     <string name="tatrak_restore_omemo_none_summary">Новый ключ, и все ключи контактов придётся проверить заново.</string>
+    <string name="tatrak_backup_weak_title">Слабая защита</string>
+    <string name="tatrak_backup_weak_message">Копии в формате Conversations защищены паролем аккаунта, но ключ из него получается гораздо слабее. Тот, у кого окажется файл, сможет подбирать пароль во много раз быстрее, чем к копии Tatrak. Используйте этот формат только для перехода в Conversations и не передавайте файл.</string>
+    <string name="tatrak_backup_weak_use">Использовать</string>
 </resources>
