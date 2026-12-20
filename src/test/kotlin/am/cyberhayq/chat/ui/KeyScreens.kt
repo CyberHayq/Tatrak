@@ -22,7 +22,10 @@ private val KEY_SCREENS = setOf(
     "settings_language_light", "settings_language_dark",
 )
 
-/** Share of pixels that may differ before a key screen fails (0 until CI and a developer machine are measured). */
+/**
+ * Share of pixels that may differ before a key screen fails (0 until CI and a developer machine are measured). A pixel
+ * counts as differing only past Roborazzi's default colour distance (0.007), so a one-step channel change passes.
+ */
 private const val CHANGE_THRESHOLD = 0f
 
 private val updateReferences = System.getProperty("tatrak.screenshots.update") == "true"

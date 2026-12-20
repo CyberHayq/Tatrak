@@ -263,6 +263,14 @@ android {
                 systemProperty 'roborazzi.test.record', 'true'
                 // Tatrak: -PtatrakUpdateScreenshots=true re-records the key-screen references in src/test/screenshots/
                 systemProperty 'tatrak.screenshots.update', project.findProperty('tatrakUpdateScreenshots') ?: 'false'
+                if (project.findProperty('tatrakUpdateScreenshots') == 'true') {
+                    // a re-record must run even when nothing else changed
+                    outputs.upToDateWhen { false }
+                    outputs.cacheIf { false }
+                } else {
+                    // a changed or deleted reference must re-run the comparison
+                    inputs.dir('src/test/screenshots').withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('keyScreenReferences')
+                }
                 systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
                 // Tatrak: the whole suite runs in one JVM; Gradle's default heap ran out (BackupFileHeaderTest's Argon2)
                 maxHeapSize = '2g'

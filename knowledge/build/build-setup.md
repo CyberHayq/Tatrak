@@ -47,12 +47,16 @@ Screenshot tests record every image to `build/outputs/roborazzi/` for viewing
 (`roborazzi.test.record`). Seventeen key screens are also compared with references committed in
 `src/test/screenshots/` (list and tolerance in `src/test/kotlin/am/cyberhayq/chat/ui/KeyScreens.kt`):
 a changed or missing reference fails the test, and the difference is written to
-`build/outputs/roborazzi/<name>_compare.png`. After an intended visual change, re-record them on
+`build/outputs/roborazzi/<name>_compare.png`. A pixel counts as changed only past Roborazzi's
+default colour distance (0.007), so a one-step change of one colour channel passes. The references
+are a task input, so editing one re-runs the comparison. After an intended visual change, re-record them on
 purpose and commit the new references on their own, saying why:
 
 ```sh
 ./gradlew testConversationsFreeDebugUnitTest -PtatrakUpdateScreenshots=true
 ```
+
+The update run never counts as up to date and is not taken from the build cache.
 
 A key screen must not depend on the clock: the chat list rows show times relative to today, so the
 empty folder stands for the chat list. A press ripple is caught at a random phase, so key-screen
