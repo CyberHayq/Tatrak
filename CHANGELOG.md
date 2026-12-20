@@ -13,6 +13,7 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Scrolling back through local history now includes messages sent in the same millisecond across a page boundary.
 - Chat list search loads file names in batches instead of querying the database for every attachment.
 - Sending one video skips a redundant size check that could decode a second frame before upload.
 - Release APKs now include the full Manrope and SQLCipher licence texts.

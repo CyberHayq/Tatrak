@@ -215,7 +215,10 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   resized to at least the loaded message count before each snapshot, so a full sequential
   pass does not evict the entries needed by the next pass.
 - History paging via `XmppConnectionService.loadMoreMessages`: database restoration starts with
-  50 messages, paging prepends 50 at a time, and live messages append. The Compose screen does not
+  50 messages, paging prepends up to 50 at a time, and live messages append. Local reads include
+  the oldest loaded millisecond and skip UUIDs already loaded at that time. The database reads
+  tied rows in ascending rowid order before reversing each page for display. Archive requests
+  retain their original timestamp. The Compose screen does not
   trim on exit, so 150 (`PAGE_SIZE * MAX_NUM_PAGES`) is not a continuous cap. The classic fragment
   calls `trim()` on reinitialization only when the conversation is read and it has extras.
 - The trust warning uses `ChatSnapshot.validInSession`, the `Message.isValidInSession` predicate

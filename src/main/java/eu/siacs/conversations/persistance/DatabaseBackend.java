@@ -1550,34 +1550,33 @@ public class DatabaseBackend extends SQLiteOpenHelper {
     public ArrayList<Message> getMessages(Conversation conversation, int limit, long timestamp) {
         ArrayList<Message> list = new ArrayList<>();
         SQLiteDatabase db = this.getReadableDatabase();
-        Cursor cursor;
-        if (timestamp == -1) {
-            String[] selectionArgs = {conversation.getUuid()};
-            cursor =
-                    db.query(
-                            Message.TABLENAME,
-                            null,
-                            Message.CONVERSATION + "=?" + TOP_LEVEL,
-                            selectionArgs,
-                            null,
-                            null,
-                            Message.TIME_SENT + " DESC",
-                            String.valueOf(limit));
-        } else {
-            String[] selectionArgs = {conversation.getUuid(), Long.toString(timestamp)};
-            cursor =
-                    db.query(
-                            Message.TABLENAME,
-                            null,
-                            Message.CONVERSATION + "=? and " + Message.TIME_SENT + "<?" + TOP_LEVEL,
-                            selectionArgs,
-                            null,
-                            null,
-                            Message.TIME_SENT + " DESC",
-                            String.valueOf(limit));
+        // Tatrak: a page can split one millisecond, even if its oldest row is later deleted.
+        final var loaded = new HashSet<String>();
+        String where = Message.CONVERSATION + "=?" + TOP_LEVEL;
+        String[] args = {conversation.getUuid()};
+        if (timestamp != -1) {
+            final var current = new ArrayList<Message>();
+            conversation.populateWithMessages(current);
+            for (final var message : current) {
+                if (message.getTimeSent() == timestamp) loaded.add(message.getUuid());
+            }
+            where += " AND " + Message.TIME_SENT + "<=?";
+            args = new String[] {conversation.getUuid(), Long.toString(timestamp)};
         }
+        Cursor cursor =
+                db.query(
+                        Message.TABLENAME,
+                        null,
+                        where,
+                        args,
+                        null,
+                        null,
+                        Message.TIME_SENT + " DESC, rowid ASC",
+                        String.valueOf(limit + loaded.size()));
         CursorUtils.upgradeCursorWindowSize(cursor);
-        while (cursor.moveToNext()) {
+        final int uuid = cursor.getColumnIndexOrThrow(Message.UUID);
+        while (list.size() < limit && cursor.moveToNext()) {
+            if (!loaded.isEmpty() && loaded.contains(cursor.getString(uuid))) continue;
             try {
                 list.add(0, Message.fromCursor(context, cursor, conversation));
             } catch (final Exception e) {
