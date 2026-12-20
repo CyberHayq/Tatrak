@@ -61,9 +61,9 @@
     <string name="tatrak_setup_title">How would you like to start?</string>
     <string name="tatrak_setup_subtitle">You can change this later in Settings → Security.</string>
     <string name="tatrak_setup_easy_title">Easy</string>
-    <string name="tatrak_setup_easy_text">New OMEMO keys of your contacts are trusted automatically until you verify them, and the system\'s certificate authorities are trusted.</string>
+    <string name="tatrak_setup_easy_text">New OMEMO keys of your contacts are trusted automatically until you verify them, and the system\'s certificate authorities are trusted. Screenshots are allowed.</string>
     <string name="tatrak_setup_advanced_title">Advanced</string>
-    <string name="tatrak_setup_advanced_text">OMEMO keys stay untrusted until you verify them, and the system\'s certificate authorities are not trusted: you approve each server certificate yourself.</string>
+    <string name="tatrak_setup_advanced_text">OMEMO keys stay untrusted until you verify them, and the system\'s certificate authorities are not trusted: you approve each server certificate yourself. Screenshots and the preview in recent apps are blocked.</string>
     <string name="tatrak_cb_title">Server does not support channel binding</string>
     <string name="tatrak_cb_message">%1$s does not offer channel binding, which protects your login against some kinds of TLS interception.\n\nIf you turn the requirement off, you can connect, but an attacker who can intercept your connection could in some cases read or alter it without you noticing. The setting applies to all accounts and can be turned on again in Settings → Security.</string>
     <string name="tatrak_cb_accept">Turn off and accept the risk</string>

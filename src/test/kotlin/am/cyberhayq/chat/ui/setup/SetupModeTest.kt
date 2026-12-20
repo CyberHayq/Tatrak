@@ -40,6 +40,7 @@ class SetupModeTest {
         assertTrue(preferences.getBoolean(AppSettings.BLIND_TRUST_BEFORE_VERIFICATION, false))
         assertTrue(preferences.getBoolean(AppSettings.TRUST_SYSTEM_CA_STORE, false))
         assertFalse(preferences.getBoolean(AppSettings.REQUIRE_CHANNEL_BINDING, true))
+        assertTrue(preferences.getBoolean(AppSettings.ALLOW_SCREENSHOTS, false))
         assertEquals("easy", preferences.getString(SetupMode.PREF, null))
     }
 
@@ -49,6 +50,7 @@ class SetupModeTest {
         assertFalse(preferences.getBoolean(AppSettings.BLIND_TRUST_BEFORE_VERIFICATION, true))
         assertFalse(preferences.getBoolean(AppSettings.TRUST_SYSTEM_CA_STORE, true))
         assertTrue(preferences.getBoolean(AppSettings.REQUIRE_CHANNEL_BINDING, false))
+        assertFalse(preferences.getBoolean(AppSettings.ALLOW_SCREENSHOTS, true))
         assertEquals("advanced", preferences.getString(SetupMode.PREF, null))
     }
 

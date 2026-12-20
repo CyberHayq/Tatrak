@@ -9,6 +9,8 @@
   account password with a much weaker key.
 - A camera photo that could not be encrypted is deleted when its draft is dropped, instead of
   staying in the cache for up to a day.
+- Choosing Advanced on first start also blocks screenshots and the preview in recent apps; Easy
+  allows them. Both can be changed later in Settings.
 
 ## 0.9.0-beta.4
 

@@ -17,9 +17,11 @@ enum class SetupMode(
     val trustSystemCa: Boolean,
     /** Whether a login fails when the server offers no channel binding (owner, 2026-11-15). */
     val requireChannelBinding: Boolean,
+    /** Whether screenshots and the recent-apps preview show the app (MASVS-STORAGE RC-14, owner 2026-12-20). */
+    val allowScreenshots: Boolean,
 ) {
-    EASY("easy", autoTrustOmemo = true, trustSystemCa = true, requireChannelBinding = false),
-    ADVANCED("advanced", autoTrustOmemo = false, trustSystemCa = false, requireChannelBinding = true);
+    EASY("easy", autoTrustOmemo = true, trustSystemCa = true, requireChannelBinding = false, allowScreenshots = true),
+    ADVANCED("advanced", autoTrustOmemo = false, trustSystemCa = false, requireChannelBinding = true, allowScreenshots = false);
 
     fun apply(preferences: SharedPreferences) {
         preferences
@@ -27,6 +29,7 @@ enum class SetupMode(
             .putBoolean(AppSettings.BLIND_TRUST_BEFORE_VERIFICATION, autoTrustOmemo)
             .putBoolean(AppSettings.TRUST_SYSTEM_CA_STORE, trustSystemCa)
             .putBoolean(AppSettings.REQUIRE_CHANNEL_BINDING, requireChannelBinding)
+            .putBoolean(AppSettings.ALLOW_SCREENSHOTS, allowScreenshots)
             .putString(PREF, key)
             .apply()
     }
