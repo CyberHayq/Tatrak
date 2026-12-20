@@ -1272,7 +1272,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                 // read and regroup. With OMEMO 2, consider sending albums only over OMEMO 2.
                 val album =
                     if (
-                        c.mode == Conversation.MODE_SINGLE &&
+                        eligible.size > 1 &&
+                            c.mode == Conversation.MODE_SINGLE &&
                             c.account.httpUploadAvailable() &&
                             FileBackend.allFilesUnderSize(
                                 activity, if (encryption == Message.ENCRYPTION_NONE) attachments else eligible, getMaxHttpUploadSize(c),

@@ -13,6 +13,7 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Sending one video skips a redundant size check that could decode a second frame before upload.
 - Release APKs now include the full Manrope and SQLCipher licence texts.
 
 ## 0.9.0-beta.4

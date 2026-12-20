@@ -117,6 +117,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   two-pane switch, an intent), it is dropped with "Not sent: the chat changed before it was
   ready", never sent to the shown chat; a view model that switches chats drops its previews.
   Telegram does the same by construction (a `ChatActivity` per dialog with a fixed `dialog_id`).
+- `ChatFragment.commitAttachments` keeps the upload size check for individual files.
+  Only two or more eligible attachments trigger the additional album check. This avoids
+  decoding a video frame a second time just to rule out a one-file album.
 - File actions follow `ConversationFragment`: "Save" (`saveInternalToExternal`) for local
   files outside shared storage, under the sender's file name when known, "Cancel transmission" in the menu and on the file bubble's
   close icon while a transfer is cancelable.

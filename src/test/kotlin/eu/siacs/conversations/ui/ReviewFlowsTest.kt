@@ -1232,6 +1232,54 @@ class ReviewFlowsTest {
         assertEquals(listOf(first), service.sent.map { it.conversation })
     }
 
+    @Implements(value = eu.siacs.conversations.persistance.FileBackend::class, isInAndroidSdk = false)
+    class UploadSizeChecks {
+        companion object {
+            val checked = ArrayList<List<Attachment>>()
+
+            @Implementation
+            @JvmStatic
+            fun allFilesUnderSize(context: Context, attachments: List<Attachment>, max: Long?): Boolean {
+                checked.add(attachments)
+                // Allow HTTP upload, then reject the album so the fixture sends individual files.
+                return attachments.size == 1 || checked.size == 1
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun singleVideoChecksUploadSizeOnceAndSendsOnce() {
+        service.a.setOption(Account.OPTION_HTTP_UPLOAD_AVAILABLE, true)
+        val (chat) = twoChats()
+        val uri = android.net.Uri.fromFile(File(activity.cacheDir, "single.mp4").apply { writeBytes(byteArrayOf(1)) })
+        val video = Attachment.of(uri, "video/mp4")
+        model(chat).previews = video
+        try {
+            chat.send()
+            assertEquals(listOf(uri), service.attached)
+            assertEquals(listOf(video), UploadSizeChecks.checked)
+        } finally {
+            UploadSizeChecks.checked.clear()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun twoFilesStillCheckAlbumSizeAndFallBackToIndividualSends() {
+        service.a.setOption(Account.OPTION_HTTP_UPLOAD_AVAILABLE, true)
+        val (chat) = twoChats()
+        val files = generatedFile("first.txt") + generatedFile("second.txt")
+        model(chat).previews = files
+        try {
+            chat.send()
+            assertEquals(listOf(files, files), UploadSizeChecks.checked)
+            assertEquals(files.map { it.uri }, service.attached)
+        } finally {
+            UploadSizeChecks.checked.clear()
+        }
+    }
+
     @Test
     @Config(qualifiers = "w1100dp-h760dp")
     fun attachmentsWaitingForKeyTrustAreNotSentToTheChatOpenedMeanwhile() {
