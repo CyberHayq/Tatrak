@@ -13,6 +13,9 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Switching accounts quickly no longer lets a late refresh replace the chat list with
+  another account's chats. Activity loads local photos of known requesters and direct
+  inviters even when the chat list is already cached.
 - Folder tabs count unread chats without sorting the chat list again.
 - Video previews release resources even when opening a clip fails. Small read-only frames
   can now display the play icon without enlarging the image.

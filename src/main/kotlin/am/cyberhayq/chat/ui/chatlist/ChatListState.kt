@@ -234,13 +234,15 @@ object ChatListSnapshot {
                     else -> R.string.tatrak_activity_join_failed
                 }
                 ActivityItem(entry, label, avatar, account.isOnlineAndConnected,
-                    joining = manager.isActivityInviteJoining(entry.address()), error = error)
+                    joining = manager.isActivityInviteJoining(entry.address()), error = error,
+                    avatarPending = cachedOnly && author != null && avatar == null)
             } else {
                 val contact = roster.getContact(entry.address())
                 if (contact.isBlocked || contact.getOption(Contact.Options.FROM)) return@mapNotNull null
-                val avatar = roster.getContactFromContactList(entry.address())
-                    ?.let { service.avatarService.get(it, avatarSize, cachedOnly) }
-                ActivityItem(entry, label, avatar, SubscriptionRequests.isActive(contact), contact.showInRoster())
+                val known = roster.getContactFromContactList(entry.address())
+                val avatar = known?.let { service.avatarService.get(it, avatarSize, cachedOnly) }
+                ActivityItem(entry, label, avatar, SubscriptionRequests.isActive(contact), contact.showInRoster(),
+                    avatarPending = cachedOnly && known != null && avatar == null)
             }
         }
     }

@@ -114,6 +114,17 @@ for the top 20 chats and published; then for the rest. `AvatarService`'s cache i
 32 MiB instead of 256 entries (shared by all avatar sizes), which a long list exceeded on every
 refresh. Only the folder page on screen is composed, and a row draws its swipe background only
 while it is being swiped.
+The chat list builds each pass on IO. On Main it checks the service binding and the
+selected account immediately before publishing. A mismatch ends the old refresh and
+queues one for the latest binding. Cancellation stops subsequent passes and publication.
+A lock in the ViewModel would not cover account changes in preferences. Using Main
+orders the final check and publication with the UI action that selects an account.
+
+Activity looks up photos in the receiving account's roster. A cache miss for a known
+requester or direct inviter triggers the second pass even if the list is warm. This
+miss alone never starts a third pass. Unknown senders and room-attributed invitations
+keep their initials without requesting a photo.
+
 
 # UI (stage 1, implemented)
 

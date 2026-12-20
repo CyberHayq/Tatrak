@@ -58,6 +58,7 @@ data class ActivityItem(
     val inRoster: Boolean = false,
     val joining: Boolean = false,
     @StringRes val error: Int? = null,
+    val avatarPending: Boolean = false,
 )
 
 private enum class ActivityFilter(@StringRes val title: Int) {
