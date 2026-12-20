@@ -162,6 +162,8 @@ keep their initials without requesting a photo.
   selected account scopes the file list. The newest matching message represents a forwarded
   file, while its first non-null announced name by rowid can come from an older copy.
   Missing names still use the media provider’s fallback.
+  Search indexes attachments by item key during the same IO pass. Main replaces the
+  lookup before publishing the items. An account switch cancels the old load and clears both.
 - `LazyColumn` with `key = uuid` and a fixed `contentType`, pencil FAB for a new chat,
   empty state ("No chats yet" / "Nothing found"). Settings → Appearance → "New chat button"
   (`NewChatFab`, key `tatrak_new_chat_fab`, on by default; 2026-11-29) hides the compose button in

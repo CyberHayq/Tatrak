@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import eu.siacs.conversations.Config
@@ -41,11 +42,15 @@ import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.Jid
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -58,7 +63,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
     private class Entry(val file: File, val mime: String?)
 
     private val state = MutableStateFlow(ViewerState())
-    private val entries = HashMap<String, Entry>()
+    private var entries: Map<String, Entry> = emptyMap()
     private var conversation: Conversation? = null
 
     // attachment uuid -> chat uuid when swiping through all chats; info() waits for it, so the
@@ -81,7 +86,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
             return
         }
         val mime = intent.getStringExtra(EXTRA_MIME)
-        entries[uuid] = Entry(File(path), mime)
+        entries = mapOf(uuid to Entry(File(path), mime))
         state.value = ViewerState(listOf(ViewerItem(uuid, isVideo(mime))))
         setContent {
             val current by state.collectAsStateWithLifecycle()
@@ -95,18 +100,35 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
         if (loadStarted) return
         val service = xmppConnectionService ?: return
         val uuid = intent.getStringExtra(EXTRA_UUID) ?: return
+        val account = intent.getStringExtra(EXTRA_ACCOUNT)
+        val scope = lifecycleScope
         loadStarted = true
         if (allChats) {
-            Thread {
-                val all = allChatsAttachments(service, intent.getStringExtra(EXTRA_ACCOUNT))
-                runOnUiThread {
-                    chats.complete(all.associate { it.attachment.uuid.toString() to it.chat })
-                    publish(uuid, all.map { it.attachment })
-                }
-            }.start()
+            scope.launch {
+                val (byFile, pages) =
+                    withContext(Dispatchers.IO) {
+                        val all = try {
+                            allChatsAttachments(service, account)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: RuntimeException) {
+                            ensureActive()
+                            Log.w(Config.LOGTAG, "could not load viewer attachments")
+                            emptyList()
+                        }
+                        ensureActive()
+                        val lookup = HashMap<String, String>(all.size)
+                        val attachments = all.map {
+                            ensureActive()
+                            lookup[it.attachment.uuid.toString()] = it.chat
+                            it.attachment
+                        }
+                        lookup to preparePages(uuid, attachments)
+                    }
+                publish(pages, byFile)
+            }
             return
         }
-        val account = intent.getStringExtra(EXTRA_ACCOUNT)
         val jid = intent.getStringExtra(EXTRA_JID)?.let(Jid::ofOrInvalid)
         conversation =
             if (account != null && jid != null) {
@@ -115,17 +137,37 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
                 service.conversations.firstOrNull { it.findMessageWithUuid(uuid) != null }
             }
         val chat = conversation
-        val onLoaded = { all: List<Attachment> -> runOnUiThread { publish(uuid, all) } }
+        // getAttachments invokes this callback on its own thread.
+        val onLoaded: (List<Attachment>) -> Unit = { all ->
+            scope.preparePages(uuid, all)?.let { pages -> scope.launch { publish(pages) } }
+        }
         when {
             chat != null -> service.getAttachments(chat, 0, onLoaded)
             account != null && jid != null -> service.getAttachments(account, jid, 0, onLoaded)
         }
     }
 
-    private fun publish(start: String, all: List<Attachment>) {
-        val (media, index) = viewerPages(start, all) ?: return
-        media.forEach { entries[it.uuid.toString()] = Entry(File(it.uri.path!!), it.mime) }
-        state.value = ViewerState(media.map { ViewerItem(it.uuid.toString(), isVideo(it.mime)) }, index)
+    private fun CoroutineScope.preparePages(start: String, all: List<Attachment>): Pair<Map<String, Entry>, ViewerState>? {
+        if (!isActive) return null
+        val (media, index) = viewerPages(start, all) ?: return null
+        if (!isActive) return null
+        val byKey = HashMap<String, Entry>(media.size)
+        val items = media.map {
+            if (!isActive) return null
+            val key = it.uuid.toString()
+            byKey[key] = Entry(File(it.uri.path!!), it.mime)
+            ViewerItem(key, isVideo(it.mime))
+        }
+        return byKey to ViewerState(items, index)
+    }
+
+    private fun publish(pages: Pair<Map<String, Entry>, ViewerState>?, byFile: Map<String, String>? = null) {
+        if (isFinishing || isDestroyed) return
+        // The initial page's header waits for this lookup even when there are no other pages.
+        if (byFile != null) chats.complete(byFile)
+        val (files, viewer) = pages ?: return
+        entries = files
+        state.value = viewer
     }
 
     private fun attachment(key: String): Attachment? {

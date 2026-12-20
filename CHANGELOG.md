@@ -13,6 +13,8 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Media search and the viewer prepare file lists in the background. Closing the viewer
+  discards late results. If the all-chats lookup fails, the selected file stays open.
 - Switching accounts quickly no longer lets a late refresh replace the chat list with
   another account's chats. Activity loads local photos of known requesters and direct
   inviters even when the chat list is already cached.

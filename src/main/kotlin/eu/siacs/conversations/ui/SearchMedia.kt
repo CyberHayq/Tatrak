@@ -41,10 +41,11 @@ internal class SearchMedia(private val scope: CoroutineScope) {
         loading?.cancel()
         loading =
             scope.launch {
-                val (files, items) =
+                val (byKey, items) =
                     withContext(Dispatchers.IO) {
                         val files = allChatsAttachments(service, selected)
-                        files to buildList(files.size) {
+                        val indexed = HashMap<String, Attachment>(files.size)
+                        indexed to buildList(files.size) {
                             // Bound both the SQLite bind count and the temporary name map.
                             for (batch in files.asSequence().chunked(500)) {
                                 ensureActive()
@@ -52,12 +53,14 @@ internal class SearchMedia(private val scope: CoroutineScope) {
                                 val lookup = { file: File -> announced[file.absolutePath] }
                                 for (file in batch) {
                                     ensureActive()
-                                    add(mediaItem(context, file.attachment, names[file.chat], named = true, announcedName = lookup))
+                                    val item = mediaItem(context, file.attachment, names[file.chat], named = true, announcedName = lookup)
+                                    indexed[item.key] = file.attachment
+                                    add(item)
                                 }
                             }
                         }
                     }
-                attachments = files.associate { it.attachment.uuid.toString() to it.attachment }
+                attachments = byKey
                 state.value = MediaState(items, loaded = true, allChats = true, account = selected)
             }
     }

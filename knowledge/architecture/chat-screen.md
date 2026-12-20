@@ -518,6 +518,12 @@ cause of monocles' "slow first load of the global media gallery"). File rows end
 name; `ViewUtil.view(…, allChats = true)` makes `MediaViewerActivity` load the same list, and its
 top bar names the chat after the date when it differs from the sender's name. With an account
 (a file opened from the chat list search under an account filter) both lists hold that account's files.
+The viewer opens the tapped file first. The service callback prepares one chat's pages
+on its dedicated thread. For all chats, a lifecycle coroutine reads and prepares the
+pages and chat lookup on IO. Main installs the entries before the pager state and
+discards results after close. A live all-chats viewer resolves the header lookup even
+for a single page. A failed read leaves the original page with a filename header.
+
 
 ### Camera app selection
 
