@@ -6,12 +6,12 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.BitmapDrawable
-import android.media.MediaMetadataRetriever
 import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import android.content.res.AssetFileDescriptor
 import android.os.Build
 import java.nio.ByteBuffer
 import androidx.exifinterface.media.ExifInterface
+import eu.siacs.conversations.persistance.FileBackend
 import java.io.File
 
 /** Tatrak: decodes a photo (or a video's first frame) for the viewer, no bigger than needed. */
@@ -78,15 +78,9 @@ object ViewerImages {
     }
 
     private fun videoFrame(file: File, maxPx: Int): Bitmap? {
-        val retriever = MediaMetadataRetriever()
-        try {
-            retriever.setDataSource(EncryptedMediaStore.get().dataSource(file))
-            val frame = retriever.getFrameAtTime(0) ?: return null
-            val sample = maxOf(frame.width, frame.height).toFloat() / maxPx
-            if (sample <= 1f) return frame
-            return Bitmap.createScaledBitmap(frame, (frame.width / sample).toInt(), (frame.height / sample).toInt(), true)
-        } finally {
-            runCatching { retriever.release() }
-        }
+        val frame = FileBackend.getFirstVideoFrame(file) ?: return null
+        val sample = maxOf(frame.width, frame.height).toFloat() / maxPx
+        if (sample <= 1f) return frame
+        return Bitmap.createScaledBitmap(frame, (frame.width / sample).toInt(), (frame.height / sample).toInt(), true)
     }
 }

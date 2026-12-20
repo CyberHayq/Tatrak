@@ -1106,31 +1106,52 @@ public class FileBackend {
     }
 
     private Bitmap cropCenterSquareVideo(Uri uri, int size) {
-        MediaMetadataRetriever metadataRetriever = new MediaMetadataRetriever();
-        Bitmap frame;
+        final var metadataRetriever = new MediaMetadataRetriever();
         try {
             metadataRetriever.setDataSource(mXmppConnectionService, uri);
-            frame = metadataRetriever.getFrameAtTime(0);
-            metadataRetriever.release();
-            return cropCenterSquare(frame, size);
+            final Bitmap frame = metadataRetriever.getFrameAtTime(0);
+            return frame == null ? blackVideoPreview(size) : cropCenterSquare(frame, size);
         } catch (Exception e) {
-            frame = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            frame.eraseColor(0xff000000);
-            return frame;
+            return blackVideoPreview(size);
+        } finally {
+            releaseQuietly(metadataRetriever);
+        }
+    }
+
+    private static Bitmap blackVideoPreview(final int size) {
+        final Bitmap frame = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        frame.eraseColor(Color.BLACK);
+        return frame;
+    }
+
+    // Tatrak: both the viewer and thumbnails must close the reader even if setup fails.
+    public static Bitmap getFirstVideoFrame(final File file) throws IOException {
+        try (final var source = am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().dataSource(file)) {
+            final var retriever = new MediaMetadataRetriever();
+            try {
+                retriever.setDataSource(source);
+                return retriever.getFrameAtTime(0);
+            } finally {
+                releaseQuietly(retriever);
+            }
         }
     }
 
     private Bitmap getVideoPreview(final File file, final int size) {
-        final MediaMetadataRetriever metadataRetriever = new MediaMetadataRetriever();
         Bitmap frame;
         try {
-            metadataRetriever.setDataSource(am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().dataSource(file));
-            frame = metadataRetriever.getFrameAtTime(0);
-            metadataRetriever.release();
-            frame = resize(frame, size);
+            frame = getFirstVideoFrame(file);
+            if (frame != null) {
+                frame = resize(frame, size);
+                if (!frame.isMutable()) {
+                    frame = frame.copy(Bitmap.Config.ARGB_8888, true);
+                }
+            }
         } catch (IOException | RuntimeException e) {
-            frame = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            frame.eraseColor(0xff000000);
+            frame = null;
+        }
+        if (frame == null) {
+            frame = blackVideoPreview(size);
         }
         drawOverlay(
                 frame,

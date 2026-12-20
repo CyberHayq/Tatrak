@@ -13,6 +13,8 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Video previews release resources even when opening a clip fails. Small read-only frames
+  can now display the play icon without enlarging the image.
 - Large chats load recent and older messages faster using a database index on chat and send time.
 - New messages with matching timestamps keep their chat order after reopening, including older archive pages. Existing history keeps its previous order.
 - Scrolling back through local history now includes messages sent in the same millisecond across a page boundary.

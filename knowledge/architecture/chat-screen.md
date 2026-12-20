@@ -120,6 +120,11 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 - `ChatFragment.commitAttachments` keeps the upload size check for individual files.
   Only two or more eligible attachments trigger the additional album check. This avoids
   decoding a video frame a second time just to rule out a one-file album.
+- Video previews use the first frame. File thumbnails and the viewer share
+  `FileBackend.getFirstVideoFrame`, which releases the retriever and closes the media
+  source even on setup failure. Square previews also release their URI retriever on
+  failure. A missing frame yields a black preview with a play icon or no viewer image.
+  The thumbnail copies a read-only bitmap before drawing the icon.
 - File actions follow `ConversationFragment`: "Save" (`saveInternalToExternal`) for local
   files outside shared storage, under the sender's file name when known, "Cancel transmission" in the menu and on the file bubble's
   close icon while a transfer is cancelable.

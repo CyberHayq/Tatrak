@@ -101,3 +101,22 @@ model, Android version and whether it was charging.
 * The plain side of the viewer and thumbnail lines goes through the store's plain branch (a
   `FileInputStream` behind `MediaFile`), which is what the app does for a plain file today.
 * Not run on any device yet.
+
+# Video thumbnail extraction experiment (2026-12-20)
+
+A separate Android 17 x86_64 emulator probe compared frame extraction and final bitmap
+sizing for a generated 3840 by 2160 AVC clip. Each run used a fresh process, a file-backed
+MediaDataSource, time zero and the closest sync frame. The two outputs were a 320 by 180
+preview and a 320 px centre crop. For the latter the scaled request covered 569 by 320.
+The table shows medians from five runs per case. Memory is the increase in process
+VmHWM from before extraction to after sizing. Timing excludes source setup and overlay.
+
+| Output | Full frame, MiB | Scaled request, MiB | Full frame, ms | Scaled request, ms |
+|---|---:|---:|---:|---:|
+| Fit | 63.13 | 67.13 | 96.27 | 95.37 |
+| Square | 63.18 | 67.70 | 97.44 | 100.24 |
+
+The scaled fit returned a 225 KiB bitmap instead of a 31.6 MiB full frame, yet peak
+process memory rose. Retain getFrameAtTime(0). Revisit scaled extraction only with
+device evidence. Portrait, 90 and 270 degree rotation and small clips were also probed
+for dimensions. These measurements exclude the app, encrypted reads and other processes.
