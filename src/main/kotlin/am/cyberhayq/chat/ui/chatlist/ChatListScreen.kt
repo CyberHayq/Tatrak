@@ -1095,8 +1095,7 @@ private fun FolderTabs(
     // the indicator and the active title follow the finger, like Telegram's tabs, not the settled page
     val position = { (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, (tabs.size - 1).toFloat()) }
     val activeIndex by remember(pagerState, tabs.size) { derivedStateOf { position().roundToInt() } }
-    // the list's own filter, so the badge never disagrees with the list
-    val unread = remember(chats, archived, tabs) { tabs.map { f -> f.chatsIn(chats, archived).count { it.unreadCount > 0 && !it.isMuted } } }
+    val unread = remember(chats, archived, tabs) { tabs.map { it.badgeCount(chats, archived) } }
 
     @Composable
     fun Label(index: Int, active: Boolean, modifier: Modifier = Modifier) =

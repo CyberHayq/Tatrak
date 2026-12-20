@@ -13,6 +13,7 @@
   allows them. Both can be changed later in Settings.
 
 ### Fixes
+- Folder tabs count unread chats without sorting the chat list again.
 - Video previews release resources even when opening a clip fails. Small read-only frames
   can now display the play icon without enlarging the image.
 - Large chats load recent and older messages faster using a database index on chat and send time.

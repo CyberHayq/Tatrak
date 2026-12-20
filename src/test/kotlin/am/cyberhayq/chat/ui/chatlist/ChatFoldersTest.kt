@@ -133,6 +133,24 @@ class ChatFoldersTest {
     }
 
     @Test
+    fun badgesCountOnlyUnmutedUnreadChatsInEachPage() {
+        val a = ChatListItem("a", "a", false, "", null, false, false, false, 10, 5, false, true, null, false, false, null)
+        val group = a.copy(uuid = "g", isGroup = true, isPinned = false)
+        val open = listOf(a, group, a.copy(uuid = "m", isMuted = true), a.copy(uuid = "r", unreadCount = 0))
+        val old = group.copy(uuid = "b", isArchived = true, timestamp = 20)
+        val archived = listOf(old, old.copy(uuid = "c"), old.copy(uuid = "d", isMuted = true), old.copy(uuid = "e", unreadCount = 0))
+        val mixed = work.copy(chats = listOf("a", "b", "m", "r", "d", "e", "missing"))
+        val tabs = FolderSetup().tabs + listOf(mixed, home, ChatFolder("empty"))
+
+        assertEquals(listOf(2, 1, 1, 2, 2, 1, 0), tabs.map { it.badgeCount(open, archived) })
+        for (folder in tabs) {
+            val displayed = folder.chatsIn(open, archived)
+            assertEquals(folder.id, displayed.count { it.unreadCount > 0 && !it.isMuted }, folder.badgeCount(open, archived))
+            assertEquals(0, folder.badgeCount(emptyList(), emptyList()))
+        }
+    }
+
+    @Test
     fun removeChatsWritesNothingWithoutFolders() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         prefs.edit().clear().commit()

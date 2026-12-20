@@ -40,6 +40,11 @@ data class ChatFolder(val id: String, val name: String = "", val chats: List<Str
         return if (old.isEmpty()) open else (open + old).sortedWith(LIST_ORDER)
     }
 
+    fun badgeCount(chats: List<ChatListItem>, archived: List<ChatListItem>): Int {
+        fun counts(chat: ChatListItem) = chat.unreadCount > 0 && !chat.isMuted && matches(chat)
+        return chats.count(::counts) + if (builtIn) 0 else archived.count(::counts)
+    }
+
     @Composable
     fun label(): String =
         when (id) {

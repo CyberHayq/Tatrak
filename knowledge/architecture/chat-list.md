@@ -183,8 +183,8 @@ while it is being swiped.
   starts settled.[^rows]
 - **Folder tabs.** "All", then the built-ins Personal / Groups / Unread and the user's own
   folders in the stored order, in a `PrimaryScrollableTabRow` driving a `HorizontalPager`; each
-  tab shows the number of unread, unmuted chats, counted with the same `ChatFolder.chatsIn` the
-  page lists (see "Own chat folders"). With "All" the only tab the tab row is not shown. The
+  tab shows the number of unread, unmuted chats, counted directly with the page’s `ChatFolder.matches`
+  rule. Only custom folders include archived chats. The badge skips sorting. With only "All", the tab row stays hidden. The
   indicator and the active title follow the pager's position while the finger moves (Telegram's
   tabs do the same); the selected tab still changes only on the settled page.[^screen]
   When the tabs fit, each gets an equal share of the leftover width, as in Telegram's
