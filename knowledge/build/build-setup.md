@@ -78,6 +78,24 @@ another test class: the JVMs get whole classes.
 Agents cannot sign with it; they build the unsigned APKs and the owner runs the signing in their own
 terminal. Never generate a replacement release key to update an existing app.
 
+Check both licence texts in the release APK after shrinking. About mentions their source
+paths as text, so `res/raw/tatrak_keep.xml` keeps the resources. The packager may shorten
+their filenames. Compare contents instead of paths, with `APK` set to the file to check.
+
+```sh
+python3 - "$APK" <<'PYTHON'
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as apk:
+    for name in ("tatrak_manrope_ofl.txt", "tatrak_sqlcipher_license.txt"):
+        data = (Path("src/main/res/raw") / name).read_bytes()
+        if not any(f.file_size == len(data) and apk.read(f) == data for f in apk.infolist()):
+            sys.exit(f"Missing licence: {name}")
+PYTHON
+```
+
 Before tagging, raise `versionCode` in `build.gradle` for every release, each beta included
 (`0.4.0-beta.1` → `0.4.0-beta.2` → `0.4.0` each need a higher code). The in-app updater offers a
 release by its version name but installs it only when its versionCode is higher than the installed

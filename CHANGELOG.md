@@ -12,6 +12,9 @@
 - Choosing Advanced on first start also blocks screenshots and the preview in recent apps; Easy
   allows them. Both can be changed later in Settings.
 
+### Fixes
+- Release APKs now include the full Manrope and SQLCipher licence texts.
+
 ## 0.9.0-beta.4
 
 ### Calls

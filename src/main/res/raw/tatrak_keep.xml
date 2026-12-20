@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- About names these licence files in plain text, so the resource shrinker cannot see the references. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/tatrak_manrope_ofl,@raw/tatrak_sqlcipher_license" />
