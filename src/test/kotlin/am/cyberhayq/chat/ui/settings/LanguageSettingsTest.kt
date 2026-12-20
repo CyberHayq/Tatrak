@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import am.cyberhayq.chat.ui.verifyKeyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.fragment.settings.settingsSections
@@ -138,6 +139,8 @@ class LanguageSettingsTest {
 
     private fun screenshot(dark: Boolean) {
         compose.setContent { TatrakTheme(darkTheme = dark) { LanguageScreen(appLanguages(context, configuredTags(context), "ca"), "ca") {} } }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_language_${if (dark) "dark" else "light"}.png")
+        val name = "settings_language_${if (dark) "dark" else "light"}"
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().verifyKeyScreen(name)
     }
 }

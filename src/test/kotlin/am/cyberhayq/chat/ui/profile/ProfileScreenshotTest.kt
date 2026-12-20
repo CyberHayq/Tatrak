@@ -9,6 +9,7 @@ import am.cyberhayq.chat.ui.theme.BarBlur
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import am.cyberhayq.chat.ui.verifyKeyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.text.AnnotatedString
 import org.junit.Rule
@@ -137,5 +138,6 @@ class ProfileScreenshotTest {
             compose.waitForIdle()
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$file.png")
+        compose.onRoot().verifyKeyScreen(file)
     }
 }

@@ -60,6 +60,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.SemanticsMatcher
@@ -87,6 +88,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import am.cyberhayq.chat.ui.verifyKeyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -1675,6 +1677,7 @@ class ChatListScreenshotTest {
             TatrakTheme(darkTheme = darkTheme, style = style, accent = accent, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().verifyKeyScreen(name)
     }
 
     /** "Corners" (issue #20) on the floating header, tabs, search button and FAB. */
@@ -1916,11 +1919,13 @@ class ChatListScreenshotTest {
 
     private fun emptyFolder(dark: Boolean, name: String) {
         folderList(dark)
-        compose.onNodeWithText("Trips").performScrollTo().performClick()
+        // a semantics click draws no press ripple: the ripple's phase varies from run to run and would fail the key-screen reference
+        compose.onNodeWithText("Trips").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithText("No chats in this folder").assertExists()
         compose.onNodeWithText("Add chats").assertHasClickAction()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().verifyKeyScreen(name)
     }
 
     @Test fun emptyFolderLight() = emptyFolder(false, "chat_folders_empty_light")

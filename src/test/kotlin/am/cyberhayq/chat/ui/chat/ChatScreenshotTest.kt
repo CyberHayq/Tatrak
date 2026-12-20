@@ -97,6 +97,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import am.cyberhayq.chat.ui.verifyKeyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -1614,7 +1615,8 @@ class ChatScreenshotTest {
             override fun attachGallery() { gallery++ }
         }
         capture("chat_attach_panel", darkTheme = false, actions = actions, act = {
-            compose.onNodeWithContentDescription("Attach").performClick()
+            // a semantics click draws no press ripple: the ripple's phase varies from run to run and would fail the reference
+            compose.onNodeWithContentDescription("Attach").performSemanticsAction(SemanticsActions.OnClick)
         }) { privateChat(it).let { st -> st.copy(composer = st.composer.copy(contacts = true)) } }
         compose.onNodeWithText("Gallery").assertIsDisplayed()
         compose.onNodeWithText("Contact").assertIsDisplayed()
@@ -1744,6 +1746,7 @@ class ChatScreenshotTest {
         act()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        compose.onRoot().verifyKeyScreen(name)
     }
 
     // ---- chat preview: long press on a chat list avatar ----

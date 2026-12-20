@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
+import am.cyberhayq.chat.ui.verifyKeyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import org.junit.Rule
@@ -66,6 +67,7 @@ class SettingsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/settings_home.png")
+        compose.onRoot().verifyKeyScreen("settings_home")
     }
 
     /** The Appearance screen with fixed settings; [night] is the stored night background (shown only without dynamic colours). */
@@ -105,6 +107,7 @@ class SettingsScreenshotTest {
     fun appearanceDark() {
         compose.setContent { Appearance(TatrakStyle.TELEGRAM, Accent.BLUE, dark = true, NightBackground.BLUE_GREY, "preset:sunrise") }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/appearance_dark.png")
+        compose.onRoot().verifyKeyScreen("appearance_dark")
     }
 
     @Test

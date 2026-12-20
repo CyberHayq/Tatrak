@@ -43,6 +43,21 @@ grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
 
 On 2026-10-31: 196 tests, 0 failures. For the emulator use the `x86_64` APK.
 
+Screenshot tests record every image to `build/outputs/roborazzi/` for viewing
+(`roborazzi.test.record`). Seventeen key screens are also compared with references committed in
+`src/test/screenshots/` (list and tolerance in `src/test/kotlin/am/cyberhayq/chat/ui/KeyScreens.kt`):
+a changed or missing reference fails the test, and the difference is written to
+`build/outputs/roborazzi/<name>_compare.png`. After an intended visual change, re-record them on
+purpose and commit the new references on their own, saying why:
+
+```sh
+./gradlew testConversationsFreeDebugUnitTest -PtatrakUpdateScreenshots=true
+```
+
+A key screen must not depend on the clock: the chat list rows show times relative to today, so the
+empty folder stands for the chat list. A press ripple is caught at a random phase, so key-screen
+tests click through the semantics action (`SemanticsActions.OnClick`).
+
 The unit tests run in several JVMs side by side (`maxParallelForks` in `build.gradle`): one per
 ~2.5 GB of `MemAvailable` when Gradle configures, at most 6, one JVM where `/proc/meminfo` is
 missing. Each JVM has a 2 GB heap, so a run started next to emulators gets fewer. Measured on
