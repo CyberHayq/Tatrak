@@ -212,9 +212,9 @@ pointer here. When every rule earns its place, the owner raises the limit.
   review runs instead only when the owner asks for it, and is recorded as a Claude review.
 - Nothing in this table is measured on Tatrak yet; it rests on a few tasks per model. Record in
   `knowledge/log.md` when a choice fails, and change the table.
-- So that the table can be checked against data, every `knowledge/log.md` entry for a piece of
-  work ends with one line: `Outcome: written by <model, effort>; review by <model, effort>:
-  <N findings, M fixed>; reverted: <yes/no>`.
+- To check the table against data, every `knowledge/log.md` entry for a piece of work ends with
+  `Outcome: written by <model, effort>; review by <model, effort>: <N findings, M fixed>; reverted:
+  <yes/no>`; the main session reads its effort from `$CLAUDE_EFFORT`, never this table (2026-12-20).
 
 ## EGM reviews
 
