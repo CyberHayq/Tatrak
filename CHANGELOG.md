@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.0-beta.5
 
 ### Privacy
 - Copied text (messages, links, addresses, fingerprints) is marked sensitive: on Android 13 and
@@ -12,7 +12,8 @@
 - Choosing Advanced on first start also blocks screenshots and the preview in recent apps; Easy
   allows them. Both can be changed later in Settings.
 
-### Fixes
+### Chat history and media
+- The first launch after updating may take longer while Tatrak indexes existing chats.
 - Loading large chat lists avoids copying the whole list for every chat restored.
 - Media search and the viewer prepare file lists in the background. Closing the viewer
   discards late results. If the all-chats lookup fails, the selected file stays open.
