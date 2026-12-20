@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Privacy
+- Copied text (messages, links, addresses, fingerprints) is marked sensitive: on Android 13 and
+  later the clipboard preview hides it instead of showing it on screen.
+
 ## 0.9.0-beta.4
 
 ### Calls

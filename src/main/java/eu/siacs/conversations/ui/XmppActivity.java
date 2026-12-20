@@ -993,6 +993,10 @@ public abstract class XmppActivity extends ActionBarActivity {
         String label = getResources().getString(labelResId);
         if (mClipBoardManager != null) {
             ClipData mClipData = ClipData.newPlainText(label, text);
+            // Tatrak: hide copied chat text in the Android 13+ clipboard preview
+            final var extras = new android.os.PersistableBundle();
+            extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true);
+            mClipData.getDescription().setExtras(extras);
             mClipBoardManager.setPrimaryClip(mClipData);
             return true;
         }
