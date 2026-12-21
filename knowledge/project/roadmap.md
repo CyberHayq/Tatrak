@@ -4,7 +4,8 @@ title: Tatrak roadmap
 description: Current implementation status, validation priorities and exploratory ideas for Tatrak.
 tags: [roadmap, planning]
 status: stable
-generated: { by: codex, at: 2026-11-02T00:00:00Z }
+generated: { by: codex, at: 2026-12-22 }
+x-tatrak-previous-generated: { by: codex, at: 2026-11-02T00:00:00Z }
 sources:
   - id: plan
     resource: ~/.claude/plans/ticklish-weaving-boole.md
@@ -65,6 +66,41 @@ Planned for the project goals (owner, 2026-11-23; listed as "Planned" in the REA
   only in the side menu and only when the provider supports XEP-0401 invitations.
 - Plain words on the main screens ("address" instead of "JID").
 - A clear warning before a message goes out without end-to-end encryption.
+
+The planned **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
+to discover accessible posts from contacts or **My blog** to view their own posts.
+All three views combine accounts by default and support filtering by account as in Chats.
+Subscriptions, read status and per-author notification preferences will sync across
+Tatrak devices signed in to the same XMPP account.
+Drafts will stay local unless the author enables end-to-end encrypted draft synchronization.
+Transferring existing drafts to a newly trusted device will require a trusted device with a readable copy.
+Conflicting edits will preserve both versions for the author to review.
+Draft attachment sync will be optional and off by default. When enabled, encrypted files
+will sync over Wi-Fi unless the author also allows mobile data.
+When several accounts can read the same post, one card shows their small avatars.
+New post notifications will default to off, with a global setting and per-author overrides.
+The Blogs tab will show the unread count even when notifications are off.
+By default a post will count as read after its card stays visible for two seconds.
+Readers can instead mark posts as read on opening the feed or the individual post.
+Authors with multiple accounts choose which one to publish from.
+For posts with several photos, authors can choose a gallery grid (default) or a swipeable carousel.
+Short posts will appear in full. Long articles will open from a preview card in a separate reader.
+The editor will suggest Article above 500 visible characters. Authors can override the suggestion.
+The first image will serve as the default article cover. Authors can replace or remove it.
+The editor will switch between visual and Markdown modes. Authors can edit and delete
+posts. Changes will carry an edited label without a revision history. Muted video autoplay
+will default to Wi-Fi only, with Never and Always options. Files will appear as cards.
+Blog profiles will include a cover, subscription and notification controls, Posts, Media
+and Files tabs, plus pinned posts and follower counts where supported.
+The first release of Blogs will show posts without comments or reactions. Future work includes checking
+interoperability for comments, replies, reactions and author controls for closing comments.
+
+Personal blogs (XEP-0277) will offer **Everyone**, **My contacts** (default),
+**Selected contacts** and **By contact group (experimental)**. Authors choose individual
+readers in Selected contacts. In group mode the server updates access as membership changes.
+Tatrak will detect existing blogs and preserve their settings. Before the first publication
+from Tatrak, authors can review and change the current audience. Release requires testing
+on both Prosody and ejabberd.
 
 Exploratory ideas, not accepted implementation commitments:
 
