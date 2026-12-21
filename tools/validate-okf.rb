@@ -3,6 +3,8 @@
 require 'psych'
 require 'date'
 require 'time'
+require 'open3'
+require 'pathname'
 
 class OkfValidator
   STATUSES = %w[draft stable deprecated].freeze
@@ -11,14 +13,16 @@ class OkfValidator
   INLINE_LINK = /(?<!\\)\[[^\]\n]*\]\(\s*(?:<([^>]+)>|((?:[^()\s]|\([^()\s]*\))+))/
   REFERENCE = /\A {0,3}\[(?!\^)[^\]]+\]:\s*(?:<([^>]+)>|(\S+))/
 
-  attr_reader :diagnostics, :concepts
+  attr_reader :diagnostics, :concepts, :unchecked_local_references
 
-  def initialize(root)
+  def initialize(root, repository_paths: nil)
     @root = File.expand_path(root)
     @diagnostics = []
     @concepts = {}
     @paths = {}
     @replacements = []
+    @repository_paths = repository_paths
+    @unchecked_local_references = 0
   end
 
   def run
@@ -129,8 +133,8 @@ class OkfValidator
     has_frontmatter = lines.first&.chomp == '---'
     data, offset = has_frontmatter ? frontmatter(lines) : [{}, 0]
     body = markdown_lines(lines.drop(offset), offset)
-    case File.basename(path)
-    when 'index.md'
+    case path
+    when %r{(?:\A|/)index\.md\z}
       if path == 'index.md'
         field_error('okf_version', 'expected quoted OKF version "0.3"') unless data['okf_version'] == '0.3'
         %w[title description].each { |key| require_string(data, key) }
@@ -141,7 +145,9 @@ class OkfValidator
              body.any? { |line, _| line.match?(/^\s*[-*+]\s+\[/) }
         issue(path, offset + 1, 'error', 'index needs a heading and a linked list entry')
       end
-    when 'log.md'
+    when %r{\Alog/\d{4}-(?:0[1-9]|1[0-2])\.md\z}
+      issue(path, 1, 'error', 'log archive cannot have frontmatter') if has_frontmatter
+    when %r{(?:\A|/)log\.md\z}
       issue(path, 1, 'error', 'log cannot have frontmatter') if has_frontmatter
       previous = nil
       body.each do |line, number|
@@ -238,9 +244,7 @@ class OkfValidator
         end
         resource = source['resource']
         kind = source['x-tatrak-source-kind']
-        if kind == 'external-local'
-          issue(@page, field_line('sources'), 'warning', "external local reference unchecked: #{resource}")
-        elsif kind != 'descriptor' && path_like?(resource)
+        if kind != 'descriptor' && (kind == 'external-local' || path_like?(resource))
           reference(resource, field_line('sources'))
         end
         check_timestamp('sources', source['last_modified']) if source.key?('last_modified')
@@ -265,7 +269,7 @@ class OkfValidator
 
   def reference(value, line)
     if value.start_with?('~/') || value.match?(/\Afile:/i)
-      issue(@page, line, 'warning', "external local reference unchecked: #{value}")
+      @unchecked_local_references += 1
       return
     end
     return if value.start_with?('//') || value.match?(/\A[a-z][\w+.-]*:/i)
@@ -283,7 +287,7 @@ class OkfValidator
       next if part.empty? || part == '.'
       if part == '..'
         if parts.empty?
-          issue(@page, line, 'warning', "external local reference unchecked: #{value}")
+          repository_reference(value, path, line)
           return
         end
         parts.pop
@@ -300,6 +304,22 @@ class OkfValidator
 
     issue(@page, line, 'error', "broken bundle reference: #{value}")
     nil
+  end
+
+  def repository_reference(value, path, line)
+    if @repository_paths.nil?
+      @unchecked_local_references += 1
+      return
+    end
+
+    target = Pathname.new(File.join('knowledge', File.dirname(@page), path)).cleanpath.to_s
+    return if @repository_paths.key?(target)
+
+    if target == '..' || target.start_with?('../') || target == 'build' || target.start_with?('build/')
+      @unchecked_local_references += 1
+    else
+      issue(@page, line, 'error', "broken repository reference: #{value}")
+    end
   end
 
   def timestamp(value)
@@ -348,6 +368,8 @@ if ARGV == ['--self-test']
   Dir.mktmpdir('validate-okf-') do |root|
     File.write("#{root}/index.md", "---\nokf_version: \"0.3\"\ntitle: Demo\ndescription: Example\n---\n# Demo\n* [Page](/page.md)\n")
     File.write("#{root}/log.md", "# Log\n## 2026-02-01\nEntry.\n## 2026-01-01\nEntry.\n")
+    Dir.mkdir("#{root}/log")
+    File.write("#{root}/log/2026-01.md", "# January\n## 2026-01-01 — historical heading\n[Live log](/log.md)\n")
     valid = <<~MD
       ---
       type: Reference
@@ -372,8 +394,16 @@ if ARGV == ['--self-test']
     File.write("#{root}/old.md", valid.sub('status: stable', "status: deprecated\nsuperseded_by: /page.md"))
     abort 'deprecated redirect failed' unless OkfValidator.new(root).run.diagnostics.empty?
     File.write(page, valid.sub('2026-02-02T12:00:00+04:00', '2026-01-01') + "[outside](../secret.md)\n")
-    warnings = OkfValidator.new(root).run.diagnostics
-    abort 'warning case failed' unless warnings.map { |entry| entry[2] } == %w[warning warning]
+    result = OkfValidator.new(root).run
+    abort 'warning case failed' unless result.diagnostics.map { |entry| entry[2] } == ['warning'] &&
+                                      result.unchecked_local_references == 1
+    File.write(page, valid.sub('all lab records', '../src/Tracked.kt').sub(
+      '"../src/Tracked.kt"', '"../src/Tracked.kt", x-tatrak-source-kind: external-local'
+    ) + "[tracked directory](../src/)\n[missing](../src/Missing.kt)\n" \
+        "[artifact](../build/report.md)\n[neighbor](../../other/README.md)\n[home](~/local.md)\n")
+    result = OkfValidator.new(root, repository_paths: { 'src' => true, 'src/Tracked.kt' => true }).run
+    abort 'repository links check failed' unless result.unchecked_local_references == 3 &&
+      result.diagnostics.map { |entry| entry.drop(2) } == [['error', 'broken repository reference: ../src/Missing.kt']]
     File.write(page, valid.sub('status: stable', "status: active\nstatus: active\nsuperseded_by: /log.md") +
                     "[broken](missing.md)\n")
     File.write("#{root}/invalid-date.md", valid.sub('at: 2026-02-01', 'at: "2026-02-30"'))
@@ -389,10 +419,21 @@ if ARGV == ['--self-test']
   end
   puts 'self-test passed'
 elsif ARGV.empty?
-  validator = OkfValidator.new(File.expand_path('../knowledge', __dir__)).run
+  repository = File.expand_path('..', __dir__)
+  tracked, error, status = Open3.capture3('git', '-C', repository, 'ls-files', '--cached', '-z')
+  abort "Cannot list tracked repository paths: #{error.strip}" unless status.success?
+  repository_paths = { '.' => true }
+  tracked.split("\0").each do |path|
+    until repository_paths.key?(path)
+      repository_paths[path] = true
+      path = File.dirname(path)
+    end
+  end
+  validator = OkfValidator.new(File.join(repository, 'knowledge'), repository_paths: repository_paths).run
   validator.diagnostics.each { |path, line, severity, message| puts "#{path}:#{line}: #{severity}: #{message}" }
   errors = validator.diagnostics.count { |entry| entry[2] == 'error' }
   puts "#{validator.concepts.size} concepts, #{errors} errors, #{validator.diagnostics.size - errors} warnings"
+  puts "Skipped #{validator.unchecked_local_references} external local references"
   exit(errors.zero? ? 0 : 1)
 else
   abort 'Usage: ruby tools/validate-okf.rb [--self-test]'
