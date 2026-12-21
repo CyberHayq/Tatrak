@@ -229,8 +229,8 @@ plan: ask the owner whether to run an EGM review on it before coding starts (own
    at the affected screenshots in `build/outputs/roborazzi/`.
 2. Update `knowledge/`: the concept pages touched, `knowledge/project/backlog.md` /
    `roadmap.md` for planned work, `knowledge/project/risks.md`, an entry in `knowledge/log.md`,
-   and `knowledge/index.md` for new pages. The bundle follows OKF v0.2 (front matter with
-   `type`, `title`, `description`, `tags`, `status`, `generated`, `sources`). Then go through
+   and `knowledge/index.md` for new pages. After knowledge changes, run `ruby tools/validate-okf.rb`.
+   See the OKF 0.3 runbook. Then go through
    `knowledge/ops/done-checklist.md`, with or without a commit; it holds the log rotation rule.
 3. When the owner asks to implement first and check on the emulator later, don't run emulator
    checks until asked; list what is unchecked in `risks.md`.

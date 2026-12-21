@@ -5,6 +5,7 @@ description: How to build Tatrak and run its Robolectric/Roborazzi screenshot te
 tags: [build, gradle, sdk, tests, runbook]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:00:00Z }
+sources: []
 ---
 
 # Requirements

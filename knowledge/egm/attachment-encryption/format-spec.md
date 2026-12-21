@@ -3,7 +3,8 @@ type: Specification
 title: Encrypted media file format v1 (byte level)
 description: Byte-level specification of Tatrak's encrypted media files (phase 3) - prefix, Tink-compatible AES-GCM-HKDF streaming header and segments, associated data, size arithmetic, writer and reader rules, and the test-vector plan. Review 1 findings applied 2026-11-10.
 tags: [specification, encryption, attachments, storage, tink, stream]
-status: active
+status: stable
+x-tatrak-status: active
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10 }
 sources:
   - id: design

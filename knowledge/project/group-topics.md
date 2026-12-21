@@ -1,7 +1,7 @@
 ---
 type: Plan
 title: Group topics (Telegram-style forum groups)
-description: Idea record for groups with topics: options compared, the owner's preliminary choices (one MUC room per topic, link stored in a XEP-0402 bookmark extension) and the open question.
+description: "Idea record for groups with topics: options compared, the owner's preliminary choices (one MUC room per topic, link stored in a XEP-0402 bookmark extension) and the open question."
 tags: [plan, groups, topics, muc, xep-0402, mix]
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T12:00:00Z }
