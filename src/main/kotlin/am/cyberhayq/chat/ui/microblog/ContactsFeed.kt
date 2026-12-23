@@ -41,6 +41,8 @@ internal data class ContactsFeedInput(
             val account = service.accounts.firstOrNull { it.uuid == reader }?.takeIf { it.isConnectionEnabled } ?: return false
             val live = account.xmppConnection
             if (connection != null && (live !== connection || !account.isOnlineAndConnected)) return false
+            // A block sent but not yet confirmed: the roster does not show it, so nothing of the author is read or shown.
+            if (service.blogFeedCache.blockPending(account, publisher)) return false
             val contact = account.roster.getContactFromContactList(publisher) ?: return false
             return isAuthor(contact, live)
         }
@@ -80,6 +82,8 @@ internal class ContactsFeed {
     private val checks = mutableStateMapOf<BlogContact, Check>()
     // Keys already looked up in storage; memory decides after that, so an expired page is never restored.
     private val restored = HashSet<BlogContact>()
+    // Keys this feed's own load or restore asked for; only these, and the keys it holds, take a page read for another feed.
+    private val requested = HashSet<BlogContact>()
     // Pages removed on expiry and not yet read again.
     private val stale = HashSet<BlogContact>()
     private var active by mutableIntStateOf(0)
@@ -110,6 +114,7 @@ internal class ContactsFeed {
     fun prune(input: ContactsFeedInput): Set<BlogContact> {
         val eligible = input.readers.flatMap { reader -> reader.authors.map { BlogContact(reader.id, it) } }.toSet()
         restored.retainAll(eligible)
+        requested.retainAll(eligible)
         expire()
         val now = SystemClock.elapsedRealtime()
         pages.keys.filter { it !in eligible }.forEach { pages.remove(it) }
@@ -148,7 +153,10 @@ internal class ContactsFeed {
                     reader.authors.take(limit).forEach publisherLoop@{ publisher ->
                         val key = BlogContact(reader.id, publisher)
                         if (expired != null && key !in expired) return@publisherLoop
-                        if (refresh || (key !in pages && key !in checks)) launch { fetch(input, reader, connection, key) }
+                        if (refresh || (key !in pages && key !in checks)) {
+                            requested += key
+                            launch { fetch(input, reader, connection, key, limit) }
+                        }
                     }
                 }
             }
@@ -158,13 +166,17 @@ internal class ContactsFeed {
         }
     }
 
-    private suspend fun fetch(input: ContactsFeedInput, reader: ContactsFeedInput.Reader, connection: XmppConnection, key: BlogContact) {
+    private suspend fun fetch(input: ContactsFeedInput, reader: ContactsFeedInput.Reader, connection: XmppConnection, key: BlogContact, limit: Int) {
         val cache = input.cache ?: return
-        if (input.allows(reader, key.publisher, connection) && !cache.read(key.reader, key.publisher, connection)) failed = true
+        if (!input.allows(reader, key.publisher, connection)) return
+        if (!cache.read(key.reader, key.publisher, connection)) failed = true
+        // A read that confirmed nothing has unmarked the stored copy, which a restore during the read could not see.
+        if (key !in pages && key !in checks && restored.remove(key)) restore(input, limit)
     }
 
     /** A page the cache read under [key]'s reader, for this feed's own load or for an event or reconnect. Main thread. */
     fun apply(key: BlogContact, read: BlogFeedCache.Read, received: Long) {
+        if (read !is BlogFeedCache.Read.Removed && key !in pages && key !in checks && key !in requested) return
         when (read) {
             is BlogFeedCache.Read.Items -> {
                 val old = pages[key]
@@ -179,6 +191,10 @@ internal class ContactsFeed {
             }
             BlogFeedCache.Read.Unsupported -> recordCheck(key)
             BlogFeedCache.Read.Skipped -> Unit
+            is BlogFeedCache.Read.Removed -> pages[key]?.let { old ->
+                val kept = old.posts.filter { it.link.id in read.listed }
+                if (kept.isEmpty()) pages.remove(key) else pages[key] = old.copy(posts = kept)
+            }
         }
     }
 
@@ -206,6 +222,7 @@ internal class ContactsFeed {
                 // The account or contact can change while the read waits for the database thread.
                 if (!input.allows(reader, key.publisher)) return@forEach
                 restored += key
+                requested += key
                 val page = byPublisher[key.publisher.toString()] ?: return@forEach
                 val age = now - page.minOf { it.validatedElapsed }
                 if (age < 0 || age >= CACHE_LIFETIME || key in pages || key in checks) return@forEach

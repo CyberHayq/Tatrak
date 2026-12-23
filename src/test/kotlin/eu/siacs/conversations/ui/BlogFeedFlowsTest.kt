@@ -48,6 +48,7 @@ import im.conversations.android.xmpp.model.pubsub.PubSub
 import im.conversations.android.xmpp.model.stanza.Iq
 import java.time.Duration
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -882,10 +883,99 @@ class BlogFeedFlowsTest {
         // BlockingManager.block() removes the conversations before the server confirms.
         service.removeBlockedConversations(service.a, publisher)
         automaticReply = { _, response -> response.set(postPage()) }
-        runBlocking { ContactsFeed().load(input, 20, refresh = false) }
+        val feed = ContactsFeed()
+        runBlocking { feed.load(input, 20, refresh = false) }
 
-        assertEquals(1, requests.size)
+        // Finding 4: until the server confirms or the connect timeout passes, the author is not read.
+        assertEquals(0, requests.size)
+        assertEquals(emptyList<String>(), ids(feed, input))
         assertEquals(0L, savedCopies(db, service.a.uuid))
+    }
+
+    // Finding 1: another process's mark is not restored by a later read's failure.
+    @Test
+    fun aMarkLeftByAnEarlierProcessStaysHiddenWhenALaterReadFails() {
+        val db = h.connectReaderDatabase()
+        val now = System.currentTimeMillis()
+        val cache = service.blogFeedCache
+        val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Previously readable", null, now, now)
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        runBlocking {
+            check(cache.replace(service.a.uuid, publisher.toString(), listOf(row), now))
+            check(cache.replace(service.b.uuid, publisher.toString(), listOf(row), now))
+            automaticReply = { _, response ->
+                db.execSQL("CREATE TRIGGER fixture_fail_delete BEFORE DELETE ON tatrak_blog_post BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+                db.execSQL("CREATE TRIGGER fixture_fail_update BEFORE UPDATE ON tatrak_blog_post BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+                response.setException(IqErrorException(denied()))
+            }
+            ContactsFeed().load(input, 20, refresh = true)
+            db.execSQL("DROP TRIGGER fixture_fail_delete")
+            db.execSQL("DROP TRIGGER fixture_fail_update")
+        }
+
+        // The next process reads the same page; the read fails and its own mark is undone.
+        val restarted = h.restartOfflineReaderService(db)
+        restarted.a.online = true
+        h.recordPageRequests(restarted.a, restarted)
+        automaticReply = { _, response -> response.setException(IqErrorException(serverError())) }
+        runBlocking { ContactsFeed().load(ContactsFeedInput.from(restarted, restarted.a.uuid), 20, refresh = true) }
+        assertEquals(2, requests.size)
+
+        val reopened = h.restartOfflineReaderService(db)
+        val both = ContactsFeedInput.from(reopened, null)
+        val feed = ContactsFeed()
+        runBlocking { feed.load(both, 20, refresh = false) }
+        assertEquals(listOf(reopened.b.uuid), feed.cards(both).single().readers.map { it.id })
+    }
+
+    // Finding 2: a reply that arrives after its reader stopped being eligible still removes what it no longer lists.
+    @Test
+    fun aReplyAfterTheReaderWasDisabledStillRemovesTheItemsItNoLongerLists() {
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "between")
+        val validated = DatabaseUtils.longForQuery(db, "SELECT validated_at FROM tatrak_blog_post WHERE item_id = 'between' AND account_uuid = ?", arrayOf(service.a.uuid))
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        val feed = ContactsFeed()
+        runBlocking { feed.load(input, 20, refresh = false) }
+        assertEquals(setOf("older+entry", "between"), ids(feed, input).toSet())
+
+        val refresh = CoroutineScope(Dispatchers.Main + Job()).launch { feed.load(input, 20, refresh = true) }
+        shadowOf(Looper.getMainLooper()).idle()
+        val response = requests.single().response
+        service.a.setOption(Account.OPTION_DISABLED, true)
+        refresh.cancel()
+        response.set(postPage(id = "between", title = "Between"))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf("between"), ids(feed, input))
+        assertEquals(listOf("Stored between"), feed.cards(input).map { it.post.text.title })
+        assertEquals(listOf("between"), storedItems(db, service.a.uuid))
+        assertEquals(
+            validated,
+            DatabaseUtils.longForQuery(db, "SELECT validated_at FROM tatrak_blog_post WHERE item_id = 'between' AND account_uuid = ?", arrayOf(service.a.uuid)),
+        )
+        assertEquals(listOf("between"), restoredIds(db))
+    }
+
+    // Finding 3: a page's validation is the time its request was sent.
+    @Test
+    fun aSlowReplyExpiresFiveMinutesAfterItsRequestWasSent() {
+        val db = h.connectReaderDatabase()
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        val feed = ContactsFeed()
+        val load = CoroutineScope(Dispatchers.Main + Job()).launch { feed.load(input, 20, refresh = false) }
+        shadowOf(Looper.getMainLooper()).idle()
+        val response = requests.single().response
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(4))
+        // Answered before the looper runs the 15 s timeout: the completed reply is used.
+        response.set(postPage())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(true, load.isCompleted)
+        assertEquals(listOf("older+entry"), ids(feed, input))
+
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(61))
+        assertEquals(emptyList<String>(), ids(feed, input))
+        assertEquals(emptyList<String>(), restoredIds(db))
     }
 
     @Test
@@ -1043,7 +1133,10 @@ class BlogFeedFlowsTest {
             refresh.join()
         }
 
-        assertEquals(0, requests.size)
+        // The cancelled caller only stopped waiting: the read goes on, and its failure unmarks the page.
+        assertEquals(1, requests.size)
+        requests.single().response.setException(TimeoutException())
+        shadowOf(Looper.getMainLooper()).idle()
         assertEquals(listOf("older+entry"), restoredIds(db))
     }
 

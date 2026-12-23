@@ -18,6 +18,7 @@ import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
+import eu.siacs.conversations.xmpp.manager.BlockingManager
 import im.conversations.android.xmpp.IqErrorException
 import im.conversations.android.xmpp.model.error.Condition
 import im.conversations.android.xmpp.model.pubsub.PubSub
@@ -33,15 +34,17 @@ import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeoutException
-import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -81,12 +84,15 @@ class BlogFeedCache(
         data class Items(val posts: List<ContactsFeed.Post>, val complete: Boolean = true, val listed: Set<String> = emptySet()) : Read
         data object Unsupported : Read
         data object Skipped : Read
+        /** A complete reply whose reader or author may no longer be added to: only the [listed] items stay. */
+        data class Removed(val listed: Set<String>) : Read
     }
 
     // Snapshot state, so the feed redraws when a viewer denial hides one of its cards.
     private val hidden = mutableStateListOf<Hidden>()
     // shortcut: an unblock is not tracked, so an unblocked author is not stored or restored until restart; track unblocks if that matters.
-    private val blocks: MutableSet<Hidden> = ConcurrentHashMap.newKeySet()
+    // With the monotonic time each block was recorded, for [blockPending].
+    private val blocks = ConcurrentHashMap<Hidden, Long>()
 
     /** Each item's first sort key, by (reader, publisher, item ID), for every Contacts feed of this service. Main thread only. */
     val sortKeys = sortKeyMap()
@@ -96,8 +102,8 @@ class BlogFeedCache(
     /** The open feeds, which get every page read; weak, as a feed is never closed explicitly. */
     internal val feeds: MutableSet<ContactsFeed> = Collections.newSetFromMap(WeakHashMap())
     private val permits = HashMap<String, Semaphore>()
-    // The running read per (reader, publisher).
-    private val reads = HashMap<Pair<String, String>, CompletableDeferred<Boolean?>>()
+    // The running read per (reader, publisher), with the connection it reads on.
+    private val reads = HashMap<Pair<String, String>, Pair<XmppConnection, Deferred<Boolean>>>()
     // Keys with an event or reconnect reread queued or running, and those a signal reached while its request ran.
     private val rereads = HashSet<Pair<String, String>>()
     private val again = HashSet<Pair<String, String>>()
@@ -163,7 +169,7 @@ class BlogFeedCache(
                 db.beginTransaction()
                 try {
                     // A queued write can run after its account was disabled, removed or blocked the publisher.
-                    val kept = if (reader?.isConnectionEnabled == true && blocks.none { it.covers(account, publisher, null) } && db.rawQuery(
+                    val kept = if (reader?.isConnectionEnabled == true && blocks.keys.none { it.covers(account, publisher, null) } && db.rawQuery(
                             "SELECT 1 FROM ${Account.TABLENAME} WHERE ${Account.UUID} = ?", arrayOf(account),
                         ).use { it.moveToFirst() }
                     ) rows.filterNot { hidesItem(account, publisher, it.itemId) } else emptyList()
@@ -185,9 +191,11 @@ class BlogFeedCache(
                             arrayOf<Any?>(row.atomId, row.title, row.body, now, elapsed, boot, account, publisher, row.itemId),
                         )
                     }
+                    // By the clock, not [now]: a read sent later may already have stored a later validation.
+                    val clock = System.currentTimeMillis()
                     db.execSQL(
                         "DELETE FROM $POST WHERE validated_at <= ? OR validated_at > ? OR sort_at > validated_at",
-                        arrayOf<Any?>(now - LIFETIME, now),
+                        arrayOf<Any?>(clock - LIFETIME, maxOf(now, clock)),
                     )
                     db.execSQL(
                         "DELETE FROM $POST WHERE rowid IN (SELECT p.rowid FROM $POST p JOIN" +
@@ -208,17 +216,21 @@ class BlogFeedCache(
     }
 
     /**
-     * Before a read that may revalidate the stored copy (one item, or the whole page): marks it not
-     * displayable, so a crash or an unfinished delete after a denial cannot bring it back. False when
-     * the mark could not be written; the caller then does not send the read.
+     * Before a read that may revalidate the stored copy (one item, or the whole page): marks it with
+     * [token], from [token], so it is not displayable and a crash or an unfinished delete after a
+     * denial cannot bring it back. False when the mark could not be written; the caller then does not
+     * send the read.
      */
-    suspend fun prepare(account: String, publisher: String, item: String? = null): Boolean =
-        mark(account, publisher, item, from = boot, to = -1 - boot)
+    suspend fun prepare(account: String, publisher: String, token: Int, item: String? = null): Boolean =
+        mark(account, publisher, item, from = boot, to = token)
 
-    /** After a read that confirmed nothing: the copy [prepare] marked is displayable again until its original expiry. */
-    suspend fun refinalize(account: String, publisher: String, item: String? = null) {
-        mark(account, publisher, item, from = -1 - boot, to = boot)
+    /** After a read that confirmed nothing: the rows [prepare] marked with [token] are displayable again until their original expiry. */
+    suspend fun refinalize(account: String, publisher: String, token: Int, item: String? = null) {
+        mark(account, publisher, item, from = token, to = boot)
     }
+
+    /** A mark for one [prepare]: its own, so another operation's failure never restores the rows it marked. */
+    fun token(): Int = marks.incrementAndGet()
 
     /** A confirmed viewer denial: removes exactly this item of the reader's copy and hides it from this process. */
     suspend fun deny(account: String, publisher: String, item: String) {
@@ -230,33 +242,38 @@ class BlogFeedCache(
     fun blocked(account: String, address: Jid) {
         if (address.isFullJid) return
         // Before the queued delete: a page read or restored meanwhile must not be stored or shown.
-        blocks += Hidden(account, address.toString(), domain = address.local == null, item = null)
+        blocks[Hidden(account, address.toString(), domain = address.local == null, item = null)] = SystemClock.elapsedRealtime()
         if (service.databaseBackend == null) return
         executor.execute { invalidate(account, address.toString(), domain = address.local == null, item = null) }
     }
 
     /**
+     * A block of [publisher] by [account] that this process recorded less than the connect timeout ago
+     * and the server has not confirmed yet; once confirmed or older, `Contact.isBlocked` decides.
+     */
+    fun blockPending(account: Account, publisher: Jid): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        return blocks.any { (block, at) -> now - at < Config.CONNECT_TIMEOUT * 1000L && block.covers(account.uuid, publisher.toString(), null) } &&
+            account.xmppConnection?.getManager(BlockingManager::class.java)?.isBlocked(publisher) != true
+    }
+
+    /**
      * Reads the publisher's page under the reader [account] on [connection], writes it to storage and
      * hands it to every open feed. One read per reader and publisher: a caller during a running read
-     * gets its outcome. False when the read or the storage write failed. Main thread.
+     * gets its outcome. The read runs in this cache's scope, so a cancelled caller only stops waiting.
+     * False when the read or the storage write failed. Main thread.
      */
     internal suspend fun read(account: String, publisher: Jid, connection: XmppConnection): Boolean {
         val key = account to publisher.toString()
-        while (true) {
-            val running = reads[key] ?: break
-            // No outcome: its caller was cancelled, and the next caller reads in its place.
-            running.await()?.let { return it }
-        }
-        val shared = CompletableDeferred<Boolean?>()
-        reads[key] = shared
-        var outcome: Boolean? = null
-        try {
-            outcome = fetch(account, publisher, connection)
-            return outcome
-        } finally {
-            reads.remove(key)
-            shared.complete(outcome)
-        }
+        // Lazy and immediate: started in place by its first caller, so a read finished at once is not left in the map.
+        val running = reads[key]?.second ?: scope.async(Dispatchers.Main.immediate, CoroutineStart.LAZY) {
+            try {
+                fetch(account, publisher, connection)
+            } finally {
+                reads.remove(key)
+            }
+        }.also { reads[key] = connection to it }
+        return running.await()
     }
 
     /** From [BlogEvents], any thread: rereads the page the account caches for the publisher, unless the event is to be ignored. */
@@ -274,7 +291,9 @@ class BlogFeedCache(
         scope.launch {
             // Checked here, not by the caller: the account can go offline again before this runs.
             if (!account.isOnlineAndConnected) return@launch
-            for (publisher in cached(account.uuid)) {
+            // Also the reads still running on the old connection: their reply confirms nothing on this one.
+            val running = reads.filter { (key, read) -> key.first == account.uuid && read.first !== account.xmppConnection }.keys.map { it.second }
+            for (publisher in (cached(account.uuid) + running).take(MAX_PAGES)) {
                 val address = Jid.ofOrInvalid(publisher)
                 if (ContactsFeedInput.allows(service, account.uuid, address, account.xmppConnection)) reread(account, address)
             }
@@ -297,7 +316,7 @@ class BlogFeedCache(
             try {
                 do {
                     // A feed's read that began before the signal may predate the change: read again after it.
-                    reads[key]?.await()
+                    reads[key]?.second?.await()
                     again -= key
                     read(account.uuid, publisher, account.xmppConnection)
                 } while (again.remove(key))
@@ -315,59 +334,92 @@ class BlogFeedCache(
         // The live recheck as the request is sent: the account can go offline, or drop the contact, while this waits.
         val allowed = { ContactsFeedInput.allows(service, account, publisher, connection) }
         if (!allowed()) return true
+        val token = token()
         var settled = false
         try {
-            // Inside the try: a cancelled caller still gets its mark undone.
-            if (!prepare(account, author)) return false
+            if (!prepare(account, author, token)) return false
+            // When the request is sent, on both clocks: the reply confirms the page as of then.
+            var sentAt = 0L
+            var sent = 0L
             val result = permits.getOrPut(account) { Semaphore(4) }.withPermit {
-                if (allowed()) readPage(connection, publisher) else Read.Skipped
-            }
-            // A confirmed empty or denied page applies even if cancelled or no longer allowed: removing shows nothing.
-            val removal = result is Read.Items && result.complete && result.posts.isEmpty()
-            if (removal) {
-                publish(key, result) // first: a cancelled caller does not resume after replace()
-            } else {
-                currentCoroutineContext().ensureActive()
-                if (!allowed()) return true
+                if (!allowed()) return@withPermit Read.Skipped
+                sentAt = System.currentTimeMillis()
+                sent = SystemClock.elapsedRealtime()
+                readPage(connection, publisher, sentAt)
             }
             when (result) {
                 is Read.Items -> {
+                    if (result.complete && !allowed()) {
+                        // Nothing is added any more, but what the reply no longer lists is gone; the rest is refinalized below.
+                        retain(account, author, result.listed)
+                        publish(key, Read.Removed(result.listed))
+                        return true
+                    }
+                    if (!allowed()) return true
+                    val posts = ordered(account, result.posts, storedSortKeys(account, author))
                     if (!result.complete) {
                         // Some items were not readable: storage keeps its copy and original expiry (refinalized below).
-                        publish(key, result.copy(posts = ordered(account, result.posts)))
+                        publish(key, result.copy(posts = posts), sent)
                         return true
                     }
                     settled = true
-                    val posts = ordered(account, result.posts)
-                    val now = System.currentTimeMillis()
-                    val received = SystemClock.elapsedRealtime()
-                    val rows = posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), now) }
-                    val stored = replace(account, author, rows, now, received)
+                    val rows = posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt) }
+                    val stored = replace(account, author, rows, sentAt, sent)
                     // The write may have waited: the reply can be too old, or its reader or author gone.
-                    if (SystemClock.elapsedRealtime() - received < LIFETIME && ContactsFeedInput.allows(service, account, publisher)) {
-                        publish(key, Read.Items(posts), received)
+                    when {
+                        !ContactsFeedInput.allows(service, account, publisher) -> publish(key, Read.Removed(result.listed))
+                        SystemClock.elapsedRealtime() - sent < LIFETIME -> publish(key, Read.Items(posts), sent)
                     }
                     return stored
                 }
-                Read.Unsupported -> publish(key, result)
-                Read.Skipped -> Unit
+                Read.Unsupported -> if (allowed()) publish(key, result)
+                Read.Skipped, is Read.Removed -> Unit
                 null -> return false
             }
             return true
         } finally {
-            if (!settled) withContext(NonCancellable) { refinalize(account, author) }
+            if (!settled) withContext(NonCancellable) { refinalize(account, author, token) }
         }
+    }
+
+    /** The reader's stored copy keeps only the [listed] items, as they are; if that fails, the whole copy is invalidated. */
+    private suspend fun retain(account: String, publisher: String, listed: Set<String>) {
+        if (service.databaseBackend == null) return
+        withContext(NonCancellable + executor.asCoroutineDispatcher()) {
+            val removed = guarded {
+                service.databaseBackend.writableDatabase.execSQL(
+                    "DELETE FROM $POST WHERE account_uuid = ? AND publisher = ? AND item_id NOT IN (${listed.joinToString { "?" }})",
+                    arrayOf<Any?>(account, publisher, *listed.toTypedArray()),
+                )
+            }
+            if (removed == null) invalidate(account, publisher, domain = false, item = null)
+        }
+    }
+
+    /** The first sort keys stored for the reader's copy of [publisher], marked or not; empty without storage or on an error. */
+    private suspend fun storedSortKeys(account: String, publisher: String): Map<String, Long> {
+        if (service.databaseBackend == null) return emptyMap()
+        return withContext(executor.asCoroutineDispatcher()) {
+            guarded {
+                service.databaseBackend.readableDatabase.rawQuery(
+                    "SELECT item_id, sort_at FROM $POST WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher),
+                ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getLong(1)) } }
+            }
+        }.orEmpty()
     }
 
     private fun publish(key: BlogContact, read: Read, received: Long = SystemClock.elapsedRealtime()) {
         feeds.toList().forEach { it.apply(key, read, received) }
     }
 
-    private fun ordered(account: String, posts: List<ContactsFeed.Post>) = posts.map { post ->
-        post.copy(published = sortKeys.getOrPut(Triple(account, post.link.publisher.toString(), post.link.id)) { post.published })
+    /** Each post with its first sort key: from the service's map, else from storage, else the reply's time. */
+    private fun ordered(account: String, posts: List<ContactsFeed.Post>, stored: Map<String, Long>) = posts.map { post ->
+        post.copy(published = sortKeys.getOrPut(Triple(account, post.link.publisher.toString(), post.link.id)) {
+            stored[post.link.id]?.let(Instant::ofEpochMilli) ?: post.published
+        })
     }
 
-    private suspend fun readPage(connection: XmppConnection, publisher: Jid): Read? = try {
+    private suspend fun readPage(connection: XmppConnection, publisher: Jid, sentAt: Long): Read? = try {
         val request = Iq(Iq.Type.GET).apply {
             to = publisher
             addExtension(PubSub()).apply {
@@ -386,7 +438,7 @@ class BlogFeedCache(
             ?.getOnlyExtension(PubSub.ItemsWrapper::class.java)
         if (result.type != Iq.Type.RESULT || result.from != publisher || items?.node != MICROBLOG_NODE ||
             items.children.size > PAGE_SIZE
-        ) null else decodePage(publisher, items)
+        ) null else decodePage(publisher, items, sentAt)
     } catch (_: TimeoutCancellationException) {
         null
     } catch (_: TimeoutException) {
@@ -402,10 +454,10 @@ class BlogFeedCache(
         }
     }
 
-    private fun decodePage(publisher: Jid, items: PubSub.ItemsWrapper): Read.Items {
+    private fun decodePage(publisher: Jid, items: PubSub.ItemsWrapper, sentAt: Long): Read.Items {
         var remaining = PAGE_BYTES
-        // Milliseconds, as stored: two posts within one millisecond sort the same live and restored.
-        val now = Instant.now().truncatedTo(ChronoUnit.MILLIS)
+        // Not after the validation, which is when the request was sent; milliseconds, as stored.
+        val now = Instant.ofEpochMilli(sentAt)
         val ids = HashSet<String>()
         val posts = items.children.mapNotNull { child ->
             val item = child as? PubSub.Item ?: return@mapNotNull null
@@ -465,7 +517,7 @@ class BlogFeedCache(
         hidden.any { it.item == item && it.account == account && it.publisher == publisher }
 
     private fun hides(account: String, publisher: String, item: String): Boolean =
-        hidden.any { it.covers(account, publisher, item) } || blocks.any { it.covers(account, publisher, item) }
+        hidden.any { it.covers(account, publisher, item) } || blocks.keys.any { it.covers(account, publisher, item) }
 
     private fun <T> guarded(block: () -> T): T? = try {
         block()
@@ -481,6 +533,8 @@ class BlogFeedCache(
         const val PAGE_SIZE = 20
         private const val POST_BYTES = 32 * 1024
         private const val PAGE_BYTES = 256 * 1024
+        // Negative, so a marked row is never displayable; from a random start, so an earlier process's mark is never restored.
+        private val marks = AtomicInteger(Random.nextInt(Int.MIN_VALUE, Int.MIN_VALUE / 2))
 
         /** A first-sort-key map bounded to twice the items of [MAX_PAGES] full pages, oldest entry out first. */
         fun sortKeyMap(): MutableMap<Triple<String, String, String>, Instant> =

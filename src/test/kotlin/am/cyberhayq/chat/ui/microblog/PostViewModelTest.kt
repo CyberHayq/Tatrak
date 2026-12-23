@@ -237,6 +237,21 @@ class PostViewModelTest {
         assertEquals(null, model.state.value.result)
     }
 
+    // Finding 1: the viewer reads only after its mark is written.
+    @Test
+    fun aMarkThatFailsSendsNoReadAndEndsInAConnectionFailure() {
+        storeCopies()
+        db!!.execSQL("CREATE TRIGGER fixture_fail_update BEFORE UPDATE ON tatrak_blog_post BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+        val model = PostViewModel(SavedStateHandle())
+        bind(model, source = service.a.uuid)
+        idle()
+
+        assertTrue(sent.isEmpty())
+        assertEquals(PostViewModel.Phase.Result, model.state.value.phase)
+        assertEquals(service.a.uuid, model.state.value.selected?.uuid)
+        assertEquals(PostResult.Failure.Connection, model.state.value.result)
+    }
+
     private fun bind(model: PostViewModel, source: String? = null, auto: Boolean = false) {
         model.bound(link, source, auto, service.accounts, service.blogFeedCache) { uuid ->
             service.accounts.firstOrNull { it.uuid == uuid }

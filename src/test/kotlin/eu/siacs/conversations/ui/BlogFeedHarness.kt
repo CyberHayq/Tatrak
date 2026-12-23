@@ -10,6 +10,8 @@ import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.persistance.DatabaseBackend
+import eu.siacs.conversations.xml.Tag
+import eu.siacs.conversations.xml.XmlReader
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
 import im.conversations.android.xmpp.IqErrorException
@@ -17,7 +19,9 @@ import im.conversations.android.xmpp.model.error.Condition
 import im.conversations.android.xmpp.model.error.Error
 import im.conversations.android.xmpp.model.pubsub.PubSub
 import im.conversations.android.xmpp.model.stanza.Iq
+import im.conversations.android.xmpp.model.stanza.Message
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.function.Consumer
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SQLiteDatabase as EncryptedDatabase
 import org.junit.rules.TemporaryFolder
@@ -25,6 +29,9 @@ import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 
 internal val BLOG_PUBLISHER: Jid = Jid.of("blogger@example.com")
+
+/** An author on no account's roster, whose page requests [BlogFeedHarness] records like [BLOG_PUBLISHER]'s. */
+internal val OUTSIDER: Jid = Jid.of("outsider@example.net")
 
 /**
  * The two-account blog fixture of [BlogFeedFlowsTest] and [BlogLiveUpdatesTest]: both accounts list
@@ -36,12 +43,13 @@ internal class BlogFeedHarness(private val temp: TemporaryFolder) {
 
     lateinit var service: ReviewFlowsTest.TestService
     val requests = CopyOnWriteArrayList<FeedRequest>()
-    /** Answers every recorded request when set; otherwise only [BLOG_PUBLISHER]'s are recorded and the rest denied. */
+    /** Answers every recorded request when set; otherwise only [BLOG_PUBLISHER]'s, [OUTSIDER]'s and the accounts' own are recorded and the rest denied. */
     var automaticReply: ((Jid, SettableFuture<Iq>) -> Unit)? = null
     /** How the database backend is handed to the service, for a caller that must wait for its UI first. */
     var onIdle: (() -> Unit) -> Unit = { it() }
     var readerDatabase: SQLiteDatabase? = null
         private set
+    private var events = 0
 
     fun start(context: android.content.Context) {
         // The cache trusts a stored validation only within the boot that wrote it.
@@ -69,7 +77,8 @@ internal class BlogFeedHarness(private val temp: TemporaryFolder) {
                         ?.getOnlyExtension(PubSub.ItemsWrapper::class.java)
                     val author = request.to
                     val reply = automaticReply
-                    if (author != null && (author == BLOG_PUBLISHER || reply != null) && wrapper?.node == MICROBLOG_NODE) {
+                    val recorded = author == BLOG_PUBLISHER || author == OUTSIDER || service.accounts.any { it.jid.asBareJid() == author }
+                    if (author != null && (recorded || reply != null) && wrapper?.node == MICROBLOG_NODE) {
                         requests += FeedRequest(account.uuid, author, wrapper, future)
                         reply?.invoke(author, future)
                     } else {
@@ -124,6 +133,17 @@ internal class BlogFeedHarness(private val temp: TemporaryFolder) {
         return restarted
     }
 
+    /** Passes a PubSub event for the microblog node to [account]'s connection, as the stream delivers it. */
+    fun deliver(account: ReviewFlowsTest.TestAccount, event: String, from: Jid = BLOG_PUBLISHER) {
+        val wire = "<message xmlns='jabber:client' type='headline' from='$from' to='${account.jid.asBareJid()}' id='event-${events++}'>" +
+            "<event xmlns='http://jabber.org/protocol/pubsub#event'>$event</event></message>"
+        val message = XmlReader().use { reader ->
+            reader.setInputStream(wire.byteInputStream())
+            reader.readElement(reader.readTag() as Tag.Start, Message::class.java)
+        }
+        ReflectionHelpers.getField<Consumer<Message>>(account.xmppConnection, "messageListener").accept(message)
+    }
+
     /** Stores a fresh page of [ids] titled "Stored <id>" as [account]'s copy of [publisher]'s blog. */
     fun storeFresh(vararg ids: String, account: String = service.a.uuid, publisher: Jid = BLOG_PUBLISHER) {
         val now = System.currentTimeMillis()
@@ -153,6 +173,11 @@ internal fun postPage(
         }
     }
 }
+
+/** The `<items>` of an item event for the microblog node. */
+internal fun published(id: String, title: String) =
+    "<items node='$MICROBLOG_NODE'><item id='$id'><entry xmlns='http://www.w3.org/2005/Atom'>" +
+        "<title>$title</title><content>$title body</content><published>2026-12-22T10:00:00Z</published></entry></item></items>"
 
 internal fun Iq.withSecondPost(published: String = "1970-01-01T00:00:02Z") = apply {
     getOnlyExtension(PubSub::class.java)!!.getOnlyExtension(PubSub.ItemsWrapper::class.java)!!

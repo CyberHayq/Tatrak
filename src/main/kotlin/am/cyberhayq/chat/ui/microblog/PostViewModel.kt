@@ -113,11 +113,15 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
         val publisher = link.publisher.toString()
         request = viewModelScope.launch {
             var denied = false
+            // Before the try: a viewer cancelled while its mark waits still undoes exactly that mark.
+            val token = cache?.token()
             try {
-                // The Contacts feed may hold this item: a denial below must not leave it restorable. The
-                // viewer reads even when the mark fails; it shows nothing from the stored copy. Inside the
-                // try, so a cancelled viewer still gets the mark undone.
-                cache?.prepare(uuid, publisher, link.id)
+                // The Contacts feed may hold this item: a denial below must not leave it restorable. Without
+                // the mark the read is not sent; the mark's database error shows as a connection failure.
+                if (cache != null && token != null && !cache.prepare(uuid, publisher, token, link.id)) {
+                    if (isActive) mutableState.value = State(Phase.Result, selected = reader, result = PostResult.Failure.Connection)
+                    return@launch
+                }
                 val result = PostReader.read(connection, link)
                 // The server's denial holds even if the account changed meanwhile: removing the copy shows nothing.
                 denied = result == PostResult.Failure.Denied || result == PostResult.Failure.Unavailable
@@ -131,7 +135,7 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
                 }
                 if (denied) cache?.deny(uuid, publisher, link.id)
             } finally {
-                if (!denied) withContext(NonCancellable) { cache?.refinalize(uuid, publisher, link.id) }
+                if (!denied && token != null) withContext(NonCancellable) { cache?.refinalize(uuid, publisher, token, link.id) }
             }
         }
     }
