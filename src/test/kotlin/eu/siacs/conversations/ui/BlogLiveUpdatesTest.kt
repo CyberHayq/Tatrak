@@ -19,6 +19,7 @@ import im.conversations.android.xmpp.model.error.Condition
 import im.conversations.android.xmpp.model.pubsub.PubSub
 import im.conversations.android.xmpp.model.stanza.Iq
 import java.time.Duration
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -566,6 +567,73 @@ class BlogLiveUpdatesTest {
         settle(QUIET)
         assertEquals(BlogFeedCache.MAX_PAGES, feed.cards(input).size)
         assertEquals(authors.map { "Page of $it" }.sorted(), titles(feed, input).filterNotNull().sorted())
+    }
+
+    // Round 4, R2: an incomplete reply is published only if its author is still eligible after the sort key lookup.
+    @Test
+    fun anIncompleteReplyWhoseAuthorWasBlockedDuringTheSortKeyLookupIsNotShown() {
+        h.connectReaderDatabase()
+        h.storeFresh("older+entry")
+        val (input, feed) = openFeed()
+        assertEquals(listOf("older+entry"), feed.cards(input).map { it.post.link.id })
+        assertEquals(listOf("Stored older+entry"), titles(feed, input))
+        var holdNext = false
+        var held: Runnable? = null
+        service.blogFeedCache.executor = Executor { command ->
+            if (holdNext) {
+                holdNext = false
+                held = command
+            } else {
+                command.run()
+            }
+        }
+
+        deliver(service.a, published("first", "New post"))
+        val request = singleRequest()
+        holdNext = true
+        request.response.set(withUnreadableItem(postPage(id = "first", title = "New text")))
+        assertTrue("the sort key lookup did not wait for the database thread", settle { held != null })
+        // BlockingManager.block() removes the conversations before the server confirms.
+        service.removeBlockedConversations(service.a, publisher)
+        checkNotNull(held).run()
+        settle(QUIET)
+
+        assertEquals(listOf("older+entry"), feed.cards(input).map { it.post.link.id })
+        assertEquals(listOf("Stored older+entry"), titles(feed, input))
+    }
+
+    // Round 4, R3: a feed cancelled while it waits for a read looks its stored page up again on its next load.
+    @Test
+    fun aFeedCancelledWhileItJoinedAFailedRereadRestoresTheStoredPageOnItsNextLoad() {
+        h.connectReaderDatabase()
+        h.storeFresh("older+entry")
+        deliver(service.a, published("older+entry", "Event payload"))
+        val request = singleRequest()
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        val feed = ContactsFeed()
+        val other = ContactsFeed()
+        val load = CoroutineScope(Dispatchers.Main + Job()).launch { feed.load(input, 20, refresh = false) }
+        val otherLoad = CoroutineScope(Dispatchers.Main + Job()).launch { other.load(input, 20, refresh = false) }
+        settle(QUIET)
+        assertEquals(emptyList<String?>(), titles(feed, input))
+        assertEquals(1, requests.size)
+        // The view switches away, or the activity goes to the background.
+        load.cancel()
+        settle(QUIET)
+
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
+        request.response.setException(TimeoutException())
+        assertTrue("the read did not survive the cancelled feed", settle { otherLoad.isCompleted })
+        assertEquals(listOf("Stored older+entry"), titles(other, input))
+
+        service.a.online = false
+        val offline = ContactsFeedInput.from(service, service.a.uuid)
+        runBlocking { feed.load(offline, 20, refresh = false) }
+        assertEquals(1, requests.size)
+        assertEquals(listOf("Stored older+entry"), titles(feed, offline))
+        // Its original age: five minutes after it was stored, it expires.
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(3).plusMillis(1))
+        assertEquals(emptyList<String?>(), titles(feed, offline))
     }
 
     private fun clearsOnMissingNode(event: String) {

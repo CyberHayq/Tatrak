@@ -1157,6 +1157,84 @@ class BlogFeedFlowsTest {
         assertEquals(listOf("older+entry"), restoredIds(db))
     }
 
+    // Round 4, R1: a page read that overlaps a viewer's read of one item leaves that item's row to the viewer.
+    @Test
+    fun aViewerDenialAfterAnOverlappingPageSuccessIsNotRestoredAfterARestart() {
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "between")
+        holdingExecutor()
+        val viewer = viewerRequest()
+        answer(pageRequest()) { it.set(postPage().withSecondPost()) }
+
+        denyWithTheDeleteHeld(viewer)
+        assertEquals(listOf("between"), restoredIds(db))
+    }
+
+    @Test
+    fun aViewerDenialAfterAPageReadPreparedFirstIsNotRestoredAfterARestart() {
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "between")
+        holdingExecutor()
+        val page = pageRequest()
+        val viewer = viewerRequest()
+        answer(page) { it.set(postPage().withSecondPost()) }
+
+        denyWithTheDeleteHeld(viewer)
+        assertEquals(listOf("between"), restoredIds(db))
+    }
+
+    @Test
+    fun aPageReadsFailureDoesNotRestoreAnItemAViewerStillReads() {
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "between")
+        val page = pageRequest()
+        viewerRequest()
+        answer(page) { it.setException(TimeoutException()) }
+
+        // The process dies while the viewer's read is outstanding.
+        assertEquals(listOf("between"), restoredIds(db))
+    }
+
+    @Test
+    fun aViewersTransientFailureAfterAnOverlappingPageSuccessLeavesTheItemDisplayable() {
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "between")
+        val viewer = viewerRequest()
+        answer(pageRequest()) { it.set(postPage().withSecondPost()) }
+
+        answer(viewer) { it.setException(IqErrorException(serverError())) }
+        assertEquals(listOf("between", "older+entry"), restoredIds(db).sorted())
+    }
+
+    /** Opens a viewer of "older+entry" under reader A; its item request, still unanswered. */
+    private fun viewerRequest(): SettableFuture<Iq> {
+        val before = requests.size
+        bindViewer(PostViewModel(SavedStateHandle()))
+        shadowOf(Looper.getMainLooper()).idle()
+        return requests.drop(before).single().response
+    }
+
+    /** Starts a refresh of reader A's Contacts feed; its page request, still unanswered. */
+    private fun pageRequest(): SettableFuture<Iq> {
+        val before = requests.size
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        CoroutineScope(Dispatchers.Main + Job()).launch { ContactsFeed().load(input, 20, refresh = true) }
+        shadowOf(Looper.getMainLooper()).idle()
+        return requests.drop(before).single().response
+    }
+
+    private fun answer(request: SettableFuture<Iq>, reply: (SettableFuture<Iq>) -> Unit) {
+        reply(request)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    /** The viewer's denial, with its delete held on the database thread: the process may die before it runs. */
+    private fun denyWithTheDeleteHeld(viewer: SettableFuture<Iq>) {
+        holdNext = true
+        answer(viewer) { it.setException(IqErrorException(denied())) }
+        checkNotNull(held) { "the denial queued no delete" }
+    }
+
     @Test
     fun aReplyWrittenLateExpiresFiveMinutesAfterItArrived() {
         h.connectReaderDatabase()

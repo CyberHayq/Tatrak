@@ -113,9 +113,14 @@ class BlogFeedCache(
     // Keys with an event or reconnect reread queued or running, and those a signal reached while its request ran.
     private val rereads = HashSet<Pair<String, String>>()
     private val again = HashSet<Pair<String, String>>()
+    // The outstanding viewer tokens per (reader, publisher, item); the last one holds the item's row. Database thread only.
+    private val viewers = HashMap<Triple<String, String, String>, MutableList<Int>>()
     // The reader's choice per (reader, publisher), an unfollow kept as false; snapshot state, so the views and the viewer redraw on a change.
     private val follows = mutableStateMapOf<Pair<String, String>, Boolean>()
     private var followLoad: Deferred<Boolean>? = null
+    // Per (reader, publisher) once chosen: the last value stored (null when absent), and the number of the latest choice. Main thread.
+    private val storedFollows = HashMap<Pair<String, String>, Boolean?>()
+    private val choices = HashMap<Pair<String, String>, Int>()
 
     /** Whether the stored follows are in memory; until then no view or viewer shows them. Snapshot state. */
     var followsLoaded by mutableStateOf(false)
@@ -192,16 +197,19 @@ class BlogFeedCache(
                             " AND item_id NOT IN (${kept.joinToString { "?" }})",
                         arrayOf<Any?>(account, publisher, *kept.map { it.itemId }.toTypedArray()),
                     )
+                    val held = holders(account, publisher, null)
                     for (row in kept) {
+                        // A row a viewer still reads stays undisplayable: the viewer settles it.
+                        val at = held[row.itemId] ?: boot
                         db.execSQL(
                             "INSERT OR IGNORE INTO $POST (account_uuid, publisher, item_id, atom_id, title, body," +
                                 " sort_at, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, now, elapsed, boot),
+                            arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, now, elapsed, at),
                         )
                         db.execSQL(
                             "UPDATE $POST SET atom_id = ?, title = ?, body = ?, validated_at = ?," +
                                 " validated_elapsed = ?, validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND item_id = ?",
-                            arrayOf<Any?>(row.atomId, row.title, row.body, now, elapsed, boot, account, publisher, row.itemId),
+                            arrayOf<Any?>(row.atomId, row.title, row.body, now, elapsed, at, account, publisher, row.itemId),
                         )
                     }
                     // By the clock, not [now]: a read sent later may already have stored a later validation.
@@ -232,14 +240,20 @@ class BlogFeedCache(
      * Before a read that may revalidate the stored copy (one item, or the whole page): marks it with
      * [token], from [token], so it is not displayable and a crash or an unfinished delete after a
      * denial cannot bring it back. False when the mark could not be written; the caller then does not
-     * send the read.
+     * send the read. An [item] read holds that row until its own [refinalize] or [deny]: a page read
+     * neither makes it displayable nor restores it.
      */
     suspend fun prepare(account: String, publisher: String, token: Int, item: String? = null): Boolean =
-        mark(account, publisher, item, from = boot, to = token)
+        mark(account, publisher, item, from = boot, to = token) {
+            if (item != null) viewers.getOrPut(Triple(account, publisher, item)) { ArrayList() } += token
+        }
 
     /** After a read that confirmed nothing: the rows [prepare] marked with [token] are displayable again until their original expiry. */
     suspend fun refinalize(account: String, publisher: String, token: Int, item: String? = null) {
-        mark(account, publisher, item, from = token, to = boot)
+        mark(account, publisher, item, from = token, to = boot) {
+            val key = Triple(account, publisher, item ?: return@mark)
+            viewers[key]?.let { if (it.remove(token) && it.isEmpty()) viewers -= key }
+        }
     }
 
     /** A mark for one [prepare]: its own, so another operation's failure never restores the rows it marked. */
@@ -248,7 +262,10 @@ class BlogFeedCache(
     /** A confirmed viewer denial: removes exactly this item of the reader's copy and hides it from this process. */
     suspend fun deny(account: String, publisher: String, item: String) {
         hidden += Hidden(account, publisher, domain = false, item = item)
-        withContext(NonCancellable + executor.asCoroutineDispatcher()) { invalidate(account, publisher, domain = false, item = item) }
+        withContext(NonCancellable + executor.asCoroutineDispatcher()) {
+            viewers -= Triple(account, publisher, item)
+            invalidate(account, publisher, domain = false, item = item)
+        }
     }
 
     /** For `XmppConnectionService.removeBlockedConversations`: a bare JID blocks that publisher, a domain every publisher on it. */
@@ -330,12 +347,15 @@ class BlogFeedCache(
 
     /**
      * The reader's choice: in memory at once, then stored on the database thread; an unfollow is
-     * stored as `followed = 0`. A failed write puts back the choice it replaced. A follow then reads
-     * the author's page, when the account is online. Main thread.
+     * stored as `followed = 0`. Writes settle in order; once the latest has settled, memory holds the
+     * last value stored. A follow that is still the latest choice then reads the author's page, when
+     * the account is online. Main thread.
      */
     fun follow(account: Account, publisher: Jid, followed: Boolean) {
         val key = account.uuid to publisher.toString()
-        val before = follows[key]
+        if (key !in storedFollows) storedFollows[key] = follows[key]
+        val choice = (choices[key] ?: 0) + 1
+        choices[key] = choice
         follows[key] = followed
         scope.launch {
             val backend = service.databaseBackend
@@ -347,13 +367,12 @@ class BlogFeedCache(
                     )
                 }
             } != null
+            if (stored) storedFollows[key] = followed
+            // A later choice owns memory now; its own write settles it.
+            if (choices[key] != choice) return@launch
             when {
-                // A later choice owns memory now; its own write settles it.
-                !stored -> if (follows[key] == followed) {
-                    if (before == null) follows.remove(key) else follows[key] = before
-                }
-                followed && follows[key] == true && ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection) ->
-                    reread(account, publisher)
+                !stored -> storedFollows[key].let { if (it == null) follows.remove(key) else follows[key] = it }
+                followed && ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection) -> reread(account, publisher)
             }
         }
     }
@@ -443,6 +462,8 @@ class BlogFeedCache(
             }
             when (result) {
                 is Read.Items -> {
+                    // Before the checks: nothing may suspend between the last one and an incomplete reply's publication.
+                    val keys = storedSortKeys(account, author)
                     if (result.complete && !allowed()) {
                         // Nothing is added any more, but what the reply no longer lists is gone; the rest is refinalized below.
                         retain(account, author, result.listed)
@@ -450,7 +471,7 @@ class BlogFeedCache(
                         return true
                     }
                     if (!allowed()) return true
-                    val posts = ordered(account, result.posts, storedSortKeys(account, author))
+                    val posts = ordered(account, result.posts, keys)
                     if (!result.complete) {
                         // Some items were not readable: storage keeps its copy and original expiry (refinalized below).
                         publish(key, result.copy(posts = posts), sent)
@@ -581,11 +602,20 @@ class BlogFeedCache(
         return Read.Items(posts, complete = posts.size == items.children.size, listed = ids)
     }
 
-    private suspend fun mark(account: String, publisher: String, item: String?, from: Int, to: Int): Boolean {
+    private suspend fun mark(account: String, publisher: String, item: String?, from: Int, to: Int, viewer: () -> Unit = {}): Boolean {
         if (service.databaseBackend == null || boot < 0) return true
         return withContext(NonCancellable + executor.asCoroutineDispatcher()) {
+            viewer()
             guarded {
-                service.databaseBackend.writableDatabase.execSQL(
+                val db = service.databaseBackend.writableDatabase
+                // A row a viewer still reads goes to that viewer's token, not to [to].
+                for ((held, token) in holders(account, publisher, item)) {
+                    db.execSQL(
+                        "UPDATE $POST SET validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND validated_boot = ? AND item_id = ?",
+                        arrayOf<Any>(token, account, publisher, from, held),
+                    )
+                }
+                db.execSQL(
                     "UPDATE $POST SET validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND validated_boot = ?" +
                         if (item == null) "" else " AND item_id = ?",
                     listOfNotNull<Any>(to, account, publisher, from, item).toTypedArray(),
@@ -593,6 +623,11 @@ class BlogFeedCache(
             } != null
         }
     }
+
+    /** On the database thread: the token holding each item (or only [item]) of the reader's copy that a viewer reads. */
+    private fun holders(account: String, publisher: String, item: String?): Map<String, Int> =
+        viewers.entries.filter { (key) -> key.first == account && key.second == publisher && (item == null || key.third == item) }
+            .associate { (key, tokens) -> key.third to tokens.last() }
 
     /** On the database thread: deletes the matching rows; if that fails, makes them not displayable and hides them. */
     private fun invalidate(account: String, publisher: String, domain: Boolean, item: String?) {

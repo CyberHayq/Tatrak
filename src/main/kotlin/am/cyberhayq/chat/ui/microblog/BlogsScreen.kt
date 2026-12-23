@@ -66,8 +66,11 @@ internal fun BlogsScreen(
     val feeds = remember { BlogFeed.entries.associateWith { ContactsFeed() } }
     // On every draw, so an unfollow hides the author's cards at once.
     val inputs = BlogFeed.entries.associateWith { contacts.view(it) }
+    // The last follows load failed: Subscriptions offers a retry instead of waiting.
+    var followsFailed by remember { mutableStateOf(false) }
+    val loadFollows: suspend () -> Unit = { contacts.cache?.let { followsFailed = !it.followsReady() } }
     // Also on each new input, so a failed load is tried again.
-    LaunchedEffect(contacts) { contacts.cache?.followsReady() }
+    LaunchedEffect(contacts) { loadFollows() }
     BlogFeed.entries.forEach { view -> LaunchedEffect(inputs.getValue(view)) { feeds.getValue(view).prune(inputs.getValue(view)) } }
     val colors = MaterialTheme.colorScheme
     val tabColor = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else colors.surface
@@ -90,13 +93,26 @@ internal fun BlogsScreen(
         bottomBar = dock,
     ) { top ->
         key(feed) {
-            FeedPage(feed, feeds.getValue(feed), inputs.getValue(feed), top, waiting = feed == BlogFeed.SUBSCRIPTIONS && contacts.cache?.followsLoaded == false)
+            val unloaded = feed == BlogFeed.SUBSCRIPTIONS && contacts.cache?.followsLoaded == false
+            FeedPage(
+                feed, feeds.getValue(feed), inputs.getValue(feed), top,
+                waiting = unloaded && !followsFailed, retry = unloaded && followsFailed,
+                loadFollows = if (feed == BlogFeed.SUBSCRIPTIONS) loadFollows else null,
+            )
         }
     }
 }
 
 @Composable
-private fun FeedPage(view: BlogFeed, feed: ContactsFeed, input: ContactsFeedInput, top: Dp, waiting: Boolean) {
+private fun FeedPage(
+    view: BlogFeed,
+    feed: ContactsFeed,
+    input: ContactsFeedInput,
+    top: Dp,
+    waiting: Boolean,
+    retry: Boolean,
+    loadFollows: (suspend () -> Unit)?,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var batch by remember(input.selected) { mutableIntStateOf(0) }
@@ -108,6 +124,8 @@ private fun FeedPage(view: BlogFeed, feed: ContactsFeed, input: ContactsFeedInpu
     val limit = (batch + 1) * ContactsFeed.BATCH_SIZE
     LaunchedEffect(feed, lifecycle, input, batch, reload) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // On each resume and refresh, so a failed follows load is tried again.
+            loadFollows?.invoke()
             feed.prune(input)
             feed.load(input, limit, reload != consumedReload)
             consumedReload = reload
@@ -141,7 +159,7 @@ private fun FeedPage(view: BlogFeed, feed: ContactsFeed, input: ContactsFeedInpu
                 text = stringResource(
                     when {
                         feed.loading || !ready || waiting -> R.string.please_wait
-                        feed.failed -> R.string.tatrak_blog_feed_retry
+                        feed.failed || retry -> R.string.tatrak_blog_feed_retry
                         else -> view.empty
                     },
                 ),

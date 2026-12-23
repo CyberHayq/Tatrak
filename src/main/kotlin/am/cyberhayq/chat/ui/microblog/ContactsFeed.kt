@@ -14,6 +14,7 @@ import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
 import eu.siacs.conversations.xmpp.manager.BlockingManager
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -182,7 +183,13 @@ internal class ContactsFeed {
     private suspend fun fetch(input: ContactsFeedInput, reader: ContactsFeedInput.Reader, connection: XmppConnection, key: BlogContact, limit: Int) {
         val cache = input.cache ?: return
         if (!input.allows(reader, key.publisher, connection)) return
-        if (!cache.read(key.reader, key.publisher, connection)) failed = true
+        try {
+            if (!cache.read(key.reader, key.publisher, connection)) failed = true
+        } catch (e: CancellationException) {
+            // The read goes on without this feed: its next load looks the stored copy up again.
+            if (key !in pages && key !in checks) restored.remove(key)
+            throw e
+        }
         // A read that confirmed nothing has unmarked the stored copy, which a restore during the read could not see.
         if (key !in pages && key !in checks && restored.remove(key)) restore(input, limit)
     }

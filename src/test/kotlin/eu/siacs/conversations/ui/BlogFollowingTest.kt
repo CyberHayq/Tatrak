@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.microblog.BlogFeedCache
 import am.cyberhayq.chat.scheduled.PlatformDatabase
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.DockItems
@@ -355,20 +356,31 @@ class BlogFollowingTest {
     @Test
     fun myBlogDoesNotTakeContactPagesThatEventsReread() {
         service.b.setOption(Account.OPTION_DISABLED, true)
+        val authors = (0 until BlogFeedCache.MAX_PAGES).map { Jid.of("author$it@example.com") }
+        authors.forEach { service.a.roster.getContact(it).setOption(Contact.Options.IN_ROSTER) }
         h.connectReaderDatabase()
-        h.storeFresh("older+entry")
         answerEveryone()
 
         openBlogs()
         compose.onNodeWithText("My blog").performClick()
         assertTrue("My blog does not show the account's own post", eventually { shown("Post by alice") })
+        val own = "A:${service.a.jid.asBareJid()}"
+        assertEquals(1, pages().count { it == own })
+        // Stored pages, so each contact's event is reread; enough of them to fill a feed.
+        authors.forEach { h.storeFresh("older+entry", publisher = it) }
         h.automaticReply = { author, response -> response.set(postPage(title = "Contact reread", publisher = author)) }
-        h.deliver(service.a, published("older+entry", "Event"))
-        assertTrue("the contact's event was not reread", eventually { pages().count { it == "A:$publisher" } == 1 })
+        authors.forEach { h.deliver(service.a, published("older+entry", "Event"), from = it) }
+        assertTrue("the contacts' events were not reread", eventually { authors.all { "A:$it" in pages() } })
+        assertTrue("a reread is unanswered", eventually { requests.all { it.response.isDone } })
         compose.waitForIdle()
+
         assertFalse("My blog took a contact's page", shown("Contact reread"))
         assertFalse(shown(service.getString(R.string.tatrak_blog_feed_cache_limit)))
-        assertTrue(shown("Post by alice"))
+        // My blog still holds its page: switching back shows it without another read.
+        compose.onNodeWithText("Contacts").performClick()
+        compose.onNodeWithText("My blog").performClick()
+        assertTrue("My blog lost the account's own post", eventually { shown("Post by alice") })
+        assertEquals(1, pages().count { it == own })
     }
 
     // 13
@@ -401,17 +413,114 @@ class BlogFollowingTest {
     // 14
     @Test
     fun aFailedFollowWriteReturnsTheControlToTheStoredState() {
+        val db = choose(listOf("Follow"), written = listOf(false), control = "Follow")
+        assertEquals(emptyList<String>(), follows(db))
+        assertEquals(false, followingAfterRestart(db))
+    }
+
+    // Round 4, F1: each choice settles on its own write; only the latest may set memory, to the stored value.
+    @Test
+    fun twoFailedWritesReturnTheControlToTheStoredState() {
+        val db = choose(listOf("Follow", "Unfollow"), written = listOf(false, false), control = "Follow")
+        assertEquals(emptyList<String>(), follows(db))
+        assertSubscriptions(followed = false)
+        assertEquals(false, followingAfterRestart(db))
+    }
+
+    @Test
+    fun aFailedWriteFollowedByAStoredOneKeepsTheStoredChoice() {
+        val db = choose(listOf("Follow", "Unfollow"), written = listOf(false, true), control = "Follow")
+        assertEquals(listOf("A:$publisher:0"), follows(db))
+        assertSubscriptions(followed = false)
+        assertEquals(false, followingAfterRestart(db))
+    }
+
+    @Test
+    fun aStoredWriteFollowedByAFailedOneReturnsToTheStoredChoice() {
+        val db = choose(listOf("Follow", "Unfollow"), written = listOf(true, false), control = "Unfollow")
+        assertEquals(listOf("A:$publisher:1"), follows(db))
+        assertSubscriptions(followed = true)
+        assertEquals(true, followingAfterRestart(db))
+    }
+
+    @Test
+    fun followUnfollowFollowWithTheFirstWriteFailingEndsFollowed() {
+        val db = choose(listOf("Follow", "Unfollow", "Follow"), written = listOf(false, true, true), control = "Unfollow")
+        assertEquals(listOf("A:$publisher:1"), follows(db))
+        // The last choice is the latest and a follow: it reads the author's page.
+        assertEquals(listOf("A:$publisher"), pages())
+        assertSubscriptions(followed = true)
+        assertEquals(true, followingAfterRestart(db))
+    }
+
+    // Round 4, F2
+    @Test
+    fun aFailedFollowsLoadOffersARetryAndRefreshLoadsThem() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        h.connectReaderDatabase { db -> follow(db, service.a.uuid, publisher) }
+        answerEveryone()
+        BlogFeedFlowsTest.FailingOpenDatabase.failReads = true
+
+        openBlogs()
+        val retry = service.getString(R.string.tatrak_blog_feed_retry)
+        assertTrue("Subscriptions does not offer a retry after the follows failed to load", eventually { shown(retry) })
+        assertFalse(shown("Post by blogger"))
+
+        BlogFeedFlowsTest.FailingOpenDatabase.failReads = false
+        compose.onNodeWithText(service.getString(R.string.tatrak_blog_refresh_feed)).performClick()
+        assertTrue("Refresh did not load the follows", eventually { shown("Post by blogger") })
+        assertFalse(shown(retry))
+    }
+
+    /**
+     * Reader A's viewer of [publisher]'s post, with B disabled: clicks each of [clicks] while every follow
+     * write is held, each showing its choice at once, then runs the writes in order, each failing unless
+     * [written]. Then the control must read [control]; the viewer is closed.
+     */
+    private fun choose(clicks: List<String>, written: List<Boolean>, control: String): SQLiteDatabase {
+        service.b.setOption(Account.OPTION_DISABLED, true)
         val db = h.connectReaderDatabase()
         answerEveryone()
         val viewer = openViewer()
         assertTrue("the viewer does not show the post", eventually { shown("Post by blogger") })
         assertTrue("the viewer offers no Follow control", eventually { shown("Follow") })
-        BlogFeedFlowsTest.FailingOpenDatabase.failWrites = true
-        compose.onNodeWithText("Follow").performClick()
-        assertTrue("the control did not return to Follow", eventually { shown("Follow") && !shown("Unfollow") })
+        val held = ArrayList<Runnable>()
+        service.blogFeedCache.executor = Executor { held += it }
+        for (click in clicks) {
+            compose.onNodeWithText(click).performClick()
+            val next = if (click == "Follow") "Unfollow" else "Follow"
+            assertTrue("the control does not show the choice before its write", eventually { shown(next) && !shown(click) })
+        }
+        assertEquals(clicks.size, held.size)
+        service.blogFeedCache.executor = Executor { it.run() }
+        for ((write, stored) in held.zip(written)) {
+            BlogFeedFlowsTest.FailingOpenDatabase.failWrites = !stored
+            write.run()
+            compose.waitForIdle()
+        }
         BlogFeedFlowsTest.FailingOpenDatabase.failWrites = false
+        val other = if (control == "Follow") "Unfollow" else "Follow"
+        assertTrue("the control does not read $control", eventually { shown(control) && !shown(other) })
         close(viewer)
-        assertEquals(emptyList<String>(), follows(db))
+        return db
+    }
+
+    private fun assertSubscriptions(followed: Boolean) {
+        openBlogs()
+        if (followed) {
+            assertTrue("Subscriptions does not show the followed author", eventually { shown("Post by blogger") })
+        } else {
+            assertTrue("Subscriptions is not empty", eventually { shown(SUBSCRIPTIONS_EMPTY) })
+            assertFalse(shown("Post by blogger"))
+        }
+    }
+
+    /** Whether reader A follows [publisher] once a new service has loaded the stored follows. */
+    private fun followingAfterRestart(db: SQLiteDatabase): Boolean? {
+        val restarted = h.restartOfflineReaderService(db)
+        restarted.blogFeedCache.loadFollows()
+        shadowOf(Looper.getMainLooper()).idle()
+        return restarted.blogFeedCache.following(restarted.a.uuid, publisher)
     }
 
     /** Answers every recorded page and item request with one post titled after its author's local part. */
