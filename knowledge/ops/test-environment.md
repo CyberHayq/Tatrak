@@ -135,6 +135,31 @@ On Android 17 (API 37) there are extra steps: hide the keyboard with `adb shell 
 while `dumpsys input_method | grep mInputShown` says it is up), and after the first Next the app asks "LAN permission required"
 (10.0.2.2 is a local address) → Grant → Allow → Next again. After the avatar step, allow notifications.
 
+## Blog feed server fixture
+
+Run this from the repository root against disposable servers. The fixture
+requires an unused microblog node for `tester`. It creates the node and
+removes it on completion, so it can be repeated on the same test instance.
+The existing test-server image supplies Slixmpp to the client.
+
+```sh
+podman run -d --rm --name tatrak-feed-prosody -p 127.0.0.1:15222:5222 localhost/tatrak-prosody
+podman exec tatrak-feed-prosody prosodyctl register stranger 10.0.2.2 secret123
+timeout --kill-after=4s 30s podman run --rm -i --network host --entrypoint python3 \
+  localhost/tatrak-prosody - 10.0.2.2 15222 < tools/test-server/blog_feed_check.py
+podman stop tatrak-feed-prosody
+
+podman run -d --rm --name tatrak-feed-ejabberd -p 127.0.0.1:15223:5222 ghcr.io/processone/ejabberd:26.09
+podman exec tatrak-feed-ejabberd sh -ec \
+  'for account in tester friend stranger; do ejabberdctl register "$account" localhost secret123; done'
+timeout --kill-after=4s 30s podman run --rm -i --network host --entrypoint python3 \
+  localhost/tatrak-prosody - localhost 15223 < tools/test-server/blog_feed_check.py
+podman stop tatrak-feed-ejabberd
+```
+
+Each run verifies an absent blog, an empty authorized blog, a 20-item recent
+page, denial to an unrelated account and denial after revocation.
+
 ## Messages from the other side
 
 ```sh

@@ -43,8 +43,12 @@ public class YuriLauncherActivity extends AppCompatActivity {
             new Handler(Looper.getMainLooper()).post(this::finish);
             return;
         }
-        final var launcher = new XmppUriLauncher(this);
-        launcher.launch(xmpp);
+        // Tatrak: direct post URIs use a fresh internal intent with an explicit reader choice.
+        if (!(uri instanceof MiniUri.Xmpp)
+                || !am.cyberhayq.chat.ui.microblog.PostActivity.openExternal(this, xmpp)) {
+            final var launcher = new XmppUriLauncher(this);
+            launcher.launch(xmpp);
+        }
         new Handler(Looper.getMainLooper()).post(this::finish);
     }
 }

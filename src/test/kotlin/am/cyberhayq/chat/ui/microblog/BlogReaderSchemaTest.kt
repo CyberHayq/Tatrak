@@ -1,0 +1,240 @@
+package am.cyberhayq.chat.ui.microblog
+
+import am.cyberhayq.chat.scheduled.OpenPlatformDatabase
+import am.cyberhayq.chat.scheduled.PlatformDatabase
+import android.app.Application
+import android.database.DatabaseUtils
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteConstraintException
+import androidx.test.core.app.ApplicationProvider
+import eu.siacs.conversations.entities.Account
+import eu.siacs.conversations.persistance.DatabaseBackend
+import eu.siacs.conversations.xmpp.Jid
+import net.zetetic.database.sqlcipher.SQLiteDatabase as EncryptedDatabase
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.shadow.api.Shadow
+
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@Config(application = Application::class, sdk = [35], shadows = [OpenPlatformDatabase::class, PlatformDatabase::class])
+class BlogReaderSchemaTest {
+    @get:Rule val temp = TemporaryFolder()
+
+    private val backend = DatabaseBackend.isolated(ApplicationProvider.getApplicationContext(), "unused", ByteArray(0))
+    private val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
+    private lateinit var sqlite: SQLiteDatabase
+    private val tables = listOf("tatrak_blog_follow", "tatrak_blog_post", "tatrak_blog_read")
+
+    @After
+    fun close() {
+        if (::sqlite.isInitialized) sqlite.close()
+    }
+
+    @Test
+    fun newDatabaseCreatesTheAccountScopedBlogTables() {
+        openDatabase()
+        backend.onCreate(encrypted)
+
+        assertBlogTables()
+    }
+
+    @Test
+    fun upgradingAnExistingAccountPreservesItsMessagesAndAddsBlogTables() {
+        openDatabase()
+        backend.onCreate(encrypted)
+        tables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        val reader = account("alice")
+        sqlite.execSQL(
+            "INSERT INTO conversations (uuid, accountUuid, contactJid, mode, status) VALUES ('chat', ?, 'friend@example.com', 0, 0)",
+            arrayOf(reader.uuid),
+        )
+        sqlite.execSQL("INSERT INTO messages (uuid, conversationUuid, body) VALUES ('old-message', 'chat', 'kept')")
+
+        backend.onUpgrade(encrypted, 68, DatabaseBackend.DATABASE_VERSION)
+
+        assertEquals("kept", scalar("SELECT body FROM messages WHERE uuid = 'old-message'"))
+        assertBlogTables()
+        assertEquals(listOf("validated_at", "validated_elapsed", "validated_boot"), columns().filter { it.startsWith("validated") })
+        sqlite.execSQL("INSERT INTO tatrak_blog_follow (account_uuid, publisher, followed) VALUES (?, 'blog@example.com', 1)", arrayOf(reader.uuid))
+        assertEquals(1L, count("tatrak_blog_follow"))
+    }
+
+    @Test
+    fun upgradingFrom69KeepsReaderStateAndLeavesStoredPostsWithoutAValidationClock() {
+        val upgraded = temp.newFile("upgraded.db").path
+        openDatabase(upgraded)
+        backend.onCreate(encrypted)
+        tables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        backend.onUpgrade(encrypted, 68, 69)
+        assertEquals(listOf("validated_at"), columns().filter { it.startsWith("validated") })
+        val reader = account("alice")
+        sqlite.execSQL(
+            "INSERT INTO conversations (uuid, accountUuid, contactJid, mode, status) VALUES ('chat', ?, 'friend@example.com', 0, 0)",
+            arrayOf(reader.uuid),
+        )
+        sqlite.execSQL("INSERT INTO messages (uuid, conversationUuid, body) VALUES ('old-message', 'chat', 'kept')")
+        seedReader(reader, "legacy copy")
+
+        backend.onUpgrade(encrypted, 69, DatabaseBackend.DATABASE_VERSION)
+
+        assertEquals(listOf("validated_at", "validated_elapsed", "validated_boot"), columns().filter { it.startsWith("validated") })
+
+        assertEquals("kept", scalar("SELECT body FROM messages WHERE uuid = 'old-message'"))
+        assertEquals("legacy copy", scalar("SELECT body FROM tatrak_blog_post"))
+        // No clock: the cache never shows this row again before a new read.
+        assertEquals(1L, DatabaseUtils.longForQuery(
+            sqlite, "SELECT COUNT(*) FROM tatrak_blog_post WHERE validated_elapsed IS NULL AND validated_boot IS NULL", null,
+        ))
+        assertEquals("1", scalar("SELECT followed FROM tatrak_blog_follow"))
+        assertEquals("entry+1", scalar("SELECT item_id FROM tatrak_blog_read"))
+        val upgradedSchema = schema()
+        sqlite.close()
+
+        openDatabase(temp.newFile("fresh.db").path)
+        backend.onCreate(encrypted)
+        assertEquals(upgradedSchema, schema())
+    }
+
+    @Test
+    fun readerRecordsSurviveReopenAndRemovingCachedPostsDoesNotEraseReadMarkers() {
+        val file = temp.newFile("reader.db")
+        openDatabase(file.path)
+        backend.onCreate(encrypted)
+        assertBlogTables()
+        val reader = account("alice")
+        seedReader(reader, "first copy")
+
+        sqlite.close()
+        openDatabase(file.path)
+
+        assertEquals("first copy", scalar("SELECT body FROM tatrak_blog_post"))
+        assertEquals("1", scalar("SELECT followed FROM tatrak_blog_follow"))
+        sqlite.execSQL("DELETE FROM tatrak_blog_post")
+        assertEquals("entry+1", scalar("SELECT item_id FROM tatrak_blog_read"))
+        assertEquals(1L, count("tatrak_blog_follow"))
+    }
+
+    @Test
+    fun deletingOneAccountRemovesOnlyItsCopyOfTheSharedPostAndReaderState() {
+        openDatabase()
+        backend.onCreate(encrypted)
+        assertBlogTables()
+        val alice = account("alice")
+        val bob = account("bob")
+        seedReader(alice, "first copy")
+        seedReader(bob, "second copy")
+
+        assertTrue(backend.deleteAccount(alice))
+
+        assertEquals("second copy", scalar("SELECT body FROM tatrak_blog_post"))
+        for (table in tables) {
+            assertEquals(1L, count(table))
+            assertEquals(bob.uuid, scalar("SELECT account_uuid FROM $table"))
+        }
+    }
+
+    @Test
+    fun blogTablesRejectRecordsWhoseReaderDoesNotExist() {
+        openDatabase()
+        backend.onCreate(encrypted)
+
+        assertThrows(SQLiteConstraintException::class.java) { insertFollow("missing") }
+        assertThrows(SQLiteConstraintException::class.java) { insertPost("missing", "orphan") }
+        assertThrows(SQLiteConstraintException::class.java) { insertRead("missing") }
+    }
+
+    @Test
+    fun duplicateKeysCannotOverwriteAReadersExistingState() {
+        openDatabase()
+        backend.onCreate(encrypted)
+        val reader = account("alice")
+        seedReader(reader, "kept")
+
+        assertThrows(SQLiteConstraintException::class.java) { insertFollow(reader.uuid) }
+        assertThrows(SQLiteConstraintException::class.java) { insertPost(reader.uuid, "replacement") }
+        assertThrows(SQLiteConstraintException::class.java) { insertRead(reader.uuid) }
+        assertEquals("kept", scalar("SELECT body FROM tatrak_blog_post"))
+    }
+
+    @Test
+    fun cachedPostsKeepAStandaloneTitleAndTheTwoDistinctItemIds() {
+        openDatabase()
+        backend.onCreate(encrypted)
+        val reader = account("alice")
+        sqlite.execSQL(
+            "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, atom_id, title, sort_at, validated_at)" +
+                " VALUES (?, 'blog@example.com', 'Entry+1', 'urn:fixture:atom', 'Title only', 1000, 2000)",
+            arrayOf(reader.uuid),
+        )
+
+        assertEquals("Entry+1", scalar("SELECT item_id FROM tatrak_blog_post"))
+        assertEquals("urn:fixture:atom", scalar("SELECT atom_id FROM tatrak_blog_post"))
+        assertEquals("Title only", scalar("SELECT title FROM tatrak_blog_post WHERE body IS NULL"))
+    }
+
+    private fun openDatabase(path: String? = null) {
+        sqlite = if (path == null) SQLiteDatabase.create(null) else SQLiteDatabase.openOrCreateDatabase(path, null)
+        sqlite.setForeignKeyConstraintsEnabled(true)
+        PlatformDatabase.sqlite = sqlite
+    }
+
+    private fun account(username: String): Account = Account(Jid.of("$username@example.com"), "fixture").also {
+        sqlite.execSQL("INSERT INTO accounts (uuid, username, server) VALUES (?, ?, 'example.com')", arrayOf(it.uuid, username))
+    }
+
+    private fun seedReader(reader: Account, body: String) {
+        insertFollow(reader.uuid)
+        insertPost(reader.uuid, body)
+        insertRead(reader.uuid)
+    }
+
+    private fun insertFollow(account: String) = sqlite.execSQL(
+        "INSERT INTO tatrak_blog_follow (account_uuid, publisher, followed) VALUES (?, 'blog@example.com', 1)",
+        arrayOf(account),
+    )
+
+    private fun insertPost(account: String, body: String) =
+        sqlite.execSQL(
+            "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, body, sort_at, validated_at) VALUES (?, 'blog@example.com', 'entry+1', ?, 1000, 2000)",
+            arrayOf(account, body),
+        )
+
+    private fun insertRead(account: String) =
+        sqlite.execSQL(
+            "INSERT INTO tatrak_blog_read (account_uuid, publisher, item_id, read_at) VALUES (?, 'blog@example.com', 'entry+1', 3000)",
+            arrayOf(account),
+        )
+
+    private fun columns(): List<String> = sqlite.rawQuery("PRAGMA table_info(tatrak_blog_post)", null).use { c ->
+        buildList { while (c.moveToNext()) add(c.getString(1)) }
+    }
+
+    /** Every column of the blog tables with its type, nullability and default, in order. */
+    private fun schema(): List<String> = tables.flatMap { table ->
+        sqlite.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            buildList { while (c.moveToNext()) add("$table.${c.getString(1)} ${c.getString(2)} ${c.getInt(3)} ${c.getString(4)} ${c.getInt(5)}") }
+        }
+    }
+
+    private fun count(table: String): Long = DatabaseUtils.longForQuery(sqlite, "SELECT COUNT(*) FROM $table", null)
+
+    private fun scalar(sql: String): String = DatabaseUtils.stringForQuery(sqlite, sql, null)
+
+    private fun assertBlogTables() {
+        for (table in tables) {
+            assertEquals("Missing $table", 1L, DatabaseUtils.longForQuery(
+                sqlite, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table),
+            ))
+        }
+    }
+}

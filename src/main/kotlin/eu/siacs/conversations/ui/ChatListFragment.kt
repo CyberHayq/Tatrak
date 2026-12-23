@@ -52,6 +52,8 @@ import am.cyberhayq.chat.ui.chatlist.SettingsPage
 import am.cyberhayq.chat.ui.media.MediaActions
 import am.cyberhayq.chat.ui.media.MediaBrowserScreen
 import am.cyberhayq.chat.ui.media.MediaState
+import am.cyberhayq.chat.ui.microblog.BlogsScreen
+import am.cyberhayq.chat.ui.microblog.ContactsFeedInput
 import androidx.compose.runtime.key
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import am.cyberhayq.chat.ui.chatlist.ChatListState
@@ -159,8 +161,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             override fun cachedThumbnail(uuid: String): Bitmap? = xmppConnectionService?.bitmapCache?.get(uuid)
         }
 
-    /** The dock's tab ([MainTabs]); the dock styles only, Telegram's style has none and stays on Chats. */
+    /** The selected main tab, or Blogs opened from the drawer without a dock. */
     private var tab by mutableStateOf(MainTab.CHATS)
+    private var blogContacts by mutableStateOf<ContactsFeedInput?>(null)
     /** A tap on the current tab other than Chats: its list scrolls to the top. */
     private var scrollToTop by mutableIntStateOf(0)
     // the other tabs: made in onCreate, where a fragment may register the call permission request
@@ -177,8 +180,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         am.cyberhayq.chat.dialer.DialerSetup.prepare(activity)
         callList = CallList(activity, calls, lifecycleScope) { selectTab(MainTab.CHATS) }
         contactsTab = ContactsTab(activity, calls)
-        // a tab taken out of the dock meanwhile is not restored: onStart would ask for its permission behind Chats
-        savedInstanceState?.getString(STATE_TAB)?.let { MainTab.valueOf(it) }?.takeIf { it in DockItems.get(activity) }?.let { tab = it }
+        // Blogs has a drawer entry even after its dock item is removed.
+        savedInstanceState?.getString(STATE_TAB)?.let { name -> MainTab.entries.firstOrNull { it.name == name } }
+            ?.takeIf { it == MainTab.BLOGS || it in DockItems.get(activity) }?.let { tab = it }
         parentFragmentManager.addOnBackStackChangedListener(handOffs)
         // The chat applies the write before closing. The tab host offers Undo as soon as it is visible.
         parentFragmentManager.setFragmentResultListener(ARCHIVE_FROM_CHAT, this) { _, result ->
@@ -217,9 +221,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val floating = LocalFloatingBars.current
                     val docked = hasMainTabs()
                     val order = DockItems.remember()
-                    // a tab taken out of the dock while shown (or before a restore) leaves for Chats
-                    LaunchedEffect(order) { if (tab !in order) tab = MainTab.CHATS }
-                    val shown = if (docked && tab in order) tab else MainTab.CHATS
+                    // Other tabs leave for Chats when removed from the dock.
+                    LaunchedEffect(order) { if (tab != MainTab.BLOGS && tab !in order) tab = MainTab.CHATS }
+                    val shown = if (tab == MainTab.BLOGS || (docked && tab in order)) tab else MainTab.CHATS
                     val onTab = { selected: MainTab -> selectTab(selected) }
                     val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop) } }
                     // ItemOptions' blur of the screen under the account switcher
@@ -246,10 +250,12 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                     order,
                                     onBack = { selectTab(MainTab.CHATS) },
                                     dock = { selected, backdrop, cancelSwipe ->
-                                        TabDock(selected, state.account, { tab ->
-                                            cancelSwipe()
-                                            onTab(tab)
-                                        }, backdrop)
+                                        if (docked && selected in order) {
+                                            TabDock(selected, state.account, { tab ->
+                                                cancelSwipe()
+                                                onTab(tab)
+                                            }, backdrop)
+                                        }
                                     },
                                     onSwipe = if (docked) onTab else null,
                                 ) { page ->
@@ -308,6 +314,11 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             val files = if (media.account == state.selectedAccount) media else MediaState(allChats = true, account = state.selectedAccount)
                                             MediaBrowserScreen(files, mediaPage, dock = dock(page))
                                         }
+                                        MainTab.BLOGS -> BlogsScreen(
+                                            onBack = { selectTab(MainTab.CHATS) },
+                                            dock = if (docked && page in order) dock(page) else null,
+                                            contacts = blogContacts ?: ContactsFeedInput(),
+                                        )
                                         // a chat, opened as a row tap does (selectTab)
                                         MainTab.SAVED -> Unit
                                     }
@@ -397,11 +408,17 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     /** The shown tab's data, as its own screen refreshed it (roster, block list and conversation updates). */
     private fun refreshTab() {
+        // MainTabs can draw a previously opened Blogs page before committing a swipe.
+        if (tab == MainTab.BLOGS || blogContacts != null) {
+            xmppConnectionService?.let { service ->
+                blogContacts = ContactsFeedInput.from(service, AccountFilter.selected(service)?.uuid)
+            }
+        }
         when (tab) {
             MainTab.CHATS -> Unit
             MainTab.CONTACTS -> contactsTab.filter()
             MainTab.CALLS -> callList.invalidate()
-            MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA -> Unit
+            MainTab.BLOGS, MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA -> Unit
         }
     }
 
@@ -719,6 +736,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     override fun openCalls() = startActivity(Intent(requireContext(), CallsActivity::class.java))
 
     override fun openMedia() = startActivity(Intent(requireContext(), MediaBrowserActivity::class.java))
+
+    override fun openBlogs() = selectTab(MainTab.BLOGS)
 
     /** ConversationsOverviewFragment's "Note to self", with the account filter first. */
     override fun openSavedMessages() {

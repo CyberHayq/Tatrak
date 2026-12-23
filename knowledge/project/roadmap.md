@@ -67,16 +67,27 @@ Planned for the project goals (owner, 2026-11-23; listed as "Planned" in the REA
 - Plain words on the main screens ("address" instead of "JID").
 - A clear warning before a message goes out without end-to-end encryption.
 
+Development builds can open shared XMPP blog items as text. The reader uses the chat’s
+account for in-chat links and asks before opening links from other apps by default. The viewer
+is the first internal step toward the combined Blogs release. Development builds
+also open the Blogs destination from the drawer and the bottom bar. The default
+bar places Blogs in the third slot. Saved layouts keep their current order.
+The development Contacts feed can load recent text posts from visible roster
+contacts and open them under the account that can read them.
+The cache and account-switch fixes passed the Contacts regression cases.
+Device and server verification remain open in the
+implementation review.
+The database has account-scoped reader tables. Contacts persists recent text
+pages through a service-owned cache and restores fresh copies while offline.
+Live event and reconnect integration remains pending.
+
 The planned **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.
 All three views combine accounts by default and support filtering by account as in Chats.
 Subscriptions, read status and per-author notification preferences will sync across
 Tatrak devices signed in to the same XMPP account.
-Drafts will stay local unless the author enables end-to-end encrypted draft synchronization.
-Transferring existing drafts to a newly trusted device will require a trusted device with a readable copy.
-Conflicting edits will preserve both versions for the author to review.
-Draft attachment sync will be optional and off by default. When enabled, encrypted files
-will sync over Wi-Fi unless the author also allows mobile data.
+The first Blogs release keeps drafts and attachments on the current device until publication.
+End-to-end encrypted draft sync and trusted-device transfer are deferred.
 When several accounts can read the same post, one card shows their small avatars.
 New post notifications will default to off, with a global setting and per-author overrides.
 The Blogs tab will show the unread count even when notifications are off.

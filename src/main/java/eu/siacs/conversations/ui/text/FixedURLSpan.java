@@ -87,14 +87,19 @@ public class FixedURLSpan extends URLSpan {
         } else {
             asXmppUri = null;
         }
+        final boolean directXmpp = uri instanceof MiniUri.Xmpp;
+        if (asXmppUri != null
+                && (directXmpp || asXmppUri.isAddress())
+                && context instanceof ConversationsActivity ca
+                && ca.onXmppUriClicked(asXmppUri, directXmpp)) {
+            Log.d(Config.LOGTAG, "handled xmpp uri internally");
+            widget.playSoundEffect(SoundEffectConstants.CLICK);
+            return;
+        }
         if (asXmppUri != null && asXmppUri.isAddress()) {
-            if (context instanceof ConversationsActivity ca && ca.onXmppUriClicked(asXmppUri)) {
-                Log.d(Config.LOGTAG, "handled xmpp uri internally");
-                widget.playSoundEffect(SoundEffectConstants.CLICK);
-                return;
-            }
             final var intent = new Intent(context, YuriLauncherActivity.class);
-            intent.setData(asXmppUri.asUri());
+            // Tatrak: preserve the wrapper so the launcher keeps the legacy route.
+            intent.setData(uri.asUri());
             startActivity(widget, intent);
             return;
         }

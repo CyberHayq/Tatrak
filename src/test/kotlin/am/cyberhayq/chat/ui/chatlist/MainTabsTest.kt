@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import androidx.compose.ui.text.AnnotatedString
+import am.cyberhayq.chat.ui.microblog.BlogsScreen
 import am.cyberhayq.chat.ui.calls.CallEntry
 import am.cyberhayq.chat.ui.calls.CallsActions
 import am.cyberhayq.chat.ui.calls.CallsScreen
@@ -56,6 +57,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +74,14 @@ import org.robolectric.annotation.GraphicsMode
 class MainTabsTest {
 
     @get:Rule val compose = createComposeRule()
+
+    @Before
+    fun useTheSavedCallsLayout() {
+        DockItems.set(
+            ApplicationProvider.getApplicationContext(),
+            listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.PROFILE),
+        )
+    }
 
     private var back: OnBackPressedDispatcher? = null
 
@@ -330,6 +340,24 @@ class MainTabsTest {
         dockItem("Profile").assertIsDisplayed()
     }
 
+    @Test
+    fun savedDockLayoutDisplaysTheBlogsDestination() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putString(DockItems.KEY, "CHATS,BLOGS,PROFILE").apply()
+
+        show(TatrakStyle.SLATE_SEA)
+
+        dockItem("Blogs").assertIsDisplayed()
+        dockItem("Blogs").performClick()
+        compose.onNodeWithText("Subscriptions").assertIsSelected()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/blogs_docked.png")
+        compose.onNodeWithText("My blog").performClick()
+        compose.onNodeWithText("My blog").assertIsSelected()
+        compose.runOnIdle { back!!.onBackPressed() }
+        dockItem("Chats").assertIsSelected()
+    }
+
     /** Five items without labels: Telegram's icon-only bar, the long press opening the item's menu. */
     @Test
     fun fiveItemsWithoutLabels() {
@@ -420,6 +448,7 @@ class MainTabsTest {
                 MainTab.CHATS -> ChatListScreen(chats, NoListActions, onTab = select)
                 MainTab.CONTACTS -> NewChatScreen(contacts, NoNewChat, contactsOnly = true, dock = dock(page), scrollToTop = top)
                 MainTab.CALLS -> CallsScreen(calls, NoCalls, dock = dock(page), scrollToTop = top)
+                MainTab.BLOGS -> BlogsScreen({ select(MainTab.CHATS) }, dock(page))
                 else -> Unit
             }
         }

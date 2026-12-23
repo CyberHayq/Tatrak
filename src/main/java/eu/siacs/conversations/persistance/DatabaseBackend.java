@@ -81,7 +81,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 68; // Tatrak: index history pages by conversation and time
+    public static final int DATABASE_VERSION = 70; // Tatrak: blog cache validation clock
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -644,6 +644,8 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         am.cyberhayq.chat.activity.ActivityStore.createTable(db);
         am.cyberhayq.chat.scheduled.ScheduledStore.createTable(db); // Tatrak: scheduled messages
         addMessageOrder(db);
+        am.cyberhayq.chat.microblog.BlogReaderSchema.create(db); // Tatrak: blog reader
+        am.cyberhayq.chat.microblog.BlogReaderSchema.addValidationClock(db); // Tatrak
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1289,6 +1291,13 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         if (oldVersion < 68 && newVersion >= 68) {
             db.execSQL("DROP INDEX IF EXISTS message_conversation_index");
             db.execSQL(CREATE_MESSAGE_HISTORY_INDEX);
+        }
+        if (oldVersion < 69 && newVersion >= 69) {
+            am.cyberhayq.chat.microblog.BlogReaderSchema.create(db); // Tatrak: blog reader
+        }
+        if (oldVersion < 70 && newVersion >= 70) {
+            // Tatrak: cached blog pages without this clock are never displayed again before a new read
+            am.cyberhayq.chat.microblog.BlogReaderSchema.addValidationClock(db);
         }
     }
 

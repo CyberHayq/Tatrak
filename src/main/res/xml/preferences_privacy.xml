@@ -29,6 +29,11 @@
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/pref_category_interaction">
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="tatrak_open_microblog_links_automatically"
+            android:summary="@string/tatrak_blog_auto_open_summary"
+            android:title="@string/tatrak_blog_auto_open" />
+        <SwitchPreferenceCompat
             android:defaultValue="@bool/allow_message_correction"
             android:icon="@drawable/ic_edit_24dp"
             android:key="allow_message_correction"

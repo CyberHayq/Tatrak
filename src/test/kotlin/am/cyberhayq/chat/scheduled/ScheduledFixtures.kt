@@ -54,7 +54,11 @@ class OpenPlatformDatabase {
 class PlatformDatabase {
     @Implementation fun execSQL(sql: String) = sqlite.execSQL(sql)
     @Implementation fun execSQL(sql: String, args: Array<Any>) = sqlite.execSQL(sql, args)
+    @Implementation fun delete(table: String, where: String, args: Array<String>) = sqlite.delete(table, where, args)
     @Implementation fun rawQuery(sql: String, args: Array<String>) = sqlite.rawQuery(sql, args)
+    @Implementation fun beginTransaction() = sqlite.beginTransaction()
+    @Implementation fun setTransactionSuccessful() = sqlite.setTransactionSuccessful()
+    @Implementation fun endTransaction() = sqlite.endTransaction()
     @Implementation fun query(table: String, columns: Array<String>?, where: String, args: Array<String>,
         group: String?, having: String?, order: String, limit: String) =
         sqlite.query(table, columns, where, args, group, having, order, limit)

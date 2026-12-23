@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_blogs">Блоги</string>
+    <string name="tatrak_blog_subscriptions">Подписки</string>
+    <string name="tatrak_blog_my_blog">Мой блог</string>
+    <string name="tatrak_blog_feed_unavailable">Лента блогов пока недоступна.</string>
+    <string name="tatrak_blog_refresh_feed">Обновить записи</string>
+    <string name="tatrak_blog_feed_retry">Не удалось загрузить все записи. Проверьте соединение и обновите ленту.</string>
+    <string name="tatrak_blog_feed_cache_limit">Часть записей скрыта: лента достигла лимита кэша.</string>
+    <string name="tatrak_blog_contacts_empty">Нет доступных записей в блогах контактов.</string>
+    <string name="tatrak_blog_more_contacts">Загрузить записи других контактов</string>
+    <string name="tatrak_blog_choose_reader">Аккаунт для чтения</string>
+    <string name="tatrak_blog_post">Запись в блоге</string>
+    <string name="tatrak_blog_publisher">Автор: %1$s</string>
+    <string name="tatrak_blog_reader">Аккаунт для чтения: %1$s</string>
+    <string name="tatrak_blog_confirm">Сервер автора увидит XMPP-адрес аккаунта, с которого вы откроете запись.</string>
+    <string name="tatrak_blog_open">Открыть запись</string>
+    <string name="tatrak_blog_retry">Повторить</string>
+    <string name="tatrak_blog_no_accounts">Включите XMPP-аккаунт, чтобы открыть запись.</string>
+    <string name="tatrak_blog_reader_unavailable">Выбранный аккаунт отключён или недоступен.</string>
+    <string name="tatrak_blog_source_unavailable">Не удалось определить аккаунт чата.</string>
+    <string name="tatrak_blog_offline">Выбранный аккаунт не в сети.</string>
+    <string name="tatrak_blog_denied">У выбранного аккаунта нет доступа к этой записи.</string>
+    <string name="tatrak_blog_unavailable">Запись недоступна.</string>
+    <string name="tatrak_blog_connection">Соединение прервалось или сервер не ответил вовремя.</string>
+    <string name="tatrak_blog_server">Сервер не смог загрузить запись.</string>
+    <string name="tatrak_blog_invalid_link">Недействительная ссылка на запись.</string>
+    <string name="tatrak_blog_invalid_response">Сервер вернул некорректный ответ.</string>
+    <string name="tatrak_blog_unsupported">В записи нет текста, который можно показать.</string>
+    <string name="tatrak_blog_auto_open">Открывать ссылки на XMPP-записи автоматически</string>
+    <string name="tatrak_blog_auto_open_summary">Открывать ссылки из других приложений без подтверждения, если включён один аккаунт. Сервер автора увидит ваш XMPP-адрес.</string>
+</resources>

@@ -947,6 +947,33 @@ class ChatListScreenshotTest {
         assertEquals(listOf("contacts", "new"), calls)
     }
 
+    @Test
+    fun drawerShowsBlogsWithOrWithoutTheConfiguredDock() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        val preferences = androidx.preference.PreferenceManager.getDefaultSharedPreferences(app)
+        val key = DockItems.KEY
+        var floating by mutableStateOf(false)
+        var opened = 0
+        var closed = 0
+        val actions = object : ChatListActions by NoListActions {
+            override fun openBlogs() { opened++ }
+        }
+        compose.runOnIdle { preferences.edit().putString(key, "CHATS,BLOGS,PROFILE").apply() }
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = floating) {
+                ChatListDrawer(null, actions, canInvite = false) { closed++ }
+            }
+        }
+
+        compose.onNodeWithText("Blogs").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/blogs_drawer.png")
+        compose.onNodeWithText("Blogs").performClick()
+        compose.runOnIdle { floating = true }
+        compose.onNodeWithText("Blogs").assertIsDisplayed().performClick()
+        assertEquals(2, opened)
+        assertEquals(2, closed)
+    }
+
     // ---- account switcher ----
 
     @Test
@@ -1572,7 +1599,7 @@ class ChatListScreenshotTest {
             }
         }
         compose.onNodeWithText("Chats").assertIsSelected()
-        for (label in listOf("Chats", "Contacts", "Calls", "Profile")) {
+        for (label in listOf("Chats", "Contacts", "Blogs", "Profile")) {
             val b = compose.onNodeWithText(label).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).getUnclippedBoundsInRoot()
             assertTrue(label, b.bottom - b.top >= 48.dp && b.right - b.left >= 48.dp)
         }
@@ -1580,10 +1607,10 @@ class ChatListScreenshotTest {
         // Chats itself only scrolls the list to the top
         compose.onNodeWithText("Chats").performClick()
         compose.onNodeWithText("Contacts").performClick()
-        compose.onNodeWithText("Calls").performClick()
+        compose.onNodeWithText("Blogs").performClick()
         compose.onNodeWithText("Profile").performClick()
         compose.onNodeWithContentDescription("New chat").performClick()
-        assertEquals(listOf("CONTACTS", "CALLS", "PROFILE", "new"), calls)
+        assertEquals(listOf("CONTACTS", "BLOGS", "PROFILE", "new"), calls)
         // the plain top bar keeps the menu; search moved to the bottom bar
         compose.onAllNodesWithContentDescription("Search").assertCountEquals(1)
         compose.onNodeWithContentDescription("Search").performClick()

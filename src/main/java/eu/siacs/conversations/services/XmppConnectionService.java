@@ -223,6 +223,8 @@ public class XmppConnectionService extends Service {
     public DatabaseBackend databaseBackend;
     public final am.cyberhayq.chat.activity.ActivityStore activityStore =
             new am.cyberhayq.chat.activity.ActivityStore(this); // Tatrak: device-local activity
+    public final am.cyberhayq.chat.microblog.BlogFeedCache blogFeedCache =
+            new am.cyberhayq.chat.microblog.BlogFeedCache(this, mDatabaseWriterExecutor); // Tatrak: stored blog pages
     private final ReplacingSerialSingleThreadExecutor mContactMergerExecutor =
             new ReplacingSerialSingleThreadExecutor("ContactMerger");
     private long mLastActivity = 0;
@@ -4381,6 +4383,7 @@ public class XmppConnectionService extends Service {
     }
 
     public boolean removeBlockedConversations(final Account account, final Jid blockedJid) {
+        blogFeedCache.blocked(account.getUuid(), blockedJid); // Tatrak: drop the stored blog pages
         boolean removed = false;
         synchronized (this.conversations) {
             boolean domainJid = blockedJid.getLocal() == null;

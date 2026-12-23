@@ -349,6 +349,7 @@ internal fun dockIcon(tab: MainTab, profileIsSettings: Boolean): Pair<Int, Int> 
         MainTab.SETTINGS -> R.drawable.ic_settings_24dp to R.string.action_settings
         MainTab.SAVED -> R.drawable.tatrak_ic_bookmark_24dp to R.string.tatrak_saved_messages
         MainTab.MEDIA -> R.drawable.ic_image_24dp to R.string.tatrak_media_tab_media
+        MainTab.BLOGS -> R.drawable.ic_description_24dp to R.string.tatrak_blogs
     }
 
 @Composable

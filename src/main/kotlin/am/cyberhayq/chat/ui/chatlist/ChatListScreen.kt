@@ -210,6 +210,8 @@ interface ChatListActions {
     /** Media of all chats ([eu.siacs.conversations.ui.MediaBrowserActivity] without a chat). */
     fun openMedia() {}
 
+    fun openBlogs() {}
+
     /** The self-chat of the filtered account, created if needed (issue #6). */
     fun openSavedMessages() {}
 
@@ -1590,6 +1592,10 @@ internal fun ChatListDrawer(
                     close()
                     actions.openMedia()
                 }
+            }
+            DrawerItem(R.drawable.ic_description_24dp, stringResource(R.string.tatrak_blogs)) {
+                close()
+                actions.openBlogs()
             }
             if (MainTab.SAVED !in docked) {
                 DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {

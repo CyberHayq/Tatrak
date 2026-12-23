@@ -60,6 +60,7 @@ enum class MainTab {
     SETTINGS,
     SAVED,
     MEDIA,
+    BLOGS,
 }
 
 /**
@@ -70,7 +71,7 @@ object DockItems {
     const val KEY = "tatrak_dock_items"
     /** Five fit a 320 dp screen with their labels shrunk. */
     const val MAX = 5
-    val DEFAULT = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.PROFILE)
+    val DEFAULT = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.BLOGS, MainTab.PROFILE)
     val FIXED = setOf(MainTab.CHATS, MainTab.PROFILE)
 
     /** The stored order made valid: known items once each, Chats and Profile always, at most [MAX]. */

@@ -194,6 +194,8 @@
         <!-- Tatrak: chat folders (issue #14), opened from the chat list and Settings only. -->
         <activity android:name="am.cyberhayq.chat.ui.chatlist.ChatFoldersActivity"
             android:exported="false" />
+        <activity android:name="am.cyberhayq.chat.ui.microblog.PostActivity"
+            android:exported="false" />
         <!-- Tatrak: local database migration/recovery, not an exported entry point. -->
         <activity android:name="am.cyberhayq.chat.storage.DatabaseStorageActivity"
             android:exported="false" />

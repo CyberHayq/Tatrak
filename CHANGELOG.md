@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### XMPP blogs
+- Open a shared XMPP blog post as text using the chat’s account. For links from other
+  apps, Tatrak asks who should open the link before sending the XMPP request, unless
+  automatic opening is enabled and exactly one account is enabled.
+- Add a Blogs destination to the development build. It is available from the drawer
+  and takes the third slot in the default bottom bar. Existing saved layouts keep
+  their order.
+- Read recent text posts from roster contacts on the Blogs screen. Each account
+  reads with its own access, and a post opens under an eligible reader account.
+- Keep recently read contact posts on the device for five minutes after the server
+  last confirmed access, so they stay visible offline. A denied post, a blocked
+  author and a reboot remove them from view.
+
 ## 0.9.0-beta.5
 
 ### Privacy

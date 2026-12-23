@@ -1,0 +1,47 @@
+package am.cyberhayq.chat.microblog
+
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/**
+ * Reader-side XEP-0277 records in the history database, all scoped to the reading account:
+ * cached posts, local follow preference and read markers. Read markers and follows are separate
+ * tables so evicting a cached post never erases them. Item IDs are opaque server strings: stored
+ * as given, compared with the default binary collation.
+ */
+object BlogReaderSchema {
+    const val POST = "tatrak_blog_post"
+    const val FOLLOW = "tatrak_blog_follow"
+    const val READ = "tatrak_blog_read"
+
+    private const val ACCOUNT = "account_uuid TEXT NOT NULL REFERENCES accounts(uuid) ON DELETE CASCADE"
+
+    /** For `DatabaseBackend.onCreate` and its upgrade step to 69, inside their transaction. */
+    @JvmStatic
+    fun create(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            // atom_id is the entry's Atom ID, kept apart from the PubSub item_id; a post may have only a title
+            "CREATE TABLE $POST ($ACCOUNT, publisher TEXT NOT NULL, item_id TEXT NOT NULL, atom_id TEXT," +
+                " title TEXT, body TEXT, sort_at INTEGER NOT NULL, validated_at INTEGER NOT NULL," +
+                " CHECK (title IS NOT NULL OR body IS NOT NULL), PRIMARY KEY(account_uuid, publisher, item_id))",
+        )
+        db.execSQL(
+            "CREATE TABLE $FOLLOW ($ACCOUNT, publisher TEXT NOT NULL," +
+                " followed INTEGER NOT NULL CHECK (followed IN (0, 1)), PRIMARY KEY(account_uuid, publisher))",
+        )
+        db.execSQL(
+            "CREATE TABLE $READ ($ACCOUNT, publisher TEXT NOT NULL, item_id TEXT NOT NULL," +
+                " read_at INTEGER NOT NULL, PRIMARY KEY(account_uuid, publisher, item_id))",
+        )
+    }
+
+    /**
+     * For `DatabaseBackend.onCreate` after [create] and its upgrade step to 70: when a post was last
+     * validated, as `SystemClock.elapsedRealtime()` and the boot it belongs to (`Settings.Global.BOOT_COUNT`).
+     * A row without both is never displayed; a negative boot marks a revalidation in progress.
+     */
+    @JvmStatic
+    fun addValidationClock(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE $POST ADD COLUMN validated_elapsed INTEGER")
+        db.execSQL("ALTER TABLE $POST ADD COLUMN validated_boot INTEGER")
+    }
+}

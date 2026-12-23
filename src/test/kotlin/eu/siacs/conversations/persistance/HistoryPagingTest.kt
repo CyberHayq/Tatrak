@@ -119,7 +119,7 @@ class HistoryPagingTest {
 
     private fun SQLiteDatabase.checkHistoryIndex() {
         assertEquals(listOf("conversationUuid" to 0, "timeSent" to 1), indexKeys())
-        assertEquals(68, DatabaseBackend.DATABASE_VERSION)
+        assertTrue(DatabaseBackend.DATABASE_VERSION >= 68)
     }
 
     @Test

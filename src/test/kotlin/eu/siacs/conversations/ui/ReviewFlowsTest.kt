@@ -357,10 +357,20 @@ class ReviewFlowsTest {
     @Config(qualifiers = "w1100dp-h760dp")
     fun tabletRestoresSelectedTab() {
         assertTrue(ConversationsActivity.isTabletView(activity))
+        am.cyberhayq.chat.ui.chatlist.DockItems.set(activity, listOf(MainTab.CHATS, MainTab.CALLS, MainTab.PROFILE))
         selectTab(MainTab.CALLS)
         controller.recreate()
         fm.executePendingTransactions()
         assertEquals(MainTab.CALLS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
+    }
+
+    @Test
+    fun blogsOpenedFromTheDrawerRestoresWithoutADockItem() {
+        am.cyberhayq.chat.ui.chatlist.DockItems.set(activity, listOf(MainTab.CHATS, MainTab.PROFILE))
+        (main as ChatListFragment).openBlogs()
+        controller.recreate()
+        fm.executePendingTransactions()
+        assertEquals(MainTab.BLOGS, ReflectionHelpers.callInstanceMethod<MainTab>(main, "getTab"))
     }
 
     @Test

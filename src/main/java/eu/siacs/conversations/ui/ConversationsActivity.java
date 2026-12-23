@@ -590,7 +590,15 @@ public class ConversationsActivity extends QrCodeProcessingActivity
         }
     }
 
-    public boolean onXmppUriClicked(final MiniUri.Xmpp uri) {
+    public boolean onXmppUriClicked(final MiniUri.Xmpp uri, final boolean direct) {
+        // Tatrak: capture the source account before the legacy conversation shortcut.
+        if (direct) {
+            final var source = ConversationFragment.getConversationReliable(this);
+            if (am.cyberhayq.chat.ui.microblog.PostActivity.openFromChat(
+                    this, uri, source == null ? null : source.getAccount().getUuid())) {
+                return true;
+            }
+        }
         if (uri.isAddress() && uri.getOmemoFingerprints().isEmpty()) {
             final Conversation conversation =
                     xmppConnectionService.findUniqueConversationByJid(uri);

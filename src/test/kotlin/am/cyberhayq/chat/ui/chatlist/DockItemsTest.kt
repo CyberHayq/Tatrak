@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.chatlist.MainTab.BLOGS
 import am.cyberhayq.chat.ui.chatlist.MainTab.CALLS
 import am.cyberhayq.chat.ui.chatlist.MainTab.CHATS
 import am.cyberhayq.chat.ui.chatlist.MainTab.CONTACTS
@@ -14,7 +15,11 @@ import org.junit.Test
 class DockItemsTest {
 
     @Test
-    fun nothingStoredIsTheDefault() = assertEquals(listOf(CHATS, CONTACTS, CALLS, PROFILE), DockItems.parse(null))
+    fun nothingStoredIsTheDefault() = assertEquals(listOf(CHATS, CONTACTS, BLOGS, PROFILE), DockItems.parse(null))
+
+    @Test
+    fun anExistingFullLayoutKeepsCallsAndItsOrder() =
+        assertEquals(listOf(CHATS, CALLS, MEDIA, SAVED, PROFILE), DockItems.parse("CHATS,CALLS,MEDIA,SAVED,PROFILE"))
 
     @Test
     fun unknownAndRepeatedNamesGo() = assertEquals(listOf(CHATS, SAVED, PROFILE), DockItems.parse("CHATS,STORIES,SAVED,SAVED,PROFILE"))

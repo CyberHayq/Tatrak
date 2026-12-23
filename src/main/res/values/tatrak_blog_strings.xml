@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_blogs">Blogs</string>
+    <string name="tatrak_blog_subscriptions">Subscriptions</string>
+    <string name="tatrak_blog_my_blog">My blog</string>
+    <string name="tatrak_blog_feed_unavailable">The blog feed is not available yet.</string>
+    <string name="tatrak_blog_refresh_feed">Refresh posts</string>
+    <string name="tatrak_blog_feed_retry">Could not load all posts. Check your connection and refresh.</string>
+    <string name="tatrak_blog_feed_cache_limit">Some posts are hidden because the feed reached its cache limit.</string>
+    <string name="tatrak_blog_contacts_empty">No readable blog posts from your contacts.</string>
+    <string name="tatrak_blog_more_contacts">Load posts from more contacts</string>
+    <string name="tatrak_blog_choose_reader">Read with</string>
+    <string name="tatrak_blog_post">Blog post</string>
+    <string name="tatrak_blog_publisher">Published by %1$s</string>
+    <string name="tatrak_blog_reader">Reading as %1$s</string>
+    <string name="tatrak_blog_confirm">The publisher’s server will see the XMPP address of the account you use to open this post.</string>
+    <string name="tatrak_blog_open">Open post</string>
+    <string name="tatrak_blog_retry">Try again</string>
+    <string name="tatrak_blog_no_accounts">Enable an XMPP account to open this post.</string>
+    <string name="tatrak_blog_reader_unavailable">The selected account is disabled or unavailable.</string>
+    <string name="tatrak_blog_source_unavailable">The chat account could not be determined.</string>
+    <string name="tatrak_blog_offline">The selected account is offline.</string>
+    <string name="tatrak_blog_denied">The selected account does not have access to this post.</string>
+    <string name="tatrak_blog_unavailable">This post is unavailable.</string>
+    <string name="tatrak_blog_connection">The connection was interrupted or timed out.</string>
+    <string name="tatrak_blog_server">The server could not load this post.</string>
+    <string name="tatrak_blog_invalid_link">This blog post link is invalid.</string>
+    <string name="tatrak_blog_invalid_response">The server returned an invalid post response.</string>
+    <string name="tatrak_blog_unsupported">This post has no supported text.</string>
+    <string name="tatrak_blog_auto_open">Open XMPP post links automatically</string>
+    <string name="tatrak_blog_auto_open_summary">Open links from other apps without asking when one account is enabled. The publisher’s server will see your XMPP address.</string>
+</resources>
