@@ -41,6 +41,9 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
                     onOpen = { viewModel.confirm(link) },
                     onRetry = { viewModel.retry(link) },
                     onClose = ::finish,
+                    // Read in composition: a follow change elsewhere redraws the control.
+                    following = viewModel.following(link),
+                    onFollow = { viewModel.follow(link, it) },
                 )
             }
         }

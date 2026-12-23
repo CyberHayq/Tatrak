@@ -4,8 +4,8 @@ title: Tatrak roadmap
 description: Current implementation status, validation priorities and exploratory ideas for Tatrak.
 tags: [roadmap, planning]
 status: stable
-generated: { by: codex, at: 2026-12-22 }
-x-tatrak-previous-generated: { by: codex, at: 2026-11-02T00:00:00Z }
+generated: { by: claude, at: 2026-12-23 }
+x-tatrak-previous-generated: { by: codex, at: 2026-12-22 }
 sources:
   - id: plan
     resource: ~/.claude/plans/ticklish-weaving-boole.md
@@ -82,8 +82,13 @@ pages through a service-owned cache and restores fresh copies while offline.
 When a contact publishes, edits or deletes a post, the account that holds a
 recent copy of that contact's page reads it again, and a reconnecting account
 rereads its recent pages. Device and real-server checks of these updates remain open.
+A reader can follow or unfollow an author from the post viewer, per account and
+on the device only. The Blogs screen now opens on Subscriptions, which shows the
+followed authors' posts, including authors outside the roster. My blog shows the
+account's own posts. A reconnect also rereads followed authors without a presence
+subscription.
 
-The planned **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
+The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.
 All three views combine accounts by default and support filtering by account as in Chats.
 Subscriptions, read status and per-author notification preferences will sync across

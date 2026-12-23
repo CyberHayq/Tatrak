@@ -3,12 +3,16 @@
     <string name="tatrak_blogs">Блоги</string>
     <string name="tatrak_blog_subscriptions">Подписки</string>
     <string name="tatrak_blog_my_blog">Мой блог</string>
-    <string name="tatrak_blog_feed_unavailable">Лента блогов пока недоступна.</string>
     <string name="tatrak_blog_refresh_feed">Обновить записи</string>
     <string name="tatrak_blog_feed_retry">Не удалось загрузить все записи. Проверьте соединение и обновите ленту.</string>
     <string name="tatrak_blog_feed_cache_limit">Часть записей скрыта: лента достигла лимита кэша.</string>
     <string name="tatrak_blog_contacts_empty">Нет доступных записей в блогах контактов.</string>
     <string name="tatrak_blog_more_contacts">Загрузить записи других контактов</string>
+    <string name="tatrak_blog_subscriptions_empty">Нет записей от авторов, на которых вы подписаны.</string>
+    <string name="tatrak_blog_my_blog_empty">В вашем блоге нет записей.</string>
+    <string name="tatrak_blog_more_authors">Загрузить записи других авторов</string>
+    <string name="tatrak_blog_follow">Подписаться</string>
+    <string name="tatrak_blog_unfollow">Отписаться</string>
     <string name="tatrak_blog_choose_reader">Аккаунт для чтения</string>
     <string name="tatrak_blog_post">Запись в блоге</string>
     <string name="tatrak_blog_publisher">Автор: %1$s</string>

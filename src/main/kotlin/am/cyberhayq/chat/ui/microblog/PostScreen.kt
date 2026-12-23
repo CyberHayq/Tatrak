@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,6 +37,8 @@ internal fun PostScreen(
     onOpen: () -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    following: Boolean? = null,
+    onFollow: (Boolean) -> Unit = {},
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -49,6 +52,11 @@ internal fun PostScreen(
             val choosingAmongAccounts = state.phase == PostViewModel.Phase.Confirm && state.readers.size > 1
             state.selected?.takeUnless { choosingAmongAccounts }?.let {
                 Text(stringResource(R.string.tatrak_blog_reader, it.address), style = MaterialTheme.typography.bodyMedium)
+            }
+            when (following) {
+                false -> Button(onClick = { onFollow(true) }) { Text(stringResource(R.string.tatrak_blog_follow)) }
+                true -> OutlinedButton(onClick = { onFollow(false) }) { Text(stringResource(R.string.tatrak_blog_unfollow)) }
+                null -> Unit
             }
             when (state.phase) {
                 PostViewModel.Phase.Binding, PostViewModel.Phase.Loading -> CircularProgressIndicator()

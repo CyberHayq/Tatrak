@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.microblog
 
+import am.cyberhayq.chat.microblog.BlogReaderSchema.FOLLOW
 import am.cyberhayq.chat.microblog.BlogReaderSchema.POST
 import am.cyberhayq.chat.ui.microblog.BlogContact
 import am.cyberhayq.chat.ui.microblog.ContactsFeed
@@ -12,9 +13,14 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.entities.Account
+import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
@@ -107,6 +113,13 @@ class BlogFeedCache(
     // Keys with an event or reconnect reread queued or running, and those a signal reached while its request ran.
     private val rereads = HashSet<Pair<String, String>>()
     private val again = HashSet<Pair<String, String>>()
+    // The reader's choice per (reader, publisher), an unfollow kept as false; snapshot state, so the views and the viewer redraw on a change.
+    private val follows = mutableStateMapOf<Pair<String, String>, Boolean>()
+    private var followLoad: Deferred<Boolean>? = null
+
+    /** Whether the stored follows are in memory; until then no view or viewer shows them. Snapshot state. */
+    var followsLoaded by mutableStateOf(false)
+        private set
 
     init {
         BlogEvents.cache = this
@@ -276,24 +289,105 @@ class BlogFeedCache(
         return running.await()
     }
 
-    /** From [BlogEvents], any thread: rereads the page the account caches for the publisher, unless the event is to be ignored. */
-    internal fun event(account: Account, publisher: Jid) {
+    /**
+     * Loads the stored follows once per process, on the database thread. False when that failed or
+     * storage is not open yet; the next call tries again. Main thread.
+     */
+    suspend fun followsReady(): Boolean {
+        if (followsLoaded) return true
+        val load = followLoad ?: scope.async {
+            try {
+                val backend = service.databaseBackend ?: return@async false
+                val stored = withContext(executor.asCoroutineDispatcher()) {
+                    guarded {
+                        backend.readableDatabase.rawQuery("SELECT account_uuid, publisher, followed FROM $FOLLOW", emptyArray()).use { c ->
+                            buildMap<Pair<String, String>, Boolean> { while (c.moveToNext()) put(c.getString(0) to c.getString(1), c.getInt(2) == 1) }
+                        }
+                    }
+                } ?: return@async false
+                follows.putAll(stored)
+                followsLoaded = true
+                true
+            } finally {
+                followLoad = null
+            }
+        }.also { followLoad = it }
+        return load.await()
+    }
+
+    /** [followsReady] without waiting for it. Main thread. */
+    fun loadFollows() {
+        scope.launch { followsReady() }
+    }
+
+    /** Whether the reader [account] follows [publisher]; null until the follows are loaded. Reads snapshot state. */
+    fun following(account: String, publisher: Jid): Boolean? =
+        if (followsLoaded) follows[account to publisher.toString()] == true else null
+
+    /** The publishers the reader [account] follows, by address; empty until the follows are loaded. Reads snapshot state. */
+    fun followed(account: String): List<Jid> =
+        follows.filter { (key, followed) -> followed && key.first == account }.map { Jid.ofOrInvalid(it.key.second) }.sortedBy { it.toString() }
+
+    /**
+     * The reader's choice: in memory at once, then stored on the database thread; an unfollow is
+     * stored as `followed = 0`. A failed write puts back the choice it replaced. A follow then reads
+     * the author's page, when the account is online. Main thread.
+     */
+    fun follow(account: Account, publisher: Jid, followed: Boolean) {
+        val key = account.uuid to publisher.toString()
+        val before = follows[key]
+        follows[key] = followed
         scope.launch {
-            val key = account.uuid to publisher.toString()
-            if (!ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection)) return@launch
-            // A page under a read is marked in storage, so the running read counts as the cached page.
-            if (key in rereads || key in reads || key.second in cached(account.uuid, key.second)) reread(account, publisher)
+            val backend = service.databaseBackend
+            val stored = backend != null && withContext(NonCancellable + executor.asCoroutineDispatcher()) {
+                guarded {
+                    backend.writableDatabase.execSQL(
+                        "INSERT OR REPLACE INTO $FOLLOW (account_uuid, publisher, followed) VALUES (?, ?, ?)",
+                        arrayOf<Any>(key.first, key.second, if (followed) 1 else 0),
+                    )
+                }
+            } != null
+            when {
+                // A later choice owns memory now; its own write settles it.
+                !stored -> if (follows[key] == followed) {
+                    if (before == null) follows.remove(key) else follows[key] = before
+                }
+                followed && follows[key] == true && ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection) ->
+                    reread(account, publisher)
+            }
         }
     }
 
-    /** From `AccountStateProcessor` when the account comes online: rereads its cached pages once. */
+    /**
+     * From [BlogEvents], any thread: rereads the page the account caches for the publisher, or of a
+     * followed author even without one, unless the event is to be ignored.
+     */
+    internal fun event(account: Account, publisher: Jid) {
+        scope.launch {
+            followsReady()
+            val key = account.uuid to publisher.toString()
+            if (!ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection)) return@launch
+            // A page under a read is marked in storage, so the running read counts as the cached page.
+            if (key in rereads || key in reads || follows[key] == true || key.second in cached(account.uuid, key.second)) reread(account, publisher)
+        }
+    }
+
+    /**
+     * From `AccountStateProcessor` when the account comes online: rereads its cached pages once, and
+     * the followed authors it has no presence subscription to. A subscribed one sends its last item
+     * on connect, and that event rereads it.
+     */
     fun online(account: Account) {
         scope.launch {
+            followsReady()
             // Checked here, not by the caller: the account can go offline again before this runs.
             if (!account.isOnlineAndConnected) return@launch
             // Also the reads still running on the old connection: their reply confirms nothing on this one.
             val running = reads.filter { (key, read) -> key.first == account.uuid && read.first !== account.xmppConnection }.keys.map { it.second }
-            for (publisher in (cached(account.uuid) + running).take(MAX_PAGES)) {
+            val unsubscribed = followed(account.uuid).filter {
+                account.roster.getContactFromContactList(it)?.getOption(Contact.Options.TO) != true
+            }.map { it.toString() }
+            for (publisher in (cached(account.uuid) + running + unsubscribed).take(MAX_PAGES)) {
                 val address = Jid.ofOrInvalid(publisher)
                 if (ContactsFeedInput.allows(service, account.uuid, address, account.xmppConnection)) reread(account, address)
             }

@@ -12,6 +12,7 @@ import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
+import eu.siacs.conversations.xmpp.manager.BlockingManager
 import java.time.Instant
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -29,11 +30,21 @@ internal data class ContactsFeedInput(
     val visibleReaders get() = readers.filter { selected == null || it.id == selected }
 
     /**
-     * Live recheck on the main thread: the reader account still exists and reads, still lists [publisher]
-     * as an author, and, when [connection] is given, is still online on that same connection.
+     * Live recheck on the main thread: the reader account still exists and reads, [publisher] is still
+     * one of its authors (a roster contact, the account itself, or an author it follows and has not
+     * blocked), and, when [connection] is given, the account is still online on that same connection.
      */
     fun allows(reader: Reader, publisher: Jid, connection: XmppConnection? = null): Boolean =
         service == null || allows(service, reader.id, publisher, connection)
+
+    /** This input with each reader's authors in [feed]: its roster contacts, the authors it follows, or itself. Reads snapshot state. */
+    fun view(feed: BlogFeed): ContactsFeedInput = when (feed) {
+        BlogFeed.CONTACTS -> this
+        BlogFeed.SUBSCRIPTIONS -> copy(readers = readers.map { reader ->
+            reader.copy(authors = cache?.followed(reader.id).orEmpty().filter { allows(reader, it) })
+        })
+        BlogFeed.MY_BLOG -> copy(readers = readers.map { it.copy(authors = listOf(Jid.ofOrInvalid(it.address))) })
+    }
 
     companion object {
         /** [allows] for the reader account [reader] of [service]. */
@@ -43,8 +54,10 @@ internal data class ContactsFeedInput(
             if (connection != null && (live !== connection || !account.isOnlineAndConnected)) return false
             // A block sent but not yet confirmed: the roster does not show it, so nothing of the author is read or shown.
             if (service.blogFeedCache.blockPending(account, publisher)) return false
-            val contact = account.roster.getContactFromContactList(publisher) ?: return false
-            return isAuthor(contact, live)
+            if (publisher == account.jid.asBareJid()) return true
+            if (account.roster.getContactFromContactList(publisher)?.let { isAuthor(it, live) } == true) return true
+            return service.blogFeedCache.following(account.uuid, publisher) == true &&
+                live?.getManager(BlockingManager::class.java)?.isBlocked(publisher) != true
         }
 
         private fun isAuthor(contact: Contact, connection: XmppConnection?) =

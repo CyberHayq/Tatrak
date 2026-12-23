@@ -17,6 +17,11 @@
 - Update these posts when the contact publishes, edits or deletes one, and when the
   account reconnects. Tatrak takes the server's notification only as a signal and
   reads the posts again with the account's own access.
+- Follow or unfollow an author from the post viewer, separately for each account. The
+  choice stays on the device; Tatrak sends no subscription to the server. The
+  Subscriptions view, now the default, shows posts from the authors you follow,
+  including authors outside the roster. My blog shows the posts the account has
+  published.
 
 ## 0.9.0-beta.5
 

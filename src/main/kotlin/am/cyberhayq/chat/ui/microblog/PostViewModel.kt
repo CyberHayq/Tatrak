@@ -3,6 +3,9 @@ package am.cyberhayq.chat.ui.microblog
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import am.cyberhayq.chat.microblog.BlogFeedCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import eu.siacs.conversations.entities.Account
 import kotlinx.coroutines.Job
@@ -29,7 +32,8 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
     val state = mutableState.asStateFlow()
     private var request: Job? = null
     private var resolve: ((String) -> Account?)? = null
-    private var cache: BlogFeedCache? = null
+    // Snapshot state, so the Follow control appears once the service is bound.
+    private var cache by mutableStateOf<BlogFeedCache?>(null)
 
     fun bound(
         link: PostLink.Item,
@@ -41,6 +45,7 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
     ) {
         resolve = findAccount
         this.cache = cache
+        cache?.loadFollows()
         val readers = accounts.filter(Account::isEnabled).map { it.reader() }
         if (saved.get<Boolean>(INITIALIZED) != true) {
             saved[INITIALIZED] = true
@@ -88,6 +93,26 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
     fun retry(link: PostLink.Item) {
         val snapshot = state.value
         if (snapshot.phase == Phase.Offline || snapshot.result == PostResult.Failure.Connection) load(link)
+    }
+
+    /**
+     * Whether the selected reader follows the publisher, once the post was requested under it; null
+     * (no control) before that, for the reader's own post and until the follows are loaded. Reads
+     * snapshot state.
+     */
+    fun following(link: PostLink.Item): Boolean? {
+        val snapshot = state.value
+        val reader = snapshot.selected ?: return null
+        if (snapshot.phase != Phase.Loading && snapshot.phase != Phase.Result) return null
+        if (reader.address == link.publisher.asBareJid().toString()) return null
+        return cache?.following(reader.uuid, link.publisher)
+    }
+
+    /** The selected reader's choice for the publisher; the cache stores it and puts the control back on a failed write. */
+    fun follow(link: PostLink.Item, followed: Boolean) {
+        val account = saved.get<String>(SELECTED)?.let { resolve?.invoke(it) } ?: return
+        if (following(link) == null) return
+        cache?.follow(account, link.publisher, followed)
     }
 
     fun cancel() {

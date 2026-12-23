@@ -351,6 +351,7 @@ class MainTabsTest {
         dockItem("Blogs").assertIsDisplayed()
         dockItem("Blogs").performClick()
         compose.onNodeWithText("Subscriptions").assertIsSelected()
+        compose.onNodeWithText("No posts from the authors you follow.").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/blogs_docked.png")
         compose.onNodeWithText("My blog").performClick()
         compose.onNodeWithText("My blog").assertIsSelected()

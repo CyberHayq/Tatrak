@@ -3,12 +3,16 @@
     <string name="tatrak_blogs">Blogs</string>
     <string name="tatrak_blog_subscriptions">Subscriptions</string>
     <string name="tatrak_blog_my_blog">My blog</string>
-    <string name="tatrak_blog_feed_unavailable">The blog feed is not available yet.</string>
     <string name="tatrak_blog_refresh_feed">Refresh posts</string>
     <string name="tatrak_blog_feed_retry">Could not load all posts. Check your connection and refresh.</string>
     <string name="tatrak_blog_feed_cache_limit">Some posts are hidden because the feed reached its cache limit.</string>
     <string name="tatrak_blog_contacts_empty">No readable blog posts from your contacts.</string>
     <string name="tatrak_blog_more_contacts">Load posts from more contacts</string>
+    <string name="tatrak_blog_subscriptions_empty">No posts from the authors you follow.</string>
+    <string name="tatrak_blog_my_blog_empty">No posts in your blog.</string>
+    <string name="tatrak_blog_more_authors">Load posts from more authors</string>
+    <string name="tatrak_blog_follow">Follow</string>
+    <string name="tatrak_blog_unfollow">Unfollow</string>
     <string name="tatrak_blog_choose_reader">Read with</string>
     <string name="tatrak_blog_post">Blog post</string>
     <string name="tatrak_blog_publisher">Published by %1$s</string>

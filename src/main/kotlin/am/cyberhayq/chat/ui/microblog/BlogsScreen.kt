@@ -11,7 +11,6 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -28,18 +27,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,10 +48,10 @@ import eu.siacs.conversations.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-internal enum class BlogFeed(@StringRes val label: Int) {
-    SUBSCRIPTIONS(R.string.tatrak_blog_subscriptions),
-    CONTACTS(R.string.contacts),
-    MY_BLOG(R.string.tatrak_blog_my_blog),
+internal enum class BlogFeed(@StringRes val label: Int, @StringRes val empty: Int, @StringRes val more: Int) {
+    SUBSCRIPTIONS(R.string.tatrak_blog_subscriptions, R.string.tatrak_blog_subscriptions_empty, R.string.tatrak_blog_more_authors),
+    CONTACTS(R.string.contacts, R.string.tatrak_blog_contacts_empty, R.string.tatrak_blog_more_contacts),
+    MY_BLOG(R.string.tatrak_blog_my_blog, R.string.tatrak_blog_my_blog_empty, R.string.tatrak_blog_more_authors),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,8 +62,13 @@ internal fun BlogsScreen(
     contacts: ContactsFeedInput = ContactsFeedInput(),
 ) {
     var feed by rememberSaveable { mutableStateOf(BlogFeed.SUBSCRIPTIONS) }
-    val contactsFeed = remember { ContactsFeed() }
-    LaunchedEffect(contacts) { contactsFeed.prune(contacts) }
+    // One feed per view: each holds a bounded number of pages, which another view's must not push out.
+    val feeds = remember { BlogFeed.entries.associateWith { ContactsFeed() } }
+    // On every draw, so an unfollow hides the author's cards at once.
+    val inputs = BlogFeed.entries.associateWith { contacts.view(it) }
+    // Also on each new input, so a failed load is tried again.
+    LaunchedEffect(contacts) { contacts.cache?.followsReady() }
+    BlogFeed.entries.forEach { view -> LaunchedEffect(inputs.getValue(view)) { feeds.getValue(view).prune(inputs.getValue(view)) } }
     val colors = MaterialTheme.colorScheme
     val tabColor = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else colors.surface
     TatrakScaffold(
@@ -86,22 +89,14 @@ internal fun BlogsScreen(
         },
         bottomBar = dock,
     ) { top ->
-        if (feed == BlogFeed.CONTACTS) {
-            ContactsPage(contactsFeed, contacts, top)
-        } else {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.tatrak_blog_feed_unavailable),
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
+        key(feed) {
+            FeedPage(feed, feeds.getValue(feed), inputs.getValue(feed), top, waiting = feed == BlogFeed.SUBSCRIPTIONS && contacts.cache?.followsLoaded == false)
         }
     }
 }
 
 @Composable
-private fun ContactsPage(feed: ContactsFeed, input: ContactsFeedInput, top: Dp) {
+private fun FeedPage(view: BlogFeed, feed: ContactsFeed, input: ContactsFeedInput, top: Dp, waiting: Boolean) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var batch by remember(input.selected) { mutableIntStateOf(0) }
@@ -145,9 +140,9 @@ private fun ContactsPage(feed: ContactsFeed, input: ContactsFeedInput, top: Dp) 
             Text(
                 text = stringResource(
                     when {
-                        feed.loading || !ready -> R.string.please_wait
+                        feed.loading || !ready || waiting -> R.string.please_wait
                         feed.failed -> R.string.tatrak_blog_feed_retry
-                        else -> R.string.tatrak_blog_contacts_empty
+                        else -> view.empty
                     },
                 ),
                 modifier = Modifier.padding(16.dp),
@@ -181,7 +176,7 @@ private fun ContactsPage(feed: ContactsFeed, input: ContactsFeedInput, top: Dp) 
         }
         if (input.visibleReaders.any { it.authors.size > limit }) item {
             TextButton(enabled = !feed.loading, onClick = { batch++ }) {
-                Text(stringResource(R.string.tatrak_blog_more_contacts))
+                Text(stringResource(view.more))
             }
         }
     }
