@@ -31,13 +31,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
-import com.google.common.util.concurrent.MoreExecutors
 import com.google.common.util.concurrent.SettableFuture
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Contact
-import eu.siacs.conversations.persistance.DatabaseBackend
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
 import eu.siacs.conversations.xmpp.manager.BlockingManager
@@ -49,7 +47,6 @@ import im.conversations.android.xmpp.model.error.Error
 import im.conversations.android.xmpp.model.pubsub.PubSub
 import im.conversations.android.xmpp.model.stanza.Iq
 import java.time.Duration
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -102,16 +99,14 @@ class BlogFeedFlowsTest {
     @get:Rule val temp = TemporaryFolder()
 
     private lateinit var controller: ActivityController<ReviewFlowsTest.Host>
-    private lateinit var service: ReviewFlowsTest.TestService
-    private var readerDatabase: SQLiteDatabase? = null
-    private val publisher = Jid.of("blogger@example.com")
-    private val requests = CopyOnWriteArrayList<FeedRequest>()
-    private var automaticReply: ((Jid, SettableFuture<Iq>) -> Unit)? = null
+    private val h = BlogFeedHarness(temp)
+    private val service get() = h.service
+    private val publisher = BLOG_PUBLISHER
+    private val requests get() = h.requests
+    private var automaticReply by h::automaticReply
     // See holdingExecutor().
     private var holdNext = false
     private var held: Runnable? = null
-
-    private data class FeedRequest(val account: String, val publisher: Jid, val items: PubSub.ItemsWrapper, val response: SettableFuture<Iq>)
 
     @Before
     fun start() {
@@ -120,30 +115,8 @@ class BlogFeedFlowsTest {
         FloatingBars.set(app, true)
         AccountFilter.select(app, null)
         DockItems.set(app, listOf(MainTab.CHATS, MainTab.PROFILE))
-        // The cache trusts a stored validation only within the boot that wrote it.
-        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 1)
-        service = ReviewFlowsTest.TestService(app)
-        // The compose rule does not wait for the database thread.
-        service.blogFeedCache.executor = MoreExecutors.directExecutor()
-        for (account in listOf(service.a, service.b)) {
-            account.online = true
-            account.roster.getContact(publisher).setOption(Contact.Options.IN_ROSTER)
-            account.xmppConnection = object : XmppConnection(account, service) {
-                override fun sendIqPacket(request: Iq): SettableFuture<Iq> =
-                    SettableFuture.create<Iq>().also { future ->
-                        val wrapper = request.getOnlyExtension(PubSub::class.java)
-                            ?.getOnlyExtension(PubSub.ItemsWrapper::class.java)
-                        val author = request.to
-                        val reply = automaticReply
-                        if (author != null && (author == publisher || reply != null) && wrapper?.node == MICROBLOG_NODE) {
-                            requests += FeedRequest(account.uuid, author, wrapper, future)
-                            reply?.invoke(author, future)
-                        } else {
-                            future.setException(IqErrorException(denied()))
-                        }
-                    }
-            }
-        }
+        h.onIdle = { compose.runOnIdle(it) }
+        h.start(app)
         ReviewFlowsTest.Host.service = service
         controller = Robolectric.buildActivity(ReviewFlowsTest.Host::class.java).setup()
         controller.get().supportFragmentManager.executePendingTransactions()
@@ -157,7 +130,7 @@ class BlogFeedFlowsTest {
             shadowOf(Looper.getMainLooper()).idle()
         } finally {
             ReviewFlowsTest.Host.service = null
-            readerDatabase?.close()
+            h.stop()
             FailingOpenDatabase.failReads = false
             FailingOpenDatabase.failWrites = false
         }
@@ -283,7 +256,7 @@ class BlogFeedFlowsTest {
     @Test
     fun offlineFeedLoadsOnlyTheSelectedReadersFreshCopyFromReopenedStorage() {
         val now = System.currentTimeMillis()
-        connectReaderDatabase { db ->
+        h.connectReaderDatabase { db ->
             val insert = "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at) VALUES (?, ?, ?, ?, ?, ?)"
             db.execSQL(insert, arrayOf(service.a.uuid, publisher.toString(), "offline+entry", "Saved for Alice", now, now))
             db.execSQL(insert, arrayOf(service.a.uuid, publisher.toString(), "old", "Expired for Alice", now - 600_000L, now - 600_000L))
@@ -316,7 +289,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun successfulReadPersistsBothCopiesAndAConfirmedDenialRemovesOnlyItsReadersCopy() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val chats = openContacts()
         compose.waitUntil(timeoutMillis = 5000) { requests.size == 2 }
         requests.forEach { it.response.set(postPage()) }
@@ -341,7 +314,7 @@ class BlogFeedFlowsTest {
     @Test
     fun restoredPageKeepsItsStoredAgeAndTheItemsFirstSortKey() {
         val now = System.currentTimeMillis()
-        val db = connectReaderDatabase { db ->
+        val db = h.connectReaderDatabase { db ->
             val insert = "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at) VALUES (?, ?, ?, ?, ?, ?)"
             db.execSQL(insert, arrayOf(service.a.uuid, publisher.toString(), "older+entry", "Saved for Alice", 1_000L, now - 240_000L))
             db.execSQL(insert, arrayOf(service.a.uuid, "contact0@example.com", "ahead", "Future copy", now, now + 60_000L))
@@ -382,7 +355,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun storedPageFollowsTheLatestWriteInTheSameMillisecondAndADisabledReader() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         fun row(id: String) = BlogFeedCache.Row(publisher.toString(), id, null, "Title $id", null, now, now)
@@ -409,7 +382,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun failedDenialWriteCannotRestoreTheDeniedReadersCopyAfterDatabaseRecovery() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Saved post", null, now, now)
@@ -427,7 +400,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aDenialAfterAnUncommittedDeleteStaysHiddenAcrossServiceRecreation() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val now = System.currentTimeMillis()
         val cache = service.blogFeedCache
         val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Previously readable", null, now, now)
@@ -452,7 +425,7 @@ class BlogFeedFlowsTest {
             db.execSQL("DROP TRIGGER fixture_fail_update")
         }
 
-        val restarted = restartOfflineReaderService(db)
+        val restarted = h.restartOfflineReaderService(db)
         val both = ContactsFeedInput.from(restarted, null)
         val reopened = ContactsFeed()
         runBlocking { reopened.load(both, 20, refresh = false) }
@@ -462,7 +435,7 @@ class BlogFeedFlowsTest {
     @Test
     fun aStoredPageExpiresWhileAnotherPublisherRequestIsStillPending() {
         val now = System.currentTimeMillis()
-        connectReaderDatabase { db ->
+        h.connectReaderDatabase { db ->
             db.execSQL(
                 "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at) VALUES (?, ?, ?, ?, ?, ?)",
                 arrayOf<Any>(service.a.uuid, publisher.toString(), "older+entry", "Nearly expired", now - 500_000L, now - 299_000L),
@@ -485,7 +458,7 @@ class BlogFeedFlowsTest {
     @Test
     fun queuedRestoreDoesNotUseAReaderDisabledBeforeTheDatabaseReadCompletes() {
         val now = System.currentTimeMillis()
-        connectReaderDatabase { db ->
+        h.connectReaderDatabase { db ->
             db.execSQL(
                 "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at) VALUES (?, ?, ?, ?, ?, ?)",
                 arrayOf<Any>(service.a.uuid, publisher.toString(), "older+entry", "Saved post", now, now),
@@ -514,7 +487,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun incompletePageDoesNotEraseAStillFreshReadableCopy() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         serveRoster(0)
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
@@ -531,7 +504,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun unrepresentablePublicationDateDoesNotAbortThePageWrite() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         serveRoster(0)
         automaticReply = { _, response ->
             response.set(postPage(published = "-400000000-01-01T00:00:00Z").withSecondPost())
@@ -547,7 +520,7 @@ class BlogFeedFlowsTest {
     @Test
     fun refreshedAndRestoredCardsKeepTheSameFirstObservationOrder() {
         val now = System.currentTimeMillis()
-        connectReaderDatabase { db ->
+        h.connectReaderDatabase { db ->
             val insert = "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at) VALUES (?, ?, ?, ?, ?, ?)"
             db.execSQL(insert, arrayOf<Any>(service.a.uuid, publisher.toString(), "older+entry", "Original older", 1_000L, now - 240_000L))
             db.execSQL(insert, arrayOf<Any>(service.a.uuid, publisher.toString(), "between", "Between", 2_000L, now - 240_000L))
@@ -574,7 +547,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aConfirmedBlockSurvivesServiceRecreationBeforeTheBlocklistReloads() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val now = System.currentTimeMillis()
         val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Saved post", null, now, now)
         runBlocking { check(service.blogFeedCache.replace(service.a.uuid, publisher.toString(), listOf(row), now)) }
@@ -590,7 +563,7 @@ class BlogFeedFlowsTest {
         service.a.xmppConnection.getManager(BlockingManager::class.java).request()
         check(service.a.roster.getContact(publisher).isBlocked)
 
-        val restarted = restartOfflineReaderService(db)
+        val restarted = h.restartOfflineReaderService(db)
         check(!restarted.a.roster.getContact(publisher).isBlocked)
 
         val input = ContactsFeedInput.from(restarted, restarted.a.uuid)
@@ -601,7 +574,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun rollingBackWallTimeCannotReviveAReadThatExpiredOnTheMonotonicClock() {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val validated = System.currentTimeMillis()
         val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Saved post", null, validated, validated)
@@ -617,7 +590,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aCancelledWritersFinallyDoesNotClearItsSuccessorLoadingState() {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val feed = ContactsFeed()
         val alice = ContactsFeedInput.from(service, service.a.uuid)
         val bob = ContactsFeedInput.from(service, service.b.uuid)
@@ -648,7 +621,7 @@ class BlogFeedFlowsTest {
     @Test
     fun unfinishedManualRefreshDoesNotForceAnIqForTheNextReadersFreshCopy() {
         val now = System.currentTimeMillis()
-        connectReaderDatabase { db ->
+        h.connectReaderDatabase { db ->
             val insert = "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at) VALUES (?, ?, ?, ?, ?, ?)"
             db.execSQL(insert, arrayOf<Any>(service.a.uuid, publisher.toString(), "older+entry", "Saved for Alice", now, now))
             db.execSQL(insert, arrayOf<Any>(service.b.uuid, publisher.toString(), "older+entry", "Saved for Bob", now, now))
@@ -671,7 +644,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun viewerDenialInvalidatesOnlyTheExactItemForItsReader() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         fun row(id: String) = BlogFeedCache.Row(publisher.toString(), id, null, id, null, now, now)
@@ -721,7 +694,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun revalidationMarksTheStoredCopyBeforeTheIqAndATransientFailureKeepsOnlyItsOriginalExpiry() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Saved post", null, now, now)
@@ -761,7 +734,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aDomainBlockRemovesOnlyThatAccountsPagesFromTheDomain() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         fun row(author: String) = BlogFeedCache.Row(author, "entry", null, author, null, now, now)
@@ -774,7 +747,7 @@ class BlogFeedFlowsTest {
 
         service.removeBlockedConversations(service.a, Jid.of("example.com"))
 
-        val restarted = restartOfflineReaderService(db)
+        val restarted = h.restartOfflineReaderService(db)
         runBlocking {
             assertEquals(
                 setOf("other@notexample.com", "other@example.org"),
@@ -786,7 +759,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aReplyArrivingAfterABlockIsNotStored() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         runBlocking {
@@ -806,7 +779,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aDenialArrivingAfterTheReaderWentOfflineStillRemovesItsCopy() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         val row = BlogFeedCache.Row(publisher.toString(), "older+entry", null, "Saved post", null, now, now)
@@ -844,7 +817,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aViewerDenialArrivingAfterTheReaderWentOfflineStillRemovesTheItem() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
         fun row(id: String) = BlogFeedCache.Row(publisher.toString(), id, null, id, null, now, now)
@@ -881,8 +854,8 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aBlockOfSomeoneElseDuringTheRefreshStoresAndShowsTheNewPage() {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry")
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         runBlocking {
@@ -904,7 +877,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aRefreshAfterALocalBlockStoresNoRowBeforeTheServerConfirms() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         // BlockingManager.block() removes the conversations before the server confirms.
         service.removeBlockedConversations(service.a, publisher)
@@ -917,8 +890,8 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aRestoreRacingWithALoginBlockOfSomeoneElseStillRestoresThePage() {
-        connectReaderDatabase()
-        storeFresh("older+entry")
+        h.connectReaderDatabase()
+        h.storeFresh("older+entry")
         service.a.online = false
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
@@ -937,8 +910,8 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aRefreshWrittenAfterAViewerDenialDoesNotBringTheDeniedItemBack() {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry", "between")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "between")
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         holdingExecutor()
@@ -966,7 +939,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aPageRequestedBeforeAViewerDenialNeitherShowsNorStoresTheDeniedItem() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         runBlocking {
@@ -984,10 +957,10 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aDatabaseThatCannotBeOpenedForWritingStillHidesDeniedAndBlockedCopies() {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val cache = service.blogFeedCache
         val now = System.currentTimeMillis()
-        storeFresh("older+entry", "sibling")
+        h.storeFresh("older+entry", "sibling")
         runBlocking {
             check(cache.replace(service.a.uuid, "other@example.org", listOf(BlogFeedCache.Row("other@example.org", "entry", null, "Other", null, now, now)), now))
         }
@@ -1009,8 +982,8 @@ class BlogFeedFlowsTest {
         answeredBeforeTheLoadIsCancelled { it.setException(IqErrorException(denied())) }
 
     private fun answeredBeforeTheLoadIsCancelled(answer: (SettableFuture<Iq>) -> Unit) {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry")
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         runBlocking { feed.load(input, 20, refresh = false) }
@@ -1038,8 +1011,8 @@ class BlogFeedFlowsTest {
         viewerAnsweredBeforeItIsCancelled { it.set(emptyPage()) }
 
     private fun viewerAnsweredBeforeItIsCancelled(answer: (SettableFuture<Iq>) -> Unit) {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry", "sibling")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry", "sibling")
         val model = PostViewModel(SavedStateHandle())
         bindViewer(model)
         shadowOf(Looper.getMainLooper()).idle()
@@ -1054,8 +1027,8 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aRefreshCancelledWhileItsMarkWaitsLeavesTheStoredPageRestorable() {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry")
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         runBlocking { feed.load(input, 20, refresh = false) }
@@ -1076,8 +1049,8 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aViewerCancelledWhileItsMarkWaitsLeavesTheStoredItemRestorable() {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry")
         holdingExecutor()
         holdNext = true
         val model = PostViewModel(SavedStateHandle())
@@ -1093,7 +1066,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aReplyWrittenLateExpiresFiveMinutesAfterItArrived() {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         loadWithTheWriteHeldFor(feed, input, Duration.ofSeconds(90))
@@ -1105,7 +1078,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aReplyWhoseWriteWaitedPastTheLifetimeIsNeitherShownNorRestorable() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         loadWithTheWriteHeldFor(feed, input, Duration.ofSeconds(301))
@@ -1123,7 +1096,7 @@ class BlogFeedFlowsTest {
         changedWhileTheWriteWaits { service.a.roster.getContact(publisher).resetOption(Contact.Options.IN_ROSTER) }
 
     private fun changedWhileTheWriteWaits(change: () -> Unit) {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         loadWithTheWriteHeldFor(feed, input, Duration.ZERO, change)
@@ -1134,8 +1107,8 @@ class BlogFeedFlowsTest {
 
     @Test
     fun anIncompleteReplyAfterAFailedRestoreKeepsTheStoredPage() {
-        val db = connectReaderDatabase()
-        storeFresh("older+entry")
+        val db = h.connectReaderDatabase()
+        h.storeFresh("older+entry")
         val input = ContactsFeedInput.from(service, service.a.uuid)
         automaticReply = { _, response -> response.set(postPage(title = null, body = null)) }
         FailingOpenDatabase.failReads = true
@@ -1148,7 +1121,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun anIncompleteReplyDropsFromMemoryAnOldItemItNoLongerLists() {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         automaticReply = { _, response -> response.set(postPage().withSecondPost()) }
@@ -1164,7 +1137,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun postsWithinOneMillisecondSortTheSameLiveAndAfterRestore() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         val feed = ContactsFeed()
         automaticReply = { _, response ->
@@ -1177,7 +1150,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun aNewFeedInTheSameServiceKeepsTheFirstObservedOrderOfAnEditedPost() {
-        connectReaderDatabase()
+        h.connectReaderDatabase()
         val input = ContactsFeedInput.from(service, service.a.uuid)
         automaticReply = { _, response -> response.set(postPage().withSecondPost()) }
         val first = ContactsFeed()
@@ -1218,7 +1191,7 @@ class BlogFeedFlowsTest {
 
     @Test
     fun rowsWithoutAValidationClockOrFromAnotherBootAreNotRestored() {
-        val db = connectReaderDatabase()
+        val db = h.connectReaderDatabase()
         val now = System.currentTimeMillis()
         val insert = "INSERT INTO tatrak_blog_post (account_uuid, publisher, item_id, title, sort_at, validated_at, validated_elapsed, validated_boot)" +
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -1226,55 +1199,11 @@ class BlogFeedFlowsTest {
         db.execSQL(insert, arrayOf<Any?>(service.a.uuid, publisher.toString(), "legacy", "Legacy", now, now, null, null))
         db.execSQL(insert, arrayOf<Any?>(service.b.uuid, publisher.toString(), "earlier", "Earlier boot", now, now, SystemClock.elapsedRealtime(), 1))
         Settings.Global.putInt(service.contentResolver, Settings.Global.BOOT_COUNT, 2)
-        val restarted = restartOfflineReaderService(db)
+        val restarted = h.restartOfflineReaderService(db)
         runBlocking {
             assertEquals(emptyList<BlogFeedCache.Row>(), restarted.blogFeedCache.fresh(service.a.uuid, now))
             assertEquals(emptyList<BlogFeedCache.Row>(), restarted.blogFeedCache.fresh(service.b.uuid, now))
         }
-    }
-
-    private fun connectReaderDatabase(seed: (SQLiteDatabase) -> Unit = {}): SQLiteDatabase {
-        val file = temp.newFile("reader.db")
-        val backend = DatabaseBackend.isolated(service.applicationContext, "unused", ByteArray(0))
-        fun open() = SQLiteDatabase.openOrCreateDatabase(file, null).also {
-            it.setForeignKeyConstraintsEnabled(true)
-            PlatformDatabase.sqlite = it
-        }
-        val db = open()
-        backend.onCreate(Shadow.newInstanceOf(EncryptedDatabase::class.java))
-        for (account in service.accounts) {
-            db.execSQL("INSERT INTO accounts (uuid, username, server) VALUES (?, ?, 'example.com')", arrayOf(account.uuid, account.jid.local))
-        }
-        seed(db)
-        // Seeded rows were validated on this boot's monotonic clock, as long ago as their wall-clock age.
-        db.execSQL(
-            "UPDATE tatrak_blog_post SET validated_boot = 1, validated_elapsed = ? - (? - validated_at)",
-            arrayOf<Any>(SystemClock.elapsedRealtime(), System.currentTimeMillis()),
-        )
-        db.close()
-        readerDatabase = open()
-        compose.runOnIdle { service.databaseBackend = backend }
-        return checkNotNull(readerDatabase)
-    }
-
-    private fun restartOfflineReaderService(db: SQLiteDatabase): ReviewFlowsTest.TestService {
-        val path = db.path
-        db.close()
-        readerDatabase = SQLiteDatabase.openOrCreateDatabase(path, null).also {
-            it.setForeignKeyConstraintsEnabled(true)
-            PlatformDatabase.sqlite = it
-        }
-        val restarted = ReviewFlowsTest.TestService(service.applicationContext)
-        for ((old, fresh) in listOf(service.a to restarted.a, service.b to restarted.b)) {
-            ReflectionHelpers.setField(fresh, "uuid", old.uuid)
-            for (contact in old.roster.contacts.filter { it.showInRoster() }) {
-                fresh.roster.getContact(contact.address).setOption(Contact.Options.IN_ROSTER)
-            }
-            fresh.online = false
-        }
-        restarted.databaseBackend = service.databaseBackend
-        restarted.blogFeedCache.executor = MoreExecutors.directExecutor()
-        return restarted
     }
 
     private fun savedCopies(db: SQLiteDatabase, account: String): Long = DatabaseUtils.longForQuery(
@@ -1322,53 +1251,6 @@ class BlogFeedFlowsTest {
         }
     }
 
-    private fun postPage(
-        published: String = "2026-12-21T12:00:00Z",
-        title: String? = "A post for Alice",
-        body: String? = "A visible blog entry.",
-        id: String = "older+entry",
-    ) = Iq(Iq.Type.RESULT).apply {
-        from = publisher
-        addExtension(PubSub()).addExtension(PubSub.ItemsWrapper()).apply {
-            setNode(MICROBLOG_NODE)
-            addExtension(PubSub.Item()).apply {
-                this.id = id
-                val atom = "http://www.w3.org/2005/Atom"
-                val entry = addChild("entry", atom)
-                entry.addChild("id", atom).setContent("urn:tatrak:fixture:atom-entry")
-                title?.let { entry.addChild("title", atom).setContent(it) }
-                body?.let { entry.addChild("content", atom).setContent(it) }
-                entry.addChild("published", atom).setContent(published)
-            }
-        }
-    }
-
-    private fun Iq.withSecondPost(published: String = "1970-01-01T00:00:02Z") = apply {
-        getOnlyExtension(PubSub::class.java)!!.getOnlyExtension(PubSub.ItemsWrapper::class.java)!!
-            .addExtension(PubSub.Item()).apply {
-                id = "between"
-                val atom = "http://www.w3.org/2005/Atom"
-                val entry = addChild("entry", atom)
-                entry.addChild("title", atom).setContent("Between")
-                entry.addChild("published", atom).setContent(published)
-            }
-    }
-
-    private fun denied() = Iq(Iq.Type.ERROR).apply {
-        from = publisher
-        addExtension(Error()).setCondition(Condition.Forbidden())
-    }
-
-    private fun emptyPage() = Iq(Iq.Type.RESULT).apply {
-        from = publisher
-        addExtension(PubSub()).addExtension(PubSub.ItemsWrapper()).setNode(MICROBLOG_NODE)
-    }
-
-    private fun serverError() = Iq(Iq.Type.ERROR).apply {
-        from = publisher
-        addExtension(Error()).setCondition(Condition.InternalServerError())
-    }
-
     /** Database work runs at once, except the first command after [holdNext] is set, which waits in [held]. */
     private fun holdingExecutor() {
         service.blogFeedCache.executor = Executor { command ->
@@ -1381,21 +1263,11 @@ class BlogFeedFlowsTest {
         }
     }
 
-    private fun storeFresh(vararg ids: String) {
-        val now = System.currentTimeMillis()
-        val rows = ids.map { BlogFeedCache.Row(publisher.toString(), it, null, "Stored $it", null, now, now) }
-        runBlocking { check(service.blogFeedCache.replace(service.a.uuid, publisher.toString(), rows, now)) }
-    }
-
     private fun ids(feed: ContactsFeed, input: ContactsFeedInput) = feed.cards(input).map { it.post.link.id }
-
-    private fun storedItems(db: SQLiteDatabase, account: String): List<String> = db.rawQuery(
-        "SELECT item_id FROM tatrak_blog_post WHERE account_uuid = ? ORDER BY item_id", arrayOf(account),
-    ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
 
     /** What a fresh offline feed of one reader shows after a service restart. */
     private fun restoredIds(db: SQLiteDatabase, account: String = service.a.uuid): List<String> {
-        val restarted = restartOfflineReaderService(db)
+        val restarted = h.restartOfflineReaderService(db)
         val input = ContactsFeedInput.from(restarted, account)
         val feed = ContactsFeed()
         runBlocking { feed.load(input, 20, refresh = false) }
@@ -1407,7 +1279,7 @@ class BlogFeedFlowsTest {
         automaticReply = { _, response -> response.setException(IqErrorException(serverError())) }
         val input = ContactsFeedInput.from(service, account)
         runBlocking { ContactsFeed().load(input, 20, refresh = true) }
-        val restarted = restartOfflineReaderService(db)
+        val restarted = h.restartOfflineReaderService(db)
         return listOf(restarted.a, restarted.b).associate { reader ->
             val offline = ContactsFeedInput.from(restarted, reader.uuid)
             val feed = ContactsFeed()

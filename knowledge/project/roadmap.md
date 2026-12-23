@@ -79,7 +79,9 @@ Device and server verification remain open in the
 implementation review.
 The database has account-scoped reader tables. Contacts persists recent text
 pages through a service-owned cache and restores fresh copies while offline.
-Live event and reconnect integration remains pending.
+When a contact publishes, edits or deletes a post, the account that holds a
+recent copy of that contact's page reads it again, and a reconnecting account
+rereads its recent pages. Device and real-server checks of these updates remain open.
 
 The planned **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.

@@ -37,6 +37,7 @@ public class AccountStateProcessor extends XmppConnection.Delegate
         }
 
         if (account.getStatus() == Account.State.ONLINE) {
+            service.blogFeedCache.online(account); // Tatrak: reread cached blog pages
             synchronized (this.service.mLowPingTimeoutMode) {
                 if (this.service.mLowPingTimeoutMode.remove(account.getJid().asBareJid())) {
                     Log.d(

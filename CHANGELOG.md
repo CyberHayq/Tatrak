@@ -14,6 +14,9 @@
 - Keep recently read contact posts on the device for five minutes after the server
   last confirmed access, so they stay visible offline. A denied post, a blocked
   author and a reboot remove them from view.
+- Update these posts when the contact publishes, edits or deletes one, and when the
+  account reconnects. Tatrak takes the server's notification only as a signal and
+  reads the posts again with the account's own access.
 
 ## 0.9.0-beta.5
 

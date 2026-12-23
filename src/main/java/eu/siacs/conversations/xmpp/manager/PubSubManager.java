@@ -175,6 +175,7 @@ public class PubSubManager extends AbstractManager {
         final var from = message.getFrom();
         final var isFromBare = from == null || from.isBareJid();
         final var node = items.getNode();
+        if (isFromBare && am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE.equals(node)) { am.cyberhayq.chat.microblog.BlogEvents.event(getAccount(), from, "items"); return; } // Tatrak: blog live updates
         if (connection.fromAccount(message) && Namespace.BOOKMARKS2.equals(node)) {
             getManager(NativeBookmarkManager.class).handleItems(items);
             return;
@@ -204,6 +205,7 @@ public class PubSubManager extends AbstractManager {
         final var from = message.getFrom();
         final var isFromBare = from == null || from.isBareJid();
         final var node = purge.getNode();
+        if (isFromBare && am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE.equals(node)) { am.cyberhayq.chat.microblog.BlogEvents.event(getAccount(), from, "purge"); return; } // Tatrak: blog live updates
         if (connection.fromAccount(message) && Namespace.BOOKMARKS2.equals(node)) {
             getManager(NativeBookmarkManager.class).handlePurge();
         }
@@ -217,6 +219,7 @@ public class PubSubManager extends AbstractManager {
         final var from = message.getFrom();
         final var isFromBare = from == null || from.isBareJid();
         final var node = delete.getNode();
+        if (isFromBare && am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE.equals(node)) { am.cyberhayq.chat.microblog.BlogEvents.event(getAccount(), from, "delete"); return; } // Tatrak: blog live updates
         if (connection.fromAccount(message) && Namespace.BOOKMARKS2.equals(node)) {
             getManager(NativeBookmarkManager.class).handleDelete();
             return;
