@@ -160,6 +160,19 @@ podman stop tatrak-feed-ejabberd
 Each run verifies an absent blog, an empty authorized blog, a 20-item recent
 page, denial to an unrelated account and denial after revocation.
 
+`tools/test-server/blog_publish_check.py` runs the same way, with the same containers. It also
+needs a `friend` account on Prosody:
+
+```sh
+podman exec tatrak-feed-prosody prosodyctl register friend 10.0.2.2 secret123
+```
+
+The script probes node creation with a configure form, retention limits, a partial configuration
+form, publish-options preconditions and a retraction with notify. Add `--follow-up` for the
+`max_items` range and the trimming checks. It only prints what the server does, so read the
+output; its exit code means nothing. Wait about 20 s after starting the ejabberd container before
+registering the accounts.
+
 ## Messages from the other side
 
 ```sh
