@@ -27,6 +27,10 @@
   its card stays on screen for two seconds, when the feed is opened, or only when the
   post is opened, as chosen in Settings → Interface. The posts shown on the first read
   after following an author count as read. Read state stays on the device.
+- Notify about new posts from followed authors, one notification per post, with a
+  global switch in Settings → Notifications (off by default) and a bell beside
+  Unfollow in the post viewer to turn an author on or off. No notification while the
+  Blogs screen is open; reading or opening the post removes it.
 
 ## 0.9.0-beta.5
 

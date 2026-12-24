@@ -3,6 +3,7 @@ package am.cyberhayq.chat.microblog
 import am.cyberhayq.chat.microblog.BlogReaderSchema.FOLLOW
 import am.cyberhayq.chat.microblog.BlogReaderSchema.POST
 import am.cyberhayq.chat.microblog.BlogReaderSchema.READ
+import am.cyberhayq.chat.microblog.BlogReaderSchema.SEEN
 import am.cyberhayq.chat.microblog.BlogReaderSchema.UNREAD
 import am.cyberhayq.chat.ui.microblog.BlogContact
 import am.cyberhayq.chat.ui.microblog.ContactsFeed
@@ -11,6 +12,7 @@ import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
 import am.cyberhayq.chat.ui.microblog.PostLink
 import am.cyberhayq.chat.ui.microblog.PostReader
 import am.cyberhayq.chat.ui.microblog.PostResult
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -20,6 +22,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.preference.PreferenceManager
 import net.zetetic.database.sqlcipher.SQLiteDatabase
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.entities.Account
@@ -136,6 +139,12 @@ class BlogFeedCache(
     private val followWrites = ConcurrentHashMap<Pair<String, String>, Int>()
     // The stored unread rows, by (reader, publisher, item); snapshot state, so the cards and the count redraw. Written on the database thread.
     private val unreadItems = mutableStateMapOf<Triple<String, String, String>, Boolean>()
+    // The stored alerts choice per (reader, publisher), absent for the global switch; snapshot state. Written on the database thread.
+    private val alertChoices = mutableStateMapOf<Pair<String, String>, Boolean>()
+    // Held here: the preferences keep only a weak reference.
+    private val globalAlerts = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == BlogAlerts.KEY) executor.execute { cancelAlerts() }
+    }
 
     /** Whether the stored follows are in memory; until then no view or viewer shows them. Snapshot state. */
     var followsLoaded by mutableStateOf(false)
@@ -201,6 +210,7 @@ class BlogFeedCache(
         return withContext(NonCancellable + executor.asCoroutineDispatcher()) {
             // The pair's unread items after this write; null when they stay as they are.
             var unread: Set<String>? = null
+            var alerts = emptyList<Row>()
             val stored = guarded {
                 val db = service.databaseBackend.writableDatabase
                 db.beginTransaction()
@@ -246,12 +256,17 @@ class BlogFeedCache(
                     // A disabled or blocked reader keeps its unread rows: they count again once it is back.
                     // A denial, or a reply to a request sent before the follow was stored, takes no baseline: a later read does.
                     val mayBaseline = !denied && (followWritesAtSend == null || followWritesAtSend == (followWrites[account to publisher] ?: 0))
-                    if (valid) unread = recount(db, account, publisher, kept.map { it.itemId }, reader?.jid?.asBareJid()?.toString(), now, mayBaseline)
+                    if (valid) {
+                        val counted = recount(db, account, publisher, kept.map { it.itemId }, reader?.jid?.asBareJid()?.toString(), now, mayBaseline)
+                        unread = counted
+                        alerts = observe(db, account, publisher, kept, counted)
+                    }
                     db.setTransactionSuccessful()
                 } finally {
                     db.endTransaction()
                 }
                 unread?.let { items -> setUnread(account, publisher, items) { it in items } }
+                if (reader != null && alerts.isNotEmpty()) BlogAlerts.post(service, reader, publisher, alerts)
                 // Only a failed publisher invalidation is superseded; a denied item stays hidden.
                 hidden.removeAll { it.account == account && it.publisher == publisher && !it.domain && it.item == null }
             }
@@ -305,7 +320,10 @@ class BlogFeedCache(
         // Before the queued delete: a page read or restored meanwhile must not be stored or shown.
         blocks[Hidden(account, address.toString(), domain = address.local == null, item = null)] = SystemClock.elapsedRealtime()
         if (service.databaseBackend == null) return
-        executor.execute { invalidate(account, address.toString(), domain = address.local == null, item = null) }
+        executor.execute {
+            invalidate(account, address.toString(), domain = address.local == null, item = null)
+            cancelAlerts()
+        }
     }
 
     /**
@@ -356,13 +374,22 @@ class BlogFeedCache(
                         db.rawQuery("SELECT account_uuid, publisher, item_id FROM $UNREAD", emptyArray()).use { c ->
                             while (c.moveToNext()) unreadItems[Triple(c.getString(0), c.getString(1), c.getString(2))] = true
                         }
-                        db.rawQuery("SELECT account_uuid, publisher, followed FROM $FOLLOW", emptyArray()).use { c ->
-                            buildMap<Pair<String, String>, Boolean> { while (c.moveToNext()) put(c.getString(0) to c.getString(1), c.getInt(2) == 1) }
+                        db.rawQuery("SELECT account_uuid, publisher, followed, alerts FROM $FOLLOW", emptyArray()).use { c ->
+                            buildMap<Pair<String, String>, Boolean> {
+                                while (c.moveToNext()) {
+                                    val key = c.getString(0) to c.getString(1)
+                                    put(key, c.getInt(2) == 1)
+                                    if (!c.isNull(3)) alertChoices[key] = c.getInt(3) == 1
+                                }
+                            }
                         }
                     }
                 } ?: return@async false
                 follows.putAll(stored)
                 followsLoaded = true
+                PreferenceManager.getDefaultSharedPreferences(service).registerOnSharedPreferenceChangeListener(globalAlerts)
+                // An earlier process may have left notifications it did not get to remove.
+                executor.execute { cancelAlerts() }
                 true
             } finally {
                 followLoad = null
@@ -413,6 +440,7 @@ class BlogFeedCache(
                         if (!followed) {
                             db.execSQL("DELETE FROM $READ WHERE account_uuid = ? AND publisher = ?", args)
                             db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", args)
+                            db.execSQL("DELETE FROM $SEEN WHERE account_uuid = ? AND publisher = ?", args)
                         }
                         db.setTransactionSuccessful()
                     } finally {
@@ -433,6 +461,24 @@ class BlogFeedCache(
                     if (restored == true && ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection)) reread(account, publisher)
                 }
                 followed && ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection) -> reread(account, publisher)
+            }
+        }
+    }
+
+    /** Whether the reader [account] gets alerts for [publisher]'s posts; null for the global switch. Reads snapshot state. */
+    fun alerts(account: String, publisher: Jid): Boolean? = alertChoices[account to publisher.toString()]
+
+    /** Stores the reader's [alerts] choice for a followed [publisher], null for the global switch. Memory follows only a successful write. */
+    fun setAlerts(account: Account, publisher: Jid, alerts: Boolean?) {
+        val backend = service.databaseBackend ?: return
+        val key = account.uuid to publisher.toString()
+        executor.execute {
+            guarded {
+                backend.writableDatabase.execSQL(
+                    "UPDATE $FOLLOW SET alerts = ? WHERE account_uuid = ? AND publisher = ?", arrayOf<Any?>(alerts?.let { if (it) 1 else 0 }, key.first, key.second),
+                )
+                if (alerts == null) alertChoices -= key else alertChoices[key] = alerts
+                cancelAlerts()
             }
         }
     }
@@ -795,10 +841,51 @@ class BlogFeedCache(
             .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
     }
 
+    /**
+     * On the database thread, in [replace]'s transaction after [recount]: marks [rows] of a followed
+     * [publisher]'s page seen by the reader, and returns those to alert for: the [unread] ones new to it,
+     * unless another account alerted for them or the reader's choice is off.
+     */
+    private fun observe(db: SQLiteDatabase, account: String, publisher: String, rows: List<Row>, unread: Set<String>): List<Row> {
+        val alerts = db.rawQuery(
+            "SELECT $alertsOn FROM $FOLLOW WHERE account_uuid = ? AND publisher = ? AND followed = 1", arrayOf(account, publisher),
+        ).use { if (it.moveToFirst()) it.getInt(0) == 1 else return emptyList() }
+        return rows.filter { row ->
+            val accounts = db.rawQuery("SELECT account_uuid, alerted FROM $SEEN WHERE publisher = ? AND item_id = ?", arrayOf(publisher, row.itemId))
+                .use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1) == 1) } }
+            if (account in accounts) return@filter false
+            // Also when the open Blogs page or the missing permission then keeps it silent: no account shows it late.
+            val alert = alerts && row.itemId in unread && accounts.values.none { it }
+            db.execSQL(
+                "INSERT INTO $SEEN (account_uuid, publisher, item_id, alerted) VALUES (?, ?, ?, ?)",
+                arrayOf<Any>(account, publisher, row.itemId, if (alert) 1 else 0),
+            )
+            alert
+        }
+    }
+
+    /** On the database thread: keeps only the notifications of posts still unread for a reader whose choice is on and who did not block the author. */
+    private fun cancelAlerts() = BlogAlerts.retain(service) {
+        service.databaseBackend.readableDatabase.rawQuery(
+            "SELECT account_uuid, publisher, item_id FROM $UNREAD JOIN $FOLLOW USING (account_uuid, publisher) WHERE $alertsOn = 1", emptyArray(),
+        ).use { c ->
+            buildSet {
+                while (c.moveToNext()) {
+                    val publisher = c.getString(1)
+                    if (blocks.keys.none { it.covers(c.getString(0), publisher, null) }) add(BlogAlerts.tag(publisher, c.getString(2)))
+                }
+            }
+        }
+    }
+
+    /** SQL: whether a [FOLLOW] row's posts alert. */
+    private val alertsOn get() = "COALESCE(alerts, ${if (BlogAlerts.enabled(service)) 1 else 0})"
+
     /** After a stored change: the reader's unread items of [publisher] are those [keep] accepts of the ones in memory, plus [add]. */
     private fun setUnread(account: String, publisher: String, add: Collection<String> = emptyList(), keep: (String) -> Boolean) {
-        unreadItems.keys.removeAll { it.first == account && it.second == publisher && !keep(it.third) }
+        val removed = unreadItems.keys.removeAll { it.first == account && it.second == publisher && !keep(it.third) }
         add.forEach { unreadItems[Triple(account, publisher, it)] = true }
+        if (removed) cancelAlerts()
     }
 
     /** Whether this process must not show the item, even from memory. Reads snapshot state. */

@@ -9,12 +9,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import eu.siacs.conversations.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -82,5 +86,35 @@ class PostScreenTest {
         compose.onNodeWithText("A walk by the river").assertIsDisplayed()
         compose.onNodeWithText("The trail was shaded in the afternoon.").assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/blog_post_text.png")
+    }
+
+    @Test
+    fun theBellShowsAndChangesTheAlertsChoice() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val picked = mutableListOf<Boolean?>()
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                PostScreen(
+                    publisher = "writer@example.com",
+                    state = PostViewModel.State(
+                        phase = PostViewModel.Phase.Result,
+                        selected = PostViewModel.Reader("home", "home@example.com"),
+                        result = PostResult.Content("A walk by the river", "The trail was shaded in the afternoon."),
+                    ),
+                    onSelect = {},
+                    onOpen = {},
+                    onRetry = {},
+                    onClose = {},
+                    following = true,
+                    alerts = false,
+                    onAlerts = { picked += it },
+                )
+            }
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.tatrak_blog_alerts_author)).performClick()
+        compose.onNodeWithText(context.getString(R.string.tatrak_blog_alerts_off)).assertIsSelected()
+        captureScreenRoboImage("build/outputs/roborazzi/blog_post_alerts_menu.png")
+        compose.onNodeWithText(context.getString(R.string.tatrak_blog_alerts_global)).assertIsNotSelected().performClick()
+        compose.runOnIdle { assertEquals(listOf<Boolean?>(null), picked) }
     }
 }

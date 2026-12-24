@@ -89,6 +89,13 @@
         android:key="tatrak_reaction_notifications"
         android:summary="@string/tatrak_reaction_notifications_summary"
         android:title="@string/tatrak_reaction_notifications" />
+    <!-- Tatrak: notifications for new posts of followed blogs -->
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:icon="@drawable/ic_description_24dp"
+        android:key="tatrak_blog_alerts"
+        android:summary="@string/tatrak_blog_alerts_summary"
+        android:title="@string/tatrak_blog_alerts" />
     <SwitchPreferenceCompat
         android:defaultValue="@bool/tatrak_hide_notification_text"
         android:icon="@drawable/ic_visibility_24dp"

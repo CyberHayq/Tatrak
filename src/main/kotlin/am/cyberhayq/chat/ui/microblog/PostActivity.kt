@@ -48,6 +48,8 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
                     // Read in composition: a follow change elsewhere redraws the control.
                     following = viewModel.following(link),
                     onFollow = { viewModel.follow(link, it) },
+                    alerts = viewModel.alerts(link),
+                    onAlerts = { viewModel.setAlerts(link, it) },
                 )
             }
         }
@@ -102,13 +104,12 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
             return true
         }
 
-        internal fun open(context: Context, link: PostLink.Item, account: String?) {
-            context.startActivity(
-                Intent(context, PostActivity::class.java)
-                    .putExtra(PUBLISHER, link.publisher.toString())
-                    .putExtra(ITEM, link.id)
-                    .putExtra(READER, account),
-            )
-        }
+        internal fun open(context: Context, link: PostLink.Item, account: String?) = context.startActivity(intent(context, link, account))
+
+        internal fun intent(context: Context, link: PostLink.Item, account: String?): Intent =
+            Intent(context, PostActivity::class.java)
+                .putExtra(PUBLISHER, link.publisher.toString())
+                .putExtra(ITEM, link.id)
+                .putExtra(READER, account)
     }
 }

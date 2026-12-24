@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -15,6 +16,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -22,10 +27,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import eu.siacs.conversations.R
 
@@ -39,6 +51,8 @@ internal fun PostScreen(
     onClose: () -> Unit,
     following: Boolean? = null,
     onFollow: (Boolean) -> Unit = {},
+    alerts: Boolean? = null,
+    onAlerts: (Boolean?) -> Unit = {},
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -55,7 +69,10 @@ internal fun PostScreen(
             }
             when (following) {
                 false -> Button(onClick = { onFollow(true) }) { Text(stringResource(R.string.tatrak_blog_follow)) }
-                true -> OutlinedButton(onClick = { onFollow(false) }) { Text(stringResource(R.string.tatrak_blog_unfollow)) }
+                true -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { onFollow(false) }) { Text(stringResource(R.string.tatrak_blog_unfollow)) }
+                    AlertsMenu(alerts, onAlerts)
+                }
                 null -> Unit
             }
             when (state.phase) {
@@ -104,6 +121,40 @@ internal fun PostScreen(
         }
     }
 }
+
+/** The bell beside Unfollow: whether the author's new posts notify; null follows the global switch. */
+@Composable
+private fun AlertsMenu(alerts: Boolean?, onAlerts: (Boolean?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_notifications_24dp), stringResource(R.string.tatrak_blog_alerts_author))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for ((choice, label) in ALERTS_CHOICES) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    modifier = Modifier.semantics { selected = choice == alerts },
+                    trailingIcon = if (choice == alerts) {
+                        { Icon(painterResource(R.drawable.ic_check_24dp), null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        open = false
+                        onAlerts(choice)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private val ALERTS_CHOICES = listOf(
+    true to R.string.tatrak_blog_alerts_on,
+    false to R.string.tatrak_blog_alerts_off,
+    null to R.string.tatrak_blog_alerts_global,
+)
 
 private fun PostResult.Failure.message(): Int = when (this) {
     PostResult.Failure.Denied -> R.string.tatrak_blog_denied

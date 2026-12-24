@@ -36,4 +36,12 @@
     <string name="tatrak_blog_unread">Не прочитано</string>
     <string name="tatrak_blog_read_mode">Отмечать посты прочитанными</string>
     <string name="tatrak_blog_unread_style">Непрочитанные посты</string>
+    <string name="tatrak_blog_alerts">Записи в блогах</string>
+    <string name="tatrak_blog_alerts_summary">Уведомлять о новых записях авторов, на которых вы подписаны</string>
+    <string name="tatrak_blog_alerts_author">Уведомления о записях этого автора</string>
+    <string name="tatrak_blog_alerts_on">Включены</string>
+    <string name="tatrak_blog_alerts_off">Выключены</string>
+    <string name="tatrak_blog_alerts_global">Как в общих настройках</string>
+    <string name="tatrak_blog_alerts_channel">Записи в блогах</string>
+    <string name="tatrak_blog_alerts_hidden">Новая запись</string>
 </resources>

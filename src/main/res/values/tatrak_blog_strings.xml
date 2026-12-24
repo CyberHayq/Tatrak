@@ -36,4 +36,12 @@
     <string name="tatrak_blog_unread">Unread</string>
     <string name="tatrak_blog_read_mode">Mark posts as read</string>
     <string name="tatrak_blog_unread_style">Unread posts</string>
+    <string name="tatrak_blog_alerts">Blog posts</string>
+    <string name="tatrak_blog_alerts_summary">Notify about new posts by authors you follow</string>
+    <string name="tatrak_blog_alerts_author">Notifications for this author’s posts</string>
+    <string name="tatrak_blog_alerts_on">On</string>
+    <string name="tatrak_blog_alerts_off">Off</string>
+    <string name="tatrak_blog_alerts_global">Use global setting</string>
+    <string name="tatrak_blog_alerts_channel">Blog posts</string>
+    <string name="tatrak_blog_alerts_hidden">New post</string>
 </resources>

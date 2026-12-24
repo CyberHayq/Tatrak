@@ -13,6 +13,7 @@ object BlogReaderSchema {
     const val FOLLOW = "tatrak_blog_follow"
     const val READ = "tatrak_blog_read"
     const val UNREAD = "tatrak_blog_unread"
+    const val SEEN = "tatrak_blog_seen"
 
     private const val ACCOUNT = "account_uuid TEXT NOT NULL REFERENCES accounts(uuid) ON DELETE CASCADE"
 
@@ -55,5 +56,24 @@ object BlogReaderSchema {
         // No baseline yet: the follow's next read marks its whole page read (an upgraded follow included).
         db.execSQL("ALTER TABLE $FOLLOW ADD COLUMN baseline_at INTEGER")
         db.execSQL("CREATE TABLE $UNREAD ($ACCOUNT, publisher TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY(account_uuid, publisher, item_id))")
+    }
+
+    /**
+     * Schema 72: `alerts` on [FOLLOW] (1 on, 0 off, null the global switch) and the [SEEN] table, whose
+     * `alerted` marks the observation that raised a notification. For `DatabaseBackend.onCreate` after
+     * [addReadState] and its upgrade step to 72.
+     */
+    @JvmStatic
+    fun addAlerts(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE $FOLLOW ADD COLUMN alerts INTEGER")
+        db.execSQL(
+            "CREATE TABLE $SEEN ($ACCOUNT, publisher TEXT NOT NULL, item_id TEXT NOT NULL," +
+                " alerted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(account_uuid, publisher, item_id))",
+        )
+        // What is stored already never alerts.
+        db.execSQL(
+            "INSERT INTO $SEEN (account_uuid, publisher, item_id) SELECT account_uuid, publisher, item_id FROM $READ" +
+                " UNION SELECT account_uuid, publisher, item_id FROM $UNREAD",
+        )
     }
 }

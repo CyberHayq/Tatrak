@@ -117,6 +117,14 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
         cache?.follow(account, link.publisher, followed)
     }
 
+    /** The selected reader's alerts choice for the publisher; null for the global switch. Reads snapshot state. */
+    fun alerts(link: PostLink.Item): Boolean? = state.value.selected?.let { cache?.alerts(it.uuid, link.publisher) }
+
+    fun setAlerts(link: PostLink.Item, alerts: Boolean?) {
+        val account = saved.get<String>(SELECTED)?.let { resolve?.invoke(it) } ?: return
+        cache?.setAlerts(account, link.publisher, alerts)
+    }
+
     fun cancel() {
         request?.cancel()
     }

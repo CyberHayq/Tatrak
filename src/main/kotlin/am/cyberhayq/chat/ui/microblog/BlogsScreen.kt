@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.microblog.BlogAlerts
 import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import eu.siacs.conversations.R
@@ -116,6 +118,10 @@ internal fun BlogsScreen(
     val loadFollows: suspend () -> Unit = { contacts.cache?.let { followsFailed = !it.followsReady() } }
     // Also on each new input, so a failed load is tried again.
     LaunchedEffect(contacts) { loadFollows() }
+    LifecycleResumeEffect(Unit) {
+        BlogAlerts.openPages++
+        onPauseOrDispose { BlogAlerts.openPages-- }
+    }
     BlogFeed.entries.forEach { view -> LaunchedEffect(inputs.getValue(view)) { feeds.getValue(view).prune(inputs.getValue(view)) } }
     val colors = MaterialTheme.colorScheme
     val tabColor = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else colors.surface

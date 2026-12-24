@@ -92,6 +92,9 @@ bold first line, and the Blogs tab and the drawer show their number. A post coun
 as read after its card stays visible for two seconds (the default), when the feed
 is opened, or when the post is opened, as chosen in Settings → Interface. The read
 state stays on the device.
+New posts from followed authors can raise a notification. The global switch in
+Settings → Notifications is off by default; the bell in the post viewer turns an
+author on or off, per account and on the device only.
 
 The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.
