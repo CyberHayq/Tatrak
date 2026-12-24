@@ -7,9 +7,11 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import androidx.preference.PreferenceManager
 import de.gultsch.common.MiniUri
 import eu.siacs.conversations.R
@@ -34,6 +36,8 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
         setContent {
             TatrakTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                // Marked read only once the post is shown in the resumed activity.
+                LaunchedEffect(state) { lifecycle.withResumed { viewModel.markShown(link) } }
                 PostScreen(
                     publisher = link.publisher.toString(),
                     state = state,

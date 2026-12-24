@@ -4,6 +4,7 @@ import am.cyberhayq.chat.scheduled.PlatformDatabase
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.DockItems
 import am.cyberhayq.chat.ui.chatlist.MainTab
+import am.cyberhayq.chat.ui.chatlist.TAB_SWITCH_MS
 import am.cyberhayq.chat.ui.microblog.BlogReadMode
 import am.cyberhayq.chat.ui.microblog.BlogUnreadStyle
 import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
@@ -14,6 +15,7 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.os.Looper
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.preference.PreferenceManager
@@ -44,6 +47,7 @@ import im.conversations.android.xmpp.IqErrorException
 import im.conversations.android.xmpp.model.pubsub.PubSub
 import im.conversations.android.xmpp.model.stanza.Iq
 import java.time.Duration
+import java.util.concurrent.Executor
 import kotlin.math.ceil
 import kotlin.math.floor
 import org.junit.After
@@ -154,6 +158,12 @@ class BlogReadMarkersTest {
         assertEquals(listOf("A:$publisher:older+entry"), markers(db))
         assertEquals(listOf("A:$publisher:between"), unreadRows(db))
         assertTrue("the follow has no baseline_at", baselines(db).single() != null)
+
+        // Review 2c, T3: the production count reaches the drawer's Blogs entry through ChatListFragment.
+        selectTab(MainTab.CHATS)
+        settle()
+        compose.onNode(hasContentDescription("Open menu") and hasClickAction()).performClick()
+        assertTrue("the drawer's Blogs entry does not show the count", eventually { drawerCount() == 1 })
     }
 
     // 3
@@ -631,10 +641,11 @@ class BlogReadMarkersTest {
         refresh("Between")
         assertTrue("the new post is not unread", eventually { unread("Between") })
 
-        BlogFeedFlowsTest.FailingOpenDatabase.failWrites = true
+        // Fails at the marker insert, after the database opened: the unread delete must roll back with it.
+        db.execSQL("CREATE TRIGGER fail_marker BEFORE INSERT ON tatrak_blog_read BEGIN SELECT RAISE(ABORT, 'test'); END")
         service.blogFeedCache.markRead(listOf(service.a.uuid), publisher, "between")
         settle()
-        BlogFeedFlowsTest.FailingOpenDatabase.failWrites = false
+        db.execSQL("DROP TRIGGER fail_marker")
         assertTrue("a failed write marked the post read", service.blogFeedCache.unread(service.a.uuid, publisher, "between"))
         assertTrue(unread("Between"))
         assertEquals(1, dockCount())
@@ -689,6 +700,237 @@ class BlogReadMarkersTest {
         setStyle(BlogUnreadStyle.BOLD)
         assertTrue(eventually { bold(title(2)) })
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/blog_unread_bold.png")
+    }
+
+    // Review 2c, 2C-1 (a): a page request sent before the follow was stored does not take its baseline.
+    @Test
+    fun aPageRequestedBeforeTheFollowWasStoredDoesNotTakeItsBaseline() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        val db = h.connectReaderDatabase()
+        openBlogs()
+        compose.onNodeWithText("Contacts").performClick()
+        assertTrue("Contacts did not request the author's page", eventually { h.requests.any { it.publisher == publisher } })
+        val early = h.requests.single { it.publisher == publisher }
+
+        compose.runOnIdle { service.blogFeedCache.follow(service.a, publisher, true) }
+        compose.waitForIdle()
+        h.automaticReply = { _, response -> response.set(page(publisher, "new" to "New post", "old" to "Old post")) }
+        early.response.set(page(publisher, "old" to "Old post"))
+
+        assertTrue(
+            "the reply to a request sent before the follow took the baseline",
+            eventually { markers(db) == listOf("A:$publisher:new", "A:$publisher:old") },
+        )
+        settle()
+        assertFalse(service.blogFeedCache.unread(service.a.uuid, publisher, "new"))
+        assertEquals(emptyList<String>(), unreadRows(db))
+        assertEquals(0, dockCount())
+    }
+
+    // Review 2c, 2C-1 (b): a confirmed denial takes no baseline.
+    @Test
+    fun aConfirmedDenialTakesNoBaseline() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        val db = h.connectReaderDatabase { follow(it, service.a.uuid, publisher) }
+        h.automaticReply = { _, response -> response.setException(IqErrorException(denied())) }
+        openBlogs()
+        assertTrue("Subscriptions did not request the author's page", eventually { h.requests.any { it.publisher == publisher } })
+        settle()
+        assertEquals("a denial took the baseline", listOf<Long?>(null), baselines(db))
+
+        // Control: the first page read after the denial is the baseline.
+        h.automaticReply = { _, response -> response.set(page(publisher, "old" to "Old post")) }
+        h.deliver(service.a, published("old", "Old post"))
+        assertTrue(eventually { shown("Old post") })
+        settle()
+        assertFalse(unread("Old post"))
+        assertEquals(0, dockCount())
+        assertEquals(listOf("A:$publisher:old"), markers(db))
+    }
+
+    // Review 2c, 2C-2: an incomplete reply drops the unread rows of the items it no longer lists, and keeps the unreadable ones.
+    @Test
+    fun anIncompleteReplyDropsTheUnreadRowsOfItemsItNoLongerLists() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        val db = h.connectReaderDatabase { follow(it, service.a.uuid, publisher) }
+        h.automaticReply = { _, response -> response.set(postPage(title = "Post by blogger")) }
+        openBlogs()
+        assertTrue(eventually { shown("Post by blogger") })
+        settle()
+        h.automaticReply = { _, response ->
+            response.set(page(publisher, "third" to "Third", "between" to "Between", "older+entry" to "Post by blogger"))
+        }
+        refresh("Third")
+        assertTrue("two new posts are not counted", eventually { dockCount() == 2 })
+
+        // "between" is retracted; the reread lists "third" without readable text.
+        h.automaticReply = { _, response -> response.set(withUnreadable(page(publisher, "older+entry" to "Post by blogger"), "third")) }
+        h.deliver(service.a, "<items node='$MICROBLOG_NODE'><retract id='between'/></items>")
+        assertTrue("an incomplete reply kept the retracted post's unread row", eventually { dockCount() == 1 })
+        assertEquals(listOf("A:$publisher:third"), unreadRows(db))
+        assertTrue(service.blogFeedCache.unread(service.a.uuid, publisher, "third"))
+        assertFalse(service.blogFeedCache.unread(service.a.uuid, publisher, "between"))
+    }
+
+    // Review 2c, 2C-3: a mark queued behind a follow write that fails writes no marker.
+    @Test
+    fun aMarkQueuedBehindAFailedFollowWriteWritesNothing() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        val db = h.connectReaderDatabase()
+        val held = ArrayList<Runnable>()
+        service.blogFeedCache.executor = Executor { held += it }
+        compose.runOnIdle { service.blogFeedCache.follow(service.a, publisher, true) }
+        assertTrue("the follow write was not queued", eventually { held.size == 1 })
+        compose.runOnIdle { service.blogFeedCache.markRead(listOf(service.a.uuid), publisher, "older+entry") }
+        assertEquals("the mark was not queued", 2, held.size)
+
+        service.blogFeedCache.executor = Executor { it.run() }
+        BlogFeedFlowsTest.FailingOpenDatabase.failWrites = true
+        held[0].run()
+        BlogFeedFlowsTest.FailingOpenDatabase.failWrites = false
+        compose.waitForIdle()
+        held[1].run()
+        settle()
+        assertEquals("a mark for a follow that was never stored was written", emptyList<String>(), markers(db))
+        assertEquals(emptyList<String>(), follows(db))
+    }
+
+    // Review 2c, 2C-3: one reader removed before a merged mark is written does not undo the other's.
+    @Test
+    fun aMergedMarkQueuedBehindAnAccountsDeletionStillMarksTheOtherAccount() {
+        val db = h.connectReaderDatabase {
+            follow(it, service.a.uuid, publisher)
+            follow(it, service.b.uuid, publisher)
+        }
+        h.automaticReply = { _, response -> response.set(postPage(title = "Post by blogger")) }
+        openBlogs()
+        assertTrue(eventually { shown("Post by blogger") })
+        settle()
+        h.automaticReply = { _, response -> response.set(postPage(title = "Post by blogger").withSecondPost()) }
+        refresh("Between")
+        assertTrue("the new post is not unread", eventually { unread("Between") })
+
+        val held = ArrayList<Runnable>()
+        service.blogFeedCache.executor = Executor { held += it }
+        compose.runOnIdle { service.blogFeedCache.markRead(listOf(service.a.uuid, service.b.uuid), publisher, "between") }
+        assertEquals("the mark was not queued", 1, held.size)
+        // The account's rows go with it (foreign keys), as the account removal deletes it.
+        db.execSQL("DELETE FROM accounts WHERE uuid = ?", arrayOf(service.b.uuid))
+        service.blogFeedCache.executor = Executor { it.run() }
+        held.single().run()
+        settle()
+
+        assertEquals("the deleted account rolled back the other's mark", listOf("A:$publisher:between", "A:$publisher:older+entry"), markers(db))
+        assertFalse(service.blogFeedCache.unread(service.a.uuid, publisher, "between"))
+        assertEquals(emptyList<String>(), unreadRows(db))
+    }
+
+    // Review 2c, 2C-4: a held swipe that slides the Blogs page away stops the reading timers.
+    @Test
+    fun whileReadingAHeldSwipeAwayMarksNothing() {
+        val area = readingFeed()
+        hideAbove(T, area)
+        startReading()
+        val shown = moveDown(T, height(T), area)
+        holdSwipe()
+        compose.mainClock.advanceTimeBy(maxOf(0L, shown + 2_500 - now()), ignoreFrameDuration = true)
+        assertTrue("card $T was read while a swipe held the Blogs page aside", unreadInCache(T))
+        list().performTouchInput { up() }
+    }
+
+    @Test
+    fun whileReadingASwipeCancelledBackRestartsTheTimerFromZero() {
+        val area = readingFeed()
+        hideAbove(T, area)
+        startReading()
+        val shown = moveDown(T, height(T), area)
+        compose.mainClock.advanceTimeBy(shown + 1_500 - now(), ignoreFrameDuration = true)
+        holdSwipe()
+        compose.mainClock.advanceTimeBy(300, ignoreFrameDuration = true)
+        assertTrue("card $T was read while a swipe held the Blogs page aside", unreadInCache(T))
+        // Under a third of the way and slow: the page springs back within TAB_SWITCH_MS (at once under the test's motion scale).
+        list().performTouchInput { up() }
+        val back = now()
+        compose.mainClock.advanceTimeBy(1_900, ignoreFrameDuration = true)
+        assertTrue("the timer kept the time before the swipe", unreadInCache(T))
+        compose.mainClock.advanceTimeBy(100L + TAB_SWITCH_MS, ignoreFrameDuration = true)
+        assertTrue("card $T is not read 2000 ms after the page came back (${now() - back} ms)", readWithinTwoFrames(T))
+    }
+
+    // Review 2c, 2C-5: a reader picker whose post was removed does not keep the feed from marking.
+    @Test
+    fun aPickerWhosePostWasRemovedDoesNotBlockMarking() {
+        h.connectReaderDatabase {
+            follow(it, service.a.uuid, publisher)
+            follow(it, service.b.uuid, publisher)
+        }
+        h.automaticReply = { _, response -> response.set(page(publisher, "old" to "Old post")) }
+        openBlogs()
+        assertTrue(eventually { shown("Old post") })
+        settle()
+        h.automaticReply = { _, response -> response.set(cards(2)) }
+        refresh("Card 01")
+        assertTrue("the two new posts are not unread", eventually { unreadInCache(1) && unreadInCache(2) })
+
+        compose.onNode(hasText(title(1)) and hasClickAction()).performClick()
+        assertTrue("the feed does not ask for the reader", eventually { shown(service.a.jid.asBareJid().toString()) })
+        setMode(BlogReadMode.FEED)
+        h.automaticReply = { _, response -> response.set(page(publisher, id(2) to title(2), "old" to "Old post")) }
+        for (account in listOf(service.a, service.b)) h.deliver(account, "<items node='$MICROBLOG_NODE'><retract id='${id(1)}'/></items>")
+        assertTrue("the picked post was not removed", eventually { !shown(title(1)) })
+        assertTrue("a picker with no reader left keeps the feed from marking", eventually { !unreadInCache(2) })
+    }
+
+    // Review 2c, 2C-6: the viewer marks its post once it shows it in a resumed activity.
+    @Test
+    fun theViewerMarksAPostOnlyWhileItShowsIt() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        val db = h.connectReaderDatabase { follow(it, service.a.uuid, publisher) }
+        h.automaticReply = { _, response -> response.set(postPage(title = "Post by blogger")) }
+        openBlogs()
+        assertTrue(eventually { shown("Post by blogger") })
+        settle()
+        h.automaticReply = { _, response -> response.set(postPage(title = "Post by blogger").withSecondPost()) }
+        refresh("Between")
+        assertTrue("the new post is not unread", eventually { unread("Between") })
+
+        h.automaticReply = null
+        val viewer = openViewer(item = "between")
+        assertTrue("the viewer did not request the item", eventually { h.requests.any { it.items.items.isNotEmpty() } })
+        viewer.pause().stop()
+        h.requests.single { it.items.items.isNotEmpty() }.response.set(page(publisher, "between" to "Between"))
+        settle()
+        assertTrue("the viewer marked a post it does not show", service.blogFeedCache.unread(service.a.uuid, publisher, "between"))
+        assertEquals(listOf("A:$publisher:older+entry"), markers(db))
+
+        viewer.restart().resume()
+        assertTrue("the viewer did not mark the post it shows", eventually { !service.blogFeedCache.unread(service.a.uuid, publisher, "between") })
+        assertEquals(listOf("A:$publisher:between", "A:$publisher:older+entry"), markers(db))
+        // Once: another return to the viewer queues no second mark.
+        val held = ArrayList<Runnable>()
+        service.blogFeedCache.executor = Executor { held += it }
+        viewer.pause().stop().restart().resume()
+        compose.waitForIdle()
+        service.blogFeedCache.executor = Executor { it.run() }
+        assertEquals("the viewer marked the post again", 0, held.size)
+    }
+
+    // Review 2c, closing note: automatic marking works in the Contacts view too (decision 6).
+    @Test
+    fun contactsMarksAutomaticallyToo() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        h.connectReaderDatabase { follow(it, service.a.uuid, publisher) }
+        h.automaticReply = { _, response -> response.set(page(publisher, "old" to "Old post")) }
+        openBlogs()
+        assertTrue(eventually { shown("Old post") })
+        settle()
+        compose.onNodeWithText("Contacts").performClick()
+        h.automaticReply = { _, response -> response.set(cards(1)) }
+        refresh("Card 01")
+        assertTrue("Contacts does not show the followed author's new post as unread", eventually { unread(title(1)) })
+
+        setMode(BlogReadMode.FEED)
+        assertTrue("Contacts does not mark automatically", eventually { !unreadInCache(1) })
     }
 
     /** The visible part of the feed's list, between the top bar and the dock that float over it. */
@@ -887,6 +1129,44 @@ class BlogReadMarkersTest {
         viewer.pause().stop().destroy()
         compose.waitForIdle()
     }
+
+    /** Holds a slow sideways swipe from Blogs towards Profile, a tenth of the way: the finger stays down. */
+    private fun holdSwipe() {
+        list().performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(-width * 0.02f, 0f), delayMillis = 100) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun selectTab(tab: MainTab) {
+        compose.runOnIdle {
+            ReflectionHelpers.callInstanceMethod<Unit>(
+                controller.get().supportFragmentManager.findFragmentById(R.id.main_fragment), "selectTab", ClassParameter.from(MainTab::class.java, tab),
+            )
+        }
+    }
+
+    /** The count on the drawer's Blogs entry (a tab); 0 when it shows none. */
+    private fun drawerCount(): Int {
+        val item = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Blogs") and hasClickAction()
+        val nodes = compose.onAllNodes(item).fetchSemanticsNodes()
+        val texts = nodes.singleOrNull()?.config?.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        return texts.filter { it != "Blogs" }.singleOrNull()?.toIntOrNull() ?: 0
+    }
+
+    /** [page] with one more item [id] that has no readable text, so the reply is incomplete. */
+    private fun withUnreadable(page: Iq, id: String) = page.apply {
+        getOnlyExtension(PubSub::class.java)!!.getOnlyExtension(PubSub.ItemsWrapper::class.java)!!
+            .addExtension(PubSub.Item()).apply {
+                this.id = id
+                addChild("entry", "http://www.w3.org/2005/Atom")
+            }
+    }
+
+    private fun follows(db: SQLiteDatabase): List<String> = db.rawQuery(
+        "SELECT account_uuid, publisher, followed FROM tatrak_blog_follow ORDER BY account_uuid", null,
+    ).use { c -> buildList { while (c.moveToNext()) add("${who(c.getString(0))}:${c.getString(1)}:${c.getInt(2)}") } }
 
     private fun follow(db: SQLiteDatabase, account: String, author: Jid) {
         db.execSQL("INSERT INTO tatrak_blog_follow (account_uuid, publisher, followed) VALUES (?, ?, 1)", arrayOf<Any>(account, author.toString()))

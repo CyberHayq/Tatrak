@@ -370,8 +370,10 @@ class BlogFollowingTest {
         authors.forEach { h.storeFresh("older+entry", publisher = it) }
         h.automaticReply = { author, response -> response.set(postPage(title = "Contact reread", publisher = author)) }
         authors.forEach { h.deliver(service.a, published("older+entry", "Event"), from = it) }
-        assertTrue("the contacts' events were not reread", eventually { authors.all { "A:$it" in pages() } })
+        // One settled reread per author: each event's read answered and written.
+        assertTrue("the contacts' events were not reread", eventually { authors.all { a -> pages().count { it == "A:$a" } == 1 } })
         assertTrue("a reread is unanswered", eventually { requests.all { it.response.isDone } })
+        assertTrue("a reread did not settle", eventually { authors.all { storedTitles(it) == listOf("Contact reread") } })
         compose.waitForIdle()
 
         assertFalse("My blog took a contact's page", shown("Contact reread"))
@@ -380,7 +382,8 @@ class BlogFollowingTest {
         compose.onNodeWithText("Contacts").performClick()
         compose.onNodeWithText("My blog").performClick()
         assertTrue("My blog lost the account's own post", eventually { shown("Post by alice") })
-        assertEquals(1, pages().count { it == own })
+        eventually(QUIET) { false }
+        assertEquals("returning to My blog read the own page again", 1, pages().count { it == own })
     }
 
     // 13
@@ -439,6 +442,8 @@ class BlogFollowingTest {
     fun aStoredWriteFollowedByAFailedOneReturnsToTheStoredChoice() {
         val db = choose(listOf("Follow", "Unfollow"), written = listOf(true, false), control = "Unfollow")
         assertEquals(listOf("A:$publisher:1"), follows(db))
+        // Review 2c, R4-2: the restored follow reads the author's page by itself, before any view asks.
+        assertTrue("the restored follow did not read the author's page", eventually { "A:$publisher" in pages() })
         assertSubscriptions(followed = true)
         assertEquals(true, followingAfterRestart(db))
     }
@@ -494,11 +499,12 @@ class BlogFollowingTest {
         assertEquals(clicks.size, held.size)
         service.blogFeedCache.executor = Executor { it.run() }
         for ((write, stored) in held.zip(written)) {
+            // Only the held write fails: the reads its settlement starts on the main thread write normally.
             BlogFeedFlowsTest.FailingOpenDatabase.failWrites = !stored
             write.run()
+            BlogFeedFlowsTest.FailingOpenDatabase.failWrites = false
             compose.waitForIdle()
         }
-        BlogFeedFlowsTest.FailingOpenDatabase.failWrites = false
         val other = if (control == "Follow") "Unfollow" else "Follow"
         assertTrue("the control does not read $control", eventually { shown(control) && !shown(other) })
         close(viewer)
@@ -574,6 +580,11 @@ class BlogFollowingTest {
     }
 
     /** The stored follow rows, as `<A|B>:<publisher>:<followed>`. */
+    /** Reader A's stored titles of [author]'s page. */
+    private fun storedTitles(author: Jid): List<String?> = checkNotNull(h.readerDatabase).rawQuery(
+        "SELECT title FROM tatrak_blog_post WHERE account_uuid = ? AND publisher = ?", arrayOf(service.a.uuid, author.toString()),
+    ).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+
     private fun follows(db: SQLiteDatabase): List<String> = db.rawQuery(
         "SELECT account_uuid, publisher, followed FROM tatrak_blog_follow ORDER BY account_uuid, publisher", null,
     ).use { c -> buildList { while (c.moveToNext()) add("${who(c.getString(0))}:${c.getString(1)}:${c.getInt(2)}") } }

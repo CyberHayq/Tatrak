@@ -620,6 +620,12 @@ class BlogLiveUpdatesTest {
         // The view switches away, or the activity goes to the background.
         load.cancel()
         settle(QUIET)
+        // Review 2c, R4-1: reopened offline while the read still holds the stored copy; the miss must not stick.
+        service.a.online = false
+        val early = ContactsFeedInput.from(service, service.a.uuid)
+        runBlocking { feed.load(early, 20, refresh = false) }
+        assertEquals(emptyList<String?>(), titles(feed, early))
+        service.a.online = true
 
         ShadowSystemClock.advanceBy(Duration.ofMinutes(2))
         request.response.setException(TimeoutException())

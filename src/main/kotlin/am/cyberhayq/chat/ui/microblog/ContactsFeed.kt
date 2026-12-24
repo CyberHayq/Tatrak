@@ -195,7 +195,10 @@ internal class ContactsFeed {
             throw e
         }
         // A read that confirmed nothing has unmarked the stored copy, which a restore during the read could not see.
-        if (key !in pages && key !in checks && restored.remove(key)) restore(input, limit)
+        if (key !in pages && key !in checks) {
+            restored.remove(key)
+            restore(input, limit)
+        }
     }
 
     /** A page the cache read under [key]'s reader, for this feed's own load or for an event or reconnect. Main thread. */
@@ -245,9 +248,12 @@ internal class ContactsFeed {
             wanted.forEach { key ->
                 // The account or contact can change while the read waits for the database thread.
                 if (!input.allows(reader, key.publisher)) return@forEach
-                restored += key
                 requested += key
-                val page = byPublisher[key.publisher.toString()] ?: return@forEach
+                val page = byPublisher[key.publisher.toString()]
+                // A running read hides the stored copy until it settles: the next load looks again.
+                if (page == null && cache.reading(key.reader, key.publisher)) return@forEach
+                restored += key
+                if (page == null) return@forEach
                 val age = now - page.minOf { it.validatedElapsed }
                 if (age < 0 || age >= CACHE_LIFETIME || key in pages || key in checks) return@forEach
                 page.forEach { cache.sortKeys[Triple(key.reader, it.publisher, it.itemId)] = Instant.ofEpochMilli(it.sortAt) }

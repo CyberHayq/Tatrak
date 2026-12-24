@@ -34,6 +34,8 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
     private var resolve: ((String) -> Account?)? = null
     // Snapshot state, so the Follow control appears once the service is bound.
     private var cache by mutableStateOf<BlogFeedCache?>(null)
+    // The reader under which the shown post was marked read, so a resume does not mark it again.
+    private var marked: String? = null
 
     fun bound(
         link: PostLink.Item,
@@ -156,16 +158,25 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
                     current?.isEnabled != true -> State(Phase.AccountUnavailable, selected = reader)
                     !current.isOnlineAndConnected || current.xmppConnection !== connection ->
                         State(Phase.Result, selected = current.reader(), result = PostResult.Failure.Connection)
-                    else -> State(Phase.Result, selected = current.reader(), result = result).also {
-                        // Shown to the reader: read under the viewer's account (a feed card marks its other accounts itself).
-                        if (result is PostResult.Content) cache?.markRead(listOf(uuid), link.publisher, link.id)
-                    }
+                    else -> State(Phase.Result, selected = current.reader(), result = result)
                 }
                 if (denied) cache?.deny(uuid, publisher, link.id)
             } finally {
                 if (!denied && token != null) withContext(NonCancellable) { cache?.refinalize(uuid, publisher, token, link.id) }
             }
         }
+    }
+
+    /**
+     * The post is on screen in a resumed activity: read under the viewer's account (a feed card marks
+     * its other accounts itself). Once per reader.
+     */
+    fun markShown(link: PostLink.Item) {
+        val snapshot = state.value
+        val reader = snapshot.selected ?: return
+        if (snapshot.phase != Phase.Result || snapshot.result !is PostResult.Content || reader.uuid == marked) return
+        marked = reader.uuid
+        cache?.markRead(listOf(reader.uuid), link.publisher, link.id)
     }
 
     private fun Account.reader() = Reader(uuid, jid.asBareJid().toString())

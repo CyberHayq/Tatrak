@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.listBottom
@@ -198,29 +199,38 @@ private fun FeedPage(
     val markRead: (ContactsFeed.Card) -> Unit = { card ->
         input.cache?.markRead(card.readers.map { it.id }, card.post.link.publisher, card.post.link.id)
     }
+    val link = picking
+    val choices = cards.firstOrNull { it.post.link == link }?.readers.orEmpty()
+    // One condition for the dialog and for marking: a picker whose post lost its last reader is closed.
+    val pickerOpen by rememberUpdatedState(link != null && choices.isNotEmpty())
+    LaunchedEffect(link, pickerOpen) { if (link != null && !pickerOpen) picking = null }
+    val switching = LocalTabSwitching.current
     // A new input (the account filter), mode or view restarts this, and so every card's timer; so does leaving RESUMED.
     LaunchedEffect(feed, input, lifecycle, mode) {
         if (mode == BlogReadMode.POST) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (mode == BlogReadMode.FEED) {
                 // Every loaded card, those below the fold too, and each one that arrives while the view is resumed.
-                snapshotFlow { if (picking == null) unreadByKey.values.toList() else emptyList() }.collect { it.forEach(markRead) }
+                snapshotFlow { if (!pickerOpen) unreadByKey.values.toList() else emptyList() }.collect { it.forEach(markRead) }
                 return@repeatOnLifecycle
+            }
+            // A tab swipe that moves the page aside hides every card; one cancelled back starts the timers from zero.
+            fun shown(): Set<String> {
+                if (pickerOpen || switching()) return emptySet()
+                val info = list.layoutInfo
+                // The items' offsets start under the top bar; the dock's padding ends the visible part.
+                val end = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+                return info.visibleItemsInfo.filter {
+                    it.key in unreadByKey && (minOf(it.offset + it.size, end) - maxOf(it.offset, 0)) * 5 >= it.size * 4
+                }.mapTo(HashSet()) { it.key as String }
             }
             coroutineScope {
                 val timers = HashMap<String, Job>()
-                snapshotFlow {
-                    val info = list.layoutInfo
-                    // The items' offsets start under the top bar; the dock's padding ends the visible part.
-                    val end = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
-                    if (picking != null) emptySet() else info.visibleItemsInfo.filter {
-                        it.key in unreadByKey && (minOf(it.offset + it.size, end) - maxOf(it.offset, 0)) * 5 >= it.size * 4
-                    }.mapTo(HashSet()) { it.key as String }
-                }.collect { shown ->
-                    timers.keys.filter { it !in shown }.forEach { timers.remove(it)?.cancel() }
-                    for (key in shown) if (key !in timers) timers[key] = launch {
+                snapshotFlow { shown() }.collect { visible ->
+                    timers.keys.filter { it !in visible }.forEach { timers.remove(it)?.cancel() }
+                    for (key in visible) if (key !in timers) timers[key] = launch {
                         delay(READ_AFTER_MS)
-                        unreadByKey[key]?.let(markRead)
+                        if (key in shown()) unreadByKey[key]?.let(markRead)
                     }
                 }
             }
@@ -289,9 +299,7 @@ private fun FeedPage(
             }
         }
     }
-    val link = picking
-    val choices = cards.firstOrNull { it.post.link == link }?.readers.orEmpty()
-    if (link != null && choices.isNotEmpty()) {
+    if (link != null && pickerOpen) {
         AlertDialog(
             onDismissRequest = { picking = null },
             title = { Text(stringResource(R.string.tatrak_blog_choose_reader)) },
