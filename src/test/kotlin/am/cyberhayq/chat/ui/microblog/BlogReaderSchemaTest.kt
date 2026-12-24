@@ -266,6 +266,10 @@ class BlogReaderSchemaTest {
         // What is stored, read or unread, was seen: nothing old alerts.
         assertEquals("entry+1,entry+2", scalar("SELECT group_concat(item_id) FROM (SELECT item_id FROM $SEEN WHERE account_uuid = '${reader.uuid}' AND publisher = 'blog@example.com' ORDER BY item_id)"))
         assertEquals(2L, count(SEEN))
+        // Every page read looks its posts up over all accounts.
+        val plan = sqlite.rawQuery("EXPLAIN QUERY PLAN SELECT account_uuid, alerted FROM $SEEN WHERE publisher = ? AND item_id = ?", arrayOf("blog@example.com", "entry+1"))
+            .use { c -> buildList { while (c.moveToNext()) add(c.getString(3)) } }
+        assertTrue("the lookup scans the table: $plan", plan.single().startsWith("SEARCH"))
         val upgradedSchema = schema(readerTables)
         sqlite.close()
 
@@ -329,10 +333,12 @@ class BlogReaderSchemaTest {
         buildList { while (c.moveToNext()) add(c.getString(1)) }
     }
 
-    /** Every column of the blog tables with its type, nullability and default, in order. */
+    /** Every column of the blog tables with its type, nullability and default, in order, and their indexes. */
     private fun schema(of: List<String> = tables): List<String> = of.flatMap { table ->
         sqlite.rawQuery("PRAGMA table_info($table)", null).use { c ->
             buildList { while (c.moveToNext()) add("$table.${c.getString(1)} ${c.getString(2)} ${c.getInt(3)} ${c.getString(4)} ${c.getInt(5)}") }
+        } + sqlite.rawQuery("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY sql", arrayOf(table)).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
         }
     }
 

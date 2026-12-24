@@ -40,9 +40,12 @@ internal object BlogAlerts {
 
     fun tag(publisher: String, item: String): String = "$publisher\n$item"
 
-    /** Notifies of [rows], [publisher]'s new posts of one read, newest first, which open under [account]. Any thread. */
-    fun post(context: Context, account: Account, publisher: String, rows: List<BlogFeedCache.Row>) {
-        if (openPages > 0) return
+    /**
+     * Notifies of [rows], [publisher]'s new posts of one read, newest first, which open under [account].
+     * With [shown] they replace, in silence, the notifications another account raised. Any thread.
+     */
+    fun post(context: Context, account: Account, publisher: String, rows: List<BlogFeedCache.Row>, shown: Boolean = false) {
+        if (openPages > 0 && !shown) return
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         try {
             val texts = appLanguageContext(context)
@@ -55,7 +58,8 @@ internal object BlogAlerts {
                 NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                     .setName(texts.getString(R.string.tatrak_blog_alerts_channel)).setGroup(CHATS).build(),
             )
-            val hidden = if (AppSettings(context).isHideNotificationText) texts.getString(R.string.tatrak_blog_alerts_hidden) else null
+            val hidden = texts.getString(R.string.tatrak_blog_alerts_hidden)
+            val hide = AppSettings(context).isHideNotificationText
             val author = Jid.of(publisher)
             val name = account.roster.getContact(author).displayName
             for (row in rows.asReversed()) {
@@ -64,26 +68,28 @@ internal object BlogAlerts {
                 val open = PostActivity.intent(context, PostLink.Item(author, row.itemId), account.uuid).setAction("${account.uuid}\n$tag")
                 val notification = builder(context)
                     .setContentTitle(name)
-                    .setContentText(hidden ?: row.title ?: row.body?.lineSequence()?.first())
+                    .setContentText(if (hide) hidden else row.title ?: row.body?.lineSequence()?.first() ?: hidden)
                     .setAutoCancel(true)
                     .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     .build()
                 manager.notify(tag, ID, notification)
             }
-            manager.notify(ID, builder(context).setGroupSummary(true).build())
+            // Only the summary sounds.
+            if (!shown) manager.notify(ID, builder(context).setGroupSummary(true).build())
         } catch (e: RuntimeException) {
             Log.w(Config.LOGTAG, "could not notify about blog posts", e)
         }
     }
 
-    /** Removes the notifications whose [tag] is not in [wanted], asked only when there are any, and the summary with the last one. */
-    fun retain(context: Context, wanted: () -> Set<String>) {
+    /** Removes the notifications whose [tag] is not among those [wanted] returns of the shown ones, asked only when there are any, and the summary with the last one. */
+    fun retain(context: Context, wanted: (List<String>) -> Set<String>) {
         try {
             val manager = NotificationManagerCompat.from(context)
-            val shown = manager.activeNotifications.filter { it.id == ID }
-            if (shown.isEmpty()) return
-            val tags = wanted()
-            val (kept, gone) = shown.mapNotNull { it.tag }.partition { it in tags }
+            val active = manager.activeNotifications.filter { it.id == ID }
+            if (active.isEmpty()) return
+            val shown = active.mapNotNull { it.tag }
+            val tags = wanted(shown)
+            val (kept, gone) = shown.partition { it in tags }
             gone.forEach { manager.cancel(it, ID) }
             if (kept.isEmpty()) manager.cancel(ID)
         } catch (e: RuntimeException) {

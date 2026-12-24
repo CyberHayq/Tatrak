@@ -164,26 +164,30 @@ class BlogFeedCache(
     }
 
     /** The reader's rows (only [publisher]'s, when given) validated within [LIFETIME] on this boot's monotonic clock, and not after [now] on the wall clock; null on a database error. */
-    suspend fun fresh(account: String, now: Long, publisher: String? = null): List<Row>? {
+    suspend fun fresh(account: String, now: Long, publisher: String? = null): List<Row>? =
+        if (service.databaseBackend == null) emptyList() else withContext(executor.asCoroutineDispatcher()) {
+            displayable(account, now, publisher)
+        }?.filterNot { hides(account, it.publisher, it.itemId) }
+
+    /** On the database thread: the rows of [fresh], with those this process [hides]. */
+    private fun displayable(account: String, now: Long, publisher: String?): List<Row>? {
         val boot = boot
-        if (service.databaseBackend == null || boot < 0) return emptyList()
-        return withContext(executor.asCoroutineDispatcher()) {
-            val elapsed = SystemClock.elapsedRealtime()
-            guarded {
-                service.databaseBackend.readableDatabase.rawQuery(
-                    "SELECT publisher, item_id, atom_id, title, body, sort_at, validated_at, validated_elapsed FROM $POST" +
-                        " WHERE account_uuid = ? AND validated_boot = ? AND validated_elapsed <= ? AND validated_elapsed > ?" +
-                        " AND validated_at > ? AND validated_at <= ? AND sort_at <= validated_at" + if (publisher == null) "" else " AND publisher = ?",
-                    listOfNotNull(account, boot.toString(), elapsed.toString(), (elapsed - LIFETIME).toString(), (now - LIFETIME).toString(), now.toString(), publisher).toTypedArray(),
-                ).use { c ->
-                    buildList {
-                        while (c.moveToNext()) {
-                            add(Row(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7)))
-                        }
+        if (boot < 0) return emptyList()
+        val elapsed = SystemClock.elapsedRealtime()
+        return guarded {
+            service.databaseBackend.readableDatabase.rawQuery(
+                "SELECT publisher, item_id, atom_id, title, body, sort_at, validated_at, validated_elapsed FROM $POST" +
+                    " WHERE account_uuid = ? AND validated_boot = ? AND validated_elapsed <= ? AND validated_elapsed > ?" +
+                    " AND validated_at > ? AND validated_at <= ? AND sort_at <= validated_at" + if (publisher == null) "" else " AND publisher = ?",
+                listOfNotNull(account, boot.toString(), elapsed.toString(), (elapsed - LIFETIME).toString(), (now - LIFETIME).toString(), now.toString(), publisher).toTypedArray(),
+            ).use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        add(Row(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7)))
                     }
                 }
             }
-        }?.filterNot { hides(account, it.publisher, it.itemId) }
+        }
     }
 
     /**
@@ -259,7 +263,8 @@ class BlogFeedCache(
                     if (valid) {
                         val counted = recount(db, account, publisher, kept.map { it.itemId }, reader?.jid?.asBareJid()?.toString(), now, mayBaseline)
                         unread = counted
-                        alerts = observe(db, account, publisher, kept, counted)
+                        // Nor is it observed: a post it lists may first turn unread later.
+                        if (mayBaseline) alerts = observe(db, account, publisher, kept, counted)
                     }
                     db.setTransactionSuccessful()
                 } finally {
@@ -864,18 +869,41 @@ class BlogFeedCache(
         }
     }
 
-    /** On the database thread: keeps only the notifications of posts still unread for a reader whose choice is on and who did not block the author. */
-    private fun cancelAlerts() = BlogAlerts.retain(service) {
+    /**
+     * On the database thread: keeps only the notifications of posts still unread for an enabled reader whose
+     * choice is on and who did not block the author. One whose own reader is no longer among them goes to another.
+     */
+    private fun cancelAlerts() = BlogAlerts.retain(service) { shown ->
+        val wanted = HashSet<String>()
+        val moved = ArrayList<Pair<Account, Row>>()
         service.databaseBackend.readableDatabase.rawQuery(
-            "SELECT account_uuid, publisher, item_id FROM $UNREAD JOIN $FOLLOW USING (account_uuid, publisher) WHERE $alertsOn = 1", emptyArray(),
+            // The reader a notification opens under comes first, so it keeps it.
+            "SELECT account_uuid, publisher, item_id, COALESCE(alerted, 0) AS own FROM $UNREAD JOIN $FOLLOW USING (account_uuid, publisher)" +
+                " LEFT JOIN $SEEN USING (account_uuid, publisher, item_id) WHERE $alertsOn = 1 ORDER BY own DESC",
+            emptyArray(),
         ).use { c ->
-            buildSet {
-                while (c.moveToNext()) {
-                    val publisher = c.getString(1)
-                    if (blocks.keys.none { it.covers(c.getString(0), publisher, null) }) add(BlogAlerts.tag(publisher, c.getString(2)))
-                }
+            while (c.moveToNext()) {
+                val publisher = c.getString(1)
+                val item = c.getString(2)
+                val tag = BlogAlerts.tag(publisher, item)
+                if (tag !in shown || tag in wanted || blocks.keys.any { it.covers(c.getString(0), publisher, null) }) continue
+                val reader = service.accounts.firstOrNull { it.uuid == c.getString(0) && it.isConnectionEnabled } ?: continue
+                wanted += tag
+                if (c.getInt(3) == 0) moved += reader to Row(publisher, item, null, null, null, 0, 0)
             }
         }
+        for ((reader, row) in moved) {
+            // Its own copy's text, while that may be shown; without one the notification has no post text.
+            val copy = displayable(reader.uuid, System.currentTimeMillis(), row.publisher)
+                ?.firstOrNull { it.itemId == row.itemId && !hides(reader.uuid, it.publisher, it.itemId) }
+            BlogAlerts.post(service, reader, row.publisher, listOf(copy ?: row), shown = true)
+            guarded {
+                val db = service.databaseBackend.writableDatabase
+                db.execSQL("INSERT OR REPLACE INTO $SEEN (account_uuid, publisher, item_id, alerted) VALUES (?, ?, ?, 1)", arrayOf(reader.uuid, row.publisher, row.itemId))
+                db.execSQL("UPDATE $SEEN SET alerted = 0 WHERE publisher = ? AND item_id = ? AND account_uuid != ?", arrayOf(row.publisher, row.itemId, reader.uuid))
+            }
+        }
+        wanted
     }
 
     /** SQL: whether a [FOLLOW] row's posts alert. */

@@ -70,6 +70,8 @@ object BlogReaderSchema {
             "CREATE TABLE $SEEN ($ACCOUNT, publisher TEXT NOT NULL, item_id TEXT NOT NULL," +
                 " alerted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(account_uuid, publisher, item_id))",
         )
+        // A page read looks each post up over all accounts.
+        db.execSQL("CREATE INDEX ${SEEN}_item ON $SEEN (publisher, item_id)")
         // What is stored already never alerts.
         db.execSQL(
             "INSERT INTO $SEEN (account_uuid, publisher, item_id) SELECT account_uuid, publisher, item_id FROM $READ" +

@@ -31,11 +31,14 @@ import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Contact
+import eu.siacs.conversations.persistance.DatabaseBackend
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.manager.BlockingManager
 import im.conversations.android.xmpp.IqErrorException
 import im.conversations.android.xmpp.model.pubsub.PubSub
 import im.conversations.android.xmpp.model.stanza.Iq
+import java.util.concurrent.CopyOnWriteArrayList
+import net.zetetic.database.sqlcipher.SQLiteDatabase as EncryptedDatabase
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,6 +56,10 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
@@ -70,6 +77,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
         ReviewFlowsTest.SearchTaskShadow::class,
         BlogFeedFlowsTest.FailingOpenDatabase::class,
         PlatformDatabase::class,
+        BlogAlertsTest.RecordedNotifications::class,
     ],
 )
 class BlogAlertsTest {
@@ -85,11 +93,26 @@ class BlogAlertsTest {
     private val notifications get() = app.getSystemService(NotificationManager::class.java)
     private val viewers = ArrayList<ActivityController<PostActivity>>()
 
+    /** Every notification the app hands to Android, which the tray alone does not show: one posted twice looks the same there. */
+    @Implements(NotificationManager::class)
+    class RecordedNotifications : ShadowNotificationManager() {
+        @Implementation
+        override fun notify(tag: String?, id: Int, notification: Notification) {
+            calls += tag to notification
+            super.notify(tag, id, notification)
+        }
+
+        companion object {
+            val calls = CopyOnWriteArrayList<Pair<String?, Notification>>()
+        }
+    }
+
     /** Each author's posts (item ID to title) as the server holds them, newest first. */
     private val pages = HashMap<Jid, List<Pair<String, String>>>()
 
     @Before
     fun start() {
+        RecordedNotifications.calls.clear()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CONTACTS)
         FloatingBars.set(app, true)
         AccountFilter.select(app, null)
@@ -306,6 +329,65 @@ class BlogAlertsTest {
         assertAlerts("New post")
     }
 
+    // 5: a schema 71 follow with a baseline and an unread post.
+    @Test
+    fun anUpgradedFollowsUnreadPostStaysSilentAndALaterOneAlerts() {
+        setGlobal(true)
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
+        val backend = DatabaseBackend.isolated(app, "unused", ByteArray(0))
+        val db = h.connectReaderDatabase { db ->
+            for (table in listOf("follow", "post", "read", "unread", "seen")) db.execSQL("DROP TABLE tatrak_blog_$table")
+            backend.onUpgrade(encrypted, 68, 71)
+            follow(db, service.a.uuid, publisher)
+            db.execSQL("UPDATE tatrak_blog_follow SET baseline_at = 1000")
+            val row = arrayOf<Any>(service.a.uuid, publisher.toString())
+            db.execSQL("INSERT INTO tatrak_blog_read (account_uuid, publisher, item_id, read_at) VALUES (?, ?, 'old', 1000)", row)
+            db.execSQL("INSERT INTO tatrak_blog_unread (account_uuid, publisher, item_id) VALUES (?, ?, 'waiting')", row)
+            backend.onUpgrade(encrypted, 71, 72)
+        }
+        pages[publisher] = listOf("waiting" to "Waiting post", "old" to "Old post")
+        serve()
+        publish("new", "New post")
+        assertUnread("new")
+        assertAlerts("New post")
+        assertUnread("waiting")
+        assertEquals(listOf("A:$publisher:new", "A:$publisher:waiting"), rows(db, "tatrak_blog_unread"))
+        assertNotified("new", null)
+    }
+
+    // 5: X is first unread when a retraction brings it back, although a reply from before the follow listed it.
+    @Test
+    fun aReplySentBeforeTheFollowUsesUpNoAlert() {
+        setGlobal(true)
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        h.connectReaderDatabase()
+        openBlogs()
+        val early = held { compose.onNodeWithText("Contacts").performClick() }
+        // Alerts are for a reader who is not on the Blogs page.
+        selectTab(MainTab.CHATS)
+        service.blogFeedCache.follow(service.a, publisher, true)
+        settle()
+        val before = h.requests.size
+        early.response.set(page(listOf("x" to "Post X")))
+        assertTrue("the follow did not read the page", eventually { h.requests.size == before + 1 })
+        settle()
+        assertEquals("the reply sent before the follow was observed", emptyList<String>(), seen())
+
+        // The baseline: twenty newer posts have pushed X off the page.
+        pages[publisher] = (1..20).map { "n$it" to "Newer $it" } + ("x" to "Post X")
+        serve()
+        h.requests[before].response.set(page(pages.getValue(publisher).take(20)))
+        assertTrue("the follow took no baseline", eventually { rows(checkNotNull(h.readerDatabase), "tatrak_blog_read").size == 20 })
+        assertNoAlerts("the baseline alerted")
+
+        pages[publisher] = pages.getValue(publisher).drop(1)
+        retract("n1")
+        assertUnread("x")
+        assertAlerts("Post X")
+        assertNotified("x", null)
+    }
+
     // 5
     @Test
     fun postsFoundWhileTheGlobalSwitchWasOffStaySilentAfterItIsTurnedOn() {
@@ -352,6 +434,25 @@ class BlogAlertsTest {
 
         listOf(service.a, service.b).forEach { announce(it, publisher, "new", "New post") }
         assertNoAlerts("the second account alerted for the same post")
+    }
+
+    // 6: what alerted under one account is stored for the others.
+    @Test
+    fun aSecondAccountThatFindsThePostAfterARestartDoesNotAlert() {
+        following(readers = listOf(service.a, service.b))
+        publish("new", "New post")
+        assertUnread("new")
+        assertAlerts("New post")
+        dismissAll()
+        restart()
+        assertFalse("the other account read the post too early", isUnread("new", service.b))
+
+        announce(service.b, publisher, "new", "New post")
+        assertTrue(eventually { isUnread("new", service.b) })
+        assertNoAlerts("the second account alerted for the same post after a restart")
+        publish("next", "Next post", readers = listOf(service.b))
+        assertAlerts("Next post")
+        assertEquals(service.b.uuid, target(alert("Next post"))?.third)
     }
 
     // 6
@@ -449,6 +550,7 @@ class BlogAlertsTest {
         assertNotNull("the summary has no group", summary.single().group)
         assertEquals("the posts are not in the summary's group", setOf(summary.single().group), alerts().map { it.group }.toSet())
         assertEquals("notifications that sound", 1, posted().count(::sounds))
+        assertNotified("n1", "n2", "n3", null)
         val channel = notifications.getNotificationChannel(BlogAlerts.CHANNEL)
         assertEquals("chats", channel?.group)
         assertEquals(app.getString(R.string.tatrak_blog_alerts_channel), channel?.name)
@@ -549,16 +651,37 @@ class BlogAlertsTest {
     // 9
     @Test
     fun aNotificationStaysWhileAnotherAccountHasThePostUnread() {
-        following(readers = listOf(service.a, service.b))
-        publish("new", "New post", readers = listOf(service.a, service.b))
-        assertTrue(eventually { isUnread("new") && isUnread("new", service.b) })
-        assertAlerts("New post")
-        service.blogFeedCache.markRead(listOf(service.a.uuid), publisher, "new")
-        assertTrue(eventually { !isUnread("new") })
-        settle()
-        assertAlerts("New post")
+        handsOver { service.blogFeedCache.markRead(listOf(service.a.uuid), publisher, "new") }
         service.blogFeedCache.markRead(listOf(service.b.uuid), publisher, "new")
         assertCancelled()
+    }
+
+    // 9
+    @Test
+    fun aDenialOfTheAccountThatAlertedLeavesTheNotificationToTheOther() {
+        handsOver {
+            h.automaticReply = { _, response -> response.setException(IqErrorException(denied())) }
+            announce(service.a, publisher, "new", "New post")
+        }
+        announce(service.b, publisher, "new", "New post")
+        assertCancelled()
+    }
+
+    // 9: an unfollow also deletes the stored mark of the account that alerted.
+    @Test
+    fun anUnfollowOfTheAccountThatAlertedLeavesTheNotificationToTheOther() {
+        handsOver { service.blogFeedCache.follow(service.a, publisher, false) }
+        service.blogFeedCache.follow(service.b, publisher, false)
+        assertCancelled()
+    }
+
+    // 9: the text one account may read is not shown for the other, whose own copy is gone.
+    @Test
+    fun aNotificationLeftToAnAccountWithoutAStoredCopyShowsNoPostText() {
+        handsOver(app.getString(R.string.tatrak_blog_alerts_hidden)) {
+            checkNotNull(h.readerDatabase).execSQL("DELETE FROM tatrak_blog_post WHERE account_uuid = ?", arrayOf(service.b.uuid))
+            service.blogFeedCache.markRead(listOf(service.a.uuid), publisher, "new")
+        }
     }
 
     // 10
@@ -589,14 +712,14 @@ class BlogAlertsTest {
     @Test
     fun withoutThePermissionNothingIsShownAndGrantingItLaterShowsNothingOld() {
         following()
+        // The manager stays enabled: it would show what the app posts.
         shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        shadowOf(notifications).setNotificationsEnabled(false)
         publish("missed", "Missed post")
         assertUnread("missed")
         assertNoAlerts("a post was notified without the permission")
+        assertNotified()
 
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        shadowOf(notifications).setNotificationsEnabled(true)
         announce(service.a, publisher, "missed", "Missed post")
         assertNoAlerts("granting the permission showed an old post")
 
@@ -683,6 +806,7 @@ class BlogAlertsTest {
         publish("new", "New post")
         assertUnread("new")
         assertAlerts("New post")
+        assertNotified("new", null)
         dismissAll()
         val requests = h.requests.size
         again()
@@ -691,6 +815,32 @@ class BlogAlertsTest {
         assertUnread("new")
         publish("next", "Next post")
         assertAlerts("Next post")
+    }
+
+    /**
+     * Alice's account alerts for a post Bob's also has unread; once [lose] takes it from hers, the same
+     * notification is Bob's in silence: his name for the author, his copy's title ([text]), his account to open it.
+     */
+    private fun handsOver(text: String = "Post as Bob reads it", lose: () -> Unit) {
+        following(readers = listOf(service.a, service.b))
+        service.b.roster.getContact(publisher).setServerName("Bob's Blogger")
+        publish("new", "New post")
+        assertUnread("new")
+        pages[publisher] = listOf("new" to "Post as Bob reads it", "old" to "Old post")
+        announce(service.b, publisher, "new", "Post as Bob reads it")
+        assertTrue(eventually { isUnread("new", service.b) })
+        settle()
+        assertAlerts("New post")
+        assertEquals(service.a.uuid, target(alert("New post"))?.third)
+        lose()
+        assertTrue("the post is still unread", eventually { !isUnread("new") })
+        settle()
+        assertEquals("the reader the notification opens under", Triple("$publisher", "new", service.b.uuid), target(alerts().single()))
+        assertAlerts(text)
+        assertEquals("Bob's Blogger", title(alerts().single()))
+        assertFalse("the notification sounds again", sounds(RecordedNotifications.calls.last().second))
+        assertNotified("new", null, "new")
+        assertTrue("the post is no longer unread for the other account", isUnread("new", service.b))
     }
 
     /** "New post" alerts, and [action] removes its notification. */
@@ -826,6 +976,10 @@ class BlogAlertsTest {
         eventually { alerts().map(::text).sorted() == expected }
         assertEquals("the posts notified", expected, alerts().map(::text).sorted())
     }
+
+    /** Every post notified so far, in order, null for the summary. */
+    private fun assertNotified(vararg items: String?) =
+        assertEquals("the calls to Android", items.toList(), RecordedNotifications.calls.map { it.first?.substringAfter('\n') })
 
     private fun assertNoAlerts(message: String) {
         settle()
