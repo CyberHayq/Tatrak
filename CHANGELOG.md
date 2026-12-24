@@ -31,6 +31,11 @@
   global switch in Settings → Notifications (off by default) and a bell beside
   Unfollow in the post viewer to turn an author on or off. No notification while the
   Blogs screen is open; reading or opening the post removes it.
+- Show all posts of one author from the post viewer, up to the newest 100, with an
+  Older posts button that reads 20 more at a time. Older posts are kept only while
+  the list is open. Posts a followed author published while the account was offline
+  now count as unread, and an unread post that is pushed off the newest 20 stays
+  unread until it is read or the author deletes it.
 
 ## 0.9.0-beta.5
 

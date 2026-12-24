@@ -283,7 +283,7 @@ class BlogAlertsTest {
         val newer = (1..20).map { "n$it" to "Newer $it" }
         pages[publisher] = newer + before
         announce(service.a, publisher, "n1", "Newer 1")
-        assertTrue("the post did not leave the page", eventually { !isUnread("new") && isUnread("n1") })
+        assertTrue("the post off the full page did not stay unread", eventually { isUnread("new") && isUnread("n1") })
         settle()
         dismissAll()
         // The author retracts the newer ones.

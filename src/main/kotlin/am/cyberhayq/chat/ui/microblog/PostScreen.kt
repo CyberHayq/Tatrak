@@ -53,6 +53,7 @@ internal fun PostScreen(
     onFollow: (Boolean) -> Unit = {},
     alerts: Boolean? = null,
     onAlerts: (Boolean?) -> Unit = {},
+    onAuthor: () -> Unit = {},
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -63,6 +64,10 @@ internal fun PostScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.tatrak_blog_publisher, publisher), style = MaterialTheme.typography.titleMedium)
+            // Only once the account to read with is settled: the list reads under it at once.
+            if (state.selected != null && state.phase in AUTHOR_PHASES) {
+                TextButton(onClick = onAuthor) { Text(stringResource(R.string.tatrak_blog_author_posts)) }
+            }
             val choosingAmongAccounts = state.phase == PostViewModel.Phase.Confirm && state.readers.size > 1
             state.selected?.takeUnless { choosingAmongAccounts }?.let {
                 Text(stringResource(R.string.tatrak_blog_reader, it.address), style = MaterialTheme.typography.bodyMedium)
@@ -149,6 +154,8 @@ private fun AlertsMenu(alerts: Boolean?, onAlerts: (Boolean?) -> Unit) {
         }
     }
 }
+
+private val AUTHOR_PHASES = setOf(PostViewModel.Phase.Loading, PostViewModel.Phase.Result, PostViewModel.Phase.Offline)
 
 private val ALERTS_CHOICES = listOf(
     true to R.string.tatrak_blog_alerts_on,

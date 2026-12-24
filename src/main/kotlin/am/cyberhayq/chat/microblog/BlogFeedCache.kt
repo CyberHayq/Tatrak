@@ -5,6 +5,7 @@ import am.cyberhayq.chat.microblog.BlogReaderSchema.POST
 import am.cyberhayq.chat.microblog.BlogReaderSchema.READ
 import am.cyberhayq.chat.microblog.BlogReaderSchema.SEEN
 import am.cyberhayq.chat.microblog.BlogReaderSchema.UNREAD
+import am.cyberhayq.chat.ui.microblog.AuthorPosts
 import am.cyberhayq.chat.ui.microblog.BlogContact
 import am.cyberhayq.chat.ui.microblog.ContactsFeed
 import am.cyberhayq.chat.ui.microblog.ContactsFeedInput
@@ -58,7 +59,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
@@ -67,7 +70,7 @@ import kotlinx.coroutines.withContext
  * the service's serial database writer, so a read never overtakes an earlier write. A row is
  * displayable only within [LIFETIME] of its validation on the monotonic clock of the same boot.
  * Also reads the pages from the server, for the feeds and for [BlogEvents] and reconnects, and
- * hands each result to every open [ContactsFeed].
+ * hands each result to every open [ContactsFeed] and [AuthorPosts].
  */
 class BlogFeedCache(
     private val service: XmppConnectionService,
@@ -93,14 +96,22 @@ class BlogFeedCache(
 
     internal sealed interface Read {
         /**
-         * [complete] is false when some item was skipped: unreadable, too large or malformed. [listed]: the valid item IDs of the reply.
-         * [denied]: a confirmed denial, read as an empty page.
+         * [posts], newest first. [complete] is false when some item was skipped: unreadable, too large or malformed.
+         * [listed]: the valid item IDs of the reply. [denied]: a confirmed denial, read as an empty page; [missing]: it says there is no such blog.
+         * [count]: how many items the reply lists, readable or not. [dropped]: the posts read whole that did not fit the
+         * reply's byte budget. [settled]: the posts, by the date
+         * of their last change, that came in date order, without the first: the reply reaches back past each of them, so a
+         * post it does not list although it is newer than one is gone. An edited post comes last and proves nothing.
          */
         data class Items(
             val posts: List<ContactsFeed.Post>,
             val complete: Boolean = true,
             val listed: Set<String> = emptySet(),
             val denied: Boolean = false,
+            val missing: Boolean = false,
+            val count: Int = 0,
+            val dropped: List<ContactsFeed.Post> = emptyList(),
+            val settled: List<ContactsFeed.Post> = emptyList(),
         ) : Read
         data object Unsupported : Read
         data object Skipped : Read
@@ -121,7 +132,14 @@ class BlogFeedCache(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     /** The open feeds, which get every page read; weak, as a feed is never closed explicitly. */
     internal val feeds: MutableSet<ContactsFeed> = Collections.newSetFromMap(WeakHashMap())
+    /** The open author lists, which get their own author's page reads; weak, as the feeds are. */
+    internal val lists: MutableSet<AuthorPosts> = Collections.newSetFromMap(WeakHashMap())
     private val permits = HashMap<String, Semaphore>()
+    // Per account: the publishers read, with the catch-up, since it last came online. The connection cannot tell: it is reused.
+    private val caughtUp = HashMap<String, MutableSet<String>>()
+    // Keys whose next read is followed by the exact reads of [checkOffPage].
+    private val checks = HashSet<Pair<String, String>>()
+    private val checking = Mutex()
     // The running read per (reader, publisher), with the connection it reads on.
     private val reads = HashMap<Pair<String, String>, Pair<XmppConnection, Deferred<Boolean>>>()
     // Keys with an event or reconnect reread queued or running, and those a signal reached while its request ran.
@@ -148,6 +166,10 @@ class BlogFeedCache(
 
     /** Whether the stored follows are in memory; until then no view or viewer shows them. Snapshot state. */
     var followsLoaded by mutableStateOf(false)
+        private set
+
+    /** The kind of the last event [BlogEvents] passed on; any thread. */
+    @Volatile @VisibleForTesting internal var lastEvent: String? = null
         private set
 
     init {
@@ -196,7 +218,10 @@ class BlogFeedCache(
      * copy, and an item this process hides is left out. A new row takes the sort key the caller
      * gives, a stored one keeps its first: a reread without an open feed has no sort keys in memory.
      * Expired pages and the oldest beyond [MAX_PAGES] go in the same transaction. False on a database
-     * error; the copy is then no longer displayable.
+     * error; the copy is then no longer displayable. Without [store] (an incomplete page) the copy stays
+     * as it is, and the rows only count as unread and alert. So do the [older] ones, off the page, always.
+     * [listed] and [count] are the reply's: a page of [PAGE_SIZE] items or more keeps the unread state of
+     * the items off it.
      */
     suspend fun replace(
         account: String,
@@ -206,6 +231,10 @@ class BlogFeedCache(
         elapsed: Long = SystemClock.elapsedRealtime(),
         followWritesAtSend: Int? = null,
         denied: Boolean = false,
+        listed: Set<String> = rows.mapTo(HashSet()) { it.itemId },
+        count: Int = 0,
+        older: List<Row> = emptyList(),
+        store: Boolean = true,
     ): Boolean {
         if (service.databaseBackend == null) return true
         val reader = service.accounts.firstOrNull { it.uuid == account }
@@ -224,47 +253,50 @@ class BlogFeedCache(
                         "SELECT 1 FROM ${Account.TABLENAME} WHERE ${Account.UUID} = ?", arrayOf(account),
                     ).use { it.moveToFirst() }
                     val kept = if (valid) rows.filterNot { hidesItem(account, publisher, it.itemId) } else emptyList()
-                    // Removed by item ID: two writes can share a millisecond. A page holds at most 20 items.
-                    db.execSQL(
-                        "DELETE FROM $POST WHERE account_uuid = ? AND publisher = ?" +
-                            " AND item_id NOT IN (${kept.joinToString { "?" }})",
-                        arrayOf<Any?>(account, publisher, *kept.map { it.itemId }.toTypedArray()),
-                    )
-                    val held = holders(account, publisher, null)
-                    for (row in kept) {
-                        // A row a viewer still reads stays undisplayable: the viewer settles it.
-                        val at = held[row.itemId] ?: boot
+                    if (store) {
+                        // Removed by item ID: two writes can share a millisecond. A page holds at most 20 items.
                         db.execSQL(
-                            "INSERT OR IGNORE INTO $POST (account_uuid, publisher, item_id, atom_id, title, body," +
-                                " sort_at, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, now, elapsed, at),
+                            "DELETE FROM $POST WHERE account_uuid = ? AND publisher = ?" +
+                                " AND item_id NOT IN (${kept.joinToString { "?" }})",
+                            arrayOf<Any?>(account, publisher, *kept.map { it.itemId }.toTypedArray()),
+                        )
+                        val held = holders(account, publisher, null)
+                        for (row in kept) {
+                            // A row a viewer still reads stays undisplayable: the viewer settles it.
+                            val at = held[row.itemId] ?: boot
+                            db.execSQL(
+                                "INSERT OR IGNORE INTO $POST (account_uuid, publisher, item_id, atom_id, title, body," +
+                                    " sort_at, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, now, elapsed, at),
+                            )
+                            db.execSQL(
+                                "UPDATE $POST SET atom_id = ?, title = ?, body = ?, validated_at = ?," +
+                                    " validated_elapsed = ?, validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND item_id = ?",
+                                arrayOf<Any?>(row.atomId, row.title, row.body, now, elapsed, at, account, publisher, row.itemId),
+                            )
+                        }
+                        // By the clock, not [now]: a read sent later may already have stored a later validation.
+                        val clock = System.currentTimeMillis()
+                        db.execSQL(
+                            "DELETE FROM $POST WHERE validated_at <= ? OR validated_at > ? OR sort_at > validated_at",
+                            arrayOf<Any?>(clock - LIFETIME, maxOf(now, clock)),
                         )
                         db.execSQL(
-                            "UPDATE $POST SET atom_id = ?, title = ?, body = ?, validated_at = ?," +
-                                " validated_elapsed = ?, validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND item_id = ?",
-                            arrayOf<Any?>(row.atomId, row.title, row.body, now, elapsed, at, account, publisher, row.itemId),
+                            "DELETE FROM $POST WHERE rowid IN (SELECT p.rowid FROM $POST p JOIN" +
+                                " (SELECT account_uuid AS a, publisher AS b FROM $POST GROUP BY a, b" +
+                                " ORDER BY MAX(validated_at) DESC LIMIT -1 OFFSET $MAX_PAGES) old" +
+                                " ON p.account_uuid = old.a AND p.publisher = old.b)",
                         )
                     }
-                    // By the clock, not [now]: a read sent later may already have stored a later validation.
-                    val clock = System.currentTimeMillis()
-                    db.execSQL(
-                        "DELETE FROM $POST WHERE validated_at <= ? OR validated_at > ? OR sort_at > validated_at",
-                        arrayOf<Any?>(clock - LIFETIME, maxOf(now, clock)),
-                    )
-                    db.execSQL(
-                        "DELETE FROM $POST WHERE rowid IN (SELECT p.rowid FROM $POST p JOIN" +
-                            " (SELECT account_uuid AS a, publisher AS b FROM $POST GROUP BY a, b" +
-                            " ORDER BY MAX(validated_at) DESC LIMIT -1 OFFSET $MAX_PAGES) old" +
-                            " ON p.account_uuid = old.a AND p.publisher = old.b)",
-                    )
                     // A disabled or blocked reader keeps its unread rows: they count again once it is back.
                     // A denial, or a reply to a request sent before the follow was stored, takes no baseline: a later read does.
                     val mayBaseline = !denied && (followWritesAtSend == null || followWritesAtSend == (followWrites[account to publisher] ?: 0))
                     if (valid) {
-                        val counted = recount(db, account, publisher, kept.map { it.itemId }, reader?.jid?.asBareJid()?.toString(), now, mayBaseline)
+                        val news = kept + older.filterNot { hidesItem(account, publisher, it.itemId) }
+                        val counted = recount(db, account, publisher, news.map { it.itemId }, listed, count >= PAGE_SIZE, reader?.jid?.asBareJid()?.toString(), now, mayBaseline)
                         unread = counted
                         // Nor is it observed: a post it lists may first turn unread later.
-                        if (mayBaseline) alerts = observe(db, account, publisher, kept, counted)
+                        if (mayBaseline) alerts = observe(db, account, publisher, news, counted)
                     }
                     db.setTransactionSuccessful()
                 } finally {
@@ -273,9 +305,9 @@ class BlogFeedCache(
                 unread?.let { items -> setUnread(account, publisher, items) { it in items } }
                 if (reader != null && alerts.isNotEmpty()) BlogAlerts.post(service, reader, publisher, alerts)
                 // Only a failed publisher invalidation is superseded; a denied item stays hidden.
-                hidden.removeAll { it.account == account && it.publisher == publisher && !it.domain && it.item == null }
+                if (store) hidden.removeAll { it.account == account && it.publisher == publisher && !it.domain && it.item == null }
             }
-            if (stored == null) invalidate(account, publisher, domain = false, item = null)
+            if (stored == null && store) invalidate(account, publisher, domain = false, item = null)
             stored != null
         }
     }
@@ -542,15 +574,20 @@ class BlogFeedCache(
 
     /**
      * From [BlogEvents], any thread: rereads the page the account caches for the publisher, or of a
-     * followed author even without one, unless the event is to be ignored.
+     * followed author even without one, unless the event is to be ignored. Any [kind] but "items" can
+     * mean a removed post, so the unread posts off the page are checked too.
      */
-    internal fun event(account: Account, publisher: Jid) {
+    internal fun event(account: Account, publisher: Jid, kind: String) {
+        lastEvent = kind
         scope.launch {
             followsReady()
             val key = account.uuid to publisher.toString()
-            if (!ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection)) return@launch
+            if (!allows(account.uuid, publisher, account.xmppConnection)) return@launch
             // A page under a read is marked in storage, so the running read counts as the cached page.
-            if (key in rereads || key in reads || follows[key] == true || key.second in cached(account.uuid, key.second)) reread(account, publisher)
+            if (key in rereads || key in reads || follows[key] == true || key.second in cached(account.uuid, key.second)) {
+                if (kind != "items") checks += key
+                reread(account, publisher)
+            }
         }
     }
 
@@ -561,6 +598,8 @@ class BlogFeedCache(
      */
     fun online(account: Account) {
         scope.launch {
+            // A new set: a read still running for the old one must not count for this connection.
+            caughtUp[account.uuid] = HashSet()
             followsReady()
             // Checked here, not by the caller: the account can go offline again before this runs.
             if (!account.isOnlineAndConnected) return@launch
@@ -571,14 +610,20 @@ class BlogFeedCache(
             }.map { it.toString() }
             for (publisher in (cached(account.uuid) + running + unsubscribed).take(MAX_PAGES)) {
                 val address = Jid.ofOrInvalid(publisher)
-                if (ContactsFeedInput.allows(service, account.uuid, address, account.xmppConnection)) reread(account, address)
+                if (allows(account.uuid, address, account.xmppConnection)) reread(account, address)
             }
         }
     }
 
-    /** The publishers (or only [publisher]) whose page the reader has in an open feed or in storage. */
+    /** Whether a read of [publisher] may go out under [account] and be shown: by the feeds' check, or by an open author list's own. */
+    private fun allows(account: String, publisher: Jid, connection: XmppConnection? = null): Boolean =
+        ContactsFeedInput.allows(service, account, publisher, connection) ||
+            (lists.any { it.key == BlogContact(account, publisher) } && AuthorPosts.allows(service, account, publisher, connection))
+
+    /** The publishers (or only [publisher]) whose page the reader has in an open feed, an open author list or in storage. */
     private suspend fun cached(account: String, publisher: String? = null): Set<String> =
-        feeds.flatMapTo(HashSet()) { it.cached(account) } + fresh(account, System.currentTimeMillis(), publisher).orEmpty().map { it.publisher }
+        feeds.flatMapTo(HashSet()) { it.cached(account) } +
+            lists.filter { it.key.reader == account }.map { it.key.publisher.toString() } + fresh(account, System.currentTimeMillis(), publisher).orEmpty().map { it.publisher }
 
     /** One reread per key; a signal while its request runs schedules exactly one more, a signal before it is merged into it. */
     private fun reread(account: Account, publisher: Jid) {
@@ -608,49 +653,61 @@ class BlogFeedCache(
         val author = publisher.toString()
         val key = BlogContact(account, publisher)
         // The live recheck as the request is sent: the account can go offline, or drop the contact, while this waits.
-        val allowed = { ContactsFeedInput.allows(service, account, publisher, connection) }
+        val allowed = { allows(account, publisher, connection) }
         if (!allowed()) return true
         val token = token()
         var settled = false
+        // Taken by this read as its request is sent; given back unless the page was applied.
+        var check = false
         try {
             if (!prepare(account, author, token)) return false
             // When the request is sent, on both clocks: the reply confirms the page as of then.
             var sentAt = 0L
             var sent = 0L
             var followWritesAtSend = 0
+            var caught = caughtUp.getOrPut(account) { HashSet() }
             val result = permits.getOrPut(account) { Semaphore(4) }.withPermit {
                 if (!allowed()) return@withPermit Read.Skipped
                 sentAt = System.currentTimeMillis()
                 sent = SystemClock.elapsedRealtime()
                 followWritesAtSend = followWrites[account to author] ?: 0
+                caught = caughtUp.getOrPut(account) { HashSet() }
+                check = checks.remove(account to author)
                 readPage(connection, publisher, sentAt)
             }
             when (result) {
                 is Read.Items -> {
+                    // Only a stored page uses the connection's first read up, so a failed catch-up runs again at the next one.
+                    val first = author !in caught
+                    val older = if (first && result.count >= PAGE_SIZE) catchUp(account, publisher, connection, result, allowed) ?: return false else Read.Items(emptyList())
                     // Before the checks: nothing may suspend between the last one and an incomplete reply's publication.
                     val keys = storedSortKeys(account, author)
                     if (result.complete && !allowed()) {
                         // Nothing is added any more, but what the reply no longer lists is gone; the rest is refinalized below.
-                        retain(account, author, result.listed)
+                        retain(account, author, result)
                         publish(key, Read.Removed(result.listed))
                         return true
                     }
                     if (!allowed()) return true
                     val posts = ordered(account, result.posts, keys)
-                    if (!result.complete) {
-                        // Some items were not readable: storage keeps its copy and original expiry (refinalized below).
-                        publish(key, result.copy(posts = posts), sent)
-                        // What the reply no longer lists is gone, so it is no longer unread; the unreadable items keep their state.
-                        retain(account, author, result.listed, posts = false)
-                        return true
-                    }
-                    settled = true
-                    val rows = posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt) }
-                    val stored = replace(account, author, rows, sentAt, sent, followWritesAtSend, result.denied)
+                    // Some items were not readable: storage keeps its copy and original expiry (refinalized below).
+                    if (!result.complete) publish(key, result.copy(posts = posts), sent)
+                    settled = result.complete
+                    fun rows(posts: List<ContactsFeed.Post>) =
+                        posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt) }
+                    val stored = replace(
+                        account, author, rows(posts + result.dropped), sentAt, sent, followWritesAtSend, result.denied,
+                        result.listed, result.count, rows(older.posts), store = result.complete,
+                    )
                     // The write may have waited: the reply can be too old, or its reader or author gone.
-                    when {
-                        !ContactsFeedInput.allows(service, account, publisher) -> publish(key, Read.Removed(result.listed))
-                        SystemClock.elapsedRealtime() - sent < LIFETIME -> publish(key, Read.Items(posts), sent)
+                    if (result.complete) when {
+                        !allows(account, publisher) -> publish(key, Read.Removed(result.listed))
+                        SystemClock.elapsedRealtime() - sent < LIFETIME -> publish(key, result.copy(posts = posts), sent)
+                    }
+                    if (stored) {
+                        caught += author
+                        if (first || check) scope.launch { checkOffPage(account, publisher, connection, result.listed + older.listed) }
+                        check = false
                     }
                     return stored
                 }
@@ -660,28 +717,108 @@ class BlogFeedCache(
             }
             return true
         } finally {
+            if (check) checks += account to author
             if (!settled) withContext(NonCancellable) { refinalize(account, author, token) }
         }
     }
 
     /**
-     * The reader's stored copy keeps only the [listed] items, as they are; if that fails, the whole copy is invalidated.
-     * Without [posts], only the unread rows are trimmed.
+     * After a full newest [page] of a followed author with no known item (posts published while offline):
+     * reads the newest 40, 60, 80, 100 until a reply has a known item or lists fewer than asked. The
+     * unknown posts off the [page] with every item ID read; null when a read failed.
      */
-    private suspend fun retain(account: String, publisher: String, listed: Set<String>, posts: Boolean = true) {
+    private suspend fun catchUp(account: String, publisher: Jid, connection: XmppConnection, page: Read.Items, allowed: () -> Boolean): Read.Items? {
+        val posts = LinkedHashMap<String, ContactsFeed.Post>()
+        val listed = HashSet<String>()
+        var read = page
+        var limit = PAGE_SIZE
+        while (true) {
+            val (known, unknown) = news(account, publisher.toString(), read) ?: return null
+            unknown.forEach { if (it.link.id !in page.listed) posts[it.link.id] = it }
+            listed += read.listed
+            if (known || read.count < limit || limit >= MAX_HISTORY) return Read.Items(posts.values.toList(), listed = listed)
+            limit += PAGE_SIZE
+            read = permits.getOrPut(account) { Semaphore(4) }.withPermit {
+                if (allowed()) readPage(connection, publisher, System.currentTimeMillis(), limit) else null
+            } as? Read.Items ?: return null
+            if (read.denied) return null
+        }
+    }
+
+    /**
+     * Whether [page] holds an item the reader knows (stored, marked read, seen, or older than the follow's
+     * baseline), and its posts it does not know. An author without a baseline has no news; null on a database error.
+     */
+    private suspend fun news(account: String, publisher: String, page: Read.Items): Pair<Boolean, List<ContactsFeed.Post>>? {
+        val none = true to emptyList<ContactsFeed.Post>()
+        if (service.databaseBackend == null) return none
+        return withContext(executor.asCoroutineDispatcher()) {
+            guarded {
+                val db = service.databaseBackend.readableDatabase
+                val baseline = db.rawQuery(
+                    "SELECT baseline_at FROM $FOLLOW WHERE account_uuid = ? AND publisher = ? AND followed = 1 AND baseline_at IS NOT NULL", arrayOf(account, publisher),
+                ).use { if (it.moveToFirst()) it.getLong(0) else return@guarded none }
+                val known = listOf(POST, READ, SEEN).flatMapTo(HashSet()) { items(db, it, account, publisher) }
+                val (before, after) = (page.posts + page.dropped).partition { it.published.toEpochMilli() <= baseline }
+                (before.isNotEmpty() || page.listed.any { it in known }) to after.filter { it.link.id !in known }
+            }
+        }
+    }
+
+    /** On the database thread: the item IDs [table] holds for the reader and publisher. */
+    private fun items(db: SQLiteDatabase, table: String, account: String, publisher: String): Set<String> =
+        db.rawQuery("SELECT item_id FROM $table WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher))
+            .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+
+    /**
+     * Reads the reader's unread posts of [publisher] that are not [listed], one at a time: a post pushed
+     * off the page stays unread, a removed or denied one goes. Any other outcome keeps it for the next check.
+     */
+    private suspend fun checkOffPage(account: String, publisher: Jid, connection: XmppConnection, listed: Set<String>) {
+        val author = publisher.toString()
+        val items = unreadItems.keys.filter { it.first == account && it.second == author && it.third !in listed }.map { it.third }
+        for (item in items) checking.withLock {
+            if (!allows(account, publisher, connection)) return
+            // Read or removed while this waited.
+            if (!unread(account, publisher, item)) return@withLock
+            when (PostReader.read(connection, PostLink.Item(publisher, item))) {
+                PostResult.Failure.Denied, PostResult.Failure.Unavailable -> deny(account, author, item)
+                PostResult.Failure.Connection -> return
+                else -> Unit
+            }
+        }
+    }
+
+    /** The newest [limit] items for an open author list, which alone keeps them: nothing is stored, counted or alerted. Null when the read failed. Main thread. */
+    internal suspend fun older(account: String, publisher: Jid, connection: XmppConnection, limit: Int): Read.Items? {
+        val allowed = { allows(account, publisher, connection) }
+        val read = permits.getOrPut(account) { Semaphore(4) }.withPermit {
+            if (allowed()) readPage(connection, publisher, System.currentTimeMillis(), limit) else null
+        } as? Read.Items ?: return null
+        val keys = storedSortKeys(account, publisher.toString())
+        return if (allowed()) read.copy(posts = ordered(account, read.posts, keys)) else null
+    }
+
+    /**
+     * The reader's stored copy keeps only the items [page] lists, as they are; if that fails, the whole copy is
+     * invalidated. So do the unread rows, unless the page is full: it says nothing of the items off it.
+     */
+    private suspend fun retain(account: String, publisher: String, page: Read.Items) {
         if (service.databaseBackend == null) return
+        val listed = page.listed
+        val whole = page.count < PAGE_SIZE
         withContext(NonCancellable + executor.asCoroutineDispatcher()) {
             val removed = guarded {
                 val db = service.databaseBackend.writableDatabase
-                for (table in if (posts) listOf(POST, UNREAD) else listOf(UNREAD)) {
+                for (table in if (whole) listOf(POST, UNREAD) else listOf(POST)) {
                     db.execSQL(
                         "DELETE FROM $table WHERE account_uuid = ? AND publisher = ? AND item_id NOT IN (${listed.joinToString { "?" }})",
                         arrayOf<Any?>(account, publisher, *listed.toTypedArray()),
                     )
                 }
-                setUnread(account, publisher) { it in listed }
+                if (whole) setUnread(account, publisher) { it in listed }
             }
-            if (removed == null && posts) invalidate(account, publisher, domain = false, item = null)
+            if (removed == null) invalidate(account, publisher, domain = false, item = null)
         }
     }
 
@@ -699,6 +836,7 @@ class BlogFeedCache(
 
     private fun publish(key: BlogContact, read: Read, received: Long = SystemClock.elapsedRealtime()) {
         feeds.toList().forEach { it.apply(key, read, received) }
+        lists.filter { it.key == key }.forEach { it.apply(read) }
     }
 
     /** Each post with its first sort key: from the service's map, else from storage, else the reply's time. */
@@ -708,16 +846,16 @@ class BlogFeedCache(
         })
     }
 
-    private suspend fun readPage(connection: XmppConnection, publisher: Jid, sentAt: Long): Read? = try {
+    private suspend fun readPage(connection: XmppConnection, publisher: Jid, sentAt: Long, limit: Int = PAGE_SIZE): Read? = try {
         val request = Iq(Iq.Type.GET).apply {
             to = publisher
             addExtension(PubSub()).apply {
                 addExtension(PubSub.ItemsWrapper()).apply {
                     setNode(MICROBLOG_NODE)
-                    setMaxItems(PAGE_SIZE)
+                    setMaxItems(limit)
                 }
                 addExtension(RsmSet()).apply {
-                    addExtension(Max()).setMax(PAGE_SIZE)
+                    addExtension(Max()).setMax(limit)
                     addExtension(Before())
                 }
             }
@@ -726,8 +864,8 @@ class BlogFeedCache(
         val items = result.getOnlyExtension(PubSub::class.java)
             ?.getOnlyExtension(PubSub.ItemsWrapper::class.java)
         if (result.type != Iq.Type.RESULT || result.from != publisher || items?.node != MICROBLOG_NODE ||
-            items.children.size > PAGE_SIZE
-        ) null else decodePage(publisher, items, sentAt)
+            items.children.size > limit
+        ) null else decodePage(publisher, items, sentAt, PAGE_BYTES * (limit / PAGE_SIZE))
     } catch (_: TimeoutCancellationException) {
         null
     } catch (_: TimeoutException) {
@@ -737,18 +875,21 @@ class BlogFeedCache(
             is Condition.FeatureNotImplemented, is Condition.ServiceUnavailable,
             is Condition.RemoteServerNotFound -> Read.Unsupported
             else -> when (PostReader.failure(error)) {
-                PostResult.Failure.Denied, PostResult.Failure.Unavailable -> Read.Items(emptyList(), denied = true)
+                PostResult.Failure.Denied -> Read.Items(emptyList(), denied = true)
+                PostResult.Failure.Unavailable -> Read.Items(emptyList(), denied = true, missing = true)
                 else -> null
             }
         }
     }
 
-    private fun decodePage(publisher: Jid, items: PubSub.ItemsWrapper, sentAt: Long): Read.Items {
-        var remaining = PAGE_BYTES
+    private fun decodePage(publisher: Jid, items: PubSub.ItemsWrapper, sentAt: Long, budget: Int): Read.Items {
         // Not after the validation, which is when the request was sent; milliseconds, as stored.
         val now = Instant.ofEpochMilli(sentAt)
         val ids = HashSet<String>()
-        val posts = items.children.mapNotNull { child ->
+        val sizes = HashMap<String, Int>()
+        val settled = ArrayList<ContactsFeed.Post>()
+        var latest = Instant.MIN
+        val whole = items.children.mapNotNull { child ->
             val item = child as? PubSub.Item ?: return@mapNotNull null
             val id = item.id?.takeIf { it.isNotEmpty() && it.length <= 1024 && ids.add(it) } ?: return@mapNotNull null
             val entry = item.children.singleOrNull()
@@ -758,22 +899,39 @@ class BlogFeedCache(
             val parts = listOfNotNull(text.title, text.body)
             if (parts.sumOf { it.length } > POST_BYTES) return@mapNotNull null
             val bytes = parts.sumOf { it.toByteArray(Charsets.UTF_8).size }
-            if (bytes > POST_BYTES || bytes > remaining) return@mapNotNull null
-            remaining -= bytes
-            val timestamp = entry.findChild("published", PostReader.ATOM)?.content
-                ?: entry.findChild("updated", PostReader.ATOM)?.content
-            val published = try {
-                // The sort key is stored as epoch milliseconds, which Instant's range exceeds.
-                timestamp?.takeIf { it.length <= 40 }?.let(Instant::parse)?.truncatedTo(ChronoUnit.MILLIS)?.coerceAtMost(now)?.also { it.toEpochMilli() } ?: now
-            } catch (_: DateTimeParseException) {
-                now
-            } catch (_: ArithmeticException) {
-                now
+            if (bytes > POST_BYTES) return@mapNotNull null
+            sizes[id] = bytes
+            fun time(name: String) = entry.findChild(name, PostReader.ATOM)?.content?.let { timestamp ->
+                try {
+                    // The sort key is stored as epoch milliseconds, which Instant's range exceeds.
+                    timestamp.takeIf { it.length <= 40 }?.let(Instant::parse)?.truncatedTo(ChronoUnit.MILLIS)?.coerceAtMost(now)?.also { it.toEpochMilli() } ?: now
+                } catch (_: DateTimeParseException) {
+                    now
+                } catch (_: ArithmeticException) {
+                    now
+                }
             }
+            val updated = time("updated")
+            val published = time("published") ?: updated ?: now
             val atomId = entry.findChild("id", PostReader.ATOM)?.content?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 }
-            ContactsFeed.Post(PostLink.Item(publisher, id), text, published, atomId)
+            ContactsFeed.Post(PostLink.Item(publisher, id), text, published, atomId).also { post ->
+                val changed = maxOf(published, updated ?: published)
+                if (changed >= latest) {
+                    latest = changed
+                    settled += post.copy(published = changed)
+                }
+            }
+        }.sortedByDescending { it.published }
+        // From the newest post to the first that does not fit, so the posts kept have no gap.
+        var remaining = budget
+        val posts = whole.takeWhile { post ->
+            remaining -= sizes.getValue(post.link.id)
+            remaining >= 0
         }
-        return Read.Items(posts, complete = posts.size == items.children.size, listed = ids)
+        return Read.Items(
+            posts, complete = posts.size == items.children.size, listed = ids, count = items.children.size,
+            dropped = whole.drop(posts.size), settled = settled.drop(1),
+        )
     }
 
     private suspend fun mark(account: String, publisher: String, item: String?, from: Int, to: Int, viewer: () -> Unit = {}): Boolean {
@@ -816,34 +974,37 @@ class BlogFeedCache(
     }
 
     /**
-     * On the database thread, in [replace]'s transaction: the unread items of the reader's newest page
-     * of a followed [publisher], the [items] it keeps without a read marker. A follow without a baseline
-     * marks them all read and takes one (decision 1 of the read markers plan), only when [mayBaseline].
+     * On the database thread, in [replace]'s transaction: the reader's unread items of a followed
+     * [publisher]: the [items] without a read marker, and those already unread, unless this process hides
+     * them or a page that is not [full] no longer lists them. A follow without a baseline marks every
+     * [listed] item read and takes one (decision 1 of the read markers plan), only when [mayBaseline].
      */
-    private fun recount(db: SQLiteDatabase, account: String, publisher: String, items: List<String>, own: String?, now: Long, mayBaseline: Boolean): Set<String> {
+    private fun recount(
+        db: SQLiteDatabase, account: String, publisher: String, items: List<String>, listed: Set<String>, full: Boolean, own: String?, now: Long, mayBaseline: Boolean,
+    ): Set<String> {
         val baseline = db.rawQuery(
             "SELECT baseline_at IS NOT NULL FROM $FOLLOW WHERE account_uuid = ? AND publisher = ? AND followed = 1", arrayOf(account, publisher),
         ).use { if (it.moveToFirst()) it.getInt(0) == 1 else null }
-        db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher))
         // The account's own posts never are unread.
-        if (baseline == null || publisher == own || (!baseline && !mayBaseline)) return emptySet()
-        for (item in items) {
-            if (baseline) {
-                db.execSQL(
-                    "INSERT INTO $UNREAD (account_uuid, publisher, item_id) SELECT ?, ?, ? WHERE NOT EXISTS" +
-                        " (SELECT 1 FROM $READ WHERE account_uuid = ? AND publisher = ? AND item_id = ?)",
-                    arrayOf(account, publisher, item, account, publisher, item),
-                )
-            } else {
-                db.execSQL(
-                    "INSERT OR IGNORE INTO $READ (account_uuid, publisher, item_id, read_at) VALUES (?, ?, ?, ?)",
-                    arrayOf<Any>(account, publisher, item, now),
-                )
-            }
+        if (baseline != true || publisher == own) {
+            db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher))
+            if (baseline == null || publisher == own || !mayBaseline) return emptySet()
+            for (item in listed) db.execSQL(
+                "INSERT OR IGNORE INTO $READ (account_uuid, publisher, item_id, read_at) VALUES (?, ?, ?, ?)",
+                arrayOf<Any>(account, publisher, item, now),
+            )
+            db.execSQL("UPDATE $FOLLOW SET baseline_at = ? WHERE account_uuid = ? AND publisher = ?", arrayOf<Any>(now, account, publisher))
+            return emptySet()
         }
-        if (!baseline) db.execSQL("UPDATE $FOLLOW SET baseline_at = ? WHERE account_uuid = ? AND publisher = ?", arrayOf<Any>(now, account, publisher))
-        return db.rawQuery("SELECT item_id FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher))
-            .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+        for (item in items(db, UNREAD, account, publisher)) if (hidesItem(account, publisher, item) || (!full && item !in listed)) {
+            db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ? AND item_id = ?", arrayOf(account, publisher, item))
+        }
+        for (item in items) db.execSQL(
+            "INSERT OR IGNORE INTO $UNREAD (account_uuid, publisher, item_id) SELECT ?, ?, ? WHERE NOT EXISTS" +
+                " (SELECT 1 FROM $READ WHERE account_uuid = ? AND publisher = ? AND item_id = ?)",
+            arrayOf(account, publisher, item, account, publisher, item),
+        )
+        return items(db, UNREAD, account, publisher)
     }
 
     /**
@@ -934,8 +1095,9 @@ class BlogFeedCache(
         /** How long a page read stays displayable without a new successful read. */
         const val LIFETIME = 5 * 60_000L
         const val MAX_PAGES = 40
-        // shortcut: read state covers the newest 20 items, so an unread post pushed off that page loses it; older history (2e) can keep it.
         const val PAGE_SIZE = 20
+        /** The most items one read asks for, in steps of [PAGE_SIZE]. */
+        const val MAX_HISTORY = 100
         private const val POST_BYTES = 32 * 1024
         private const val PAGE_BYTES = 256 * 1024
         // Negative, so a marked row is never displayable; from a random start, so an earlier process's mark is never restored.

@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.microblog.BlogAlerts
+import am.cyberhayq.chat.microblog.BlogFeedCache
 import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -164,14 +166,12 @@ private fun FeedPage(
     retry: Boolean,
     loadFollows: (suspend () -> Unit)?,
 ) {
-    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var batch by remember(input.selected) { mutableIntStateOf(0) }
     // Per account: a refresh left unfinished must not force reads for the next account.
     var reload by remember(input.selected) { mutableIntStateOf(0) }
     var consumedReload by remember(input.selected) { mutableIntStateOf(0) }
     var ready by remember(input) { mutableStateOf(false) }
-    var picking by remember(input.selected) { mutableStateOf<PostLink.Item?>(null) }
     val limit = (batch + 1) * ContactsFeed.BATCH_SIZE
     LaunchedEffect(feed, lifecycle, input, batch, reload) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -198,21 +198,76 @@ private fun FeedPage(
         }
     }
     val cards = feed.cards(input)
+    BlogCards(
+        cards = { feed.cards(input) }, cache = input.cache, input = input, selected = input.selected, top = top,
+        header = {
+            item {
+                TextButton(
+                    enabled = !feed.loading,
+                    onClick = { batch = 0; reload++ },
+                ) { Text(stringResource(R.string.tatrak_blog_refresh_feed)) }
+            }
+            if (cards.isEmpty() || feed.failed) item {
+                Text(
+                    text = stringResource(
+                        when {
+                            feed.loading || !ready || waiting -> R.string.please_wait
+                            feed.failed || retry -> R.string.tatrak_blog_feed_retry
+                            else -> view.empty
+                        },
+                    ),
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+            if (feed.limited(input, limit)) item {
+                Text(stringResource(R.string.tatrak_blog_feed_cache_limit), modifier = Modifier.padding(16.dp))
+            }
+        },
+        footer = {
+            if (input.visibleReaders.any { it.authors.size > limit }) item {
+                TextButton(enabled = !feed.loading, onClick = { batch++ }) {
+                    Text(stringResource(view.more))
+                }
+            }
+        },
+    )
+}
+
+/**
+ * The cards of a feed or of an author's list, between [header] and [footer]: marks them read, and opens a post under
+ * its reader, asking which when it has more than one. [input] restarts the read timers, [selected] closes that question.
+ */
+@Composable
+internal fun BlogCards(
+    cards: () -> List<ContactsFeed.Card>,
+    cache: BlogFeedCache?,
+    input: Any,
+    selected: String?,
+    top: Dp,
+    header: LazyListScope.() -> Unit,
+    footer: LazyListScope.() -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var picking by remember(selected) { mutableStateOf<PostLink.Item?>(null) }
+    // For the taps, which look the card up again.
+    val latestCards by rememberUpdatedState(cards)
+    val shownCards = cards()
     val list = rememberLazyListState()
     val mode = BlogReadMode.remember()
     val style = BlogUnreadStyle.remember()
-    val unreadByKey by rememberUpdatedState(cards.filter { it.unread }.associateBy(::cardKey))
+    val unreadByKey by rememberUpdatedState(shownCards.filter { it.unread }.associateBy(::cardKey))
     val markRead: (ContactsFeed.Card) -> Unit = { card ->
-        input.cache?.markRead(card.readers.map { it.id }, card.post.link.publisher, card.post.link.id)
+        cache?.markRead(card.readers.map { it.id }, card.post.link.publisher, card.post.link.id)
     }
     val link = picking
-    val choices = cards.firstOrNull { it.post.link == link }?.readers.orEmpty()
+    val choices = shownCards.firstOrNull { it.post.link == link }?.readers.orEmpty()
     // One condition for the dialog and for marking: a picker whose post lost its last reader is closed.
     val pickerOpen by rememberUpdatedState(link != null && choices.isNotEmpty())
     LaunchedEffect(link, pickerOpen) { if (link != null && !pickerOpen) picking = null }
     val switching = LocalTabSwitching.current
     // A new input (the account filter), mode or view restarts this, and so every card's timer; so does leaving RESUMED.
-    LaunchedEffect(feed, input, lifecycle, mode) {
+    LaunchedEffect(input, lifecycle, mode) {
         if (mode == BlogReadMode.POST) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (mode == BlogReadMode.FEED) {
@@ -243,28 +298,8 @@ private fun FeedPage(
         }
     }
     LazyColumn(Modifier.fillMaxSize().listBottom(), state = list, contentPadding = listPadding(top)) {
-        item {
-            TextButton(
-                enabled = !feed.loading,
-                onClick = { batch = 0; reload++ },
-            ) { Text(stringResource(R.string.tatrak_blog_refresh_feed)) }
-        }
-        if (cards.isEmpty() || feed.failed) item {
-            Text(
-                text = stringResource(
-                    when {
-                        feed.loading || !ready || waiting -> R.string.please_wait
-                        feed.failed || retry -> R.string.tatrak_blog_feed_retry
-                        else -> view.empty
-                    },
-                ),
-                modifier = Modifier.padding(16.dp),
-            )
-        }
-        if (feed.limited(input, limit)) item {
-            Text(stringResource(R.string.tatrak_blog_feed_cache_limit), modifier = Modifier.padding(16.dp))
-        }
-        items(cards, key = ::cardKey) { card ->
+        header()
+        items(shownCards, key = ::cardKey) { card ->
             val text = card.post.text
             val unread = card.unread
             val unreadLabel = stringResource(R.string.tatrak_blog_unread)
@@ -290,7 +325,7 @@ private fun FeedPage(
                 } else null,
                 // The label in both styles: the bold line alone tells a screen reader nothing.
                 modifier = (if (unread) Modifier.semantics { contentDescription = unreadLabel } else Modifier).clickable {
-                    val latest = feed.cards(input).firstOrNull { it.post.link == card.post.link }
+                    val latest = latestCards().firstOrNull { it.post.link == card.post.link }
                     val reader = latest?.readers?.singleOrNull()
                     if (reader != null) {
                         markRead(latest)
@@ -299,11 +334,7 @@ private fun FeedPage(
                 },
             )
         }
-        if (input.visibleReaders.any { it.authors.size > limit }) item {
-            TextButton(enabled = !feed.loading, onClick = { batch++ }) {
-                Text(stringResource(view.more))
-            }
-        }
+        footer()
     }
     if (link != null && pickerOpen) {
         AlertDialog(
@@ -314,7 +345,7 @@ private fun FeedPage(
                     items(choices, key = { it.id }) { reader ->
                         TextButton(onClick = {
                             picking = null
-                            val card = feed.cards(input).firstOrNull { card ->
+                            val card = latestCards().firstOrNull { card ->
                                 card.post.link == link && card.readers.any { it.id == reader.id }
                             }
                             if (card != null) {

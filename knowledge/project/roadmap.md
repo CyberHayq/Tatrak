@@ -95,6 +95,9 @@ state stays on the device.
 New posts from followed authors can raise a notification. The global switch in
 Settings → Notifications is off by default; the bell in the post viewer turns an
 author on or off, per account and on the device only.
+From the post viewer, readers can open all posts of one author, up to the newest
+100, 20 at a time; older posts stay only in memory while the list is open. Posts
+published while the account was offline count as unread.
 
 The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.

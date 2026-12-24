@@ -18,6 +18,7 @@ import im.conversations.android.xmpp.IqErrorException
 import im.conversations.android.xmpp.model.error.Condition
 import im.conversations.android.xmpp.model.error.Error
 import im.conversations.android.xmpp.model.pubsub.PubSub
+import im.conversations.android.xmpp.model.rsm.Set as RsmSet
 import im.conversations.android.xmpp.model.stanza.Iq
 import im.conversations.android.xmpp.model.stanza.Message
 import java.util.concurrent.CopyOnWriteArrayList
@@ -39,7 +40,8 @@ internal val OUTSIDER: Jid = Jid.of("outsider@example.net")
  * platform SQLite. Needs the shadows those classes configure.
  */
 internal class BlogFeedHarness(private val temp: TemporaryFolder) {
-    data class FeedRequest(val account: String, val publisher: Jid, val items: PubSub.ItemsWrapper, val response: SettableFuture<Iq>)
+    /** [set] is the request's RSM `<set>`, null when it has none. */
+    data class FeedRequest(val account: String, val publisher: Jid, val items: PubSub.ItemsWrapper, val response: SettableFuture<Iq>, val set: RsmSet?)
 
     lateinit var service: ReviewFlowsTest.TestService
     val requests = CopyOnWriteArrayList<FeedRequest>()
@@ -79,7 +81,7 @@ internal class BlogFeedHarness(private val temp: TemporaryFolder) {
                     val reply = automaticReply
                     val recorded = author == BLOG_PUBLISHER || author == OUTSIDER || service.accounts.any { it.jid.asBareJid() == author }
                     if (author != null && (recorded || reply != null) && wrapper?.node == MICROBLOG_NODE) {
-                        requests += FeedRequest(account.uuid, author, wrapper, future)
+                        requests += FeedRequest(account.uuid, author, wrapper, future, request.getOnlyExtension(PubSub::class.java)?.getOnlyExtension(RsmSet::class.java))
                         reply?.invoke(author, future)
                     } else {
                         future.setException(IqErrorException(denied()))

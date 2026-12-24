@@ -175,7 +175,7 @@ public class PubSubManager extends AbstractManager {
         final var from = message.getFrom();
         final var isFromBare = from == null || from.isBareJid();
         final var node = items.getNode();
-        if (isFromBare && am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE.equals(node)) { am.cyberhayq.chat.microblog.BlogEvents.event(getAccount(), from, "items"); return; } // Tatrak: blog live updates
+        if (isFromBare && am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE.equals(node)) { am.cyberhayq.chat.microblog.BlogEvents.event(getAccount(), from, items.getRetractions().isEmpty() ? "items" : "retract"); return; } // Tatrak: blog live updates; a retraction checks the unread posts off the newest page
         if (connection.fromAccount(message) && Namespace.BOOKMARKS2.equals(node)) {
             getManager(NativeBookmarkManager.class).handleItems(items);
             return;

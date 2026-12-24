@@ -44,4 +44,10 @@
     <string name="tatrak_blog_alerts_global">Use global setting</string>
     <string name="tatrak_blog_alerts_channel">Blog posts</string>
     <string name="tatrak_blog_alerts_hidden">New post</string>
+    <string name="tatrak_blog_author_posts">All posts by this author</string>
+    <string name="tatrak_blog_author_older">Older posts</string>
+    <string name="tatrak_blog_author_empty">No posts by this author.</string>
+    <string name="tatrak_blog_author_closed">Posts are not shown: the selected account is disabled, or it has blocked this author.</string>
+    <string name="tatrak_blog_author_limit">Older posts are not shown here.</string>
+    <string name="tatrak_blog_author_denied">The selected account does not have access to this author’s posts.</string>
 </resources>

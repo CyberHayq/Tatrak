@@ -252,7 +252,7 @@ is still pending. Planned features have no committed release dates.
 | Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
 | A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
 | App lock (PIN or biometric) | 🗓️ Planned |
-| Personal XMPP blogs (XEP-0277) | Shared text post links, following, and Subscriptions, Contacts and My blog feeds with live updates, unread counts and new post notifications in development builds. Publishing planned. |
+| Personal XMPP blogs (XEP-0277) | Shared text post links, following, and Subscriptions, Contacts and My blog feeds with live updates, unread counts, new post notifications and an author's older posts in development builds. Publishing planned. |
 | Password mode for local encryption | 🗓️ Planned |
 | OMEMO 2 | 🗓️ Planned |
 | Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |

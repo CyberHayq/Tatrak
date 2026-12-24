@@ -50,6 +50,7 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
                     onFollow = { viewModel.follow(link, it) },
                     alerts = viewModel.alerts(link),
                     onAlerts = { viewModel.setAlerts(link, it) },
+                    onAuthor = { state.selected?.let { startActivity(AuthorPostsActivity.intent(this, link.publisher, it.uuid)) } },
                 )
             }
         }

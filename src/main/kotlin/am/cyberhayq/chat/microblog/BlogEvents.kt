@@ -13,6 +13,6 @@ object BlogEvents {
     @JvmStatic
     fun event(account: Account, publisher: Jid?, kind: String) {
         Log.d(Config.LOGTAG, "${account.jid.asBareJid()}: microblog $kind event from $publisher")
-        cache?.event(account, publisher ?: return)
+        cache?.event(account, publisher ?: return, kind)
     }
 }

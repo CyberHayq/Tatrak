@@ -44,4 +44,10 @@
     <string name="tatrak_blog_alerts_global">Как в общих настройках</string>
     <string name="tatrak_blog_alerts_channel">Записи в блогах</string>
     <string name="tatrak_blog_alerts_hidden">Новая запись</string>
+    <string name="tatrak_blog_author_posts">Все записи автора</string>
+    <string name="tatrak_blog_author_older">Более старые записи</string>
+    <string name="tatrak_blog_author_empty">У этого автора нет записей.</string>
+    <string name="tatrak_blog_author_closed">Записи не показаны: выбранный аккаунт отключён или этот автор в нём заблокирован.</string>
+    <string name="tatrak_blog_author_limit">Более старые записи здесь не показываются.</string>
+    <string name="tatrak_blog_author_denied">У выбранного аккаунта нет доступа к записям этого автора.</string>
 </resources>
