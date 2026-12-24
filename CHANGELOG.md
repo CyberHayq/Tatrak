@@ -22,6 +22,11 @@
   Subscriptions view, now the default, shows posts from the authors you follow,
   including authors outside the roster. My blog shows the posts the account has
   published.
+- Mark new posts from followed authors as unread, with a dot or a bold first line, and
+  show their number on the Blogs tab and in the drawer. A post counts as read after
+  its card stays on screen for two seconds, when the feed is opened, or only when the
+  post is opened, as chosen in Settings → Interface. The posts shown on the first read
+  after following an author count as read. Read state stays on the device.
 
 ## 0.9.0-beta.5
 

@@ -45,6 +45,25 @@
 
 
     </PreferenceCategory>
+    <!-- Tatrak: blog read markers -->
+    <PreferenceCategory android:title="@string/tatrak_blogs">
+        <ListPreference
+            android:defaultValue="reading"
+            android:entries="@array/tatrak_blog_read_mode_entries"
+            android:entryValues="@array/tatrak_blog_read_mode_values"
+            android:icon="@drawable/ic_done_all_24dp"
+            android:key="tatrak_blog_read_mode"
+            android:title="@string/tatrak_blog_read_mode"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="dot"
+            android:entries="@array/tatrak_blog_unread_style_entries"
+            android:entryValues="@array/tatrak_blog_unread_style_values"
+            android:icon="@drawable/ic_visibility_24dp"
+            android:key="tatrak_blog_unread_style"
+            android:title="@string/tatrak_blog_unread_style"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
     <PreferenceCategory android:title="@string/pref_input_options">
         <ListPreference
             android:defaultValue="@string/quick_action"

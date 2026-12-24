@@ -65,6 +65,7 @@ import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -164,6 +165,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     /** The selected main tab, or Blogs opened from the drawer without a dock. */
     private var tab by mutableStateOf(MainTab.CHATS)
     private var blogContacts by mutableStateOf<ContactsFeedInput?>(null)
+    // The Blogs badge's accounts; never equal, so each refresh recounts after a block list change (not snapshot state).
+    private var blogAccounts by mutableStateOf(emptyList<String>(), neverEqualPolicy())
     /** A tap on the current tab other than Chats: its list scrolls to the top. */
     private var scrollToTop by mutableIntStateOf(0)
     // the other tabs: made in onCreate, where a fragment may register the call permission request
@@ -225,7 +228,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     LaunchedEffect(order) { if (tab != MainTab.BLOGS && tab !in order) tab = MainTab.CHATS }
                     val shown = if (tab == MainTab.BLOGS || (docked && tab in order)) tab else MainTab.CHATS
                     val onTab = { selected: MainTab -> selectTab(selected) }
-                    val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop) } }
+                    val blogUnread = xmppConnectionService?.blogFeedCache?.unreadCount(blogAccounts) ?: 0
+                    val dock = { selected: MainTab -> @Composable { backdrop: BarBackdrop? -> TabDock(selected, state.account, onTab, backdrop, blogUnread) } }
                     // ItemOptions' blur of the screen under the account switcher
                     val blur by animateDpAsState(if (switcher != null && LocalBarBlur.current != BarBlur.OFF) 12.dp else 0.dp, label = "blur")
                     // two panes: the chat pane shows the voice bar while a chat is shown (Decision 13)
@@ -254,7 +258,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             TabDock(selected, state.account, { tab ->
                                                 cancelSwipe()
                                                 onTab(tab)
-                                            }, backdrop)
+                                            }, backdrop, blogUnread)
                                         }
                                     },
                                     onSwipe = if (docked) onTab else null,
@@ -286,6 +290,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                     voiceBarActions = voiceBarActions,
                                                     onOpenActivity = { showActivity = true },
                                                     media = media,
+                                                    blogUnread = blogUnread,
                                                 )
                                             }
                                         }
@@ -408,6 +413,11 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     /** The shown tab's data, as its own screen refreshed it (roster, block list and conversation updates). */
     private fun refreshTab() {
+        xmppConnectionService?.let { service ->
+            // Read from storage at start, so the badge is right before Blogs is opened or anything is read.
+            service.blogFeedCache.loadFollows()
+            blogAccounts = (AccountFilter.selected(service)?.let(::listOf) ?: service.accounts).filter { it.isEnabled }.map { it.uuid }
+        }
         // MainTabs can draw a previously opened Blogs page before committing a swipe.
         if (tab == MainTab.BLOGS || blogContacts != null) {
             xmppConnectionService?.let { service ->

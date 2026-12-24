@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="tatrak_blog_read_mode_entries">
+        <item>On opening the feed</item>
+        <item>While reading the feed</item>
+        <item>On opening a post</item>
+    </string-array>
+    <string-array name="tatrak_blog_read_mode_values" translatable="false">
+        <item>feed</item>
+        <item>reading</item>
+        <item>post</item>
+    </string-array>
+    <string-array name="tatrak_blog_unread_style_entries">
+        <item>A dot by the author</item>
+        <item>Bold first line</item>
+    </string-array>
+    <string-array name="tatrak_blog_unread_style_values" translatable="false">
+        <item>dot</item>
+        <item>bold</item>
+    </string-array>
+</resources>

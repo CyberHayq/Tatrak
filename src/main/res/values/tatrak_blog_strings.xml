@@ -33,4 +33,7 @@
     <string name="tatrak_blog_unsupported">This post has no supported text.</string>
     <string name="tatrak_blog_auto_open">Open XMPP post links automatically</string>
     <string name="tatrak_blog_auto_open_summary">Open links from other apps without asking when one account is enabled. The publisher’s server will see your XMPP address.</string>
+    <string name="tatrak_blog_unread">Unread</string>
+    <string name="tatrak_blog_read_mode">Mark posts as read</string>
+    <string name="tatrak_blog_unread_style">Unread posts</string>
 </resources>

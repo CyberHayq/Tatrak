@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -99,6 +100,7 @@ internal fun ChatListBottomBar(
     visible: Boolean,
     selected: MainTab,
     onTab: (MainTab) -> Unit,
+    blogUnread: Int = 0,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -115,7 +117,7 @@ internal fun ChatListBottomBar(
                     .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                     .padding(horizontal = 4.dp, vertical = 6.dp)
         ) {
-            DockItems.remember().forEach { TabItem(it, selected, onTab, floating = false, avatar = null) }
+            DockItems.remember().forEach { TabItem(it, selected, onTab, floating = false, avatar = null, blogUnread = blogUnread) }
         }
     }
 }
@@ -288,6 +290,7 @@ internal fun FloatingBottomBar(
     account: AccountHeader?,
     onTab: (MainTab) -> Unit,
     backdrop: BarBackdrop? = null,
+    blogUnread: Int = 0,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -308,7 +311,7 @@ internal fun FloatingBottomBar(
                 .background(bar)
                 .padding(4.dp)
         ) {
-            DockItems.remember().forEach { TabItem(it, selected, onTab, floating = true, avatar = account?.avatar, all = account?.all == true) }
+            DockItems.remember().forEach { TabItem(it, selected, onTab, floating = true, avatar = account?.avatar, all = account?.all == true, blogUnread = blogUnread) }
         }
     }
 }
@@ -334,9 +337,9 @@ internal fun FloatingSearchButton(onClick: () -> Unit, backdrop: BarBackdrop?, m
  * bar or Slate and Sea's, as the chat list shows it.
  */
 @Composable
-internal fun TabDock(selected: MainTab, account: AccountHeader?, onTab: (MainTab) -> Unit, backdrop: BarBackdrop?) {
-    if (LocalFloatingBars.current) FloatingBottomBar(true, selected, account, onTab, backdrop = backdrop)
-    else ChatListBottomBar(true, selected, onTab)
+internal fun TabDock(selected: MainTab, account: AccountHeader?, onTab: (MainTab) -> Unit, backdrop: BarBackdrop?, blogUnread: Int = 0) {
+    if (LocalFloatingBars.current) FloatingBottomBar(true, selected, account, onTab, backdrop = backdrop, blogUnread = blogUnread)
+    else ChatListBottomBar(true, selected, onTab, blogUnread)
 }
 
 /** A dock item's icon and name; Profile can stand for Settings ([profileIsSettings]). */
@@ -353,7 +356,16 @@ internal fun dockIcon(tab: MainTab, profileIsSettings: Boolean): Pair<Int, Int> 
     }
 
 @Composable
-internal fun RowScope.TabItem(tab: MainTab, selected: MainTab, onTab: (MainTab) -> Unit, floating: Boolean, avatar: Bitmap?, all: Boolean = false) {
+internal fun RowScope.TabItem(
+    tab: MainTab,
+    selected: MainTab,
+    onTab: (MainTab) -> Unit,
+    floating: Boolean,
+    avatar: Bitmap?,
+    all: Boolean = false,
+    /** Unread blog posts ([MainTab.BLOGS]'s badge). */
+    blogUnread: Int = 0,
+) {
     val items = DockItems.remember()
     val (icon, label) = dockIcon(tab, profileIsSettings(floating, items))
     // Telegram: a long press on the floating bar's Profile opens the account switcher
@@ -375,6 +387,7 @@ internal fun RowScope.TabItem(tab: MainTab, selected: MainTab, onTab: (MainTab) 
         onLongClick = onLongClick,
         longClickLabel = stringResource(if (switcher != null) R.string.tatrak_switch_account else R.string.tatrak_dock_customize),
         slide = if (switcher != null) LocalSwitcherSlide.current else null,
+        badge = if (tab == MainTab.BLOGS) blogUnread else 0,
     ) {
         if (editor != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             MenuItem(R.string.tatrak_dock_remove, R.drawable.ic_close_24dp) {
@@ -431,6 +444,7 @@ private fun RowScope.DockItem(
     onLongClick: ((Rect) -> Unit)? = null,
     longClickLabel: String? = null,
     slide: SwitcherSlide? = null,
+    badge: Int = 0,
     /** Shown over the item: its long press menu. */
     menu: @Composable () -> Unit = {},
 ) {
@@ -461,17 +475,21 @@ private fun RowScope.DockItem(
                 .padding(vertical = 4.dp),
     ) {
         // [capsule]: Telegram 13's 48 dp tab in its 56 dp bar (MAIN_TABS_HEIGHT), the 12 sp label from 28 dp down
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier.height(if (capsule) 24.dp else 30.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(if (capsule) Color.Transparent else mark)
-                    // the floating bar's selection is the whole tab: no room taken from five narrow tabs
-                    .padding(horizontal = if (capsule) 0.dp else 18.dp),
-        ) {
-            if (all) AllAccountsIcon(24.dp)
-            else if (avatar != null) ChatAvatar(avatar, online = false, size = 24.dp) else Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(if (capsule) 24.dp else 22.dp))
+        Box {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier.height(if (capsule) 24.dp else 30.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(if (capsule) Color.Transparent else mark)
+                        // the floating bar's selection is the whole tab: no room taken from five narrow tabs
+                        .padding(horizontal = if (capsule) 0.dp else 18.dp),
+            ) {
+                if (all) AllAccountsIcon(24.dp)
+                else if (avatar != null) ChatAvatar(avatar, online = false, size = 24.dp) else Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(if (capsule) 24.dp else 22.dp))
+            }
+            // centred on the icon's top end in both bars (the icon is centred in its mark)
+            if (badge > 0) UnreadBadge(badge, TatrakTheme.chatColors.unreadBadge, Modifier.align(Alignment.TopCenter).offset(x = 12.dp, y = (-4).dp))
         }
         // a label too long for a narrow tab shrinks down to 9 sp before it is cut
         val size = if (capsule) 12.sp else 11.sp

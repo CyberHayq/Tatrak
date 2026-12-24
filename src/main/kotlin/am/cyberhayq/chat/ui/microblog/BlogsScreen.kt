@@ -7,15 +7,22 @@ import am.cyberhayq.chat.ui.common.listPadding
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
+import am.cyberhayq.chat.ui.theme.rememberStringPreference
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -31,10 +38,15 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,13 +57,45 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import eu.siacs.conversations.R
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 
 internal enum class BlogFeed(@StringRes val label: Int, @StringRes val empty: Int, @StringRes val more: Int) {
     SUBSCRIPTIONS(R.string.tatrak_blog_subscriptions, R.string.tatrak_blog_subscriptions_empty, R.string.tatrak_blog_more_authors),
     CONTACTS(R.string.contacts, R.string.tatrak_blog_contacts_empty, R.string.tatrak_blog_more_contacts),
     MY_BLOG(R.string.tatrak_blog_my_blog, R.string.tatrak_blog_my_blog_empty, R.string.tatrak_blog_more_authors),
+}
+
+/** When a feed card counts as read, picked in the Interface settings; read by key as `SwipeMethod`. */
+internal enum class BlogReadMode(val key: String) {
+    FEED("feed"),
+    READING("reading"),
+    POST("post");
+
+    companion object {
+        const val KEY = "tatrak_blog_read_mode"
+
+        fun of(key: String?): BlogReadMode = entries.firstOrNull { it.key == key } ?: READING
+
+        @Composable fun remember(): BlogReadMode = of(rememberStringPreference(KEY))
+    }
+}
+
+/** How an unread card is marked: a dot by the author line, or a bold first line. */
+internal enum class BlogUnreadStyle(val key: String) {
+    DOT("dot"),
+    BOLD("bold");
+
+    companion object {
+        const val KEY = "tatrak_blog_unread_style"
+
+        fun of(key: String?): BlogUnreadStyle = entries.firstOrNull { it.key == key } ?: DOT
+
+        @Composable fun remember(): BlogUnreadStyle = of(rememberStringPreference(KEY))
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,7 +191,42 @@ private fun FeedPage(
         }
     }
     val cards = feed.cards(input)
-    LazyColumn(Modifier.fillMaxSize().listBottom(), contentPadding = listPadding(top)) {
+    val list = rememberLazyListState()
+    val mode = BlogReadMode.remember()
+    val style = BlogUnreadStyle.remember()
+    val unreadByKey by rememberUpdatedState(cards.filter { it.unread }.associateBy(::cardKey))
+    val markRead: (ContactsFeed.Card) -> Unit = { card ->
+        input.cache?.markRead(card.readers.map { it.id }, card.post.link.publisher, card.post.link.id)
+    }
+    // A new input (the account filter), mode or view restarts this, and so every card's timer; so does leaving RESUMED.
+    LaunchedEffect(feed, input, lifecycle, mode) {
+        if (mode == BlogReadMode.POST) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (mode == BlogReadMode.FEED) {
+                // Every loaded card, those below the fold too, and each one that arrives while the view is resumed.
+                snapshotFlow { if (picking == null) unreadByKey.values.toList() else emptyList() }.collect { it.forEach(markRead) }
+                return@repeatOnLifecycle
+            }
+            coroutineScope {
+                val timers = HashMap<String, Job>()
+                snapshotFlow {
+                    val info = list.layoutInfo
+                    // The items' offsets start under the top bar; the dock's padding ends the visible part.
+                    val end = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+                    if (picking != null) emptySet() else info.visibleItemsInfo.filter {
+                        it.key in unreadByKey && (minOf(it.offset + it.size, end) - maxOf(it.offset, 0)) * 5 >= it.size * 4
+                    }.mapTo(HashSet()) { it.key as String }
+                }.collect { shown ->
+                    timers.keys.filter { it !in shown }.forEach { timers.remove(it)?.cancel() }
+                    for (key in shown) if (key !in timers) timers[key] = launch {
+                        delay(READ_AFTER_MS)
+                        unreadByKey[key]?.let(markRead)
+                    }
+                }
+            }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize().listBottom(), state = list, contentPadding = listPadding(top)) {
         item {
             TextButton(
                 enabled = !feed.loading,
@@ -169,26 +248,38 @@ private fun FeedPage(
         if (feed.limited(input, limit)) item {
             Text(stringResource(R.string.tatrak_blog_feed_cache_limit), modifier = Modifier.padding(16.dp))
         }
-        items(cards, key = { card ->
-            val publisher = card.post.link.publisher.toString()
-            "${publisher.length}:$publisher${card.post.link.id}"
-        }) { card ->
+        items(cards, key = ::cardKey) { card ->
             val text = card.post.text
+            val unread = card.unread
+            val unreadLabel = stringResource(R.string.tatrak_blog_unread)
             ListItem(
                 headlineContent = {
-                    Text(text.title ?: text.body.orEmpty(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text.title ?: text.body.orEmpty(),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null,
+                    )
                 },
                 overlineContent = {
-                    Text(card.post.link.publisher.toString(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (unread && style == BlogUnreadStyle.DOT) {
+                            Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                        }
+                        Text(card.post.link.publisher.toString(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 },
                 supportingContent = if (text.title != null && text.body != null) {
                     { Text(text.body, maxLines = 4, overflow = TextOverflow.Ellipsis) }
                 } else null,
-                modifier = Modifier.clickable {
+                // The label in both styles: the bold line alone tells a screen reader nothing.
+                modifier = (if (unread) Modifier.semantics { contentDescription = unreadLabel } else Modifier).clickable {
                     val latest = feed.cards(input).firstOrNull { it.post.link == card.post.link }
                     val reader = latest?.readers?.singleOrNull()
-                    if (reader != null) PostActivity.open(context, card.post.link, reader.id)
-                    else if (latest != null) picking = card.post.link
+                    if (reader != null) {
+                        markRead(latest)
+                        PostActivity.open(context, card.post.link, reader.id)
+                    } else if (latest != null) picking = card.post.link
                 },
             )
         }
@@ -209,9 +300,14 @@ private fun FeedPage(
                     items(choices, key = { it.id }) { reader ->
                         TextButton(onClick = {
                             picking = null
-                            if (feed.cards(input).any { card ->
+                            val card = feed.cards(input).firstOrNull { card ->
                                 card.post.link == link && card.readers.any { it.id == reader.id }
-                            }) PostActivity.open(context, link, reader.id)
+                            }
+                            if (card != null) {
+                                // For every account the card shows, not only the one that opens it.
+                                markRead(card)
+                                PostActivity.open(context, link, reader.id)
+                            }
                         }) { Text(reader.address) }
                     }
                 }
@@ -220,3 +316,12 @@ private fun FeedPage(
         )
     }
 }
+
+/** The feed's item key of [card]: the publisher's length keeps two publishers' keys apart. */
+private fun cardKey(card: ContactsFeed.Card): String {
+    val publisher = card.post.link.publisher.toString()
+    return "${publisher.length}:$publisher${card.post.link.id}"
+}
+
+/** How long a card stays 80% visible before it counts as read, in the While reading mode. */
+private const val READ_AFTER_MS = 2_000L

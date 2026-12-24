@@ -33,4 +33,7 @@
     <string name="tatrak_blog_unsupported">В записи нет текста, который можно показать.</string>
     <string name="tatrak_blog_auto_open">Открывать ссылки на XMPP-записи автоматически</string>
     <string name="tatrak_blog_auto_open_summary">Открывать ссылки из других приложений без подтверждения, если включён один аккаунт. Сервер автора увидит ваш XMPP-адрес.</string>
+    <string name="tatrak_blog_unread">Не прочитано</string>
+    <string name="tatrak_blog_read_mode">Отмечать посты прочитанными</string>
+    <string name="tatrak_blog_unread_style">Непрочитанные посты</string>
 </resources>

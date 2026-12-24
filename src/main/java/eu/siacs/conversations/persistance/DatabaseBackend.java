@@ -81,7 +81,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 70; // Tatrak: blog cache validation clock
+    public static final int DATABASE_VERSION = 71; // Tatrak: blog read state
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -646,6 +646,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         addMessageOrder(db);
         am.cyberhayq.chat.microblog.BlogReaderSchema.create(db); // Tatrak: blog reader
         am.cyberhayq.chat.microblog.BlogReaderSchema.addValidationClock(db); // Tatrak
+        am.cyberhayq.chat.microblog.BlogReaderSchema.addReadState(db); // Tatrak
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1298,6 +1299,10 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         if (oldVersion < 70 && newVersion >= 70) {
             // Tatrak: cached blog pages without this clock are never displayed again before a new read
             am.cyberhayq.chat.microblog.BlogReaderSchema.addValidationClock(db);
+        }
+        if (oldVersion < 71 && newVersion >= 71) {
+            // Tatrak: blog read state; a follow without a baseline takes one on its next read
+            am.cyberhayq.chat.microblog.BlogReaderSchema.addReadState(db);
         }
     }
 

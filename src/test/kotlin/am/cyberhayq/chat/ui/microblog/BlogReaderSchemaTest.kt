@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.microblog.BlogReaderSchema.FOLLOW
+import am.cyberhayq.chat.microblog.BlogReaderSchema.UNREAD
 import am.cyberhayq.chat.scheduled.OpenPlatformDatabase
 import am.cyberhayq.chat.scheduled.PlatformDatabase
 import android.app.Application
@@ -34,6 +36,8 @@ class BlogReaderSchemaTest {
     private val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
     private lateinit var sqlite: SQLiteDatabase
     private val tables = listOf("tatrak_blog_follow", "tatrak_blog_post", "tatrak_blog_read")
+    // A schema older than 71 has none of them: dropped before an upgrade from it.
+    private val readerTables = tables + "tatrak_blog_unread"
 
     @After
     fun close() {
@@ -52,7 +56,7 @@ class BlogReaderSchemaTest {
     fun upgradingAnExistingAccountPreservesItsMessagesAndAddsBlogTables() {
         openDatabase()
         backend.onCreate(encrypted)
-        tables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        readerTables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
         val reader = account("alice")
         sqlite.execSQL(
             "INSERT INTO conversations (uuid, accountUuid, contactJid, mode, status) VALUES ('chat', ?, 'friend@example.com', 0, 0)",
@@ -74,7 +78,7 @@ class BlogReaderSchemaTest {
         val upgraded = temp.newFile("upgraded.db").path
         openDatabase(upgraded)
         backend.onCreate(encrypted)
-        tables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        readerTables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
         backend.onUpgrade(encrypted, 68, 69)
         assertEquals(listOf("validated_at"), columns().filter { it.startsWith("validated") })
         val reader = account("alice")
@@ -182,6 +186,58 @@ class BlogReaderSchemaTest {
         assertEquals("Title only", scalar("SELECT title FROM tatrak_blog_post WHERE body IS NULL"))
     }
 
+    // Read markers plan, test 1.
+    @Test
+    fun upgradingFrom70KeepsReaderRowsAndAddsTheReadStateLikeAFreshInstall() {
+        openDatabase(temp.newFile("upgraded70.db").path)
+        backend.onCreate(encrypted)
+        (tables + UNREAD).forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        backend.onUpgrade(encrypted, 68, 70)
+        val reader = account("alice")
+        seedReader(reader, "kept copy")
+
+        backend.onUpgrade(encrypted, 70, 71)
+
+        assertEquals("kept copy", scalar("SELECT body FROM tatrak_blog_post"))
+        assertEquals("1", scalar("SELECT followed FROM tatrak_blog_follow"))
+        assertEquals("entry+1", scalar("SELECT item_id FROM tatrak_blog_read"))
+        assertTrue("follow columns: ${columns(FOLLOW)}", "baseline_at" in columns(FOLLOW))
+        assertTableExists(UNREAD)
+        // An upgraded follow has no baseline: its first read takes one.
+        assertEquals(1L, DatabaseUtils.longForQuery(sqlite, "SELECT COUNT(*) FROM tatrak_blog_follow WHERE baseline_at IS NULL", null))
+        assertEquals(0L, count(UNREAD))
+        val upgradedSchema = schema(tables + UNREAD)
+        sqlite.close()
+
+        openDatabase(temp.newFile("fresh71.db").path)
+        backend.onCreate(encrypted)
+        assertEquals(upgradedSchema, schema(tables + UNREAD))
+    }
+
+    // Read markers plan, test 1.
+    @Test
+    fun deletingOneAccountRemovesOnlyItsUnreadRows() {
+        openDatabase()
+        backend.onCreate(encrypted)
+        assertTableExists(UNREAD)
+        val alice = account("alice")
+        val bob = account("bob")
+        for (reader in listOf(alice, bob)) {
+            sqlite.execSQL(
+                "INSERT INTO $UNREAD (account_uuid, publisher, item_id) VALUES (?, 'blog@example.com', 'entry+2')",
+                arrayOf(reader.uuid),
+            )
+        }
+
+        assertTrue(backend.deleteAccount(alice))
+
+        assertEquals(1L, count(UNREAD))
+        assertEquals(bob.uuid, scalar("SELECT account_uuid FROM $UNREAD"))
+        assertThrows(SQLiteConstraintException::class.java) {
+            sqlite.execSQL("INSERT INTO $UNREAD (account_uuid, publisher, item_id) VALUES ('missing', 'blog@example.com', 'entry+2')")
+        }
+    }
+
     private fun openDatabase(path: String? = null) {
         sqlite = if (path == null) SQLiteDatabase.create(null) else SQLiteDatabase.openOrCreateDatabase(path, null)
         sqlite.setForeignKeyConstraintsEnabled(true)
@@ -215,12 +271,12 @@ class BlogReaderSchemaTest {
             arrayOf(account),
         )
 
-    private fun columns(): List<String> = sqlite.rawQuery("PRAGMA table_info(tatrak_blog_post)", null).use { c ->
+    private fun columns(table: String = "tatrak_blog_post"): List<String> = sqlite.rawQuery("PRAGMA table_info($table)", null).use { c ->
         buildList { while (c.moveToNext()) add(c.getString(1)) }
     }
 
     /** Every column of the blog tables with its type, nullability and default, in order. */
-    private fun schema(): List<String> = tables.flatMap { table ->
+    private fun schema(of: List<String> = tables): List<String> = of.flatMap { table ->
         sqlite.rawQuery("PRAGMA table_info($table)", null).use { c ->
             buildList { while (c.moveToNext()) add("$table.${c.getString(1)} ${c.getString(2)} ${c.getInt(3)} ${c.getString(4)} ${c.getInt(5)}") }
         }
@@ -229,6 +285,10 @@ class BlogReaderSchemaTest {
     private fun count(table: String): Long = DatabaseUtils.longForQuery(sqlite, "SELECT COUNT(*) FROM $table", null)
 
     private fun scalar(sql: String): String = DatabaseUtils.stringForQuery(sqlite, sql, null)
+
+    private fun assertTableExists(table: String) = assertEquals("Missing $table", 1L, DatabaseUtils.longForQuery(
+        sqlite, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table),
+    ))
 
     private fun assertBlogTables() {
         for (table in tables) {

@@ -4,8 +4,8 @@ title: Tatrak roadmap
 description: Current implementation status, validation priorities and exploratory ideas for Tatrak.
 tags: [roadmap, planning]
 status: stable
-generated: { by: claude, at: 2026-12-23 }
-x-tatrak-previous-generated: { by: codex, at: 2026-12-22 }
+generated: { by: claude, at: 2026-12-24 }
+x-tatrak-previous-generated: { by: claude, at: 2026-12-23 }
 sources:
   - id: plan
     resource: ~/.claude/plans/ticklish-weaving-boole.md
@@ -87,6 +87,11 @@ on the device only. The Blogs screen now opens on Subscriptions, which shows the
 followed authors' posts, including authors outside the roster. My blog shows the
 account's own posts. A reconnect also rereads followed authors without a presence
 subscription.
+Posts that appear after an author's first read are unread, marked with a dot or a
+bold first line, and the Blogs tab and the drawer show their number. A post counts
+as read after its card stays visible for two seconds (the default), when the feed
+is opened, or when the post is opened, as chosen in Settings → Interface. The read
+state stays on the device.
 
 The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.
@@ -97,9 +102,7 @@ The first Blogs release keeps drafts and attachments on the current device until
 End-to-end encrypted draft sync and trusted-device transfer are deferred.
 When several accounts can read the same post, one card shows their small avatars.
 New post notifications will default to off, with a global setting and per-author overrides.
-The Blogs tab will show the unread count even when notifications are off.
-By default a post will count as read after its card stays visible for two seconds.
-Readers can instead mark posts as read on opening the feed or the individual post.
+The Blogs tab shows the unread count even when notifications are off.
 Authors with multiple accounts choose which one to publish from.
 For posts with several photos, authors can choose a gallery grid (default) or a swipeable carousel.
 Short posts will appear in full. Long articles will open from a preview card in a separate reader.

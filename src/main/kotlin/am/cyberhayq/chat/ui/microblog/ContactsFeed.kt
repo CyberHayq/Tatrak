@@ -88,7 +88,7 @@ internal data class ContactsFeedInput(
 
 internal class ContactsFeed {
     data class Post(val link: PostLink.Item, val text: PostResult.Content, val published: Instant, val atomId: String? = null)
-    data class Card(val post: Post, val readers: List<ContactsFeedInput.Reader>)
+    data class Card(val post: Post, val readers: List<ContactsFeedInput.Reader>, val unread: Boolean = false)
 
     private data class Page(val posts: List<Post>, val received: Long)
     private data class Check(val received: Long, val omitted: Boolean = false)
@@ -115,7 +115,11 @@ internal class ContactsFeed {
                     .map { it to reader }
             }
         }.groupBy { (post, _) -> post.link }
-        return grouped.values.map { copies -> Card(copies.first().first, copies.map { it.second }) }
+        return grouped.values.map { copies ->
+            // Unread while any reader's copy is.
+            val unread = copies.any { (post, reader) -> input.cache?.unread(reader.id, post.link.publisher, post.link.id) == true }
+            Card(copies.first().first, copies.map { it.second }, unread)
+        }
             .sortedWith(compareByDescending<Card> { it.post.published }
                 .thenBy { it.post.link.publisher.toString() }.thenBy { it.post.link.id })
     }

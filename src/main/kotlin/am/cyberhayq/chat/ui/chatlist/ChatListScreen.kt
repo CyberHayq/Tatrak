@@ -283,6 +283,8 @@ fun ChatListScreen(
     onOpenActivity: (() -> Unit)? = null,
     /** The files for the search's Media, Files and Audio tabs. */
     media: MediaState = MediaState(),
+    /** Unread blog posts, on the dock's and the drawer's Blogs. */
+    blogUnread: Int = 0,
 ) {
     val drawer = rememberDrawerController()
     val connections = remember(state.connections, state.selectedAccount) {
@@ -431,6 +433,7 @@ fun ChatListScreen(
                 onArchive = if (state.archived.isEmpty()) null else openArchive,
                 canInvite = canInvite,
                 onOpenActivity = onOpenActivity,
+                blogUnread = blogUnread,
             ) { drawer.close() }
         },
     ) {
@@ -566,12 +569,13 @@ fun ChatListScreen(
                 bottomBar = {
                     val tab: (MainTab) -> Unit = { if (it == MainTab.CHATS) scrollToTop++ else onTab(it) }
                     if (floating) {
-                        FloatingBottomBar(dock, MainTab.CHATS, state.account, tab, backdrop)
+                        FloatingBottomBar(dock, MainTab.CHATS, state.account, tab, backdrop, blogUnread)
                     } else if (slate) {
                         ChatListBottomBar(
                             visible = dock,
                             selected = MainTab.CHATS,
                             onTab = tab,
+                            blogUnread = blogUnread,
                         )
                     }
                 },
@@ -1519,6 +1523,7 @@ internal fun ChatListDrawer(
     onArchive: (() -> Unit)? = null,
     canInvite: Boolean = false,
     onOpenActivity: (() -> Unit)? = null,
+    blogUnread: Int = 0,
     close: () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -1593,7 +1598,7 @@ internal fun ChatListDrawer(
                     actions.openMedia()
                 }
             }
-            DrawerItem(R.drawable.ic_description_24dp, stringResource(R.string.tatrak_blogs)) {
+            DrawerItem(R.drawable.ic_description_24dp, stringResource(R.string.tatrak_blogs), blogUnread) {
                 close()
                 actions.openBlogs()
             }
@@ -1645,10 +1650,11 @@ private fun DrawerDivider() {
 }
 
 @Composable
-private fun DrawerItem(icon: Int, label: String, onClick: () -> Unit) {
+private fun DrawerItem(icon: Int, label: String, badge: Int = 0, onClick: () -> Unit) {
     NavigationDrawerItem(
         icon = { Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         label = { Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium) },
+        badge = if (badge > 0) ({ UnreadBadge(badge, TatrakTheme.chatColors.unreadBadge, Modifier) }) else null,
         selected = false,
         onClick = onClick,
         shape = RectangleShape,

@@ -156,7 +156,10 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
                     current?.isEnabled != true -> State(Phase.AccountUnavailable, selected = reader)
                     !current.isOnlineAndConnected || current.xmppConnection !== connection ->
                         State(Phase.Result, selected = current.reader(), result = PostResult.Failure.Connection)
-                    else -> State(Phase.Result, selected = current.reader(), result = result)
+                    else -> State(Phase.Result, selected = current.reader(), result = result).also {
+                        // Shown to the reader: read under the viewer's account (a feed card marks its other accounts itself).
+                        if (result is PostResult.Content) cache?.markRead(listOf(uuid), link.publisher, link.id)
+                    }
                 }
                 if (denied) cache?.deny(uuid, publisher, link.id)
             } finally {

@@ -2,6 +2,8 @@ package am.cyberhayq.chat.microblog
 
 import am.cyberhayq.chat.microblog.BlogReaderSchema.FOLLOW
 import am.cyberhayq.chat.microblog.BlogReaderSchema.POST
+import am.cyberhayq.chat.microblog.BlogReaderSchema.READ
+import am.cyberhayq.chat.microblog.BlogReaderSchema.UNREAD
 import am.cyberhayq.chat.ui.microblog.BlogContact
 import am.cyberhayq.chat.ui.microblog.ContactsFeed
 import am.cyberhayq.chat.ui.microblog.ContactsFeedInput
@@ -18,6 +20,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import net.zetetic.database.sqlcipher.SQLiteDatabase
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Contact
@@ -121,6 +124,8 @@ class BlogFeedCache(
     // Per (reader, publisher) once chosen: the last value stored (null when absent), and the number of the latest choice. Main thread.
     private val storedFollows = HashMap<Pair<String, String>, Boolean?>()
     private val choices = HashMap<Pair<String, String>, Int>()
+    // The stored unread rows, by (reader, publisher, item); snapshot state, so the cards and the count redraw. Written on the database thread.
+    private val unreadItems = mutableStateMapOf<Triple<String, String, String>, Boolean>()
 
     /** Whether the stored follows are in memory; until then no view or viewer shows them. Snapshot state. */
     var followsLoaded by mutableStateOf(false)
@@ -182,15 +187,17 @@ class BlogFeedCache(
         val boot = boot.takeIf { it >= 0 }
         // Not cancellable: the reply was confirmed, so the stored copy must follow it.
         return withContext(NonCancellable + executor.asCoroutineDispatcher()) {
+            // The pair's unread items after this write; null when they stay as they are.
+            var unread: Set<String>? = null
             val stored = guarded {
                 val db = service.databaseBackend.writableDatabase
                 db.beginTransaction()
                 try {
                     // A queued write can run after its account was disabled, removed or blocked the publisher.
-                    val kept = if (reader?.isConnectionEnabled == true && blocks.keys.none { it.covers(account, publisher, null) } && db.rawQuery(
-                            "SELECT 1 FROM ${Account.TABLENAME} WHERE ${Account.UUID} = ?", arrayOf(account),
-                        ).use { it.moveToFirst() }
-                    ) rows.filterNot { hidesItem(account, publisher, it.itemId) } else emptyList()
+                    val valid = reader?.isConnectionEnabled == true && blocks.keys.none { it.covers(account, publisher, null) } && db.rawQuery(
+                        "SELECT 1 FROM ${Account.TABLENAME} WHERE ${Account.UUID} = ?", arrayOf(account),
+                    ).use { it.moveToFirst() }
+                    val kept = if (valid) rows.filterNot { hidesItem(account, publisher, it.itemId) } else emptyList()
                     // Removed by item ID: two writes can share a millisecond. A page holds at most 20 items.
                     db.execSQL(
                         "DELETE FROM $POST WHERE account_uuid = ? AND publisher = ?" +
@@ -224,10 +231,13 @@ class BlogFeedCache(
                             " ORDER BY MAX(validated_at) DESC LIMIT -1 OFFSET $MAX_PAGES) old" +
                             " ON p.account_uuid = old.a AND p.publisher = old.b)",
                     )
+                    // A disabled or blocked reader keeps its unread rows: they count again once it is back.
+                    if (valid) unread = recount(db, account, publisher, kept.map { it.itemId }, reader?.jid?.asBareJid()?.toString(), now)
                     db.setTransactionSuccessful()
                 } finally {
                     db.endTransaction()
                 }
+                unread?.let { items -> setUnread(account, publisher, items) { it in items } }
                 // Only a failed publisher invalidation is superseded; a denied item stays hidden.
                 hidden.removeAll { it.account == account && it.publisher == publisher && !it.domain && it.item == null }
             }
@@ -265,6 +275,13 @@ class BlogFeedCache(
         withContext(NonCancellable + executor.asCoroutineDispatcher()) {
             viewers -= Triple(account, publisher, item)
             invalidate(account, publisher, domain = false, item = item)
+            // A failed delete keeps the row, and the post stays counted until a reread settles it.
+            service.databaseBackend?.let { backend ->
+                guarded {
+                    backend.writableDatabase.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ? AND item_id = ?", arrayOf(account, publisher, item))
+                    setUnread(account, publisher) { it != item }
+                }
+            }
         }
     }
 
@@ -317,7 +334,12 @@ class BlogFeedCache(
                 val backend = service.databaseBackend ?: return@async false
                 val stored = withContext(executor.asCoroutineDispatcher()) {
                     guarded {
-                        backend.readableDatabase.rawQuery("SELECT account_uuid, publisher, followed FROM $FOLLOW", emptyArray()).use { c ->
+                        val db = backend.readableDatabase
+                        // Here, in order with the writes: a write queued before this load is already in storage.
+                        db.rawQuery("SELECT account_uuid, publisher, item_id FROM $UNREAD", emptyArray()).use { c ->
+                            while (c.moveToNext()) unreadItems[Triple(c.getString(0), c.getString(1), c.getString(2))] = true
+                        }
+                        db.rawQuery("SELECT account_uuid, publisher, followed FROM $FOLLOW", emptyArray()).use { c ->
                             buildMap<Pair<String, String>, Boolean> { while (c.moveToNext()) put(c.getString(0) to c.getString(1), c.getInt(2) == 1) }
                         }
                     }
@@ -361,10 +383,25 @@ class BlogFeedCache(
             val backend = service.databaseBackend
             val stored = backend != null && withContext(NonCancellable + executor.asCoroutineDispatcher()) {
                 guarded {
-                    backend.writableDatabase.execSQL(
-                        "INSERT OR REPLACE INTO $FOLLOW (account_uuid, publisher, followed) VALUES (?, ?, ?)",
-                        arrayOf<Any>(key.first, key.second, if (followed) 1 else 0),
-                    )
+                    val db = backend.writableDatabase
+                    val args = arrayOf<Any>(key.first, key.second)
+                    db.beginTransaction()
+                    try {
+                        db.execSQL("INSERT OR IGNORE INTO $FOLLOW (account_uuid, publisher, followed) VALUES (?, ?, ?)", args + (if (followed) 1 else 0))
+                        // A change of choice drops the baseline, so a new follow takes a new one; a repeated choice keeps it.
+                        db.execSQL(
+                            "UPDATE $FOLLOW SET baseline_at = CASE WHEN followed = ? THEN baseline_at END, followed = ? WHERE account_uuid = ? AND publisher = ?",
+                            arrayOf<Any>(if (followed) 1 else 0, if (followed) 1 else 0, *args),
+                        )
+                        if (!followed) {
+                            db.execSQL("DELETE FROM $READ WHERE account_uuid = ? AND publisher = ?", args)
+                            db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", args)
+                        }
+                        db.setTransactionSuccessful()
+                    } finally {
+                        db.endTransaction()
+                    }
+                    if (!followed) setUnread(key.first, key.second) { false }
                 }
             } != null
             if (stored) storedFollows[key] = followed
@@ -373,6 +410,53 @@ class BlogFeedCache(
             when {
                 !stored -> storedFollows[key].let { if (it == null) follows.remove(key) else follows[key] = it }
                 followed && ContactsFeedInput.allows(service, account.uuid, publisher, account.xmppConnection) -> reread(account, publisher)
+            }
+        }
+    }
+
+    /** Whether the reader [account]'s copy of [publisher]'s [item] is unread. Reads snapshot state. */
+    fun unread(account: String, publisher: Jid, item: String): Boolean = unreadItems[Triple(account, publisher.toString(), item)] == true
+
+    /**
+     * Distinct unread posts (publisher and item) over [accounts], without blocked authors. Reads snapshot
+     * state; the blocklist is not, so a caller recounts when it changes.
+     */
+    fun unreadCount(accounts: Collection<String>): Int {
+        val readers = service.accounts.filter { it.uuid in accounts }.associateBy { it.uuid }
+        return unreadItems.keys.filter { (account, publisher) ->
+            val reader = readers[account] ?: return@filter false
+            blocks.keys.none { it.covers(account, publisher, null) } &&
+                reader.xmppConnection?.getManager(BlockingManager::class.java)?.isBlocked(Jid.ofOrInvalid(publisher)) != true
+        }.mapTo(HashSet()) { it.second to it.third }.size
+    }
+
+    /**
+     * Marks [publisher]'s [item] read under each of [accounts] that follows it, stored in order on the
+     * database thread; memory follows only a successful write. Main thread.
+     */
+    fun markRead(accounts: Collection<String>, publisher: Jid, item: String) {
+        val author = publisher.toString()
+        val readers = accounts.filter { follows[it to author] == true }
+        val backend = service.databaseBackend
+        if (readers.isEmpty() || backend == null) return
+        val now = System.currentTimeMillis()
+        executor.execute {
+            guarded {
+                val db = backend.writableDatabase
+                db.beginTransaction()
+                try {
+                    for (account in readers) {
+                        db.execSQL(
+                            "INSERT OR IGNORE INTO $READ (account_uuid, publisher, item_id, read_at) VALUES (?, ?, ?, ?)",
+                            arrayOf<Any>(account, author, item, now),
+                        )
+                        db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ? AND item_id = ?", arrayOf(account, author, item))
+                    }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+                readers.forEach { setUnread(it, author) { id -> id != item } }
             }
         }
     }
@@ -502,10 +586,14 @@ class BlogFeedCache(
         if (service.databaseBackend == null) return
         withContext(NonCancellable + executor.asCoroutineDispatcher()) {
             val removed = guarded {
-                service.databaseBackend.writableDatabase.execSQL(
-                    "DELETE FROM $POST WHERE account_uuid = ? AND publisher = ? AND item_id NOT IN (${listed.joinToString { "?" }})",
-                    arrayOf<Any?>(account, publisher, *listed.toTypedArray()),
-                )
+                val db = service.databaseBackend.writableDatabase
+                for (table in listOf(POST, UNREAD)) {
+                    db.execSQL(
+                        "DELETE FROM $table WHERE account_uuid = ? AND publisher = ? AND item_id NOT IN (${listed.joinToString { "?" }})",
+                        arrayOf<Any?>(account, publisher, *listed.toTypedArray()),
+                    )
+                }
+                setUnread(account, publisher) { it in listed }
             }
             if (removed == null) invalidate(account, publisher, domain = false, item = null)
         }
@@ -641,6 +729,43 @@ class BlogFeedCache(
         guarded { backend.writableDatabase.execSQL("UPDATE $POST SET validated_boot = NULL, validated_elapsed = NULL WHERE $match", args) }
     }
 
+    /**
+     * On the database thread, in [replace]'s transaction: the unread items of the reader's newest page
+     * of a followed [publisher], the [items] it keeps without a read marker. A follow without a baseline
+     * marks them all read and takes one (decision 1 of the read markers plan).
+     */
+    private fun recount(db: SQLiteDatabase, account: String, publisher: String, items: List<String>, own: String?, now: Long): Set<String> {
+        val baseline = db.rawQuery(
+            "SELECT baseline_at IS NOT NULL FROM $FOLLOW WHERE account_uuid = ? AND publisher = ? AND followed = 1", arrayOf(account, publisher),
+        ).use { if (it.moveToFirst()) it.getInt(0) == 1 else null }
+        db.execSQL("DELETE FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher))
+        // The account's own posts never are unread.
+        if (baseline == null || publisher == own) return emptySet()
+        for (item in items) {
+            if (baseline) {
+                db.execSQL(
+                    "INSERT INTO $UNREAD (account_uuid, publisher, item_id) SELECT ?, ?, ? WHERE NOT EXISTS" +
+                        " (SELECT 1 FROM $READ WHERE account_uuid = ? AND publisher = ? AND item_id = ?)",
+                    arrayOf(account, publisher, item, account, publisher, item),
+                )
+            } else {
+                db.execSQL(
+                    "INSERT OR IGNORE INTO $READ (account_uuid, publisher, item_id, read_at) VALUES (?, ?, ?, ?)",
+                    arrayOf<Any>(account, publisher, item, now),
+                )
+            }
+        }
+        if (!baseline) db.execSQL("UPDATE $FOLLOW SET baseline_at = ? WHERE account_uuid = ? AND publisher = ?", arrayOf<Any>(now, account, publisher))
+        return db.rawQuery("SELECT item_id FROM $UNREAD WHERE account_uuid = ? AND publisher = ?", arrayOf(account, publisher))
+            .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+    }
+
+    /** After a stored change: the reader's unread items of [publisher] are those [keep] accepts of the ones in memory, plus [add]. */
+    private fun setUnread(account: String, publisher: String, add: Collection<String> = emptyList(), keep: (String) -> Boolean) {
+        unreadItems.keys.removeAll { it.first == account && it.second == publisher && !keep(it.third) }
+        add.forEach { unreadItems[Triple(account, publisher, it)] = true }
+    }
+
     /** Whether this process must not show the item, even from memory. Reads snapshot state. */
     fun hidesItem(account: String, publisher: String, item: String): Boolean =
         hidden.any { it.item == item && it.account == account && it.publisher == publisher }
@@ -659,6 +784,7 @@ class BlogFeedCache(
         /** How long a page read stays displayable without a new successful read. */
         const val LIFETIME = 5 * 60_000L
         const val MAX_PAGES = 40
+        // shortcut: read state covers the newest 20 items, so an unread post pushed off that page loses it; older history (2e) can keep it.
         const val PAGE_SIZE = 20
         private const val POST_BYTES = 32 * 1024
         private const val PAGE_BYTES = 256 * 1024

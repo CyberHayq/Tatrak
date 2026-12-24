@@ -12,6 +12,7 @@ object BlogReaderSchema {
     const val POST = "tatrak_blog_post"
     const val FOLLOW = "tatrak_blog_follow"
     const val READ = "tatrak_blog_read"
+    const val UNREAD = "tatrak_blog_unread"
 
     private const val ACCOUNT = "account_uuid TEXT NOT NULL REFERENCES accounts(uuid) ON DELETE CASCADE"
 
@@ -43,5 +44,16 @@ object BlogReaderSchema {
     fun addValidationClock(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE $POST ADD COLUMN validated_elapsed INTEGER")
         db.execSQL("ALTER TABLE $POST ADD COLUMN validated_boot INTEGER")
+    }
+
+    /**
+     * Schema 71: `baseline_at` on [FOLLOW] and the [UNREAD] table. For `DatabaseBackend.onCreate`
+     * after [addValidationClock] and its upgrade step to 71.
+     */
+    @JvmStatic
+    fun addReadState(db: SupportSQLiteDatabase) {
+        // No baseline yet: the follow's next read marks its whole page read (an upgraded follow included).
+        db.execSQL("ALTER TABLE $FOLLOW ADD COLUMN baseline_at INTEGER")
+        db.execSQL("CREATE TABLE $UNREAD ($ACCOUNT, publisher TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY(account_uuid, publisher, item_id))")
     }
 }

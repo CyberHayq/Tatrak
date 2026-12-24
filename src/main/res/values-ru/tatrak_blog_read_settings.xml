@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="tatrak_blog_read_mode_entries">
+        <item>При открытии ленты</item>
+        <item>При чтении ленты</item>
+        <item>При открытии поста</item>
+    </string-array>
+    <string-array name="tatrak_blog_unread_style_entries">
+        <item>Точка у автора</item>
+        <item>Жирная первая строка</item>
+    </string-array>
+</resources>
