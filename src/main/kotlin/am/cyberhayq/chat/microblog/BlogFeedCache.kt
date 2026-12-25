@@ -85,6 +85,8 @@ class BlogFeedCache(
         val sortAt: Long,
         val validatedAt: Long,
         val validatedElapsed: Long = 0,
+        val edited: Boolean = false,
+        val revision: String? = null,
     )
 
     /** What this process must not show although storage may still hold it: a failed invalidation, a viewer denial, a block. */
@@ -130,6 +132,8 @@ class BlogFeedCache(
 
     // Main thread only, as are the page reads below.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** Publishing to the own blogs, and the drafts. */
+    internal val operations = BlogOperations(service)
     /** The open feeds, which get every page read; weak, as a feed is never closed explicitly. */
     internal val feeds: MutableSet<ContactsFeed> = Collections.newSetFromMap(WeakHashMap())
     /** The open author lists, which get their own author's page reads; weak, as the feeds are. */
@@ -198,14 +202,14 @@ class BlogFeedCache(
         val elapsed = SystemClock.elapsedRealtime()
         return guarded {
             service.databaseBackend.readableDatabase.rawQuery(
-                "SELECT publisher, item_id, atom_id, title, body, sort_at, validated_at, validated_elapsed FROM $POST" +
+                "SELECT publisher, item_id, atom_id, title, body, sort_at, validated_at, validated_elapsed, edited, revision FROM $POST" +
                     " WHERE account_uuid = ? AND validated_boot = ? AND validated_elapsed <= ? AND validated_elapsed > ?" +
                     " AND validated_at > ? AND validated_at <= ? AND sort_at <= validated_at" + if (publisher == null) "" else " AND publisher = ?",
                 listOfNotNull(account, boot.toString(), elapsed.toString(), (elapsed - LIFETIME).toString(), (now - LIFETIME).toString(), now.toString(), publisher).toTypedArray(),
             ).use { c ->
                 buildList {
                     while (c.moveToNext()) {
-                        add(Row(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7)))
+                        add(Row(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7), c.getInt(8) != 0, c.getString(9)))
                     }
                 }
             }
@@ -266,13 +270,13 @@ class BlogFeedCache(
                             val at = held[row.itemId] ?: boot
                             db.execSQL(
                                 "INSERT OR IGNORE INTO $POST (account_uuid, publisher, item_id, atom_id, title, body," +
-                                    " sort_at, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, now, elapsed, at),
+                                    " sort_at, edited, revision, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, if (row.edited) 1 else 0, row.revision, now, elapsed, at),
                             )
                             db.execSQL(
-                                "UPDATE $POST SET atom_id = ?, title = ?, body = ?, validated_at = ?," +
+                                "UPDATE $POST SET atom_id = ?, title = ?, body = ?, edited = ?, revision = ?, validated_at = ?," +
                                     " validated_elapsed = ?, validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND item_id = ?",
-                                arrayOf<Any?>(row.atomId, row.title, row.body, now, elapsed, at, account, publisher, row.itemId),
+                                arrayOf<Any?>(row.atomId, row.title, row.body, if (row.edited) 1 else 0, row.revision, now, elapsed, at, account, publisher, row.itemId),
                             )
                         }
                         // By the clock, not [now]: a read sent later may already have stored a later validation.
@@ -603,6 +607,7 @@ class BlogFeedCache(
             followsReady()
             // Checked here, not by the caller: the account can go offline again before this runs.
             if (!account.isOnlineAndConnected) return@launch
+            operations.online(account.uuid)
             // Also the reads still running on the old connection: their reply confirms nothing on this one.
             val running = reads.filter { (key, read) -> key.first == account.uuid && read.first !== account.xmppConnection }.keys.map { it.second }
             val unsubscribed = followed(account.uuid).filter {
@@ -626,7 +631,7 @@ class BlogFeedCache(
             lists.filter { it.key.reader == account }.map { it.key.publisher.toString() } + fresh(account, System.currentTimeMillis(), publisher).orEmpty().map { it.publisher }
 
     /** One reread per key; a signal while its request runs schedules exactly one more, a signal before it is merged into it. */
-    private fun reread(account: Account, publisher: Jid) {
+    internal fun reread(account: Account, publisher: Jid) {
         val key = account.uuid to publisher.toString()
         if (key in rereads) {
             if (key in reads) again += key
@@ -694,7 +699,7 @@ class BlogFeedCache(
                     if (!result.complete) publish(key, result.copy(posts = posts), sent)
                     settled = result.complete
                     fun rows(posts: List<ContactsFeed.Post>) =
-                        posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt) }
+                        posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt, edited = it.text.edited, revision = it.text.revision) }
                     val stored = replace(
                         account, author, rows(posts + result.dropped), sentAt, sent, followWritesAtSend, result.denied,
                         result.listed, result.count, rows(older.posts), store = result.complete,
@@ -914,7 +919,7 @@ class BlogFeedCache(
             val updated = time("updated")
             val published = time("published") ?: updated ?: now
             val atomId = entry.findChild("id", PostReader.ATOM)?.content?.trim()?.takeIf { it.isNotEmpty() && it.length <= 1024 }
-            ContactsFeed.Post(PostLink.Item(publisher, id), text, published, atomId).also { post ->
+            ContactsFeed.Post(PostLink.Item(publisher, id), text.copy(revision = BlogPublisher.revision(entry)), published, atomId).also { post ->
                 val changed = maxOf(published, updated ?: published)
                 if (changed >= latest) {
                     latest = changed
@@ -1098,7 +1103,7 @@ class BlogFeedCache(
         const val PAGE_SIZE = 20
         /** The most items one read asks for, in steps of [PAGE_SIZE]. */
         const val MAX_HISTORY = 100
-        private const val POST_BYTES = 32 * 1024
+        internal const val POST_BYTES = 32 * 1024
         private const val PAGE_BYTES = 256 * 1024
         // Negative, so a marked row is never displayable; from a random start, so an earlier process's mark is never restored.
         private val marks = AtomicInteger(Random.nextInt(Int.MIN_VALUE, Int.MIN_VALUE / 2))

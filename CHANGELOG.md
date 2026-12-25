@@ -36,6 +36,13 @@
   the list is open. Posts a followed author published while the account was offline
   now count as unread, and an unread post that is pushed off the newest 20 stays
   unread until it is read or the author deletes it.
+- Write, edit and delete text posts in your own blog from My blog and the post viewer.
+  A post goes to Everyone or to People who see my status; other audiences come later.
+  Before publishing, Tatrak reads the blog settings and warns when the server keeps
+  only a few posts. Drafts and unsent edits stay on this device and survive a restart;
+  a publication the server has not confirmed stays locked until it is checked again.
+  Posts with formatting Tatrak cannot write back faithfully are not offered for
+  editing. Edited posts carry an edited label.
 
 ## 0.9.0-beta.5
 

@@ -37,8 +37,8 @@ class BlogReaderSchemaTest {
     private val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
     private lateinit var sqlite: SQLiteDatabase
     private val tables = listOf("tatrak_blog_follow", "tatrak_blog_post", "tatrak_blog_read")
-    // A schema older than 71 has none of them: dropped before an upgrade from it.
-    private val readerTables = tables + "tatrak_blog_unread" + "tatrak_blog_seen"
+    // An older schema lacks some of them: dropped before an upgrade from it.
+    private val readerTables = tables + "tatrak_blog_unread" + "tatrak_blog_seen" + DRAFT
 
     @After
     fun close() {
@@ -207,7 +207,7 @@ class BlogReaderSchemaTest {
         // An upgraded follow has no baseline: its first read takes one.
         assertEquals(1L, DatabaseUtils.longForQuery(sqlite, "SELECT COUNT(*) FROM tatrak_blog_follow WHERE baseline_at IS NULL", null))
         assertEquals(0L, count(UNREAD))
-        backend.onUpgrade(encrypted, 71, 72)
+        backend.onUpgrade(encrypted, 71, 73)
         val upgradedSchema = schema(readerTables)
         sqlite.close()
 
@@ -270,6 +270,7 @@ class BlogReaderSchemaTest {
         val plan = sqlite.rawQuery("EXPLAIN QUERY PLAN SELECT account_uuid, alerted FROM $SEEN WHERE publisher = ? AND item_id = ?", arrayOf("blog@example.com", "entry+1"))
             .use { c -> buildList { while (c.moveToNext()) add(c.getString(3)) } }
         assertTrue("the lookup scans the table: $plan", plan.single().startsWith("SEARCH"))
+        backend.onUpgrade(encrypted, 72, 73)
         val upgradedSchema = schema(readerTables)
         sqlite.close()
 
@@ -294,6 +295,82 @@ class BlogReaderSchemaTest {
 
         assertEquals(1L, count(SEEN))
         assertEquals(bob.uuid, scalar("SELECT account_uuid FROM $SEEN"))
+    }
+
+    // Publishing plan, test 12.
+    @Test
+    fun upgradingFrom72KeepsReaderRowsAndAddsDraftsLikeAFreshInstall() {
+        openDatabase(temp.newFile("upgraded72.db").path)
+        backend.onCreate(encrypted)
+        readerTables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        backend.onUpgrade(encrypted, 68, 72)
+        val reader = account("alice")
+        seedReader(reader, "kept copy")
+        for (table in listOf(UNREAD, SEEN)) {
+            sqlite.execSQL("INSERT INTO $table (account_uuid, publisher, item_id) VALUES (?, 'blog@example.com', 'entry+2')", arrayOf(reader.uuid))
+        }
+
+        backend.onUpgrade(encrypted, 72, 73)
+
+        assertTableExists(DRAFT)
+        assertEquals("kept copy", scalar("SELECT body FROM tatrak_blog_post"))
+        // Nothing is known about the revisions of a stored copy.
+        assertEquals("0", scalar("SELECT edited FROM tatrak_blog_post"))
+        assertEquals("1", scalar("SELECT followed FROM tatrak_blog_follow"))
+        assertEquals("entry+1", scalar("SELECT item_id FROM tatrak_blog_read"))
+        assertEquals("entry+2", scalar("SELECT item_id FROM $UNREAD"))
+        assertEquals("entry+2", scalar("SELECT item_id FROM $SEEN"))
+        assertPublishingSchemaOfAFreshInstall()
+    }
+
+    // Publishing plan, test 12.
+    @Test
+    fun aChainedUpgradeFrom69AddsDraftsLikeAFreshInstall() {
+        openDatabase(temp.newFile("upgraded69.db").path)
+        backend.onCreate(encrypted)
+        readerTables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        backend.onUpgrade(encrypted, 68, 69)
+        seedReader(account("alice"), "kept copy")
+
+        backend.onUpgrade(encrypted, 69, 73)
+
+        assertTableExists(DRAFT)
+        assertEquals("kept copy", scalar("SELECT body FROM tatrak_blog_post"))
+        assertPublishingSchemaOfAFreshInstall()
+    }
+
+    // Publishing plan, test 12.
+    @Test
+    fun deletingOneAccountRemovesOnlyItsDrafts() {
+        openDatabase()
+        backend.onCreate(encrypted)
+        assertTableExists(DRAFT)
+        val alice = account("alice")
+        val bob = account("bob")
+        for (author in listOf(alice, bob)) {
+            sqlite.execSQL(
+                "INSERT INTO $DRAFT (account_uuid, slot, item_id, atom_id, title, body, saved_at) VALUES (?, 'new', 'entry+3', 'tag:example.com,2026-12-20:entry+3', '', 'text', 1)",
+                arrayOf(author.uuid),
+            )
+        }
+
+        assertTrue(backend.deleteAccount(alice))
+
+        assertEquals(1L, count(DRAFT))
+        assertEquals(bob.uuid, scalar("SELECT account_uuid FROM $DRAFT"))
+    }
+
+    private fun assertPublishingSchemaOfAFreshInstall() {
+        assertEquals(
+            listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry", "saved_at"),
+            columns(DRAFT),
+        )
+        val upgradedSchema = schema(readerTables)
+        sqlite.close()
+
+        openDatabase(temp.newFile("fresh73.db").path)
+        backend.onCreate(encrypted)
+        assertEquals(upgradedSchema, schema(readerTables))
     }
 
     private fun openDatabase(path: String? = null) {
@@ -356,5 +433,9 @@ class BlogReaderSchemaTest {
                 sqlite, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(table),
             ))
         }
+    }
+
+    private companion object {
+        const val DRAFT = "tatrak_blog_draft"
     }
 }

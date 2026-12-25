@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,10 +55,11 @@ internal fun PostScreen(
     alerts: Boolean? = null,
     onAlerts: (Boolean?) -> Unit = {},
     onAuthor: () -> Unit = {},
+    menu: @Composable RowScope.() -> Unit = {},
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = { TatrakTopBar(stringResource(R.string.tatrak_blog_post), onBack = onClose) },
+        topBar = { TatrakTopBar(stringResource(R.string.tatrak_blog_post), onBack = onClose, actions = menu) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -115,6 +117,7 @@ internal fun PostScreen(
                     is PostResult.Content -> {
                         result.title?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
                         result.body?.let { Text(it) }
+                        if (result.edited) Text(stringResource(R.string.tatrak_blog_edited), style = MaterialTheme.typography.bodySmall)
                     }
                     is PostResult.Failure -> Text(stringResource(result.message()))
                     null -> Unit

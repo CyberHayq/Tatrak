@@ -337,7 +337,7 @@ class BlogAlertsTest {
         val encrypted = Shadow.newInstanceOf(EncryptedDatabase::class.java)
         val backend = DatabaseBackend.isolated(app, "unused", ByteArray(0))
         val db = h.connectReaderDatabase { db ->
-            for (table in listOf("follow", "post", "read", "unread", "seen")) db.execSQL("DROP TABLE tatrak_blog_$table")
+            for (table in listOf("follow", "post", "read", "unread", "seen", "draft")) db.execSQL("DROP TABLE tatrak_blog_$table")
             backend.onUpgrade(encrypted, 68, 71)
             follow(db, service.a.uuid, publisher)
             db.execSQL("UPDATE tatrak_blog_follow SET baseline_at = 1000")
@@ -345,6 +345,8 @@ class BlogAlertsTest {
             db.execSQL("INSERT INTO tatrak_blog_read (account_uuid, publisher, item_id, read_at) VALUES (?, ?, 'old', 1000)", row)
             db.execSQL("INSERT INTO tatrak_blog_unread (account_uuid, publisher, item_id) VALUES (?, ?, 'waiting')", row)
             backend.onUpgrade(encrypted, 71, 72)
+            // The current code reads the current schema.
+            backend.onUpgrade(encrypted, 72, 73)
         }
         pages[publisher] = listOf("waiting" to "Waiting post", "old" to "Old post")
         serve()

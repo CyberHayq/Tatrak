@@ -4,8 +4,8 @@ title: XEP support compared with other clients and the latest XEP versions
 description: Tatrak's declared XEPs next to the latest XSF versions and the DOAP files of Conversations, monocles chat, Cheogram, Gajim, Dino, Monal, Profanity and Movim, with the plan for each and the priorities for updates.
 tags: [protocol, xmpp, xep, reference, doap, monocles]
 status: stable
-generated: { by: claude, at: 2026-12-23 }
-x-tatrak-previous-generated: { by: codex, at: 2026-12-21 }
+generated: { by: claude, at: 2026-12-25 }
+x-tatrak-previous-generated: { by: claude, at: 2026-12-23 }
 sources:
   - id: tatrak-doap
     resource: ../../tatrak.doap
@@ -172,7 +172,7 @@ the table narrow; their versions are in their DOAP files.
 | [XEP-0261](https://xmpp.org/extensions/xep-0261.html) Jingle In-Band Bytestreams Transport Method | Draft 1.0 | complete 1.0 | complete 1.0 | complete 1.0 | Cheogram, Gajim, Dino, Monal | Inherited |
 | [XEP-0264](https://xmpp.org/extensions/xep-0264.html) Jingle Content Thumbnails | Experimental 0.4.2 | — | — | partial 0.4.1 | — | Not planned yet |
 | [XEP-0272](https://xmpp.org/extensions/xep-0272.html) Multiparty Jingle (Muji) | Experimental 0.2.0 | — | — | partial 0.2.0 | Dino, Movim | Not planned yet |
-| [XEP-0277](https://xmpp.org/extensions/xep-0277.html) Microblogging over XMPP | Deferred 0.6.5 | — | — | partial 0.6.5 | Movim | Direct text item retrieval, local follows, and recent Subscriptions, Contacts and My blog posts, updated through PEP notifications, in development builds. [Personal blogs roadmap](../project/roadmap.md#current-status-and-priorities) |
+| [XEP-0277](https://xmpp.org/extensions/xep-0277.html) Microblogging over XMPP | Deferred 0.6.5 | — | — | partial 0.6.5 | Movim | Direct text item retrieval, local follows, and recent Subscriptions, Contacts and My blog posts, updated through PEP notifications, and publishing, editing and deleting own text posts, in development builds. [Personal blogs roadmap](../project/roadmap.md#current-status-and-priorities) |
 | [XEP-0280](https://xmpp.org/extensions/xep-0280.html) Message Carbons | Draft 1.0.1 | complete 1.0.1 | complete 0.13.1 | complete 1.0.1 | Cheogram, Gajim, Dino, Monal, Profanity, Movim | Inherited |
 | [XEP-0292](https://xmpp.org/extensions/xep-0292.html) vCard4 Over XMPP | Experimental 0.12.2 | — | — | partial 0.12.0 | Gajim, Movim | Partial: fetches profiles and updates the time-zone field via PEP (issue #17) |
 | [XEP-0293](https://xmpp.org/extensions/xep-0293.html) Jingle RTP Feedback Negotiation | Draft 1.0.2 | complete 1.0.2 | complete 1.0.1 | complete 1.0.2 | Cheogram, Dino, Monal, Movim | Inherited |

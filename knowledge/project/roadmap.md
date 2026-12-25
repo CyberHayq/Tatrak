@@ -4,8 +4,8 @@ title: Tatrak roadmap
 description: Current implementation status, validation priorities and exploratory ideas for Tatrak.
 tags: [roadmap, planning]
 status: stable
-generated: { by: claude, at: 2026-12-24 }
-x-tatrak-previous-generated: { by: claude, at: 2026-12-23 }
+generated: { by: claude, at: 2026-12-25 }
+x-tatrak-previous-generated: { by: claude, at: 2026-12-24 }
 sources:
   - id: plan
     resource: ~/.claude/plans/ticklish-weaving-boole.md
@@ -98,6 +98,12 @@ author on or off, per account and on the device only.
 From the post viewer, readers can open all posts of one author, up to the newest
 100, 20 at a time; older posts stay only in memory while the list is open. Posts
 published while the account was offline count as unread.
+Authors can write, edit and delete text posts from My blog and the post viewer, for
+Everyone or for people who see their status. Drafts and unsent edits stay on the
+device. Tatrak reads the blog settings before each publication, warns when the
+server keeps only a few posts, and keeps an unconfirmed publication locked until it
+is checked again. Posts with formatting Tatrak cannot write back are not offered for
+editing.
 
 The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.

@@ -3,6 +3,7 @@ package am.cyberhayq.chat.ui.microblog
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import am.cyberhayq.chat.microblog.BlogFeedCache
+import am.cyberhayq.chat.microblog.BlogOperations
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -123,6 +124,16 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
     fun setAlerts(link: PostLink.Item, alerts: Boolean?) {
         val account = saved.get<String>(SELECTED)?.let { resolve?.invoke(it) } ?: return
         cache?.setAlerts(account, link.publisher, alerts)
+    }
+
+    /** The enabled account whose post this is, once the post is shown, with its operations. Reads snapshot state. */
+    fun owner(link: PostLink.Item): Pair<BlogOperations, String>? =
+        cache?.operations?.takeIf { state.value.result is PostResult.Content }?.let { own -> own.owner(link.publisher)?.let { own to it.uuid } }
+
+    /** Reads the post again after its author edited it here. */
+    fun reload(link: PostLink.Item) {
+        cancel()
+        load(link)
     }
 
     fun cancel() {

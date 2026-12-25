@@ -258,7 +258,7 @@ internal class ContactsFeed {
                 if (age < 0 || age >= CACHE_LIFETIME || key in pages || key in checks) return@forEach
                 page.forEach { cache.sortKeys[Triple(key.reader, it.publisher, it.itemId)] = Instant.ofEpochMilli(it.sortAt) }
                 put(key, Page(page.map {
-                    Post(PostLink.Item(key.publisher, it.itemId), PostResult.Content(it.title, it.body), Instant.ofEpochMilli(it.sortAt), it.atomId)
+                    Post(PostLink.Item(key.publisher, it.itemId), PostResult.Content(it.title, it.body, it.edited, it.revision), Instant.ofEpochMilli(it.sortAt), it.atomId)
                 }, now - age))
             }
         }

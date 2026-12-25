@@ -1,7 +1,9 @@
 package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.microblog.BlogAlerts
+import am.cyberhayq.chat.microblog.BlogDrafts
 import am.cyberhayq.chat.microblog.BlogFeedCache
+import am.cyberhayq.chat.microblog.BlogOperations
 import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
@@ -198,9 +200,30 @@ private fun FeedPage(
         }
     }
     val cards = feed.cards(input)
+    val operations = input.cache?.operations?.takeIf { view == BlogFeed.MY_BLOG }
+    var choosingAuthor by remember(input.selected) { mutableStateOf(false) }
+    val context = LocalContext.current
+    fun compose(account: String, slot: String = BlogDrafts.NEW) = context.startActivity(ComposeActivity.slotIntent(context, account, slot))
+    if (operations != null) LaunchedEffect(operations, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { if (operations.load()) operations.checkAll(null) }
+    }
     BlogCards(
         cards = { feed.cards(input) }, cache = input.cache, input = input, selected = input.selected, top = top,
         header = {
+            if (operations != null) {
+                item {
+                    TextButton(onClick = {
+                        input.visibleReaders.singleOrNull()?.let { compose(it.id) } ?: run { choosingAuthor = true }
+                    }) { Text(stringResource(R.string.tatrak_blog_compose)) }
+                }
+                items(operations.drafts(input.selected).mapNotNull { row -> row.status()?.let { row to it } }) { (row, status) ->
+                    ListItem(
+                        headlineContent = { Text(row.title.ifBlank { row.body }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(stringResource(status)) },
+                        modifier = Modifier.clickable { compose(row.account, row.slot) },
+                    )
+                }
+            }
             item {
                 TextButton(
                     enabled = !feed.loading,
@@ -231,6 +254,21 @@ private fun FeedPage(
             }
         },
     )
+    if (choosingAuthor) ReaderPicker(input.visibleReaders, onDismiss = { choosingAuthor = false }) {
+        choosingAuthor = false
+        compose(it.id)
+    }
+}
+
+/** What My blog says of a stored draft; null for one with nothing to tell: a new post's text, or a request on its way. */
+@StringRes
+private fun BlogDrafts.Draft.status(): Int? = when {
+    opState == BlogOperations.SENDING -> null
+    opState == BlogOperations.UNRESOLVED -> R.string.tatrak_blog_unresolved
+    base != null -> R.string.tatrak_blog_unsent
+    opState == BlogOperations.CONFLICT -> R.string.tatrak_blog_changed_elsewhere
+    slot != BlogDrafts.NEW -> R.string.tatrak_blog_unsent_post
+    else -> null
 }
 
 /**
@@ -317,12 +355,16 @@ internal fun BlogCards(
                         if (unread && style == BlogUnreadStyle.DOT) {
                             Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                         }
-                        Text(card.post.link.publisher.toString(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(card.post.link.publisher.toString(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (text.edited) Text(stringResource(R.string.tatrak_blog_edited))
                     }
                 },
                 supportingContent = if (text.title != null && text.body != null) {
                     { Text(text.body, maxLines = 4, overflow = TextOverflow.Ellipsis) }
                 } else null,
+                trailingContent = cache?.operations?.owner(card.post.link.publisher)?.let { owner ->
+                    { OwnPostMenu(cache.operations, owner.uuid, card.post.link.id, text) }
+                },
                 // The label in both styles: the bold line alone tells a screen reader nothing.
                 modifier = (if (unread) Modifier.semantics { contentDescription = unreadLabel } else Modifier).clickable {
                     val latest = latestCards().firstOrNull { it.post.link == card.post.link }
@@ -336,31 +378,28 @@ internal fun BlogCards(
         }
         footer()
     }
-    if (link != null && pickerOpen) {
-        AlertDialog(
-            onDismissRequest = { picking = null },
-            title = { Text(stringResource(R.string.tatrak_blog_choose_reader)) },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    items(choices, key = { it.id }) { reader ->
-                        TextButton(onClick = {
-                            picking = null
-                            val card = latestCards().firstOrNull { card ->
-                                card.post.link == link && card.readers.any { it.id == reader.id }
-                            }
-                            if (card != null) {
-                                // For every account the card shows, not only the one that opens it.
-                                markRead(card)
-                                PostActivity.open(context, link, reader.id)
-                            }
-                        }) { Text(reader.address) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.cancel)) } },
-        )
+    if (link != null && pickerOpen) ReaderPicker(choices, onDismiss = { picking = null }) { reader ->
+        picking = null
+        val card = latestCards().firstOrNull { card -> card.post.link == link && card.readers.any { it.id == reader.id } }
+        if (card != null) {
+            // For every account the card shows, not only the one that opens it.
+            markRead(card)
+            PostActivity.open(context, link, reader.id)
+        }
     }
 }
+
+@Composable
+private fun ReaderPicker(choices: List<ContactsFeedInput.Reader>, onDismiss: () -> Unit, onPick: (ContactsFeedInput.Reader) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.tatrak_blog_choose_reader)) },
+    text = {
+        LazyColumn(Modifier.heightIn(max = 280.dp)) {
+            items(choices, key = { it.id }) { reader -> TextButton(onClick = { onPick(reader) }) { Text(reader.address) } }
+        }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+)
 
 /** The feed's item key of [card]: the publisher's length keeps two publishers' keys apart. */
 private fun cardKey(card: ContactsFeed.Card): String {

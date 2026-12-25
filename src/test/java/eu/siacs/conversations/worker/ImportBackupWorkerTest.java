@@ -168,6 +168,35 @@ public class ImportBackupWorkerTest {
         } finally { db.execSQL("DETACH DATABASE tatrak_import"); }
     }
 
+    /** Publishing plan of the blogs, test 13. */
+    @Test
+    public void anImportLeavesExistingBlogDraftsAlone() {
+        am.cyberhayq.chat.microblog.BlogReaderSchema.create(supportDb);
+        am.cyberhayq.chat.microblog.BlogReaderSchema.addPublishing(supportDb);
+        assertEquals("the tatrak_blog_draft table", 1L, android.database.DatabaseUtils.longForQuery(
+                db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'tatrak_blog_draft'", null));
+        db.execSQL("INSERT INTO accounts (uuid, username, server) VALUES ('a1', 'alice', 'example.com')");
+        final String draft = " (account_uuid, slot, item_id, atom_id, title, body, saved_at)"
+                + " VALUES ('%s', 'new', 'i1', 'tag:example.com,2026-12-20:i1', '', '%s', 1)";
+        db.execSQL("INSERT INTO tatrak_blog_draft" + String.format(draft, "a1", "unsent"));
+        db.execSQL("ATTACH DATABASE ':memory:' AS tatrak_import");
+        try {
+            db.execSQL("CREATE TABLE tatrak_import.accounts (uuid text primary key, username text, server text, password text, keys text)");
+            db.execSQL("INSERT INTO tatrak_import.accounts (uuid, username, server) VALUES ('b1', 'bob', 'example.com')");
+            db.execSQL("CREATE TABLE tatrak_import.conversations (uuid text primary key, name text)");
+            for (final String table : List.of("accounts", "conversations")) {
+                ImportBackupWorker.insertStagedTable(supportDb, table);
+            }
+            assertEquals(2L, android.database.DatabaseUtils.queryNumEntries(db, "accounts"));
+            try (final var cursor = db.rawQuery("SELECT account_uuid, body FROM tatrak_blog_draft", null)) {
+                assertEquals(1, cursor.getCount());
+                assertTrue(cursor.moveToFirst());
+                assertEquals("a1", cursor.getString(0));
+                assertEquals("unsent", cursor.getString(1));
+            }
+        } finally { db.execSQL("DETACH DATABASE tatrak_import"); }
+    }
+
     @Test
     public void workDataDoesNotContainThePassword() {
         final Data data = ImportBackupWorker.data(PASSWORD, URI, ImportBackupWorker.OmemoImport.FULL);

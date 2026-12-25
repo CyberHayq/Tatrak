@@ -14,6 +14,7 @@ object BlogReaderSchema {
     const val READ = "tatrak_blog_read"
     const val UNREAD = "tatrak_blog_unread"
     const val SEEN = "tatrak_blog_seen"
+    const val DRAFT = "tatrak_blog_draft"
 
     private const val ACCOUNT = "account_uuid TEXT NOT NULL REFERENCES accounts(uuid) ON DELETE CASCADE"
 
@@ -76,6 +77,21 @@ object BlogReaderSchema {
         db.execSQL(
             "INSERT INTO $SEEN (account_uuid, publisher, item_id) SELECT account_uuid, publisher, item_id FROM $READ" +
                 " UNION SELECT account_uuid, publisher, item_id FROM $UNREAD",
+        )
+    }
+
+    /**
+     * For `DatabaseBackend.onCreate` after [addAlerts] and its upgrade step to 73: whether a post was
+     * edited, its [BlogPublisher.revision] (null for what an older version stored), and the account's own unsent posts and edits, one row per [BlogDrafts.Draft].
+     */
+    @JvmStatic
+    fun addPublishing(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE $POST ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE $POST ADD COLUMN revision TEXT")
+        db.execSQL(
+            "CREATE TABLE $DRAFT ($ACCOUNT, slot TEXT NOT NULL, item_id TEXT NOT NULL, atom_id TEXT NOT NULL," +
+                " title TEXT NOT NULL, body TEXT NOT NULL, base TEXT, op TEXT, op_state TEXT, op_entry TEXT," +
+                " saved_at INTEGER NOT NULL, PRIMARY KEY(account_uuid, slot))",
         )
     }
 }

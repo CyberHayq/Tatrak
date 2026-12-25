@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.microblog.BlogDrafts
+import am.cyberhayq.chat.microblog.BlogOperations
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.content.Context
 import android.content.Intent
@@ -9,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withResumed
@@ -38,6 +43,23 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 // Marked read only once the post is shown in the resumed activity.
                 LaunchedEffect(state) { lifecycle.withResumed { viewModel.markShown(link) } }
+                val own = viewModel.owner(link)
+                val key = own?.let { (_, account) -> BlogOperations.Key(account, BlogDrafts.slot(link.id)) }
+                val row = key?.let { own.first.draft(it) }
+                val done = key != null && own.first.phase(key) == BlogOperations.Phase.Done
+                // The last operation seen on this post: a finished edit is shown, a finished deletion leaves nothing to show.
+                var operation by rememberSaveable { mutableStateOf<String?>(null) }
+                LaunchedEffect(row?.op, done) {
+                    if (row?.op != null) operation = row.op else if (done && operation != null) {
+                        if (operation == BlogOperations.DELETE) finish() else viewModel.reload(link)
+                        operation = null
+                    }
+                }
+                // A deletion asked about again over another version: that one is shown behind the question.
+                val fresh = key?.let { own.first.phase(it) as? BlogOperations.Phase.Confirm }?.fresh
+                LaunchedEffect(fresh) {
+                    if (fresh != null && fresh.revision != (state.result as? PostResult.Content)?.revision) viewModel.reload(link)
+                }
                 PostScreen(
                     publisher = link.publisher.toString(),
                     state = state,
@@ -51,6 +73,10 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
                     alerts = viewModel.alerts(link),
                     onAlerts = { viewModel.setAlerts(link, it) },
                     onAuthor = { state.selected?.let { startActivity(AuthorPostsActivity.intent(this, link.publisher, it.uuid)) } },
+                    menu = {
+                        val text = state.result as? PostResult.Content
+                        if (own != null && text != null) OwnPostMenu(own.first, own.second, link.id, text)
+                    },
                 )
             }
         }

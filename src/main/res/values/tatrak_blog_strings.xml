@@ -50,4 +50,46 @@
     <string name="tatrak_blog_author_closed">Posts are not shown: the selected account is disabled, or it has blocked this author.</string>
     <string name="tatrak_blog_author_limit">Older posts are not shown here.</string>
     <string name="tatrak_blog_author_denied">The selected account does not have access to this author’s posts.</string>
+    <string name="tatrak_blog_compose">Write a post</string>
+    <string name="tatrak_blog_compose_title">Title</string>
+    <string name="tatrak_blog_compose_text">Text</string>
+    <string name="tatrak_blog_publish">Publish</string>
+    <string name="tatrak_blog_audience">Who can read: %1$s</string>
+    <string name="tatrak_blog_audience_open">Everyone</string>
+    <string name="tatrak_blog_audience_contacts">People who see my status</string>
+    <string name="tatrak_blog_audience_later">Publishing to this audience comes in a later version</string>
+    <string name="tatrak_blog_limit_one">The server keeps only one post; the next post deletes the previous one</string>
+    <string name="tatrak_blog_limit_unknown">The server did not say how many posts it keeps; it may delete the oldest</string>
+    <string name="tatrak_blog_limit_raise">Keep more posts</string>
+    <string name="tatrak_blog_publish_anyway">Publish anyway</string>
+    <string name="tatrak_blog_config_failed">The blog settings could not be read. Nothing was published; the draft is kept.</string>
+    <string name="tatrak_blog_config_changed">The blog settings have changed. Check them and publish again.</string>
+    <string name="tatrak_blog_no_options">This server cannot check who may read a post before publishing it. The draft is kept.</string>
+    <string name="tatrak_blog_waiting">Waiting for this account to come online.</string>
+    <string name="tatrak_blog_refused">The server refused this. The draft is kept.</string>
+    <string name="tatrak_blog_unresolved">The server has not confirmed this yet.</string>
+    <string name="tatrak_blog_check_again">Check again</string>
+    <string name="tatrak_blog_send_again">Send again</string>
+    <string name="tatrak_blog_deleted_elsewhere">The post was deleted elsewhere</string>
+    <string name="tatrak_blog_changed_elsewhere">The post was changed elsewhere</string>
+    <string name="tatrak_blog_publish_new">Publish as a new post</string>
+    <string name="tatrak_blog_edit_newer">Edit the newer version</string>
+    <string name="tatrak_blog_formatting">This post has formatting Tatrak cannot edit yet</string>
+    <string name="tatrak_blog_too_large">This post is too large to edit in Tatrak</string>
+    <string name="tatrak_blog_edited">edited</string>
+    <string name="tatrak_blog_options">Post options</string>
+    <string name="tatrak_blog_delete_question">Delete this post?</string>
+    <string name="tatrak_blog_delete_unsent">Your unsent edit of it is deleted too.</string>
+    <string name="tatrak_blog_unsent">Unsent edit</string>
+    <string name="tatrak_blog_unsent_post">Unsent post</string>
+    <string name="tatrak_blog_discard_question">Discard this draft?</string>
+    <string name="tatrak_blog_draft_failed">The draft could not be saved.</string>
+    <plurals name="tatrak_blog_limit">
+        <item quantity="one">The server keeps only the %1$d newest post; publishing more deletes the oldest</item>
+        <item quantity="other">The server keeps only the %1$d newest posts; publishing more deletes the oldest</item>
+    </plurals>
+    <plurals name="tatrak_blog_bytes_left">
+        <item quantity="one">%1$d byte left</item>
+        <item quantity="other">%1$d bytes left</item>
+    </plurals>
 </resources>
