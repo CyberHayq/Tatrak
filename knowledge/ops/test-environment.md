@@ -169,7 +169,8 @@ podman exec tatrak-feed-prosody prosodyctl register friend 10.0.2.2 secret123
 
 The script probes node creation with a configure form, retention limits, a partial configuration
 form, publish-options preconditions and a retraction with notify. Add `--follow-up` for the
-`max_items` range and the trimming checks. It only prints what the server does, so read the
+`max_items` range and the trimming checks, or `--audience` for the audience change probes,
+which also need `colleague`, `stranger` and `outsider` accounts, registered like `friend`. It only prints what the server does, so read the
 output; its exit code means nothing. Wait about 20 s after starting the ejabberd container before
 registering the accounts.
 

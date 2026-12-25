@@ -2,6 +2,7 @@
 
 Prints what the server does; it judges nothing. Needs accounts tester and friend and an
 unused microblog node. Run like blog_feed_check.py (knowledge/ops/test-environment.md).
+--audience also needs accounts colleague, stranger and outsider.
 """
 
 import argparse
@@ -38,13 +39,15 @@ def form(parent, form_type, options):
     values.update({"pubsub#" + name: value for name, value in options.items()})
     for name, value in values.items():
         extra = {"type": "hidden"} if name == "FORM_TYPE" else {}
-        child(child(element, FORM, "field", var=name, **extra), FORM, "value", value)
+        field = child(element, FORM, "field", var=name, **extra)
+        for entry in value if isinstance(value, list) else [value]:
+            child(field, FORM, "value", entry)
 
 
 class Session(slixmpp.ClientXMPP):
-    def __init__(self, user, domain):
+    def __init__(self, user, domain, resource="tatrak-publish-check"):
         self.address = f"{user}@{domain}"
-        super().__init__(f"{self.address}/tatrak-publish-check", "secret123")
+        super().__init__(f"{self.address}/{resource}", "secret123")
         self.ssl_context.check_hostname = False
         self.ssl_context.verify_mode = ssl.CERT_NONE  # Disposable loopback fixture certificate.
         for plugin in ("xep_0030", "xep_0092", "xep_0115", "xep_0163"):
@@ -311,20 +314,343 @@ async def order(owner):
     await print_order(owner, "after publishing o6 and editing o1", "3")
 
 
-async def check(domain, port, only_follow_up, only_order=False):
-    owner, friend = sessions = [Session(user, domain) for user in ("tester", "friend")]
+# --audience: server probes for changing who may read a blog.
+
+def short(jid):
+    return jid.split("@")[0]
+
+
+async def query(iq):
+    """Send without noise: (result, None) or (None, the error condition)."""
+    try:
+        return await iq.send(timeout=8), None
+    except IqError as exc:
+        error = exc.iq.xml.find("{jabber:client}error")
+        extensions = [c.tag.split("}")[1] for c in error if c.tag.startswith("{" + ERRORS)]
+        return None, "/".join([exc.iq["error"]["condition"], *extensions])
+    except IqTimeout:
+        return None, "TIMEOUT"
+
+
+async def get_audience(owner):
+    iq, pubsub = owner.pubsub("get", OWNER)
+    child(pubsub, OWNER, "configure", node=NODE)
+    result, error = await query(iq)
+    if result is None:
+        return {"error": error}
+    return {f.get("var").removeprefix("pubsub#"): [v.text for v in f.findall(f"{{{FORM}}}value")]
+            for f in result.xml.iter(f"{{{FORM}}}field") if f.get("var")}
+
+
+async def owner_list(owner, plural, label=None):
+    """Owner <affiliations/> or <subscriptions/>: {jid: attributes}, or None on an error."""
+    iq, pubsub = owner.pubsub("get", OWNER)
+    child(pubsub, OWNER, plural, node=NODE)
+    result, error = await query(iq)
+    if result is None:
+        print(f"    owner {plural} GET: {error}")
+        return None
+    if label:
+        print(f"{label} raw: {ET.tostring(result.xml.find(f'{{{OWNER}}}pubsub'), encoding='unicode')}")
+    return {e.get("jid"): dict(e.attrib) for e in result.xml.iter(f"{{{OWNER}}}{plural[:-1]}")}
+
+
+async def owner_set(owner, singular, jid, value):
+    iq, pubsub = owner.pubsub("set", OWNER)
+    parent = child(pubsub, OWNER, singular + "s", node=NODE)
+    child(parent, OWNER, singular, jid=jid, **{singular: value})
+    await attempt(f"    set {singular} {short(jid)}={value}", iq)
+
+
+async def subscribe(reader, owner):
+    iq, pubsub = reader.pubsub("set")
+    iq["to"] = owner.address
+    child(pubsub, PUBSUB, "subscribe", node=NODE, jid=reader.address)
+    result, error = await query(iq)
+    got = error or result.xml.find(f".//{{{PUBSUB}}}subscription").get("subscription")
+    print(f"    {short(reader.address)} <subscribe>: {got}")
+
+
+async def can_read(reader, owner):
+    iq, pubsub = reader.pubsub("get")
+    iq["to"] = owner.address
+    child(pubsub, PUBSUB, "items", node=NODE)
+    result, error = await query(iq)
+    return error or f"yes({len(list(result.xml.iter(f'{{{PUBSUB}}}item')))})"
+
+
+async def own_subscription(reader, owner):
+    iq, pubsub = reader.pubsub("get")
+    iq["to"] = owner.address
+    child(pubsub, PUBSUB, "subscriptions", node=NODE)
+    result, error = await query(iq)
+    return error or [e.get("subscription") for e in result.xml.iter(f"{{{PUBSUB}}}subscription")]
+
+
+def members_of(affiliations):
+    return [jid for jid, a in (affiliations or {}).items() if a["affiliation"] == "member"]
+
+
+async def state(owner, readers, label, event=True):
+    config = await get_audience(owner)
+    model = (config.get("access_model") or [None])[0]
+    affiliations = await owner_list(owner, "affiliations")
+    subscriptions = await owner_list(owner, "subscriptions")
+    print(f"  STATE {label}")
+    print(f"    config: model={model} groups={config.get('roster_groups_allowed', 'ABSENT')}"
+          + (f" error={config['error']}" if "error" in config else ""))
+    if affiliations is not None:
+        print("    affiliations:", {short(j): a["affiliation"] for j, a in affiliations.items()})
+    if subscriptions is not None:
+        print("    subscriptions:", {short(j): a["subscription"] for j, a in subscriptions.items()})
+    own = {short(r.address): await own_subscription(r, owner) for r in readers}
+    print("    readers' own <subscriptions/>:", own)
+    reads = {short(r.address): await can_read(r, owner) for r in readers}
+    print("    items request:", reads)
+    if not event:
+        return
+    for reader in readers:
+        reader.events.clear()
+    item_id = await publish(owner, "    marker publish", model, quiet=True)
+    if item_id is None:
+        return
+    await asyncio.sleep(3)
+    print("    next event (copies within 3 s):",
+          {short(r.address): r.events.count(("item", item_id)) for r in readers})
+
+
+async def fresh_node(owner, model, groups=(), members=(), subscribers=()):
+    left = await owner_list(owner, "subscriptions")
+    if left is None:  # No listing: cancel for every test reader.
+        domain = owner.address.split("@")[1]
+        left = [f"{u}@{domain}" for u in ("friend", "colleague", "stranger", "outsider")]
+    for jid in left:  # Each scenario starts without subscriptions; errors are expected here.
+        iq, pubsub = owner.pubsub("set", OWNER)
+        parent = child(pubsub, OWNER, "subscriptions", node=NODE)
+        child(parent, OWNER, "subscription", jid=jid, subscription="none")
+        await query(iq)
+    iq, pubsub = owner.pubsub("set", OWNER)
+    child(pubsub, OWNER, "delete", node=NODE)
+    await query(iq)
+    await create(owner, f"    create node, then {model} {list(groups)}", "20")
+    if model != "presence":
+        options = {"access_model": model}
+        if groups:
+            options["roster_groups_allowed"] = list(groups)
+        await configure(owner, f"    configure {model} {list(groups)}", options)
+    await publish(owner, "    seed publish", model, quiet=True)
+    for jid in members:
+        await owner_set(owner, "affiliation", jid, "member")
+    for reader in subscribers:
+        await subscribe(reader, owner)
+
+
+async def change(owner, model, groups=(), members=()):
+    """Decision 2's order, one IQ per write; yields a label after each write is answered."""
+    affiliations = await owner_list(owner, "affiliations")
+    subscriptions = await owner_list(owner, "subscriptions")
+    for jid in members_of(affiliations):
+        if model == "whitelist" and jid in members:
+            continue
+        if subscriptions is None or jid in subscriptions:  # No listing: cancel blindly.
+            await owner_set(owner, "subscription", jid, "none")
+            yield f"step 1 revoke: subscription none for {short(jid)}"
+        await owner_set(owner, "affiliation", jid, "none")
+        yield f"step 1 revoke: affiliation none for {short(jid)}"
+    options = {"access_model": model}
+    if model == "roster":
+        options["roster_groups_allowed"] = list(groups)
+    await configure(owner, f"    reconfigure {options}", options)
+    yield "step 2 reconfigure"
+    current = members_of(await owner_list(owner, "affiliations"))
+    listed = await owner_list(owner, "subscriptions")
+    if listed is None:
+        print("    step 3 cleanup: SKIPPED, the owner cannot list subscriptions")
+    for jid in listed or ():
+        if jid == owner.address:
+            continue
+        contact = owner.client_roster[jid]
+        allowed = {"open": True,
+                   "presence": contact["subscription"] in ("from", "both"),
+                   "roster": bool(set(groups) & set(contact["groups"])),
+                   "whitelist": jid in current}[model]
+        if not allowed:
+            await owner_set(owner, "subscription", jid, "none")
+            yield f"step 3 cleanup: subscription none for {short(jid)}"
+    if model == "whitelist":
+        for jid in members:
+            if jid not in current:
+                await owner_set(owner, "affiliation", jid, "member")
+                yield f"step 4 grant: member {short(jid)}"
+
+
+async def setup_roster(owner, friend, colleague):
+    for contact, group in ((friend, "A"), (colleague, "B")):
+        owner.send_presence_subscription(pto=contact.address)
+        await asyncio.sleep(1)
+        contact.send_presence_subscription(pto=owner.address)
+        await asyncio.sleep(2)
+        await owner.update_roster(contact.address, groups=[group])
+    await owner.get_roster()
+    await asyncio.sleep(1)
+
+
+async def audience(sessions, domain, port):
+    owner, friend, colleague, stranger, outsider = sessions
+    readers = sessions[1:]
+    f, c, s, o = (r.address for r in readers)
+    try:
+        version = (await owner["xep_0092"].get_version(domain, timeout=8))["software_version"]
+        print(f"server version reply: {version['name']} {version['version']}")
+    except (IqError, IqTimeout) as exc:
+        print(f"server version reply: unavailable ({type(exc).__name__})")
+    await setup_roster(owner, friend, colleague)
+    for reader in readers:
+        item = owner.client_roster[reader.address]
+        print(f"roster {short(reader.address)}: subscription={item['subscription']} groups={item['groups']}")
+
+    print("\n== PROBE 1: explicit member who is neither a contact nor in the group (stranger)")
+    for model, groups in (("presence", ()), ("roster", ("A",))):
+        print(f"\n-- probe 1 under {model} {list(groups)}")
+        await fresh_node(owner, model, groups)
+        await state(owner, [friend, stranger], "before the affiliation")
+        await owner_set(owner, "affiliation", s, "member")
+        await state(owner, [friend, stranger], "stranger is member, no explicit subscription")
+        await subscribe(stranger, owner)
+        await state(owner, [friend, stranger], "stranger is member, after its <subscribe>")
+
+    print("\n== PROBE 2: narrowing while a losing reader holds an explicit subscription")
+    for name, start, groups, members, subscribers, target, target_groups, watched, loser in (
+            ("open -> presence (stranger loses, friend keeps)", "open", (), (),
+             (stranger, friend), "presence", (), [stranger, friend], s),
+            ("presence -> whitelist (friend loses, member colleague keeps)", "presence", (), (c,),
+             (friend, colleague), "whitelist", (), [friend, colleague], f),
+            ("roster A -> roster B (friend loses)", "roster", ("A",), (),
+             (friend,), "roster", ("B",), [friend, colleague], f)):
+        print(f"\n-- probe 2 {name}")
+        await fresh_node(owner, start, groups, members, subscribers)
+        await state(owner, watched, "before narrowing")
+        options = {"access_model": target}
+        if target_groups:
+            options["roster_groups_allowed"] = list(target_groups)
+        await configure(owner, f"    narrow {options}", options)
+        await state(owner, watched, "after narrowing, no cleanup")
+        await asyncio.sleep(2)
+        await state(owner, watched, "after narrowing, second event")
+        if target == "roster":
+            await subscribe(colleague, owner)
+            await state(owner, watched, "after narrowing, control: colleague (group B) subscribed")
+        await owner_set(owner, "subscription", loser, "none")
+        await state(owner, watched, f"after the owner set {short(loser)}'s subscription to none")
+
+    print("\n== PROBE 3: features, owner affiliations and subscriptions")
+    info = await owner["xep_0030"].get_info(jid=owner.address, cached=False, timeout=8)
+    print("identities:", sorted((i[0], i[1]) for i in info["disco_info"]["identities"]))
+    for feature in sorted(info["disco_info"]["features"]):
+        if feature.startswith(PUBSUB):
+            print("feature", feature)
+    await fresh_node(owner, "whitelist")
+    await owner_list(owner, "affiliations", "affiliations GET, no members,")
+    await owner_set(owner, "affiliation", f, "member")
+    await subscribe(friend, owner)
+    await owner_list(owner, "affiliations", "affiliations GET, friend member,")
+    await owner_list(owner, "subscriptions", "subscriptions GET, friend subscribed,")
+    await owner_set(owner, "subscription", f, "none")
+    await owner_list(owner, "subscriptions", "subscriptions GET, after none,")
+    await owner_set(owner, "affiliation", f, "none")
+    await owner_list(owner, "affiliations", "affiliations GET, after none,")
+    print("  repeated removals of what is already gone:")
+    await owner_set(owner, "subscription", f, "none")
+    await owner_set(owner, "affiliation", f, "none")
+
+    print("\n== PROBE 4: partial owner configure")
+
+    async def show(label):
+        config = await get_audience(owner)
+        print(f"    {label}:", {n: config.get(n, "FIELD ABSENT")
+                               for n in (*FIELDS, "roster_groups_allowed")})
+
+    await fresh_node(owner, "presence")
+    await show("before")
+    await configure(owner, "    only access_model=whitelist", {"access_model": "whitelist"})
+    await show("after")
+    for groups in (["A"], ["A", "B"], ["B"]):
+        await configure(owner, f"    access_model=roster + roster_groups_allowed={groups}",
+                        {"access_model": "roster", "roster_groups_allowed": groups})
+        await show("after")
+    await configure(owner, "    only access_model=open", {"access_model": "open"})
+    await show("after leaving roster")
+
+    print("\n== PROBE 5: the order of decision 2")
+    transitions = (
+        # name, start model/groups/members/subscribers, target model/groups/members
+        ("open -> presence (stale member stranger)", ("open", (), (s,), (friend, stranger)),
+         ("presence", (), ())),
+        ("presence -> whitelist {friend, stranger} (stale member outsider)",
+         ("presence", (), (o,), (friend, colleague, outsider)), ("whitelist", (), (f, s))),
+        ("whitelist {friend, stranger} -> presence",
+         ("whitelist", (), (f, s), (friend, stranger)), ("presence", (), ())),
+        ("whitelist A {friend, stranger} -> whitelist B {stranger, outsider}",
+         ("whitelist", (), (f, s), (friend, stranger)), ("whitelist", (), (s, o))),
+        ("whitelist {friend, stranger} -> roster B",
+         ("whitelist", (), (f, s), (friend, stranger)), ("roster", ("B",), ())),
+        ("roster A -> open (stale member stranger)", ("roster", ("A",), (s,), (friend, stranger)),
+         ("open", (), ())),
+    )
+    for name, start, target in transitions:
+        print(f"\n-- probe 5 {name}")
+        await fresh_node(owner, *start)
+        await state(owner, readers, "start")
+        async for step in change(owner, *target):
+            await state(owner, readers, f"after {step}")
+
+    print("\n== PROBE 6: owner connection dropped after each write, read by a fresh owner resource")
+    dropped = []  # Keeps aborted sessions alive, so their task warnings do not interleave.
+    for name, start, target in (transitions[1], transitions[3]):
+        stop = 1
+        while True:
+            print(f"\n-- probe 6 {name}, drop after write {stop}")
+            await fresh_node(owner, *start)
+            steps = change(owner, *target)
+            last = None
+            done = 0
+            async for last in steps:
+                done += 1
+                if done == stop:
+                    break
+            await steps.aclose()
+            if done < stop:
+                print("    no further write; transition complete")
+                break
+            dropped.append(owner)
+            owner.transport.abort()
+            await asyncio.sleep(1)
+            owner = sessions[0] = Session("tester", domain, f"tatrak-audience-{uuid.uuid4().hex[:6]}")
+            owner.connect(host="127.0.0.1", port=port)
+            await asyncio.wait_for(owner.ready.wait(), 12)
+            print(f"    dropped after {last}; reconnected as {owner.boundjid.resource}")
+            await state(owner, readers, "read by the fresh resource", event=False)
+            stop += 1
+
+
+async def check(domain, port, only_follow_up, only_order=False, only_audience=False):
+    users = ["tester", "friend"] + (["colleague", "stranger", "outsider"] if only_audience else [])
+    sessions = [Session(user, domain) for user in users]
+    owner, friend = sessions[:2]
     try:
         for session in sessions:
             session.connect(host="127.0.0.1", port=port)
         await asyncio.wait_for(asyncio.gather(*(s.ready.wait() for s in sessions)), 12)
         try:
-            if only_order:
+            if only_audience:
+                await audience(sessions, domain, port)
+            elif only_order:
                 await order(owner)
             else:
                 await (follow_up(owner) if only_follow_up else probe(owner, friend, domain))
         finally:
             print("\n== cleanup")
-            await delete(owner)
+            await delete(sessions[0])  # --audience replaces the owner session.
     finally:
         for session in sessions:
             if session.transport:
@@ -339,5 +665,7 @@ if __name__ == "__main__":
                         help="only the max_items field and trimming probes")
     parser.add_argument("--order", action="store_true",
                         help="only the item order in <items> replies after edits and retractions")
+    parser.add_argument("--audience", action="store_true",
+                        help="only the blog audience probes 1-6")
     args = parser.parse_args()
-    asyncio.run(check(args.domain, args.port, args.follow_up, args.order))
+    asyncio.run(check(args.domain, args.port, args.follow_up, args.order, args.audience))
