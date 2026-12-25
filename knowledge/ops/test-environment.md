@@ -309,3 +309,20 @@ agent (and any brief) that runs emulator checks:
   temporary folder and were lost; this setup replaces them.
 
 
+
+## Movim rich-post probe
+
+One disposable container holds Movim v0.35.5, PostgreSQL, Prosody and an HTTPS
+server for generated media. It runs without network access, publishes no ports and
+does not touch `tatrak-prosody`. The build downloads Debian packages, the Movim
+release and its Composer dependencies (the image is about 780 MB).
+
+```sh
+tools/run-heavy.sh --mem 2000 -- sh -c '
+  podman build -t tatrak-movim-probe -f tools/test-server/movim.Containerfile tools/test-server &&
+  podman run --rm --network none --add-host xmpp.test:127.0.0.1 tatrak-movim-probe'
+podman rmi tatrak-movim-probe   # when done; then `podman images` for untagged leftovers of rebuilds
+```
+
+The script prints what Movim stored, rendered and republished; it fails only when
+the titled control post does not arrive.
