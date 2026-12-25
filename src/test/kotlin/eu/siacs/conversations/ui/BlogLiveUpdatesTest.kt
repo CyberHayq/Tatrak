@@ -548,6 +548,23 @@ class BlogLiveUpdatesTest {
         assertEquals(2, requests.size)
     }
 
+    // Review 8: a reconnect reuses the connection object.
+    @Test
+    fun aReconnectOnTheSameConnectionDuringARereadReadsAgain() {
+        h.connectReaderDatabase()
+        h.storeFresh("older+entry")
+        deliver(service.a, published("older+entry", "Event payload"))
+        val old = singleRequest()
+
+        service.a.xmppConnection.setStatusAndTriggerProcessor(Account.State.ONLINE)
+        settle(QUIET)
+        old.response.setException(TimeoutException())
+
+        assertTrue("the page was not read again after the reconnect", settle { requests.size == 2 })
+        settle(QUIET)
+        assertEquals(2, requests.size)
+    }
+
     // Finding 9
     @Test
     fun anotherReadersRereadDoesNotEvictTheSelectedReadersPages() {

@@ -278,18 +278,27 @@ class BlogAlertsTest {
 
     // 4
     @Test
-    fun aPostThatLeavesTheNewestTwentyAndReturnsAlertsOnce() = alertsOnce {
+    fun aPostThatLeavesTheNewestTwentyAndReturnsAlertsOnce() {
+        val db = following()
+        publish("new", "New post")
+        assertUnread("new")
+        assertAlerts("New post")
         val before = pages.getValue(publisher)
         val newer = (1..20).map { "n$it" to "Newer $it" }
         pages[publisher] = newer + before
         announce(service.a, publisher, "n1", "Newer 1")
         assertTrue("the post off the full page did not stay unread", eventually { isUnread("new") && isUnread("n1") })
         settle()
+        assertAlerts("New post", *newer.map { it.second }.toTypedArray())
         dismissAll()
         // The author retracts the newer ones.
         pages[publisher] = before
         retract("n1")
+        assertTrue("the returned page was not stored", eventually { !isUnread("n1") && storedItems(db, service.a.uuid).sorted() == listOf("new", "old") })
+        assertNoAlerts("the post alerted again")
         assertUnread("new")
+        publish("next", "Next post")
+        assertAlerts("Next post")
     }
 
     // 4

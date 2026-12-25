@@ -13,6 +13,7 @@ import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
 import eu.siacs.conversations.xmpp.manager.BlockingManager
 import java.time.Instant
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 
@@ -42,10 +43,16 @@ internal class AuthorPosts : ViewModel() {
     private var end by mutableStateOf(false)
     val hasOlder get() = loaded && !end && !limited
 
-    /** How many of the newest items the last read for this list asked for. */
+    /** How many of the newest items the reply shown was asked for, and how many the latest request asks for. */
     private var limit = BlogFeedCache.PAGE_SIZE
-    // Counts the times the list started again: a read for older posts sent before one no longer continues it.
-    private var generation = 0
+    private var asked = BlogFeedCache.PAGE_SIZE
+    /** The [BlogFeedCache.token] of the reply shown, and one from just before the latest request: a reply sent earlier is older. */
+    private var shown = Int.MIN_VALUE
+    private var requested = Int.MIN_VALUE
+    /** The latest request for more than the newest page; an earlier one is cancelled, so its reply is not shown. */
+    private var request: Job? = null
+    /** A newest page that came while more is shown: shown itself only if the read of as much again fails. */
+    private var fresh: BlogFeedCache.Read.Items? = null
     private var leftAt: Long? = null
 
     /** On each change of the accounts or the blocklist. */
@@ -83,7 +90,8 @@ internal class AuthorPosts : ViewModel() {
         val cache = service?.blogFeedCache ?: return@loading
         if (posts.isEmpty() && !loaded) restore(cache)
         val connection = connection()
-        failed = connection == null || !cache.read(key.reader, key.publisher, connection) || !loaded
+        // Set only on a failure: the page may have started a read of more that failed already.
+        if (connection == null || !cache.read(key.reader, key.publisher, connection) || !loaded) failed = true
     }
 
     fun loadNewest() {
@@ -92,13 +100,26 @@ internal class AuthorPosts : ViewModel() {
 
     fun loadOlder() {
         if (loading || !hasOlder) return
-        viewModelScope.launch {
+        load(limit + BlogFeedCache.PAGE_SIZE)
+    }
+
+    private fun load(count: Int) {
+        request?.cancel()
+        requested = service?.blogFeedCache?.token() ?: requested
+        asked = count
+        request = viewModelScope.launch {
             loading {
-                val asked = limit + BlogFeedCache.PAGE_SIZE
-                val started = generation
-                val read = connection()?.let { service?.blogFeedCache?.older(key.reader, key.publisher, it, asked) }
-                if (started != generation) return@loading
-                if (read == null) failed = true else apply(read, asked)
+                val read = connection()?.let { service?.blogFeedCache?.older(key.reader, key.publisher, it, count) }
+                if (read == null) {
+                    // The older posts may be out of date: they go, rather than stay beside a newer page.
+                    fresh?.let { show(it, BlogFeedCache.PAGE_SIZE) }
+                    asked = limit
+                    failed = true
+                    return@loading
+                }
+                // It has come through [apply], unless the account was closed meanwhile.
+                // Posts the newest page did not have are counted and alerted by its next read, which this never starts.
+                if (!read.denied) show(read, count)
             }
         }
     }
@@ -133,9 +154,12 @@ internal class AuthorPosts : ViewModel() {
     }
 
     private fun reset() {
-        generation++
+        request?.cancel()
+        fresh = null
         posts = emptyList()
+        shown = Int.MIN_VALUE
         limit = BlogFeedCache.PAGE_SIZE
+        asked = BlogFeedCache.PAGE_SIZE
         loaded = false
         denied = false
         limited = false
@@ -143,8 +167,8 @@ internal class AuthorPosts : ViewModel() {
         failed = false
     }
 
-    /** The reply to a read of the newest [asked] items: this list's own, or one of the newest page for a feed, an event or a reconnect. */
-    fun apply(read: BlogFeedCache.Read, asked: Int = BlogFeedCache.PAGE_SIZE) {
+    /** The newest page, read for this list, a feed, an event or a reconnect, or a denial. A list that shows or asks for more reads as much again. */
+    fun apply(read: BlogFeedCache.Read) {
         // Closed meanwhile, before the account or blocklist change reached [bind].
         if (!allowed || !allows(service ?: return, key.reader, key.publisher)) return
         when (read) {
@@ -153,8 +177,17 @@ internal class AuthorPosts : ViewModel() {
                 loaded = true
                 denied = !read.missing
                 end = true
-            } else {
-                merge(read, asked)
+            } else if (read.order >= shown) {
+                // A request sent after this page goes on: its reply is the newer one.
+                val overtaken = request?.isActive == true && read.order < requested
+                // Fewer than asked for, and none cut off by the budget: there are no older posts to read.
+                val whole = read.count < BlogFeedCache.PAGE_SIZE && read.dropped.isEmpty()
+                if (whole && !overtaken) {
+                    request?.cancel()
+                    asked = BlogFeedCache.PAGE_SIZE
+                }
+                if (whole || limit == BlogFeedCache.PAGE_SIZE) show(read, BlogFeedCache.PAGE_SIZE) else fresh = read
+                if (asked > BlogFeedCache.PAGE_SIZE && !overtaken) load(asked)
             }
             BlogFeedCache.Read.Unsupported -> if (!loaded) {
                 loaded = true
@@ -164,43 +197,14 @@ internal class AuthorPosts : ViewModel() {
         }
     }
 
-    private fun merge(read: BlogFeedCache.Read.Items, asked: Int) {
-        val whole = read.count < asked
-        val older = asked > BlogFeedCache.PAGE_SIZE
-        val replies = (read.posts + read.dropped).associateBy { it.link.id }
-        val newest = replies.values.maxOfOrNull { it.published }
-        // The reply reaches back past this date: a post it does not list is gone when newer, and may only be off the page when not.
-        val floor = read.settled.firstOrNull()?.published
-        val shown = posts.filter { post ->
-            post.link.id in read.listed || (!whole && (floor == null || post.published <= floor)) ||
-                // Shown by a newest page read after this one.
-                (older && newest != null && post.published > newest)
-        }.map { post -> replies[post.link.id]?.copy(published = post.published) ?: post }
-        if (older) {
-            val oldest = shown.minOfOrNull { it.published }
-            val ids = shown.mapTo(HashSet()) { it.link.id }
-            val added = read.posts.filter { it.link.id !in ids && (oldest == null || it.published <= oldest) }
-            posts = newestFirst(shown + added)
-            limit = asked
-            limited = asked >= BlogFeedCache.MAX_HISTORY && (!whole || read.dropped.isNotEmpty())
-            end = read.dropped.isEmpty() && (whole || (added.isEmpty() && read.complete))
-            return
-        }
-        val before = posts.mapTo(HashSet()) { it.link.id }
-        // More new posts than one page holds: the ones between are unknown, so what is older is read again.
-        val gap = !whole && before.isNotEmpty() && read.settled.none { it.link.id in before }
-        var merged = newestFirst((if (gap) emptyList() else shown) + read.posts.filter { post -> gap || shown.none { it.link.id == post.link.id } })
-        // The same for a post that did not fit the page's budget: the list ends above it.
-        val missing = read.dropped.filter { post -> merged.none { it.link.id == post.link.id } }.maxOfOrNull { it.published }
-        if (missing != null) merged = merged.filter { it.published > missing }
-        val first = !loaded || denied || gap || missing != null
-        if (first) {
-            generation++
-            limit = BlogFeedCache.PAGE_SIZE
-            limited = false
-        }
-        if (first || whole) end = whole && read.dropped.isEmpty()
-        posts = merged
+    /** The reply to a read of the newest [asked] items, as it is. */
+    private fun show(read: BlogFeedCache.Read.Items, asked: Int) {
+        posts = newestFirst(read.posts)
+        shown = read.order
+        fresh = null
+        limit = asked
+        end = read.count < asked && read.dropped.isEmpty()
+        limited = asked >= BlogFeedCache.MAX_HISTORY && !end
         loaded = true
         denied = false
         // Also after a failed load, when an event or a reconnect brings the page.

@@ -16,6 +16,12 @@ object BlogReaderSchema {
     const val SEEN = "tatrak_blog_seen"
     const val DRAFT = "tatrak_blog_draft"
 
+    /**
+     * The item ID, which no post has, of an [UNREAD] row that says the author's last read was denied: the
+     * author's other rows are kept for when access returns, and do not count meanwhile.
+     */
+    const val SUSPENDED = ""
+
     private const val ACCOUNT = "account_uuid TEXT NOT NULL REFERENCES accounts(uuid) ON DELETE CASCADE"
 
     /** For `DatabaseBackend.onCreate` and its upgrade step to 69, inside their transaction. */
