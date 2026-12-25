@@ -16,6 +16,7 @@ import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.MucOptions
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.manager.MultiUserChatManager
+import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
 import am.cyberhayq.chat.ui.accounts.AccountEntry
 import am.cyberhayq.chat.ui.accounts.AccountFilter
@@ -32,6 +33,9 @@ import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.manager.ChatStateManager
 import eu.siacs.conversations.xmpp.manager.JingleManager
+import eu.siacs.conversations.xml.Namespace
+import eu.siacs.conversations.xmpp.manager.DiscoManager
+import im.conversations.android.xmpp.model.idle.Idle
 import im.conversations.android.xmpp.model.stanza.Presence
 import im.conversations.android.xmpp.model.state.Composing
 import java.util.UUID
@@ -68,6 +72,8 @@ data class ChatListItem(
     val avatar: Bitmap?,
     /** The chat with oneself; drawn with the bookmark instead of the avatar. */
     val isSavedMessages: Boolean = false,
+    /** The contact has their app open now; [isOnline] alone means only connected. */
+    val isInApp: Boolean = false,
     /** Uuid of the last message when it is a downloaded photo or video that gets a thumbnail. */
     val previewMediaKey: String? = null,
     /** That message's square thumbnail; null until decoded or when decoding failed. */
@@ -322,7 +328,8 @@ object ChatListSnapshot {
                 } else {
                     null
                 },
-            isOnline = !isGroup && isOnline(conversation),
+            isOnline = !isGroup && isOnline(conversation.contact),
+            isInApp = !isGroup && isInApp(conversation.contact, AppSettings(context).isBroadcastLastActivity),
             isArchived = conversation.tatrakArchivedAt != null,
             avatar = service.avatarService.get(conversation, avatarSize, avatarsCachedOnly),
             isSavedMessages = isSavedMessages(conversation),
@@ -447,11 +454,18 @@ object ChatListSnapshot {
             ?.getOngoingRtpConnection(conversation.contact)
             ?.isPresent == true
 
-    internal fun isOnline(conversation: Conversation): Boolean =
-        conversation.account.isOnlineAndConnected && when (conversation.contact.shownStatus) {
-            Presence.Availability.CHAT,
-            Presence.Availability.ONLINE -> true
-            else -> false
+    /** Connected with any device, also when it is away or do-not-disturb. */
+    internal fun isOnline(contact: Contact): Boolean =
+        contact.account.isOnlineAndConnected && contact.shownStatus != Presence.Availability.OFFLINE
+
+    /**
+     * The contact has their app open on some device. Clients list XEP-0319 in their capabilities only while
+     * they report idle time, so no idle time means "in use" only then. [sharing]: the user shares it too.
+     */
+    internal fun isInApp(contact: Contact, sharing: Boolean): Boolean =
+        sharing && isOnline(contact) && contact.presences.any {
+            !it.hasExtension(Idle::class.java) &&
+                contact.account.xmppConnection.getManager(DiscoManager::class.java).get(it.from)?.hasFeature(Namespace.IDLE) == true
         }
 }
 

@@ -95,6 +95,8 @@ public class Conversations extends Application {
         CONTEXT = this.getApplicationContext();
         EmojiInitializationService.execute(getApplicationContext());
         ExceptionHelper.init(getApplicationContext());
+        // Tatrak: before anything writes a setting or creates the storage, which mark a used install
+        am.cyberhayq.chat.FreshInstall.applyDefaults(this);
         SettingsUtils.applyThemeSettings(this);
         // Tatrak: the encrypted storage opens before service/UI database admission.
         am.cyberhayq.chat.storage.DatabaseStorage.start(this);

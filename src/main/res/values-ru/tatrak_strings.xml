@@ -129,4 +129,6 @@
     <string name="tatrak_viewer_playback">Воспроизведение</string>
     <string name="tatrak_autoplay_videos">Автовоспроизведение видео</string>
     <string name="tatrak_autoplay_videos_summary">Автоматически запускать видео при перелистывании в просмотрщике</string>
+    <string name="tatrak_presence_in_app">В приложении</string>
+    <string name="tatrak_presence_online_idle">В сети · %s</string>
 </resources>

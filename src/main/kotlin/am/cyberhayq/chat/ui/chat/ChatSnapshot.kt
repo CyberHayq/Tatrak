@@ -389,6 +389,8 @@ data class ChatHeader(
     val isMuted: Boolean = false,
     val isPinned: Boolean = false,
     val isOnline: Boolean = false,
+    /** The contact has their app open now; [isOnline] alone means only connected. */
+    val isInApp: Boolean = false,
     /** One-to-one chat: the call button (the classic screen shows it for every such chat). */
     val canCall: Boolean = false,
     val canVideo: Boolean = false,
@@ -611,6 +613,9 @@ object ChatSnapshot {
         query: Boolean = true,
     ): ChatHeader {
         val isGroup = conversation.mode == Conversational.MODE_MULTI
+        // read once, so the subtitle and the dot cannot disagree
+        val online = !isGroup && ChatListSnapshot.isOnline(conversation.contact)
+        val inApp = online && ChatListSnapshot.isInApp(conversation.contact, showLastSeen)
         var active = false
         val subtitle: String? =
             if (isGroup) {
@@ -631,7 +636,7 @@ object ChatSnapshot {
             } else if (showLastSeen) {
                 val contact = conversation.contact
                 val account = contact.account
-                var interaction = if (account.isOnlineAndConnected) contact.lastUserInteraction else LastUserInteraction.none()
+                var interaction = if (online) contact.lastUserInteraction else LastUserInteraction.none()
                 val connection = account.xmppConnection
                 if (interaction is LastUserInteraction.None && query && connection != null && contact.presences.isEmpty()) {
                     // offline: ask the contact's server (XEP-0012), cached; nothing if it can't tell
@@ -639,8 +644,15 @@ object ChatSnapshot {
                         .lastSeen(contact)
                         ?.let { interaction = LastUserInteraction.idle(it) }
                 }
-                active = interaction is LastUserInteraction.Online
-                UIHelper.lastUserInteraction(context, interaction)
+                active = inApp || interaction is LastUserInteraction.Online
+                val idle = interaction as? LastUserInteraction.Idle
+                when {
+                    inApp -> context.getString(R.string.tatrak_presence_in_app)
+                    online && idle != null ->
+                        context.getString(R.string.tatrak_presence_online_idle, UIHelper.readableTimeDifferenceFull(context, idle.since.toEpochMilli()))
+                    online -> context.getString(R.string.presence_online)
+                    else -> UIHelper.lastUserInteraction(context, interaction)
+                }
             } else {
                 null
             }
@@ -656,7 +668,8 @@ object ChatSnapshot {
             avatar =
                 service.avatarService.get(conversation, avatarSize, cachedOnly),
             isGroup = isGroup,
-            isOnline = !isGroup && ChatListSnapshot.isOnline(conversation),
+            isOnline = online,
+            isInApp = inApp,
             isMuted = mutedTill != null && mutedTill.isAfter(Instant.now()),
             isPinned = conversation.isPinnedOnTop,
             canCall = !isGroup,

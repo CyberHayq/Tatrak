@@ -44,6 +44,14 @@
   Posts with formatting Tatrak cannot write back faithfully are not offered for
   editing. Edited posts carry an edited label.
 
+### Contact presence
+- See who has the app open right now: a filled dot and "In the app". Contacts who are only
+  connected get a ring and "Online", with the time they left the app when they share it.
+  Contacts set to Away or Do Not Disturb now count as online. "In the app" is shown for
+  contacts who share their activity, and only while you share yours.
+- Share your activity by default on new installs. An update does not change the setting;
+  it is in Settings → Privacy.
+
 ## 0.9.0-beta.5
 
 ### Privacy

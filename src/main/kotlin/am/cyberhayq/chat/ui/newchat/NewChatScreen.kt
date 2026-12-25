@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.newchat
 
+import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.chatlist.PresenceDot
 import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.chatlist.inErrorColor
 import am.cyberhayq.chat.ui.common.ScrollToTopOn
@@ -92,6 +94,8 @@ data class NewChatEntry(
     /** "Blocked", roster groups and presence, as the classic row's tags; drawn before [subtitle]. */
     val tags: List<String> = emptyList(),
     val online: Boolean = false,
+    /** Has the app open now; implies [online]. */
+    val inApp: Boolean = false,
     val avatar: Bitmap? = null,
     val menu: List<NewChatMenu> = emptyList(),
 )
@@ -264,6 +268,7 @@ private fun EntryRow(entry: NewChatEntry, onClick: () -> Unit, contactsOnly: Boo
         // the participant rows' look: tags joined by " · " in the subtitle line
         subtitle = entry.subtitle.inErrorColor().let { address -> remember(entry.tags, address) { if (entry.tags.isEmpty()) address else AnnotatedString(entry.tags.joinToString(" · ", postfix = " · ")) + address } },
         avatar = entry.avatar,
+        badge = if (entry.online) {{ PresenceDot(entry.inApp, TatrakTheme.chatColors.online, MaterialTheme.colorScheme.surface, Modifier.align(Alignment.BottomEnd)) }} else null,
         onClick = onClick,
         subtitleColor =
             if (entry.online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

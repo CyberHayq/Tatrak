@@ -95,15 +95,17 @@ fun ChatRow(
     val mark = LocalAccountMark.current
     val colors = MaterialTheme.colorScheme
     val chatColors = TatrakTheme.chatColors
+    val showsPresence = chat.isOnline && !selected && !chat.isSavedMessages
     RowFrame(
         selected = selected,
+        avatarDescription = if (showsPresence) stringResource(presenceLabel(chat.isInApp)) else null,
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
         onAvatarLongClick = onAvatarLongClick,
         avatar = {
             Box {
-                ChatAvatar(chat.avatar, chat.isOnline && !selected && !chat.isSavedMessages, AvatarSize, selected, chat.isSavedMessages)
+                ChatAvatar(chat.avatar, showsPresence, AvatarSize, selected, chat.isSavedMessages, chat.isInApp)
                 if (chat.account != null && mark.showsBadge) AccountBadge(chat.account.avatar, Modifier.align(Alignment.BottomStart))
             }
         },
@@ -274,6 +276,8 @@ private fun RowFrame(
     onLongClick: (() -> Unit)?,
     modifier: Modifier,
     onAvatarLongClick: (() -> Unit)? = null,
+    /** Read with the row when the avatar has its own long press, which hides its contents from TalkBack. */
+    avatarDescription: String? = null,
     avatar: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -300,7 +304,7 @@ private fun RowFrame(
                 avatar()
             } else {
                 // TalkBack reaches the preview through the row's custom action, not a node of its own
-                Box(Modifier.clearAndSetSemantics {}.combinedClickable(interaction, null, onClick = onClick, onLongClick = onAvatarLongClick)) { avatar() }
+                Box(Modifier.clearAndSetSemantics { avatarDescription?.let { contentDescription = it } }.combinedClickable(interaction, null, onClick = onClick, onLongClick = onAvatarLongClick)) { avatar() }
             }
             Spacer(Modifier.width(AvatarTextGap))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) { content() }
@@ -426,7 +430,7 @@ private fun AccountBadge(avatar: Bitmap?, modifier: Modifier) {
 }
 
 @Composable
-fun ChatAvatar(avatar: Bitmap?, online: Boolean, size: Dp, selected: Boolean = false, savedMessages: Boolean = false) {
+fun ChatAvatar(avatar: Bitmap?, online: Boolean, size: Dp, selected: Boolean = false, savedMessages: Boolean = false, inApp: Boolean = false) {
     val shape = LocalAvatarShape.current
     val dot = LocalAvatarDotOffset.current
     Box(Modifier.size(size)) {
@@ -470,13 +474,24 @@ fun ChatAvatar(avatar: Bitmap?, online: Boolean, size: Dp, selected: Boolean = f
                 )
             }
         } else if (online) {
-            Box(
-                Modifier.align(Alignment.BottomEnd)
-                    .size(14.dp)
-                    .then(ring)
-                    .padding(2.dp)
-                    .background(TatrakTheme.chatColors.online, CircleShape)
-            )
+            PresenceDot(inApp, TatrakTheme.chatColors.online, MaterialTheme.colorScheme.surface, Modifier.align(Alignment.BottomEnd))
         }
     }
+}
+
+private fun presenceLabel(inApp: Boolean) = if (inApp) R.string.tatrak_presence_in_app else R.string.presence_online
+
+/** Filled: the contact is in the app now; a ring: only online. [background] is what the avatar lies on. */
+@Composable
+fun PresenceDot(inApp: Boolean, color: Color, background: Color, modifier: Modifier = Modifier) {
+    val dot = LocalAvatarDotOffset.current
+    val description = stringResource(presenceLabel(inApp))
+    Box(
+        modifier.size(14.dp)
+            .offset(dot, dot)
+            .semantics { contentDescription = description }
+            .border(2.dp, background, CircleShape)
+            .padding(2.dp)
+            .then(if (inApp) Modifier.background(color, CircleShape) else Modifier.background(background, CircleShape).border(2.5.dp, color, CircleShape))
+    )
 }

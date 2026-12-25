@@ -19,6 +19,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -422,6 +423,8 @@ fun AvatarRow(
     longClickLabel: String? = null,
     menuOnTap: Boolean = false,
     onClickLabel: String? = null,
+    /** Drawn over the avatar. */
+    badge: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     EntryMenuBox(modifier) { show ->
         val openMenu =
@@ -448,13 +451,16 @@ fun AvatarRow(
                     )
                     .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            LetterAvatar(
-                avatar,
-                name.take(1).uppercase(),
-                remember(name) { UIHelper.getColorForName(name) },
-                AVATAR_SIZE.dp,
-                18.sp,
-            )
+            Box {
+                LetterAvatar(
+                    avatar,
+                    name.take(1).uppercase(),
+                    remember(name) { UIHelper.getColorForName(name) },
+                    AVATAR_SIZE.dp,
+                    18.sp,
+                )
+                badge?.invoke(this)
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

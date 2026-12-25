@@ -52,15 +52,15 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   entering chat. A plain `FrameLayout` drew the list on top until the end of the transition,
   hiding most of the chat and making it jump into view on API 37.
 - The header uses the same Telegram-style colours as the chat list.
-- A private chat's avatar shows the same online dot as the chat list, based on the contact's
-  presence independently of the last-seen setting and typing subtitle; groups have no dot.
-  The dot requires a connected local account and a contact presence of `CHAT` or `ONLINE`.
-  It indicates availability. Presence may be unavailable or withheld.
+- A private chat's avatar shows the same presence dot as the chat list and the new-chat list
+  (`PresenceDot`): filled when the contact has their app open now, a ring when they are only
+  online. Groups have no dot. The rules, and what "in the app" is based on, are on the
+  [last seen page](../protocol/last-seen.md#in-the-app-online-offline).
   The UI also displays typing from XEP-0085 `composing` when the other client sends it. Do not
   label XEP-0085 `active` as "in this chat": clients may not send it and the state can be stale.
   XEP-0352 client state is sent to the user's server and is not a general signal to contacts.
-  Decision with the owner: keep the online and typing indicators for now; do not add an
-  app-open or chat-open indicator. References: [XEP-0085](https://xmpp.org/extensions/xep-0085.html)
+  The owner first decided against an app-open indicator and reversed that on 2026-12-24; there is
+  still no chat-open indicator. References: [XEP-0085](https://xmpp.org/extensions/xep-0085.html)
   and [XEP-0352](https://xmpp.org/extensions/xep-0352.html).
   The last-seen subtitle uses `Contact.lastUserInteraction` and reads the owner's `last_activity`
   setting on each snapshot, including when an open chat resumes after Settings. It can display

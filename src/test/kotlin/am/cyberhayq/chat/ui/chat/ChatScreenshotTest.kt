@@ -182,7 +182,7 @@ class ChatScreenshotTest {
 
     @Test fun chatLight() {
         capture("chat_light", darkTheme = false) { privateChat(it) }
-        compose.onNodeWithContentDescription("Online").assertExists()
+        compose.onNodeWithContentDescription("In the app").assertExists()
         compose.onNodeWithContentDescription("Read").assertExists()
         compose.onNodeWithContentDescription("Delivered").assertExists()
     }
@@ -2342,7 +2342,7 @@ class ChatScreenshotTest {
         return ChatState(
             loaded = true,
             conversationUuid = "c1",
-            header = ChatHeader("Ani", "online", subtitleActive = true, avatar = letterAvatar("Ani", 0xFFE17076.toInt()), isOnline = true),
+            header = ChatHeader("Ani", "online", subtitleActive = true, avatar = letterAvatar("Ani", 0xFFE17076.toInt()), isOnline = true, isInApp = true),
             items = items,
             unreadCount = 2,
             composer = ComposerInfo(hint = "Send encrypted message"),

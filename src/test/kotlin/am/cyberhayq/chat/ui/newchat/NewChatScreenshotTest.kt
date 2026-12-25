@@ -72,9 +72,9 @@ class NewChatScreenshotTest {
         NewChatState(
             contacts =
                 listOf(
-                    NewChatEntry("a", "Ani", AnnotatedString("online"), online = true),
+                    NewChatEntry("a", "Ani", AnnotatedString("In the app"), online = true, inApp = true),
                     NewChatEntry("b", "Bob", AnnotatedString("bob@tatrak.am"), tags = listOf("Blocked")),
-                    NewChatEntry("d", "Davit", AnnotatedString("davit@example.org")),
+                    NewChatEntry("d", "Davit", AnnotatedString("Online"), online = true),
                 ),
             groups = listOf(NewChatEntry("t", "Tatrak team", AnnotatedString("team@conference.tatrak.am"))),
             loaded = true,

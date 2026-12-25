@@ -68,7 +68,7 @@ object DatabaseStorage {
     @JvmStatic fun pushPath(context: Context): String = current().push().absolutePath
     @JvmStatic fun password(context: Context): ByteArray = current().password()
     private fun current() = checkNotNull(selected?.takeIf { isReady() }) { "Local storage is not ready" }
-    private fun root(context: Context) = File(context.noBackupFilesDir, "tatrak-databases")
+    internal fun root(context: Context) = File(context.noBackupFilesDir, "tatrak-databases")
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     @JvmStatic @Synchronized fun start(context: Context) {

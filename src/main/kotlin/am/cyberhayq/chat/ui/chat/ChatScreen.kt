@@ -14,7 +14,6 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.toSize
 import am.cyberhayq.chat.ui.theme.TatrakTheme
-import am.cyberhayq.chat.ui.theme.LocalAvatarDotOffset
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
@@ -28,6 +27,7 @@ import am.cyberhayq.chat.ui.chatlist.ClassicBars
 import am.cyberhayq.chat.ui.chatlist.FloatingTopBar
 import am.cyberhayq.chat.ui.chatlist.LocalHeaderPills
 import am.cyberhayq.chat.ui.chatlist.PieceInset
+import am.cyberhayq.chat.ui.chatlist.PresenceDot
 import am.cyberhayq.chat.ui.chatlist.TatrakAppBar
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.material3.Scaffold
@@ -48,7 +48,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
@@ -69,7 +68,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.asPaddingValues
@@ -771,16 +769,7 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
                         17.sp,
                     )
                     if (header.isOnline) {
-                        val onlineDescription = stringResource(R.string.presence_online)
-                        Box(
-                            Modifier.align(Alignment.BottomEnd)
-                                .size(14.dp)
-                                .offset(LocalAvatarDotOffset.current, LocalAvatarDotOffset.current)
-                                .semantics { contentDescription = onlineDescription }
-                                .border(2.dp, bar.topBar.copy(alpha = 1f), CircleShape)
-                                .padding(2.dp)
-                                .background(bar.online, CircleShape)
-                        )
+                        PresenceDot(header.isInApp, bar.online, bar.topBar.copy(alpha = 1f), Modifier.align(Alignment.BottomEnd))
                     }
                 }
                 Spacer(Modifier.width(if (pill) 9.dp else 12.dp))

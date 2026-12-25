@@ -1544,6 +1544,23 @@ class ChatListScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_floating_blur_api30.png")
     }
 
+    /** TalkBack tells the filled dot from the ring, with and without the avatar's own long press. */
+    @Test
+    fun rowsSayWhoIsInTheAppAndWhoIsOnline() {
+        var twoPane by mutableStateOf(false)
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                ChatListScreen(sampleState(), NoListActions, canPreview = !twoPane)
+            }
+        }
+        for (pane in listOf(false, true)) {
+            twoPane = pane
+            compose.waitForIdle()
+            compose.onNode(hasText("Ani") and hasContentDescription("In the app")).assertExists()
+            compose.onNode(hasText("Davit") and hasContentDescription("Online")).assertExists()
+        }
+    }
+
     /** Telegram: a long press on the avatar previews the chat, elsewhere on the row it selects; while selecting the avatar toggles too. */
     @Test
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
@@ -2154,6 +2171,7 @@ class ChatListScreenshotTest {
             saved: Boolean = false,
             thumbnail: Bitmap? = null,
             call: Boolean = false,
+            inApp: Boolean = false,
             mentionsOnly: Boolean = false,
         ) =
             ChatListItem(
@@ -2176,6 +2194,7 @@ class ChatListScreenshotTest {
                 isPinned = pinned,
                 outgoingStatus = status,
                 isOnline = online,
+                isInApp = inApp,
                 isArchived = archived,
                 avatar = letterAvatar(title, color),
             )
@@ -2190,7 +2209,7 @@ class ChatListScreenshotTest {
             chats =
                 listOf(
                     chat("Saved Messages", "Ideas for the fork", 3 * minute, 0xFF65AADD.toInt(), pinned = true, status = OutgoingStatus.READ, saved = true),
-                    chat("Ani", "See you tomorrow at 10?", 12 * minute, 0xFFE17076.toInt(), unread = 2, online = true),
+                    chat("Ani", "See you tomorrow at 10?", 12 * minute, 0xFFE17076.toInt(), unread = 2, online = true, inApp = true),
                     chat("Dev team", "pushed the new build", 40 * minute, 0xFF7BC862.toInt(), sender = "Aram", unread = 14, group = true, mentionsOnly = true),
                     chat("Davit", "", 2 * 60 * minute, 0xFFFAA774.toInt(), typing = true, online = true),
                     chat("Family", "image", day + 3 * 60 * minute, 0xFFA695E7.toInt(), sender = "Mom", unread = 3, muted = true, group = true, thumbnail = thumbnail(video = false)),

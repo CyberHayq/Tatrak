@@ -1,5 +1,7 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.FreshInstall
+import am.cyberhayq.chat.storage.DatabaseStorage
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.chat.ChatViewModel
@@ -25,6 +27,10 @@ import eu.siacs.conversations.entities.Roster
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
+import eu.siacs.conversations.xml.Namespace
+import eu.siacs.conversations.xmpp.manager.DiscoManager
+import im.conversations.android.xmpp.model.disco.info.InfoQuery
+import im.conversations.android.xmpp.model.idle.Idle
 import im.conversations.android.xmpp.model.stanza.Iq
 import im.conversations.android.xmpp.model.stanza.Presence
 import java.time.Instant
@@ -44,6 +50,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -204,7 +212,7 @@ class AccountFilterTest {
         a.presence = listOf(Presence().apply { setAvailability(Presence.Availability.AWAY) })
         fun header() = ChatSnapshot.header(context, service, a1, 48, cachedOnly = true, showLastSeen = true)
 
-        assertNull(header().subtitle)
+        assertEquals(context.getString(R.string.presence_online), header().subtitle)
         assertTrue(queries.isEmpty())
 
         a.presence = emptyList()
@@ -234,6 +242,134 @@ class AccountFilterTest {
             assertTrue(viewModel.state.value.header.isOnline)
         } finally {
             viewModel.viewModelScope.cancel()
+        }
+    }
+
+    /** One of the contact's devices; [shares]: its client says in its capabilities that it reports idle time (XEP-0319). */
+    private fun device(resource: String, shares: Boolean, idleMinutes: Long? = null, show: Presence.Availability = Presence.Availability.ONLINE): Presence {
+        val address = Jid.of("a1@example.com/$resource")
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            a.xmppConnection.getManager(DiscoManager::class.java),
+            "put",
+            ClassParameter.from(Jid::class.java, address),
+            ClassParameter.from(InfoQuery::class.java, InfoQuery(emptyList(), if (shares) listOf(Namespace.IDLE) else emptyList())),
+        )
+        return Presence().apply {
+            from = address
+            setAvailability(show)
+            idleMinutes?.let { addExtension(Idle(Instant.now().minusSeconds(it * 60))) }
+        }
+    }
+
+    private fun connectedService(share: Boolean = true): Service {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(AppSettings.BROADCAST_LAST_ACTIVITY, share).apply()
+        return Service().also {
+            a.xmppConnection = XmppConnection(a, it)
+            a.setStatus(Account.State.ONLINE)
+        }
+    }
+
+    /** The dot's two flags must be the same in the chat list and the chat header; returns the header's subtitle. */
+    private fun assertPresence(service: Service, online: Boolean, inApp: Boolean, share: Boolean = true): String? {
+        val row = snapshot(service).chats.first { it.uuid == a1.uuid }
+        val header = ChatSnapshot.header(context, service, a1, 48, cachedOnly = true, showLastSeen = share, query = false)
+        assertEquals("list online, in app", online to inApp, row.isOnline to row.isInApp)
+        assertEquals("header online, in app", online to inApp, header.isOnline to header.isInApp)
+        return header.subtitle
+    }
+
+    @Test
+    fun aSharingContactWithoutIdleTimeIsInTheApp() {
+        val service = connectedService()
+        a.presence = listOf(device("phone", shares = true))
+        assertEquals(context.getString(R.string.tatrak_presence_in_app), assertPresence(service, online = true, inApp = true))
+    }
+
+    @Test
+    fun aSharingContactInTheBackgroundIsOnlyOnline() {
+        val service = connectedService()
+        a.presence = listOf(device("phone", shares = true, idleMinutes = 5))
+        val subtitle = assertPresence(service, online = true, inApp = false)
+        val prefix = context.getString(R.string.tatrak_presence_online_idle, "")
+        assertTrue("$subtitle", subtitle!!.startsWith(prefix) && subtitle.length > prefix.length)
+    }
+
+    @Test
+    fun aContactWhoDoesNotShareIsOnlyOnline() {
+        val service = connectedService()
+        a.presence = listOf(device("phone", shares = false))
+        assertEquals(context.getString(R.string.presence_online), assertPresence(service, online = true, inApp = false))
+    }
+
+    @Test
+    fun oneDeviceInTheAppIsEnough() {
+        val service = connectedService()
+        a.presence = listOf(device("desktop", shares = true, idleMinutes = 60), device("phone", shares = true))
+        assertEquals(context.getString(R.string.tatrak_presence_in_app), assertPresence(service, online = true, inApp = true))
+    }
+
+    @Test
+    fun aDeviceThatDoesNotShareDoesNotHideTheIdleOne() {
+        val service = connectedService()
+        a.presence = listOf(device("desktop", shares = false), device("phone", shares = true, idleMinutes = 5))
+        assertEquals(context.getString(R.string.presence_online), assertPresence(service, online = true, inApp = false))
+    }
+
+    @Test
+    fun awayAndDoNotDisturbAreStillOnline() {
+        val service = connectedService()
+        for (show in listOf(Presence.Availability.AWAY, Presence.Availability.XA, Presence.Availability.DND)) {
+            a.presence = listOf(device("phone", shares = false, show = show))
+            assertEquals("$show", context.getString(R.string.presence_online), assertPresence(service, online = true, inApp = false))
+        }
+    }
+
+    @Test
+    fun withoutSharingYourselfYouSeeOnlyWhoIsOnline() {
+        val service = connectedService(share = false)
+        a.presence = listOf(device("phone", shares = true))
+        assertNull(assertPresence(service, online = true, inApp = false, share = false))
+    }
+
+    @Test
+    fun aContactInTheAppIsNotShownAfterTheAccountDisconnects() {
+        val service = connectedService()
+        a.presence = listOf(device("phone", shares = true))
+        assertPresence(service, online = true, inApp = true)
+        a.setStatus(Account.State.OFFLINE)
+        assertNull(assertPresence(service, online = false, inApp = false))
+    }
+
+    @Test
+    fun aNewInstallSharesActivityUntilTheUserTurnsItOff() {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        preferences.edit().clear().commit()
+        FreshInstall.applyDefaults(context)
+        assertTrue(AppSettings(context).isBroadcastLastActivity)
+
+        preferences.edit().putBoolean(AppSettings.BROADCAST_LAST_ACTIVITY, false).commit()
+        FreshInstall.applyDefaults(context)
+        assertFalse(AppSettings(context).isBroadcastLastActivity)
+    }
+
+    @Test
+    fun anUpdateDoesNotStartSharingActivity() {
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        // settings of an existing install, also one restored to a new phone without its database
+        preferences.edit().clear().putBoolean("chat_states", true).commit()
+        FreshInstall.applyDefaults(context)
+        assertFalse(AppSettings(context).isBroadcastLastActivity)
+
+        // an install that never saved a setting, only its storage
+        preferences.edit().clear().commit()
+        val active = java.io.File(DatabaseStorage.root(context), "active")
+        active.parentFile!!.mkdirs()
+        active.writeText("x")
+        try {
+            FreshInstall.applyDefaults(context)
+            assertFalse(AppSettings(context).isBroadcastLastActivity)
+        } finally {
+            active.delete()
         }
     }
 

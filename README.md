@@ -237,6 +237,7 @@ is still pending. Planned features have no committed release dates.
 | Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
 | Albums of up to ten photos and videos in one-to-one OMEMO chats | 🧪 In testing |
 | Activity feed for contact requests, group invitations and account problems | 🧪 In testing |
+| Who has the app open (a filled dot) and who is only online (a ring) in the chat list, the new chat screen and the chat header; "Show last seen" on by default for new installs | 🧪 In testing |
 
 </details>
 

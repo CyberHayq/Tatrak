@@ -18,15 +18,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import am.cyberhayq.chat.ui.chatlist.ChatListSnapshot
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
 import im.conversations.android.model.Bookmark
 import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.ListItem
 import im.conversations.android.model.DynamicTag
-import im.conversations.android.xmpp.model.idle.LastUserInteraction
 import eu.siacs.conversations.services.QuickConversationsService
-import eu.siacs.conversations.utils.UIHelper
 import eu.siacs.conversations.xmpp.manager.BlockingManager
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -80,24 +79,26 @@ internal abstract class NewChatModel(
             item.tags.takeIf { Contact.isNoteworthy(it) || showDynamicTags }.orEmpty()
                 .filterNot { !showPresence && it is DynamicTag.Status }
                 .sortedByDescending { it is DynamicTag.Blocked }.map { tagLabel(activity, it) }
+        val sharing = AppSettings(activity).isBroadcastLastActivity
         val contactsByKey = LinkedHashMap<String, Contact>()
         val contactEntries =
             contactItems.filterIsInstance<Contact>().map { contact ->
                 val key = key(contact.account.uuid, contact.address.toString())
                 contactsByKey[key] = contact
                 val connected = contact.account.isOnlineAndConnected
-                val interaction = if (connected) contact.lastUserInteraction else LastUserInteraction.none()
-                val online = interaction is LastUserInteraction.Online
+                val online = ChatListSnapshot.isOnline(contact)
+                val inApp = ChatListSnapshot.isInApp(contact, sharing)
                 val address = styledAddress(activity, contact.address.asBareJid())
                 NewChatEntry(
                     key = key,
                     name = contact.displayName,
                     subtitle =
                         // an address with marked look-alike characters is shown even for an online contact
-                        if (online && address.spanStyles.isEmpty()) AnnotatedString(UIHelper.lastUserInteraction(activity, interaction))
+                        if (online && address.spanStyles.isEmpty()) AnnotatedString(activity.getString(if (inApp) R.string.tatrak_presence_in_app else R.string.presence_online))
                         else address,
                     tags = tags(contact, showPresence = connected),
                     online = online,
+                    inApp = inApp,
                     menu = contactMenu(contact),
                 )
             }

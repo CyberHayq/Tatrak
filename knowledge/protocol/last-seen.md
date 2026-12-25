@@ -1,7 +1,7 @@
 ---
 type: Concept
-title: Offline last seen (XEP-0012)
-description: How Tatrak shows when an offline contact was last online, what the server must support and how to check it.
+title: Presence states and last seen (XEP-0319, XEP-0012)
+description: How Tatrak tells "in the app" from "online", shows when an offline contact was last online, what the server must support and how to check it.
 tags: [protocol, xep-0012, last-seen, privacy, prosody]
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T19:00:00Z }
@@ -26,10 +26,39 @@ sources:
     title: ejabberd mod_last (a7736c6de9)
 ---
 
+# In the app, online, offline
+
+Owner's request, 2026-12-24: see who is online and who is in the app right now. Nothing new is
+sent; the states are read from presence the contacts already send.
+
+| State | Condition | Dot | Chat header subtitle |
+|---|---|---|---|
+| In the app | some device lists `urn:xmpp:idle:1` in its capabilities and its presence has no `<idle/>` | filled | "In the app" |
+| Online | connected with any device, also Away or Do Not Disturb | ring | "Online", or "Online · <idle time>" |
+| Offline | no presence, or our own account is disconnected | none | the XEP-0012 answer, if any |
+
+- Conversations, monocles and Tatrak list the idle feature only while their user shares activity, and
+  add `<idle/>` when they go to the background. A client that lists the feature but does not report
+  idle time on leaving the app would look "in the app" while connected.
+- A contact who does not share activity is only ever "online". With our own setting off nobody is
+  shown as "in the app" (the reciprocity rule below) and the subtitle is hidden.
+- `ChatListSnapshot.isOnline` and `isInApp` hold the rules for the chat list, header and new-chat list.
+- A server may strip unchanged capabilities from later presences (XEP-0115, "Caps Optimization"),
+  so a presence without them keeps the features known for that device.
+- Limit: capabilities of a client seen for the first time arrive after its presence and do not
+  refresh the screen by themselves; "in the app" then appears with the next refresh.
+
+"Show last seen" is on by default for **new installs only** (owner, 2026-12-24). `FreshInstall`
+stores `true` when there are no saved settings and no database directory; the resource default stays
+`false`. Existing installs keep their state: AndroidX Preference stores the default when the
+Privacy page is merely opened, so a stored `false` cannot be told from a deliberate choice.
+Rejected: turning it on for everyone (reveals activity of people who turned it off) and a
+one-time question (the owner preferred the default).
+
 # Behaviour
 
-The chat header subtitle is, in order: typing, "online" / idle time from the contact's presence
-(XEP-0319, existing), and, when the contact has **no presence**, the answer to an XEP-0012
+The chat header subtitle is, in order: typing, "in the app" / "online" / idle time from the contact's
+presence (above), and, when the contact has **no presence**, the answer to an XEP-0012
 `jabber:iq:last` query sent to the contact's bare address ("last seen 5 min ago").
 
 - Only for contacts we are subscribed to (`Contact.Options.TO`), account connected, not over Tor.
@@ -71,7 +100,7 @@ Tatrak keeps Conversations' rule: with "Show last seen" off you see no one's tim
 XEP-0319 idle time nor the XEP-0012 answer (the query is not even sent). Other options weighed:
 Telegram's approximate "recently / within a week" without sharing (its `CustomHelp` string), and
 no reciprocity at all (rejected: you would see the time of those who share while hiding yours).
-The online dot in the list and chat header is independent of this setting. The current chat
+The online ring in the list and chat header is independent of this setting; the filled dot is not. The current chat
 and profile subtitles hide the online text as well as the last-seen time with the setting off.
 The open chat rereads the setting when its snapshot refreshes after returning from Settings.
 
@@ -80,8 +109,10 @@ cache remains available for XMPP stream resumption.
 
 What the setting does and does not cover:
 
-- It only decides whether **this client** adds `<idle since=…>` to its presence when it goes to
-  the background (`XmppConnectionService.switchToBackground`, `PresenceManager.available`).
+- It decides whether **this client** lists `urn:xmpp:idle:1` in its capabilities and adds
+  `<idle since=…>` to its presence when it goes to the background
+  (`DiscoManager`, `XmppConnectionService.switchToBackground`, `PresenceManager.available`).
+  Together they let contacts see both the time and whether the app is open now.
 - Incoming idle times arrive and are parsed whatever the setting (`Presence.getLastUserInteraction`);
   the reciprocity is only in what the UI shows (`ChatViewModel`, `ProfileActivity`).
 - It cannot stop **the user's own server** from answering XEP-0012 queries about the last logout:
