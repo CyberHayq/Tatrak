@@ -159,16 +159,17 @@ async def follow_up(owner):
         await delete(owner)
 
 
-async def publish(owner, label, access_model, item_id=None, quiet=False):
+async def publish(owner, label, access_model, item_id=None, quiet=False,
+                  text="Synthetic blog text", published="2026-12-24T12:00:00Z", updated=None):
     item_id = item_id or str(uuid.uuid4())
     iq, pubsub = owner.pubsub("set")
     item = child(child(pubsub, PUBSUB, "publish", node=NODE), PUBSUB, "item", id=item_id)
     entry = child(item, ATOM, "entry")
     child(entry, ATOM, "id", "urn:uuid:" + item_id)
     child(entry, ATOM, "title", "")
-    child(entry, ATOM, "content", "Synthetic blog text", type="text")
-    child(entry, ATOM, "published", "2026-12-24T12:00:00Z")
-    child(entry, ATOM, "updated", "2026-12-24T12:00:00Z")
+    child(entry, ATOM, "content", text, type="text")
+    child(entry, ATOM, "published", published)
+    child(entry, ATOM, "updated", updated or published)
     form(child(pubsub, PUBSUB, "publish-options"), "publish-options",
          {"access_model": access_model, "persist_items": "1"})
     if quiet:  # Bulk publishing: print only failures.
@@ -266,14 +267,61 @@ async def probe(owner, friend, domain):
     print("friend received the retract event:", ("retract", item_id) in friend.events)
 
 
-async def check(domain, port, only_follow_up):
+async def print_order(owner, label, max_items=None):
+    iq, pubsub = owner.pubsub("get")
+    request = child(pubsub, PUBSUB, "items", node=NODE)
+    if max_items is not None:
+        request.set("max_items", max_items)
+    result = await attempt(f"    {label}: <items max_items={max_items}/>", iq)
+    if result is None:
+        return
+    items = list(result.xml.iter(f"{{{PUBSUB}}}item"))
+    print("    ids in reply order:", [i.get("id") for i in items])
+    print("    texts in reply order:", [i.findtext(f".//{{{ATOM}}}content") for i in items])
+    rsm = result.xml.find(".//{http://jabber.org/protocol/rsm}set")
+    if rsm is not None:
+        print("    result is paged (RSM):", ET.tostring(rsm, encoding="unicode"))
+
+
+async def order(owner):
+    print("\n== item order in <items> replies")
+    await delete(owner)  # A missing node answers item-not-found; that is fine.
+    await create(owner, "create with max_items=20", "20")
+    await read_config(owner, "order node")
+
+    async def put(number, text, updated_second=None):
+        published = f"2026-12-24T12:00:0{number}Z"
+        updated = f"2026-12-24T12:00:{updated_second}Z" if updated_second else None
+        await publish(owner, f"publish o{number} '{text}'", "presence", f"o{number}",
+                      text=text, published=published, updated=updated)
+
+    for number in range(1, 6):
+        await put(number, f"o{number} original")
+    await print_order(owner, "after o1..o5")
+    await put(2, "o2 edited", 10)
+    await print_order(owner, "after editing o2")
+    await print_order(owner, "after editing o2", "3")
+    iq, pubsub = owner.pubsub("set")
+    child(child(pubsub, PUBSUB, "retract", node=NODE), PUBSUB, "item", id="o4")
+    await attempt("retract o4", iq)
+    await print_order(owner, "after retracting o4")
+    await put(6, "o6 original")
+    await put(1, "o1 edited", 11)
+    await print_order(owner, "after publishing o6 and editing o1")
+    await print_order(owner, "after publishing o6 and editing o1", "3")
+
+
+async def check(domain, port, only_follow_up, only_order=False):
     owner, friend = sessions = [Session(user, domain) for user in ("tester", "friend")]
     try:
         for session in sessions:
             session.connect(host="127.0.0.1", port=port)
         await asyncio.wait_for(asyncio.gather(*(s.ready.wait() for s in sessions)), 12)
         try:
-            await (follow_up(owner) if only_follow_up else probe(owner, friend, domain))
+            if only_order:
+                await order(owner)
+            else:
+                await (follow_up(owner) if only_follow_up else probe(owner, friend, domain))
         finally:
             print("\n== cleanup")
             await delete(owner)
@@ -289,5 +337,7 @@ if __name__ == "__main__":
     parser.add_argument("port", type=int)
     parser.add_argument("--follow-up", action="store_true",
                         help="only the max_items field and trimming probes")
+    parser.add_argument("--order", action="store_true",
+                        help="only the item order in <items> replies after edits and retractions")
     args = parser.parse_args()
-    asyncio.run(check(args.domain, args.port, args.follow_up))
+    asyncio.run(check(args.domain, args.port, args.follow_up, args.order))
