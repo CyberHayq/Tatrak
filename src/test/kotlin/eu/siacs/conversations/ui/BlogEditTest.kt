@@ -1,9 +1,12 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.microblog.BlogDrafts
+import am.cyberhayq.chat.microblog.BlogPublisher
 import am.cyberhayq.chat.ui.microblog.AuthorPostsActivity
 import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.ui.BlogServer.Fault
 import eu.siacs.conversations.ui.BlogServer.Kind
 import eu.siacs.conversations.xml.Namespace
@@ -682,6 +685,478 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertNoDraft(ITEM)
     }
 
+    // Review 3, finding 1: the answer, queued behind another slot's publication, outlives a reconnect.
+    @Test
+    fun aFreshAnswerDoesNotOutliveAReconnect() {
+        hold(ITEM to atomEntry(ITEM, more = mixed("By")))
+        openComposer()
+        write("Another post")
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        confirm("Delete")
+        assertDialog("Delete this post?")
+        assertSent(0, Kind.RETRACT)
+        // The publication holds the account's turn until its answer comes.
+        server.next(Kind.PUBLISH, Fault.LOST)
+        publish()
+        assertSent(1, Kind.PUBLISH)
+        confirm("Delete")
+        service.a.online = false
+        hold(ITEM to atomEntry(ITEM, more = mixed("Under")))
+        service.a.online = true
+        online()
+
+        compose.runOnIdle { server.sent(Kind.PUBLISH).single().release() }
+        settle()
+
+        assertSent(0, Kind.RETRACT)
+        assertDialog("Delete this post?")
+        confirm("Delete")
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 3, finding 2: a delete that read back a changed post leaves no base; text typed then has no warning.
+    @Test
+    fun aDeleteConflictTakesNoTextUntilTheNewerVersion() {
+        unresolvedDelete(Fault.DROPPED)
+        hold(ITEM to atomEntry(ITEM, text = "Their version", updated = LATER_TIME))
+        val screen = composer(item = ITEM)
+        assertShown(CHANGED)
+
+        assertFalse("the conflict takes text", writable())
+
+        tap(NEWER)
+        assertWritten("Their version")
+        write("My version")
+        pass(SAVE)
+        back(screen)
+        restart()
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        assertDialog(UNSENT)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 3, finding 3: the writer drops U+0085, so the stored copy of the first entry matches the changed one.
+    @Test
+    fun aDeleteIsNotRepeatedOnAPostWhoseControlCharacterWasRemoved() {
+        unresolvedDelete(Fault.DROPPED, atomEntry(ITEM, more = "<place xmlns='urn:example:extension'>A&#x85;B</place>"))
+        hold(ITEM to atomEntry(ITEM, more = "<place xmlns='urn:example:extension'>AB</place>"))
+
+        composer(item = ITEM)
+        settle()
+
+        assertFalse("the changed post can still be deleted", offers(AGAIN))
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 3, finding 3: an edit would send the entry back without U+0085.
+    @Test
+    fun anEntryWithACharacterTheWriterDropsCannotBeEdited() =
+        assertNotEditable(atomEntry(ITEM, more = "<place xmlns='urn:example:extension'>A&#x85;B</place>"))
+
+    // Review 3, finding 4: two windows; the text typed before the answer is not saved yet when the delete's read returns.
+    // The composer takes no text while the delete runs, so the typing comes before the tap.
+    @Test
+    fun aTextTypedWhileADeleteReadsThePostIsNotDeleted() {
+        hold(ITEM to atomEntry(ITEM))
+        openComposer(item = ITEM)
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        assertDialog("Delete this post?")
+        write("My version")
+        server.next(Kind.ITEM, Fault.LOST)
+        confirm("Delete")
+        val read = server.sent(Kind.ITEM).last()
+
+        compose.runOnIdle { read.release() }
+        settle()
+
+        assertSent(0, Kind.RETRACT)
+        assertWritten("My version")
+        pass(SAVE)
+        assertEquals("My version", draft(ITEM)?.get("body"))
+    }
+
+    // Review 3, finding 5: escaping makes the sent entry five times the text.
+    @Test
+    fun anEditWhoseEscapedTextOverflowsItsRowIsNotSent() {
+        hold(ITEM to atomEntry(ITEM, more = "<place xmlns='urn:example:extension'>${"x".repeat(200 * 1024)}</place>"))
+        openComposer(item = ITEM)
+        val text = "&".repeat(32 * 1024 - "Title of $ITEM".length)
+        write(text)
+
+        publish()
+
+        assertSent(0, Kind.PUBLISH)
+        assertShown("This post is too large to edit in Tatrak")
+        assertWritten(text)
+        assertEquals(text, draft(ITEM)?.get("body"))
+    }
+
+    // Review 3, finding 5: a delete stored the whole post, larger than a row may be.
+    @Test
+    fun aDeleteOfALargePostStaysWithinItsRow() {
+        sendDelete(Fault.LOST, atomEntry(ITEM, more = "<place xmlns='urn:example:extension'>${"x".repeat(600 * 1024)}</place>"))
+
+        val bytes = db.rawQuery(
+            "SELECT length(CAST(coalesce(base, '') AS BLOB)) + length(CAST(coalesce(op_entry, '') AS BLOB)) + " +
+                "length(CAST(title AS BLOB)) + length(CAST(body AS BLOB)) FROM tatrak_blog_draft",
+            null,
+        ).use { it.moveToFirst(); it.getLong(0) }
+        assertTrue("the row takes $bytes bytes", bytes <= 512 * 1024)
+        pass(TIMEOUT)
+        restart()
+        composer(item = ITEM)
+        settle()
+        assertNoDraft(ITEM)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 5, finding 1: the second answer's read has ended, and its record waits for storage while a reconnect changes the post.
+    @Test
+    fun aFreshAnswerWhoseRecordWaitsDoesNotOutliveAReconnect() {
+        hold(ITEM to atomEntry(ITEM, more = mixed("By")))
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        confirm("Delete")
+        assertDialog("Delete this post?")
+        val storage = busyStorage()
+        confirm("Delete")
+        settle()
+        service.a.online = false
+        hold(ITEM to atomEntry(ITEM, more = mixed("Under")))
+        service.a.online = true
+        online()
+
+        catchUp(storage)
+
+        assertSent(0, Kind.RETRACT)
+        assertNoDraft(ITEM)
+        confirmFresh()
+        assertNoDraft(ITEM)
+    }
+
+    // Review 5, finding 1: the second answer's read is sent before a reconnect that changes the post, and answered after it.
+    @Test
+    fun aFreshAnswerWhoseReadCrossesAReconnectIsAskedAgain() {
+        hold(ITEM to atomEntry(ITEM, more = mixed("By")))
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        confirm("Delete")
+        assertDialog("Delete this post?")
+        server.next(Kind.ITEM, Fault.LOST)
+        confirm("Delete")
+        val read = server.sent(Kind.ITEM).last()
+        service.a.online = false
+        hold(ITEM to atomEntry(ITEM, more = mixed("Under")))
+        service.a.online = true
+        online()
+
+        compose.runOnIdle { read.release() }
+        settle()
+
+        assertSent(0, Kind.RETRACT)
+        confirmFresh()
+    }
+
+    // Review 5, finding 1: an edit read its version, and its record waits for storage while a reconnect changes the post.
+    @Test
+    fun anEditWhoseRecordWaitsIsNotSentAfterAReconnect() {
+        hold(ITEM to atomEntry(ITEM))
+        openComposer(item = ITEM)
+        write("My version")
+        pass(SAVE)
+        val storage = busyStorage()
+        publish()
+        settle()
+        service.a.online = false
+        hold(ITEM to atomEntry(ITEM, text = "Their version", updated = LATER_TIME))
+        service.a.online = true
+        online()
+
+        catchUp(storage)
+
+        assertSent(0, Kind.PUBLISH)
+        assertShown(CHANGED)
+        assertEquals("My version", draft(ITEM)?.get("body"))
+    }
+
+    // Review 5, finding 2: text typed while the question is open, the post removed elsewhere, the answer before the save.
+    @Test
+    fun aTextTypedBeforeADeleteFindsThePostGoneIsKept() {
+        hold(ITEM to atomEntry(ITEM))
+        openComposer(item = ITEM)
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        assertDialog("Delete this post?")
+        write("My version")
+        server.node!!.items.clear()
+
+        confirm("Delete")
+        settle()
+        restart()
+
+        assertEquals("My version", draft(ITEM)?.get("body"))
+        openComposer(item = ITEM)
+        assertWritten("My version")
+        assertShown(DELETED)
+    }
+
+    // Review 5, finding 3: Edit newer on a deletion's record after the post went; nothing was written for it.
+    @Test
+    fun aDeleteConflictWhosePostWentIsComplete() {
+        unresolvedDelete(Fault.DROPPED)
+        hold(ITEM to atomEntry(ITEM, text = "Their version", updated = LATER_TIME))
+        composer(item = ITEM)
+        assertShown(CHANGED)
+        server.node!!.items.clear()
+
+        tap(NEWER)
+        settle()
+
+        assertNoDraft(ITEM)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 5, finding 3: a stored text without the version it edits is still the author's.
+    @Test
+    fun theConfirmationMentionsAnUnsentTextWithoutAVersion() {
+        hold(ITEM to atomEntry(ITEM))
+        db.execSQL(
+            "INSERT INTO tatrak_blog_draft (account_uuid, slot, item_id, atom_id, title, body, op, op_state, saved_at) VALUES (?, ?, ?, '', '', 'My version', 'edit', 'paused', 1)",
+            arrayOf(service.a.uuid, "item:$ITEM", ITEM),
+        )
+        restart()
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+
+        assertDialog(UNSENT)
+    }
+
+    // Review 5, finding 4: the writer drops U+0085 from the text, so the post would arrive changed.
+    @Test
+    fun anEditWithACharacterTheWriterDropsIsNotSent() {
+        hold(ITEM to atomEntry(ITEM))
+        openComposer(item = ITEM)
+        write("A\u0085B")
+
+        publish()
+
+        assertSent(0, Kind.PUBLISH)
+        assertShown("This text has a character Tatrak cannot send")
+        assertWritten("A\u0085B")
+        assertEquals("A\u0085B", draft(ITEM)?.get("body"))
+    }
+
+    // Review 5, finding 8: the row counts every text it stores.
+    @Test
+    fun aRowIsMeasuredByEveryTextItHolds() {
+        val row = BlogDrafts.Draft("a", "item:i", "i", "", "", "", savedAt = 0)
+        val full = row.copy(atomId = "x".repeat(512 * 1024 - 8))
+        assertTrue("a row of exactly 512 KiB does not fit", BlogPublisher.fits(full))
+        assertFalse("a row over 512 KiB fits", BlogPublisher.fits(full.copy(atomId = full.atomId + "x")))
+    }
+
+    // Review 5, finding 8: a delete stored the post's Atom ID, larger than a row may be; the post is still there after a restart.
+    @Test
+    fun aDeleteOfAPostWithALargeAtomIdStaysWithinItsRow() {
+        val large = "tag:example.com,2026-12-20:" + "x".repeat(600 * 1024)
+        sendDelete(Fault.DROPPED, atomEntry(ITEM).replace("<id>tag:example.com,2026-12-20:$ITEM</id>", "<id>$large</id>"))
+
+        val bytes = db.rawQuery(
+            "SELECT " + listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry")
+                .joinToString(" + ") { "length(CAST(coalesce($it, '') AS BLOB))" } + " FROM tatrak_blog_draft",
+            null,
+        ).use { it.moveToFirst(); it.getLong(0) }
+        assertTrue("the row takes $bytes bytes", bytes <= 512 * 1024)
+        pass(TIMEOUT)
+        restart()
+        composer(item = ITEM)
+        assertShown(CHANGED)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 6, finding 1: new text written over a deletion's record after the post changed; Edit newer then finds the post gone.
+    @Test
+    fun aTextWrittenOverADeleteConflictIsKeptWhenThePostGoes() {
+        unsentEdit("Old")
+        val viewer = openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        assertDialog(UNSENT)
+        server.next(Kind.RETRACT, Fault.DROPPED)
+        confirm("Delete")
+        assertSent(1, Kind.RETRACT)
+        close(viewer)
+        pass(TIMEOUT)
+        assertEquals("unresolved", draft(ITEM)?.get("op_state"))
+        hold(ITEM to atomEntry(ITEM, text = "Their version", updated = LATER_TIME))
+        val first = composer(item = ITEM)
+        assertShown(CHANGED)
+        write("New private")
+        pass(SAVE)
+        close(first)
+        assertEquals("New private", draft(ITEM)?.get("body"))
+        composer(item = ITEM)
+        assertShown(CHANGED)
+        assertWritten("New private")
+        server.node!!.items.clear()
+
+        tap(NEWER)
+        settle()
+
+        assertEquals("New private", draft(ITEM)?.get("body"))
+        assertEquals("edit", draft(ITEM)?.get("op"))
+        assertEquals("paused", draft(ITEM)?.get("op_state"))
+        assertShown(DELETED)
+        restart()
+        assertEquals("New private", draft(ITEM)?.get("body"))
+        openComposer(item = ITEM)
+        assertWritten("New private")
+        assertShown(DELETED)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 6, finding 3: the stream is up again, but the blog has not heard of it yet, when the answer's record is stored.
+    @Test
+    fun aFreshAnswerStoredBeforeTheBlogHearsOfTheReconnectIsNotSent() {
+        hold(ITEM to atomEntry(ITEM, more = mixed("By")))
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        confirm("Delete")
+        assertDialog("Delete this post?")
+        val storage = busyStorage()
+        confirm("Delete")
+        settle()
+        service.a.online = false
+        compose.runOnIdle { service.a.xmppConnection.setStatusAndTriggerProcessor(Account.State.OFFLINE) }
+        settle()
+        hold(ITEM to atomEntry(ITEM, more = mixed("Under")))
+        // The connection thread has set ONLINE; its processor has not reached the blog callback yet.
+        service.a.setStatus(Account.State.ONLINE)
+        service.a.online = true
+
+        catchUp(storage)
+
+        assertSent(0, Kind.RETRACT)
+        online()
+        assertSent(0, Kind.RETRACT)
+        assertNoDraft(ITEM)
+        // A question read before the blog heard of the connection is dropped with it; asked again, the deletion works.
+        tap(OPTIONS)
+        tap("Delete")
+        confirm("Delete")
+        confirmFresh()
+    }
+
+    // Review 6, finding 4: the answer to a changed version the parser keeps whole; its record waits across a reconnect.
+    @Test
+    fun anAnswerToAChangedVersionIsAskedAgainAfterAReconnect() {
+        hold(ITEM to atomEntry(ITEM))
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        hold(ITEM to atomEntry(ITEM, updated = LATER_TIME))
+        confirm("Delete")
+        assertSent(0, Kind.RETRACT)
+        assertDialog(CHANGED)
+        val storage = busyStorage()
+        confirm("Delete")
+        settle()
+        service.a.online = false
+        service.a.online = true
+        online()
+
+        catchUp(storage)
+
+        assertSent(0, Kind.RETRACT)
+        assertNoDraft(ITEM)
+        confirmFresh()
+    }
+
+    // Review 6, finding 4: Send again reads the post, and its record waits while a reconnect changes the post.
+    @Test
+    fun aSendAgainWhoseRecordWaitsIsNotSentAfterAReconnect() {
+        unresolvedDelete(Fault.DROPPED)
+        composer(item = ITEM)
+        assertOffers(AGAIN)
+        val storage = busyStorage()
+        tap(AGAIN)
+        settle()
+        service.a.online = false
+        hold(ITEM to atomEntry(ITEM, updated = LATER_TIME))
+        service.a.online = true
+        online()
+
+        catchUp(storage)
+
+        assertSent(1, Kind.RETRACT)
+        assertShown(CHANGED)
+        assertEquals("conflict", draft(ITEM)?.get("op_state"))
+    }
+
+    // Review 6, finding 6: a deletion's row at the limit while it is sent; no answer comes, and the state it then takes is longer.
+    @Test
+    fun aDeleteRowAtTheLimitStaysWithinItWhenItsAnswerIsLost() {
+        sendDelete(Fault.DROPPED, entryAtTheLimit())
+        assertWithinARow("while it is sent")
+
+        pass(TIMEOUT)
+
+        assertEquals("unresolved", draft(ITEM)?.get("op_state"))
+        assertWithinARow("once its answer is lost")
+        restart()
+        assertWithinARow("after a restart")
+        assertTrue("the deletion's record is gone", draft(ITEM) != null)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    // Review 6, finding 6: the same, with the process restarted while it is sent.
+    @Test
+    fun aDeleteRowAtTheLimitStaysWithinItAfterARestart() {
+        sendDelete(Fault.DROPPED, entryAtTheLimit())
+
+        restart()
+
+        assertWithinARow("after a restart")
+        assertTrue("the deletion's record is gone", draft(ITEM) != null)
+        assertSent(1, Kind.RETRACT)
+    }
+
+    /** An entry of [ITEM] whose deletion row, with that entry kept, takes exactly 512 KiB while it is sent, and more once unresolved. */
+    private fun entryAtTheLimit(): String {
+        fun entry(n: Int) = atomEntry(ITEM, more = "<place xmlns='urn:example:extension'>${"x".repeat(n)}</place>")
+        fun row(n: Int, state: String) = BlogDrafts.Draft(
+            service.a.uuid, "item:$ITEM", ITEM, "", "", "", op = "delete", opState = state,
+            opEntry = BlogPublisher.xml(checkNotNull(BlogPublisher.parsed(entry(n)))), savedAt = 0,
+        )
+        fun size(row: BlogDrafts.Draft) = with(row) { listOf(account, slot, itemId, atomId, title, body, base, op, opState, opEntry) }
+            .sumOf { it?.toByteArray()?.size ?: 0 }
+        // Not from an empty element, which the writer closes shorter.
+        val n = 512 * 1024 - size(row(1, "sending")) + 1
+        assertEquals("the row while it is sent", 512 * 1024, size(row(n, "sending")))
+        assertFalse("the unresolved row fits", BlogPublisher.fits(row(n, "unresolved")))
+        return entry(n)
+    }
+
+    private fun assertWithinARow(stage: String) {
+        val bytes = db.rawQuery(
+            "SELECT " + listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry")
+                .joinToString(" + ") { "length(CAST(coalesce($it, '') AS BLOB))" } + " FROM tatrak_blog_draft",
+            null,
+        ).use { it.moveToFirst(); it.getLong(0) }
+        assertTrue("$stage the row takes $bytes bytes", bytes <= 512 * 1024)
+    }
+
     /** The author confirms the deletion of [ITEM] in the viewer while the account is offline. */
     private fun confirmDeleteOffline(asked: () -> Unit = {}) {
         openViewer(ITEM)
@@ -843,13 +1318,12 @@ internal class BlogEditTest : BlogPublishFixture() {
     /** An extension whose own words, but not those in its element, are lost to the parser. */
     private fun mixed(words: String) = "<by xmlns='urn:example:extension'>$words <name>Bridge</name></by>"
 
-    /** Confirms the question asked again over the server's copy, from the menu when it is not asked by itself. */
+    /** Confirms the question asked again over the server's copy: nothing was retracted before it, one request after it. */
     private fun confirmFresh() {
-        if (nodes(isDialog()).isEmpty()) {
-            tap(OPTIONS)
-            tap("Delete")
-        }
+        assertDialog("Delete this post?")
+        val retracts = server.sent(Kind.RETRACT).size
         confirm("Delete")
+        assertSent(retracts + 1, Kind.RETRACT)
     }
 
     /** An edit of [ITEM] that was written and closed without publishing. */

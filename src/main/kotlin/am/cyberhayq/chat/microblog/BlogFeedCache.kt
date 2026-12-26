@@ -154,6 +154,11 @@ class BlogFeedCache(
     private val denials = HashMap<Pair<String, String>, Int>()
     // Per (reader, publisher): the [token] of the latest request that was answered with posts, which an earlier one's denial contradicts.
     private val confirmed = HashMap<Pair<String, String>, Int>()
+    // Per (reader, publisher): the [token] and items of the latest list read that had all the items, which an earlier page cannot bring back.
+    // Written on the main thread; a page's commit compares it on the database thread.
+    private val wholes = ConcurrentHashMap<Pair<String, String>, Pair<Int, Set<String>>>()
+    // Per (reader, publisher): the page reads running. [wholes] goes with the last: only a read sent before one can need it.
+    private val running = HashMap<Pair<String, String>, Int>()
     // The running read per (reader, publisher).
     private val reads = HashMap<Pair<String, String>, Deferred<Boolean>>()
     // Keys with an event or reconnect reread queued or running, and those a signal reached while its request ran.
@@ -236,7 +241,8 @@ class BlogFeedCache(
      * as it is, and the rows only count as unread and alert. So do the [older] ones, off the page, always.
      * [listed] and [count] are the reply's: a page of [PAGE_SIZE] items or more keeps the unread state of
      * the items off it. With [caught], the connection's set as the page was asked for, a write that a
-     * reconnect overtook in the queue changes and alerts nothing: the caller reads the page again.
+     * reconnect overtook in the queue changes and alerts nothing: the caller reads the page again. So does one that is no
+     * longer [fresh], asked as it commits.
      */
     suspend fun replace(
         account: String,
@@ -251,6 +257,7 @@ class BlogFeedCache(
         older: List<Row> = emptyList(),
         store: Boolean = true,
         caught: Set<String>? = null,
+        fresh: () -> Boolean = { true },
     ): Boolean {
         if (service.databaseBackend == null) return true
         val reader = service.accounts.firstOrNull { it.uuid == account }
@@ -265,9 +272,8 @@ class BlogFeedCache(
                 db.beginTransaction()
                 try {
                     // A queued write can run after its account was disabled, removed or blocked the publisher.
-                    val valid = reader?.isConnectionEnabled == true && blocks.keys.none { it.covers(account, publisher, null) } && db.rawQuery(
-                        "SELECT 1 FROM ${Account.TABLENAME} WHERE ${Account.UUID} = ?", arrayOf(account),
-                    ).use { it.moveToFirst() }
+                    val exists = db.rawQuery("SELECT 1 FROM ${Account.TABLENAME} WHERE ${Account.UUID} = ?", arrayOf(account)).use { it.moveToFirst() }
+                    val valid = exists && reader?.isConnectionEnabled == true && blocks.keys.none { it.covers(account, publisher, null) }
                     val kept = if (valid) rows.filterNot { hidesItem(account, publisher, it.itemId) } else emptyList()
                     if (store) {
                         // Removed by item ID: two writes can share a millisecond. A page holds at most 20 items.
@@ -307,7 +313,8 @@ class BlogFeedCache(
                     // A disabled or blocked reader keeps its unread rows: they count again once it is back.
                     // A reply to a request sent before the follow was stored takes no baseline: a later read does.
                     val mayBaseline = followWritesAtSend == null || followWritesAtSend == (followWrites[account to publisher] ?: 0)
-                    if (valid && denied) {
+                    // A denial suspends them too, so they do not count again before a page read settles them.
+                    if (exists && denied) {
                         // Access can come back: the unread rows are kept, but not counted until a page read settles them.
                         db.execSQL(
                             "INSERT OR IGNORE INTO $UNREAD (account_uuid, publisher, item_id)" +
@@ -329,7 +336,7 @@ class BlogFeedCache(
                 // A reconnect rolls all of it back until the commit, and waits for one that began.
                 val current = synchronized(gate(account)) {
                     try {
-                        (caught == null || caughtUp[account] === caught).also { if (it) db.setTransactionSuccessful() }
+                        ((caught == null || caughtUp[account] === caught) && fresh()).also { if (it) db.setTransactionSuccessful() }
                     } finally {
                         db.endTransaction()
                     }
@@ -632,6 +639,7 @@ class BlogFeedCache(
     fun online(account: Account) {
         // A new set, at once: a read still running for the old one, or its queued write, must not count for this connection.
         synchronized(gate(account.uuid)) { caughtUp[account.uuid] = HashSet() }
+        operations.reconnected(account.uuid)
         scope.launch {
             followsReady()
             // Checked here, not by the caller: the account can go offline again before this runs.
@@ -717,6 +725,7 @@ class BlogFeedCache(
         var settled = false
         // Taken by this read as its request is sent; given back unless the page was applied.
         var check = false
+        begin(account to author)
         try {
             if (!prepare(account, author, token)) return false
             // When the request is sent, on both clocks: the reply confirms the page as of then.
@@ -725,6 +734,8 @@ class BlogFeedCache(
             var followWritesAtSend = 0
             var denialsAtSend: Int? = null
             var order = 0
+            // The token of the catch-up read that listed each older post.
+            val orders = HashMap<String, Int>()
             var caught = caughtUp.getOrPut(account) { HashSet() }
             val newest = permits.getOrPut(account) { Semaphore(4) }.withPermit {
                 if (!allowed()) return@withPermit Read.Skipped
@@ -743,15 +754,18 @@ class BlogFeedCache(
                     val first = author !in caught
                     val pageOrder = order
                     val catchesUp = first && newest.count >= PAGE_SIZE && caughtUp[account] === caught
-                    val older = if (catchesUp) catchUp(account, publisher, connection, newest, caught, allowed) { order = token() } ?: return false else Read.Items(emptyList())
-                    // A denial after the first page takes that page back too.
-                    val result = if (older.denied) older else newest
-                    if (result.denied) countDenial(account, author)
+                    val older = if (catchesUp) catchUp(account, publisher, connection, newest, caught, allowed, orders) { token().also { order = it } } ?: return false else Read.Items(emptyList())
                     // Before the checks: nothing may suspend between the last one and an incomplete reply's publication.
+                    // Before the filter too: a whole list read can arrive meanwhile.
                     val keys = storedSortKeys(account, author)
+                    // The whole list read the filter below goes by: a later one, while the write waits, leaves it out of date.
+                    val whole = wholes[account to author]
+                    // A denial after the first page takes that page back too.
+                    val result = (if (older.denied) older else newest).without(account to author, pageOrder)
+                    if (result.denied) countDenial(account, author)
                     if (!result.denied && outdated(account, publisher, caught, denialsAtSend)) return true
-                    // A denial counts without the connection too.
-                    val applies = allowed() || (result.denied && allows(account, publisher))
+                    // A denial counts without the connection, and for a disabled or blocking reader too: their unread rows are suspended.
+                    val applies = allowed() || result.denied
                     if (result.complete && !applies) {
                         // Nothing is added any more, but what the reply no longer lists is gone; the rest is refinalized below.
                         retain(account, author, result)
@@ -768,13 +782,15 @@ class BlogFeedCache(
                         posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt, edited = it.text.edited, revision = it.text.revision) }
                     val stored = replace(
                         account, author, rows(posts + result.dropped), sentAt, sent, followWritesAtSend, result.denied,
-                        result.listed, result.count, rows(older.posts), store = result.complete,
-                        caught = caught.takeUnless { result.denied },
+                        result.listed, result.count, rows(older.posts.without(account to author, orders)), store = result.complete,
+                        caught = caught.takeUnless { result.denied }, fresh = { result.denied || wholes[account to author] === whole },
                     )
                     // The write may have waited: the reply can be too old, or its reader or author gone.
                     if (!result.denied) {
-                        // During the write: a denial then has deleted the page.
-                        if (outdated(account, publisher, caught, denialsAtSend)) {
+                        // During the write: a denial then has deleted the page, or a whole list read discarded it.
+                        val overtaken = wholes[account to author] !== whole
+                        if (overtaken) readAgain(account, publisher)
+                        if (overtaken || outdated(account, publisher, caught, denialsAtSend)) {
                             // The write may have been discarded, and the read's marks are then still there.
                             settled = false
                             return true
@@ -799,6 +815,7 @@ class BlogFeedCache(
             }
             return true
         } finally {
+            end(account to author)
             if (check) checks += account to author
             if (!settled) withContext(NonCancellable) { refinalize(account, author, token) }
         }
@@ -808,25 +825,33 @@ class BlogFeedCache(
      * After a full newest [page] of a followed author whose first item is unknown (posts published while offline):
      * reads the newest 40, 60, 80, 100 until a reply's first item is known or it lists fewer than asked. The
      * unknown posts off the [page] with every item ID read, or the denial a read got; null when a read failed.
-     * [sending] runs as each request is sent. A reconnect, which replaces [caught], ends it: the caller reads the page again.
+     * [sending] runs as each request is sent and gives its [token], which [orders] keeps for each post the reply lists.
+     * A reconnect, which replaces [caught], ends it: the caller reads the page again.
      */
     private suspend fun catchUp(
-        account: String, publisher: Jid, connection: XmppConnection, page: Read.Items, caught: Set<String>, allowed: () -> Boolean, sending: () -> Unit,
+        account: String, publisher: Jid, connection: XmppConnection, page: Read.Items, caught: Set<String>, allowed: () -> Boolean,
+        orders: MutableMap<String, Int>, sending: () -> Int,
     ): Read.Items? {
         val posts = LinkedHashMap<String, ContactsFeed.Post>()
         val listed = HashSet<String>()
         var read = page
         var limit = PAGE_SIZE
+        var order = 0
         while (true) {
             val (known, unknown) = news(account, publisher.toString(), read) ?: return null
-            unknown.forEach { if (it.link.id !in page.listed) posts[it.link.id] = it }
+            unknown.forEach {
+                if (it.link.id !in page.listed) {
+                    posts[it.link.id] = it
+                    orders[it.link.id] = order
+                }
+            }
             listed += read.listed
             if (known || read.count < limit || limit >= MAX_HISTORY) return Read.Items(posts.values.toList(), listed = listed)
             limit += PAGE_SIZE
             read = permits.getOrPut(account) { Semaphore(4) }.withPermit {
                 if (!allowed()) return@withPermit null
                 if (caughtUp[account] !== caught) return@withPermit Read.Items(emptyList())
-                sending()
+                order = sending()
                 readPage(connection, publisher, System.currentTimeMillis(), limit)
             } as? Read.Items ?: return null
             if (read.denied) return read
@@ -884,17 +909,28 @@ class BlogFeedCache(
      * alerted. A denial clears every copy. Runs in this cache's scope, so that also happens when the caller is
      * cancelled. Null when the read failed. Main thread.
      */
-    internal suspend fun older(account: String, publisher: Jid, connection: XmppConnection, limit: Int): Read.Items? {
+    internal suspend fun older(account: String, publisher: Jid, connection: XmppConnection, limit: Int, sending: (Int) -> Unit = {}): Read.Items? {
         val caller = currentCoroutineContext().job
         while (true) {
-            val read = scope.async(Dispatchers.Main.immediate) { readOlder(account, publisher, connection, limit, caller) }.await()
+            val read = scope.async(Dispatchers.Main.immediate) {
+                val key = account to publisher.toString()
+                begin(key)
+                try {
+                    readOlder(account, publisher, connection, limit, caller, sending)
+                } finally {
+                    end(key)
+                }
+            }.await()
             // Asked again here, not in the cache's scope, so a cancelled caller never asks again.
             if (read != Read.Skipped) return read as? Read.Items
         }
     }
 
-    /** [Read.Skipped] when a reconnect came after the request was sent. One whose [caller] was cancelled before that is not sent. */
-    private suspend fun readOlder(account: String, publisher: Jid, connection: XmppConnection, limit: Int, caller: Job): Read? {
+    /**
+     * [Read.Skipped] when a reconnect came after the request was sent. One whose [caller] was cancelled before that is not sent.
+     * [sending] gets the request's [token] as it is sent.
+     */
+    private suspend fun readOlder(account: String, publisher: Jid, connection: XmppConnection, limit: Int, caller: Job, sending: (Int) -> Unit): Read? {
         val allowed = { allows(account, publisher, connection) }
         val author = publisher.toString()
         val key = account to author
@@ -909,7 +945,10 @@ class BlogFeedCache(
             order = token()
             denialsAtSend = denials[key]
             caught = caughtUp.getOrPut(account) { HashSet() }
-            if (caller.isActive && allowed()) readPage(connection, publisher, sentAt, limit) else null
+            if (caller.isActive && allowed()) {
+                sending(order)
+                readPage(connection, publisher, sentAt, limit)
+            } else null
         } as? Read.Items ?: return null
         if (read.denied) {
             countDenial(account, author)
@@ -918,6 +957,8 @@ class BlogFeedCache(
             if (contradicted(account, publisher, order)) readAgain(account, publisher)
             return read
         }
+        // As it arrives: a page sent before it may be applied while this waits for the database.
+        if (read.count < limit && order > (wholes[key]?.first ?: Int.MIN_VALUE)) wholes[key] = order to read.listed
         val keys = storedSortKeys(account, author)
         if (!allowed()) return null
         if (denials[key] != denialsAtSend) {
@@ -927,6 +968,28 @@ class BlogFeedCache(
         if (caughtUp[account] !== caught) return Read.Skipped
         confirmed.merge(key, order, ::maxOf)
         return read.copy(posts = ordered(account, read.posts, keys), order = order)
+    }
+
+    private fun begin(key: Pair<String, String>) {
+        running.merge(key, 1, Int::plus)
+    }
+
+    private fun end(key: Pair<String, String>) {
+        if (running.merge(key, -1, Int::plus) != 0) return
+        running -= key
+        wholes -= key
+    }
+
+    /** Without the posts that a whole list read sent after the one that listed them, by [orders], no longer had. */
+    private fun List<ContactsFeed.Post>.without(key: Pair<String, String>, orders: Map<String, Int>): List<ContactsFeed.Post> {
+        val (order, later) = wholes[key] ?: return this
+        return filter { it.link.id in later || (orders[it.link.id] ?: Int.MIN_VALUE) >= order }
+    }
+
+    /** Without the items that a whole list read sent after [order] no longer had: they were retracted since this was sent. */
+    private fun Read.Items.without(key: Pair<String, String>, order: Int): Read.Items {
+        val later = wholes[key]?.takeIf { it.first > order }?.second ?: return this
+        return copy(posts = posts.filter { it.link.id in later }, dropped = dropped.filter { it.link.id in later }, listed = listed intersect later)
     }
 
     /**
@@ -942,7 +1005,9 @@ class BlogFeedCache(
                 val db = service.databaseBackend.writableDatabase
                 for (table in if (whole) listOf(POST, UNREAD) else listOf(POST)) {
                     db.execSQL(
-                        "DELETE FROM $table WHERE account_uuid = ? AND publisher = ? AND item_id NOT IN (${listed.joinToString { "?" }})",
+                        // The suspension stays until a page read settles storage and memory together.
+                        "DELETE FROM $table WHERE account_uuid = ? AND publisher = ? AND item_id != '$SUSPENDED'" +
+                            " AND item_id NOT IN (${listed.joinToString { "?" }})",
                         arrayOf<Any?>(account, publisher, *listed.toTypedArray()),
                     )
                 }

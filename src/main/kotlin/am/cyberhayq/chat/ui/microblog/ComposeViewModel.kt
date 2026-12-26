@@ -64,8 +64,10 @@ internal class ComposeViewModel : ViewModel() {
         Settings.Missing -> audience
         Settings.Failed, null -> null
     }
-    /** While an operation is on its way or unresolved the text belongs to it. */
-    val editable: Boolean get() = loaded && !frozen && phase != Phase.Working && !row.locked()
+    /** While an operation is on its way or unresolved the text belongs to it; once it is done, to nothing. */
+    val editable: Boolean get() = loaded && !frozen && phase != Phase.Working && phase != Phase.Done && !row.locked()
+    /** A deletion's record has no version to edit until Edit newer gives it one, so nothing typed there is lost without a warning. */
+    val writable: Boolean get() = editable && (row?.op != BlogOperations.DELETE || row?.base != null)
     val bytesLeft: Int get() = bytesLeft(title, body)
 
     private fun bytesLeft(title: String, body: String) = BlogFeedCache.POST_BYTES - title.toByteArray().size - body.toByteArray().size
@@ -135,9 +137,11 @@ internal class ComposeViewModel : ViewModel() {
     /** Over the limit only a shorter text is taken, so nothing typed is lost to a draft that cannot be stored or read. */
     fun write(title: String = this.title, body: String = this.body) {
         val left = bytesLeft(title, body)
-        if (!editable || left < 0 && left <= bytesLeft) return
+        if (!writable || left < 0 && left <= bytesLeft) return
         this.title = title
         this.body = body
+        // At once: a deletion confirmed before the save below must not take this text with it.
+        operations?.typed(key, true)
         operations?.changed(key)
         saving?.cancel()
         saving = viewModelScope.launch {
@@ -162,7 +166,11 @@ internal class ComposeViewModel : ViewModel() {
     private suspend fun save(always: Boolean = false): Boolean {
         val operations = operations ?: return false
         if (!loaded || closed) return !saveFailed
+        // The operation removed the row: only text typed before it ended is still the author's, or the slot would be made again.
+        if (phase == Phase.Done && !operations.typing(key)) return true
         val last = row ?: initial
+        // Either way the text is in [row] or the same as it from here on.
+        operations.typed(key, false)
         if (row.locked() || !always && title == last.title && body == last.body && !operations.unsaved(key)) return true
         saveFailed = !operations.save(last.copy(title = title, body = body, savedAt = System.currentTimeMillis()))
         return !saveFailed

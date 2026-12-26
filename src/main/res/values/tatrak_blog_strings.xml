@@ -76,6 +76,7 @@
     <string name="tatrak_blog_edit_newer">Edit the newer version</string>
     <string name="tatrak_blog_formatting">This post has formatting Tatrak cannot edit yet</string>
     <string name="tatrak_blog_too_large">This post is too large to edit in Tatrak</string>
+    <string name="tatrak_blog_unsendable">This text has a character Tatrak cannot send</string>
     <string name="tatrak_blog_edited">edited</string>
     <string name="tatrak_blog_options">Post options</string>
     <string name="tatrak_blog_delete_question">Delete this post?</string>

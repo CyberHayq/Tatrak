@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.microblog
 
+import am.cyberhayq.chat.microblog.BlogDrafts.Draft
 import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
 import am.cyberhayq.chat.ui.microblog.PostLink
 import am.cyberhayq.chat.ui.microblog.PostReader
@@ -193,8 +194,8 @@ internal object BlogPublisher {
     fun entry(account: Account, atomId: String, title: String, body: String): Element = Element("entry", PostReader.ATOM).apply {
         val now = now()
         addChild("id", PostReader.ATOM).content = atomId
-        addChild("title", PostReader.ATOM).setText(title)
-        addChild("content", PostReader.ATOM).apply { setAttribute("type", "text") }.content = body
+        addChild("title", PostReader.ATOM).setText(lines(title))
+        addChild("content", PostReader.ATOM).apply { setAttribute("type", "text") }.content = lines(body)
         addChild("published", PostReader.ATOM).content = now
         addChild("updated", PostReader.ATOM).content = now
         addChild("author", PostReader.ATOM).apply {
@@ -203,8 +204,13 @@ internal object BlogPublisher {
         }
     }
 
+    /** [text] with a Windows or old Mac line break as `\n`, as an XML reader takes it: a pasted text still sends. */
+    private fun lines(text: String) = text.replace("\r\n", "\n").replace('\r', '\n')
+
     /** [base] with another title, text and `updated`; every other child is kept as it came. */
-    fun edited(base: String, title: String, body: String): Element = parse(base).apply {
+    fun edited(base: String, rawTitle: String, rawBody: String): Element = parse(base).apply {
+        val title = lines(rawTitle)
+        val body = lines(rawBody)
         val held = child("title")
         // An entry without a title gets one only when there is something to say, before its text.
         if (held != null) held.setText(title) else if (title.isNotEmpty()) {
@@ -217,17 +223,22 @@ internal object BlogPublisher {
 
     /**
      * Whether all of [entry] survived the parser, which drops text next to elements and what a prefix of an attribute
-     * stands for. Only the entry and its people may hold elements: Atom has no text between theirs.
+     * stands for, and survives the writer, which drops some characters. Only the entry and its people may hold elements:
+     * Atom has no text between theirs.
      */
     fun faithful(entry: Element): Boolean {
         fun kept(element: Element, nests: Boolean): Boolean =
             element.attributes.keys.none { ':' in it && !it.startsWith("xml:") } && (nests || element.children.isEmpty()) &&
                 element.children.all { kept(it, element === entry && it.namespace == PostReader.ATOM && it.name in listOf("author", "contributor")) }
-        return kept(entry, nests = true)
+        return kept(entry, nests = true) && parsed(xml(entry))?.let { revision(it) == revision(entry) } == true
     }
 
     /** Whether an edit of [base] fits in one row that can be read back: [base], the entry sent instead of it, and the text. */
     fun fits(base: String): Boolean = 2 * (base.toByteArray().size + BlogFeedCache.POST_BYTES) <= ROW_BYTES
+
+    /** Whether [row], with the entry it sends, takes no more than an edit may: the check by the actual bytes of every text it stores. */
+    fun fits(row: Draft): Boolean = with(row) { listOf(account, slot, itemId, atomId, title, body, base, op, opState, opEntry) }
+        .sumOf { it?.toByteArray()?.size ?: 0 } <= ROW_BYTES
 
     /** Whether Tatrak can rewrite the entry without losing what it does not show: plain text only, and nothing the parser dropped. */
     fun editable(entry: Element): Boolean {

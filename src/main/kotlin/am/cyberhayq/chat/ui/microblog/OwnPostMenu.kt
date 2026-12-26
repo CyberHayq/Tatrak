@@ -60,6 +60,8 @@ internal fun OwnPostMenu(operations: BlogOperations, account: String, item: Stri
     (asked?.fresh ?: deleting)?.let { shown ->
         // As drawn in the question: the answer covers no other draft.
         val draft = operations.draft(key)
+        // A text without the version it edits is the author's too.
+        val unsent = draft != null && (draft.base != null || draft.title.isNotEmpty() || draft.body.isNotEmpty())
         fun close() {
             deleting = null
             if (asked != null) operations.opened(key)
@@ -67,7 +69,7 @@ internal fun OwnPostMenu(operations: BlogOperations, account: String, item: Stri
         AlertDialog(
             onDismissRequest = ::close,
             title = { Text(stringResource(R.string.tatrak_blog_delete_question)) },
-            text = if (asked == null && draft?.base == null) null else {
+            text = if (asked == null && !unsent) null else {
                 {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (asked != null) {
@@ -75,14 +77,14 @@ internal fun OwnPostMenu(operations: BlogOperations, account: String, item: Stri
                             shown.title?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) }
                             shown.body?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) }
                         }
-                        if (draft?.base != null) Text(stringResource(R.string.tatrak_blog_delete_unsent))
+                        if (unsent) Text(stringResource(R.string.tatrak_blog_delete_unsent))
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     close()
-                    operations.delete(key, shown, draft, fresh = asked != null)
+                    operations.delete(key, shown, draft, asked)
                 }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = ::close) { Text(stringResource(R.string.cancel)) } },

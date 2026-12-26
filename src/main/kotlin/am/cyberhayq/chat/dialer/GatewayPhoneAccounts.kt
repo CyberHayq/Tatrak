@@ -110,6 +110,8 @@ object GatewayPhoneAccounts {
     /** A roster or account change: checks the gateways once things settle (roster pushes come in bursts). */
     @JvmStatic
     fun refreshSoon(service: XmppConnectionService) {
+        // The one Tatrak hook every account state change runs (updateAccountUi), before ONLINE reaches the blog.
+        service.blogFeedCache.operations.accountsChanged()
         if (!CallIntegration.hasSystemFeature(service)) return
         synchronized(this) {
             pending?.cancel(false)

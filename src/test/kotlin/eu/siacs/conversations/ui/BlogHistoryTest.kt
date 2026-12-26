@@ -1746,6 +1746,56 @@ class BlogHistoryTest {
         assertUnreadWithoutANewAlert(db, (21..45) - 26 - 40)
     }
 
+    // Round 5 review 1: the denial of the newest page arrives while the account is disabled.
+    @Test
+    fun aDenialWhileTheAccountIsDisabledKeepsTheUnreadPosts() {
+        val db = unreadBeyondThePage()
+        read(26)
+        val arrive = delayDenial()
+        announce(45)
+        settle()
+        service.a.setOption(Account.OPTION_DISABLED, true)
+        arrive()
+        settle()
+        service.a.setOption(Account.OPTION_DISABLED, false)
+        announce(45)
+        settle()
+        assertUnreadWithoutANewAlert(db, (21..45) - 26)
+    }
+
+    // Round 5 review 1: after a denial, a short page arrives while the account is disabled, and the app restarts.
+    @Test
+    fun aShortPageWhileTheAccountIsDisabledKeepsTheDenialOverARestart() {
+        unreadBeyondThePage()
+        val screen = screens.last()
+        denyThePage()
+        posts -= 1..29
+        serve()
+        val page = delayNextReply()
+        announce(45)
+        settle()
+        service.a.setOption(Account.OPTION_DISABLED, true)
+        page()
+        settle()
+        assertEquals("the count after the page", 0, unreadCount())
+        close(screen)
+        val restarted = h.restartOfflineReaderService(checkNotNull(h.readerDatabase))
+        val db = checkNotNull(h.readerDatabase)
+        restarted.b.setOption(Account.OPTION_DISABLED, true)
+        h.service = restarted
+        service.blogFeedCache.loadFollows()
+        assertTrue("the follows were not loaded", eventually { service.blogFeedCache.followsLoaded })
+        settle()
+        assertEquals("the count after the restart", 0, unreadCount())
+        restarted.a.online = true
+        h.recordPageRequests(restarted.a, restarted)
+        serve()
+        announce(45)
+        settle()
+        assertEquals("the unread posts", (30..45).map { "A:$publisher:${id(it)}" }, rows(db, "tatrak_blog_unread"))
+        assertEquals("the count", 16, unreadCount())
+    }
+
     // Round 4 review 3: post 22, off the page, is removed during the denial.
     @Test
     fun aPostRemovedDuringADenialIsNotUnreadAfterIt() {
@@ -1808,6 +1858,125 @@ class BlogHistoryTest {
         anOlderNewestPageArrivesFirst()
     }
 
+    // Round 5 review 2: the stale page that lists post 19 restores it neither in storage, nor in the feed, nor in the list reopened offline.
+    @Test
+    fun anOlderNewestPageArrivingLastRestoresNothing() {
+        val db = following(20)
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        val feed = ContactsFeed()
+        compose.runOnIdle { CoroutineScope(Dispatchers.Main).launch { feed.load(input, 20, refresh = false) } }
+        assertTrue("the feed holds no posts", eventually { feed.cards(input).isNotEmpty() })
+        val page = holdAPageThatListsPost19()
+        older(40)
+        page()
+        settle()
+        assertEquals("the stored posts", (1..18).map(::id), storedItems(db, service.a.uuid))
+        assertEquals("the feed", titles(18 downTo 1), compose.runOnIdle { feed.cards(input) }.map { it.post.text.title })
+        close(screens.last())
+        service.a.online = false
+        launch(AuthorPostsActivity::class.java, AuthorPostsActivity.intent(app, publisher, service.a.uuid))
+        assertTrue("the author list shows no posts", eventually { shown(title(18)) })
+        assertEquals("the list reopened offline", titles(18 downTo 1), cards())
+    }
+
+    // Round 6 review 6: the 40 and then the stale page arrive while the database is busy; both wait for it, the 40 first.
+    @Test
+    fun anOlderNewestPageWaitingBehindTheDatabaseRestoresNothing() {
+        val db = following(20)
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        val feed = ContactsFeed()
+        compose.runOnIdle { CoroutineScope(Dispatchers.Main).launch { feed.load(input, 20, refresh = false) } }
+        assertTrue("the feed holds no posts", eventually { feed.cards(input).isNotEmpty() })
+        val page = holdAPageThatListsPost19()
+        val database = holdDatabase()
+        older(40)
+        page()
+        settle()
+        database()
+        settle()
+        assertEquals("the stored posts", (1..18).map(::id), storedItems(db, service.a.uuid))
+        assertEquals("the feed", titles(18 downTo 1), compose.runOnIdle { feed.cards(input) }.map { it.post.text.title })
+        close(screens.last())
+        service.a.online = false
+        launch(AuthorPostsActivity::class.java, AuthorPostsActivity.intent(app, publisher, service.a.uuid))
+        assertTrue("the author list shows no posts", eventually { shown(title(18)) })
+        assertEquals("the list reopened offline", titles(18 downTo 1), cards())
+    }
+
+    // Round 7 review 5: the stale page has its sort keys and waits to be written when the 40 arrives.
+    @Test
+    fun anOlderNewestPageWaitingToBeWrittenRestoresNothing() {
+        val db = following(20)
+        val input = ContactsFeedInput.from(service, service.a.uuid)
+        val feed = ContactsFeed()
+        compose.runOnIdle { CoroutineScope(Dispatchers.Main).launch { feed.load(input, 20, refresh = false) } }
+        assertTrue("the feed holds no posts", eventually { feed.cards(input).isNotEmpty() })
+        val page = holdAPageThatListsPost19()
+        // The page's sort key query runs; its write waits.
+        val database = holdDatabase(after = 1)
+        page()
+        settle()
+        older(40)
+        database()
+        settle()
+        assertEquals("the stored posts", (1..18).map(::id), storedItems(db, service.a.uuid))
+        assertEquals("the feed", titles(18 downTo 1), compose.runOnIdle { feed.cards(input) }.map { it.post.text.title })
+        close(screens.last())
+        service.a.online = false
+        launch(AuthorPostsActivity::class.java, AuthorPostsActivity.intent(app, publisher, service.a.uuid))
+        assertTrue("the author list shows no posts", eventually { shown(title(18)) })
+        assertEquals("the list reopened offline", titles(18 downTo 1), cards())
+    }
+
+    // Round 6 review 6: the catch-up's 40 lists post 50, which is removed before a whole list read and the catch-up's 60.
+    @Test
+    fun aPostRemovedAfterTheCatchUpListedItIsNotUnread() {
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(BlogAlerts.KEY, true).commit()
+        val db = followedSince(20) { for (n in 1..20) insert(it, "tatrak_blog_read", n) }
+        fill(85)
+        var forty: (() -> Unit)? = null
+        h.automaticReply = { author, response ->
+            val request = h.requests.last()
+            if (forty == null && request.items.items.isEmpty() && asked(request) == 40) {
+                val made = SettableFuture.create<Iq>()
+                reply(request, author, made)
+                forty = { response.setFuture(made) }
+            } else reply(request, author, response)
+        }
+        reconnect()
+        settle()
+        posts -= 50
+        val cache = service.blogFeedCache
+        compose.runOnIdle { CoroutineScope(Dispatchers.Main).launch { cache.older(service.a.uuid, publisher, service.a.xmppConnection, 100) } }
+        settle()
+        compose.runOnIdle { checkNotNull(forty) { "no catch-up" }() }
+        settle()
+        assertPages(20, 40, 100, 60, 80)
+        val unread = (21..85) - 50
+        assertEquals("the unread posts", unread.map { "A:$publisher:${id(it)}" }, rows(db, "tatrak_blog_unread"))
+        assertEquals("the posts notified", unread.map(::id), notified())
+    }
+
+    // Round 6 review 9: the evidence of a whole list read goes once no read sent before it is left.
+    @Test
+    fun aWholeListReadIsNotKeptAfterTheReadsItCanFilter() {
+        openList(45)
+        val cache = service.blogFeedCache
+        compose.runOnIdle { CoroutineScope(Dispatchers.Main).launch { cache.older(service.a.uuid, publisher, service.a.xmppConnection, 60) } }
+        settle()
+        assertPages(20, 60)
+        val wholes = cache.javaClass.getDeclaredField("wholes").apply { isAccessible = true }.get(cache) as Map<*, *>
+        assertEquals("the whole list reads kept", emptyMap<Any, Any>(), compose.runOnIdle { wholes.toMap() })
+    }
+
+    // Round 5 review 3: the background page is sent, then the 40 asked for before it, from the queue.
+    @Test
+    fun aQueuedOlderReadIsNotRepeatedByAnEarlierPage() = aQueuedOlderReadWins(short = false)
+
+    // Round 5 review 3: the same, with a page that lists every post.
+    @Test
+    fun aQueuedOlderReadIsNotCancelledByAnEarlierShortPage() = aQueuedOlderReadWins(short = true)
+
     // Round 4 review 2: a full page, which would be read as many again and kept in case that fails.
     @Test
     fun anOlderFullPageIsNeitherReadAgainNorKept() {
@@ -1831,14 +2000,18 @@ class BlogHistoryTest {
         val arrive = delayNextReply()
         publish(46)
         settle()
+        val entered = CountDownLatch(1)
         val online = CountDownLatch(1)
         var between: Boolean? = null
         PlatformDatabase.beforeEnd = {
             PlatformDatabase.beforeEnd = null
             thread {
+                entered.countDown()
                 service.blogFeedCache.online(service.a)
                 online.countDown()
             }
+            // Measured from the reconnect's start, so a worker that starts late cannot pass for one that waits.
+            check(entered.await(3, TimeUnit.SECONDS)) { "the reconnect never started" }
             between = online.await(500, TimeUnit.MILLISECONDS)
         }
         try {
@@ -1940,6 +2113,38 @@ class BlogHistoryTest {
         assertPages(20, 20, 40)
         assertEquals("the list", titles(18 downTo 1), cards())
         assertNoButton()
+    }
+
+    /**
+     * Four reads hold every permit while an event's page and then a tap's 40 queue up; the page is sent first, and
+     * its reply, [short] or full, arrives before that of the 40. Each reply is made, when it arrives, for its own
+     * request; post 46 comes before the full 20, so the list shows it once that page is applied.
+     */
+    private fun aQueuedOlderReadWins(short: Boolean) {
+        openList(45)
+        val cache = service.blogFeedCache
+        val list = cache.lists.single()
+        val held = ArrayList<() -> Unit>()
+        h.automaticReply = { author, response -> h.requests.last().let { request -> held += { reply(request, author, response) } } }
+        compose.runOnIdle {
+            repeat(4) { CoroutineScope(Dispatchers.Main).launch { cache.older(service.a.uuid, publisher, service.a.xmppConnection, 60) } }
+        }
+        settle()
+        announce(45)
+        settle()
+        compose.runOnIdle { list.loadOlder() }
+        settle()
+        compose.runOnIdle { held[0](); held[1]() }
+        assertPages(20, 60, 60, 60, 60, 20, 40)
+        if (short) posts -= 1..30 else posts += 46
+        compose.runOnIdle(held[4])
+        settle()
+        assertEquals("the list after the 20", titles(if (short) 45 downTo 31 else 46 downTo 27), cards())
+        if (short) posts += 46
+        compose.runOnIdle { held[5](); held[2](); held[3]() }
+        settle()
+        assertPages(20, 60, 60, 60, 60, 20, 40)
+        assertEquals("the list", titles(46 downTo if (short) 31 else 7), cards())
     }
 
     private fun anOlderNewestPageArrivesFirst() {
@@ -2490,25 +2695,26 @@ class BlogHistoryTest {
 
     /** Answers every request as Prosody or [ejabberd] does: the last `max_items` posts, or the items asked for by ID. */
     private fun serve() {
-        h.automaticReply = { author, response ->
-            val request = h.requests.last()
-            val wanted = request.items.items.map { it.id }
-            val newest = posts.toList().asReversed()
-            if (wanted.isEmpty()) {
-                val listed = newest.take(request.items.getAttribute("max_items").toInt())
-                response.set(page(author, listed).apply {
-                    if (ejabberd && listed.size < posts.size) getExtension(PubSub::class.java).addExtension(RsmSet()).apply {
-                        addExtension(Count()).setContent(posts.size.toString())
-                        addExtension(First()).setContent(id(listed.last()))
-                        addExtension(Last()).setContent(id(listed.first()))
-                    }
-                })
-            } else {
-                val found = newest.filter { id(it) in wanted }
-                val failure = itemFailure ?: itemFailures.entries.firstOrNull { id(it.key) in wanted }?.value
-                    ?: IqErrorException(errorFrom(Condition.ItemNotFound(), author)).takeIf { found.isEmpty() }
-                if (failure != null) response.setException(failure) else response.set(page(author, found))
-            }
+        h.automaticReply = { author, response -> reply(h.requests.last(), author, response) }
+    }
+
+    private fun reply(request: BlogFeedHarness.FeedRequest, author: Jid, response: SettableFuture<Iq>) {
+        val wanted = request.items.items.map { it.id }
+        val newest = posts.toList().asReversed()
+        if (wanted.isEmpty()) {
+            val listed = newest.take(request.items.getAttribute("max_items").toInt())
+            response.set(page(author, listed).apply {
+                if (ejabberd && listed.size < posts.size) getExtension(PubSub::class.java).addExtension(RsmSet()).apply {
+                    addExtension(Count()).setContent(posts.size.toString())
+                    addExtension(First()).setContent(id(listed.last()))
+                    addExtension(Last()).setContent(id(listed.first()))
+                }
+            })
+        } else {
+            val found = newest.filter { id(it) in wanted }
+            val failure = itemFailure ?: itemFailures.entries.firstOrNull { id(it.key) in wanted }?.value
+                ?: IqErrorException(errorFrom(Condition.ItemNotFound(), author)).takeIf { found.isEmpty() }
+            if (failure != null) response.setException(failure) else response.set(page(author, found))
         }
     }
 

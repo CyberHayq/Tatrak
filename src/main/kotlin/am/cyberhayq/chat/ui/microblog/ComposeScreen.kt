@@ -69,11 +69,11 @@ internal fun ComposeScreen(model: ComposeViewModel) {
                 return@Column
             }
             OutlinedTextField(
-                model.title, { model.write(title = it) }, Modifier.fillMaxWidth(), enabled = model.editable,
+                model.title, { model.write(title = it) }, Modifier.fillMaxWidth(), enabled = model.writable,
                 label = { Text(stringResource(R.string.tatrak_blog_compose_title)) }, singleLine = true,
             )
             OutlinedTextField(
-                model.body, { model.write(body = it) }, Modifier.fillMaxWidth(), enabled = model.editable,
+                model.body, { model.write(body = it) }, Modifier.fillMaxWidth(), enabled = model.writable,
                 label = { Text(stringResource(R.string.tatrak_blog_compose_text)) }, minLines = 6,
             )
             val left = model.bytesLeft

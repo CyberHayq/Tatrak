@@ -21,6 +21,7 @@ import eu.siacs.conversations.xmpp.manager.PepManager
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,8 +56,11 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         data object Resend : Phase
         data object Done : Phase
         data class Stopped(@param:StringRes val reason: Int) : Phase
-        /** The author has to confirm the deletion over [fresh], what the server holds now; [changed] is whether that differs from what they saw. */
-        data class Confirm(val fresh: PostResult.Content, val changed: Boolean) : Phase
+        /**
+         * The author has to confirm the deletion over [fresh], what the server holds now; [changed] is whether that differs from what
+         * they saw. [session] is the account's connection it was read over: the answer counts only on that one.
+         */
+        data class Confirm(val fresh: PostResult.Content, val changed: Boolean, val session: Int) : Phase
         /** The author has to accept the limit first, null for an unknown one; [shown] is the audience of the tap that asked. */
         data class Limit(val limit: Int?, val raisable: Boolean, val shown: String?) : Phase
     }
@@ -76,6 +80,10 @@ internal class BlogOperations(private val service: XmppConnectionService) {
     private val unreadable = HashSet<Key>()
     /** Drafts newer in memory than in storage: a save is on its way or has failed. */
     private val unsaved = HashSet<Key>()
+    /** Slots whose composer holds text that has not reached [rows] yet. */
+    private val typing = HashSet<Key>()
+    /** Each account's connections, counted from [reconnected]. Any thread. */
+    private val sessions = ConcurrentHashMap<String, Int>()
 
     /** Snapshot reads, for the screens. */
     fun draft(key: Key): Draft? = rows[key]
@@ -120,6 +128,7 @@ internal class BlogOperations(private val service: XmppConnectionService) {
 
     /** The author gave the draft up. */
     fun discard(key: Key) {
+        typing -= key
         jobs.remove(key)?.cancel()
         phases -= key
         scope.launch { remove(key) }
@@ -135,6 +144,29 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         if (phases[key] == Phase.Waiting) jobs.remove(key)?.cancel()
         if (phases[key] != Phase.Working) phases -= key
     }
+
+    /** At once when [account] comes online again, from any thread: an answer given over the last connection is void. */
+    fun reconnected(account: String) {
+        sessions.merge(account, 1, Int::plus)
+    }
+
+    /**
+     * From every account state change, on its thread, before the blog hears of a reconnect: an account that is not online
+     * starts a new count at once, so what was read over its last connection is not sent over the next one.
+     */
+    fun accountsChanged() {
+        // A copy: the list can change on the main thread meanwhile, and a connection thread must not fail here.
+        for (account in service.accounts?.toTypedArray() ?: return) if (account?.isOnlineAndConnected == false) reconnected(account.uuid)
+    }
+
+    private fun session(account: String) = sessions[account] ?: 0
+
+    /** The composer of [key] holds text not handed to [save] yet, or no longer. */
+    fun typed(key: Key, unsaved: Boolean) {
+        if (unsaved) typing += key else typing -= key
+    }
+
+    fun typing(key: Key) = key in typing
 
     /** From [BlogFeedCache.online]: goes on with what waited and reads the unresolved operations back. */
     suspend fun online(account: String) {
@@ -186,9 +218,10 @@ internal class BlogOperations(private val service: XmppConnectionService) {
             row.op != null -> Phase.Resend
             else -> phases[key]
         }
-        Exact.Absent -> when (row.op) {
-            DELETE -> complete(account, key, deleted = true)
-            CREATE -> Phase.Resend
+        Exact.Absent -> when {
+            // A conflict's record takes text: what was written into it after the answer is kept, to publish as new.
+            row.op == DELETE && (row.opState != CONFLICT || row.title.isEmpty() && row.body.isEmpty()) -> complete(account, key, deleted = true)
+            row.op == CREATE -> Phase.Resend
             else -> settled(key, row.copy(op = EDIT, opState = PAUSED))
         }
         Exact.Denied, Exact.Failed -> phases[key].takeUnless { it == Phase.Resend }
@@ -209,6 +242,8 @@ internal class BlogOperations(private val service: XmppConnectionService) {
     fun publish(key: Key, shown: String?) = start(key) { publish(it, key, shown) }
 
     private suspend fun publish(account: Account, key: Key, shown: String?): Phase? {
+        // What is read here holds only over this connection.
+        val generation = session(account.uuid)
         val row = rows[key] ?: return null
         val base = row.base
         // The first request may still arrive: only the same entry may follow it, and only after another look at the server.
@@ -245,12 +280,18 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         blog as Settings.Blog
         if (asks(blog.limit, accepted)) return Phase.Limit(blog.limit, blog.raisable, shown)
         val entry = first ?: if (base != null) BlogPublisher.edited(base, row.title, row.body) else BlogPublisher.entry(account, row.atomId, row.title, row.body)
-        val sending = row.copy(op = if (base != null) EDIT else CREATE, opState = SENDING, opEntry = BlogPublisher.xml(entry))
+        val xml = BlogPublisher.xml(entry)
+        // The writer drops some characters: the server would get another text than the author's.
+        if (BlogPublisher.parsed(xml)?.let(BlogPublisher::revision) != BlogPublisher.revision(entry)) return Phase.Stopped(R.string.tatrak_blog_unsendable)
+        val sending = row.copy(op = if (base != null) EDIT else CREATE, opState = SENDING, opEntry = xml)
+        // Escaping can make the entry several times the text: a row too large to read back would lose the draft.
+        // Measured in the longest state it can take: a lost answer or a restart makes it unresolved.
+        if (!BlogPublisher.fits(sending.copy(opState = UNRESOLVED))) return Phase.Stopped(R.string.tatrak_blog_too_large)
         if (!mark(key, sending)) {
             rows[key] = row
             return Phase.Stopped(R.string.tatrak_blog_draft_failed)
         }
-        if (ready(account.uuid) == null) return settled(key, row) ?: Phase.Waiting
+        if (ready(account.uuid) == null || session(account.uuid) != generation) return settled(key, row) ?: Phase.Waiting
         return when (val outcome = BlogPublisher.publish(account, row.itemId, entry, blog.access)) {
             Outcome.Done -> complete(account, key)
             is Outcome.Refused -> {
@@ -326,22 +367,23 @@ internal class BlogOperations(private val service: XmppConnectionService) {
                 )
                 if (mark(key, newer)) null else Phase.Stopped(R.string.tatrak_blog_draft_failed)
             }
-            Exact.Absent -> settled(key, row.copy(op = EDIT, opState = PAUSED))
+            // A deletion is done then.
+            Exact.Absent -> settle(account, key, row, held)
             Exact.Denied, Exact.Failed -> stopped(account, R.string.tatrak_blog_connection)
         }
     }
 
     /**
      * Deletes the post the author saw as [shown], with the unsent edit [draft] they were told of. Anything else is asked
-     * about first. [fresh] is whether [shown] is the answer to such a question.
+     * about first. [asked] is the question [shown] answers, null without one.
      */
-    fun delete(key: Key, shown: PostResult.Content, draft: Draft?, fresh: Boolean) {
+    fun delete(key: Key, shown: PostResult.Content, draft: Draft?, asked: Phase.Confirm?) {
         // No screen of its own shows a deletion's state.
         if (ready(key.account) == null) toast(R.string.tatrak_blog_waiting)
-        // Good for one try while still connected.
-        var sure = fresh && ready(key.account) != null
+        // Good for one try over the connection the question was read on, also after waiting for the account's turn.
+        var sure = asked != null && ready(key.account) != null
         start(key) { account ->
-            delete(account, key, shown, draft, sure).also {
+            delete(account, key, shown, draft, asked?.session?.takeIf { sure }, answered = asked != null).also {
                 sure = false
                 if (it is Phase.Stopped) toast(it.reason)
             }
@@ -350,8 +392,10 @@ internal class BlogOperations(private val service: XmppConnectionService) {
 
     private fun toast(@StringRes text: Int) = Toast.makeText(service, text, Toast.LENGTH_LONG).show()
 
-    private suspend fun delete(account: Account, key: Key, shown: PostResult.Content, draft: Draft?, sure: Boolean): Phase? {
+    /** [asked] is the connection the answered question was read on; [answered], that a question was answered, which then counts only there. */
+    private suspend fun delete(account: Account, key: Key, shown: PostResult.Content, draft: Draft?, asked: Int?, answered: Boolean): Phase? {
         if (rows[key]?.opState == UNRESOLVED) return Phase.Stopped(R.string.tatrak_blog_unresolved)
+        val generation = session(account.uuid)
         val held = when (val exact = BlogPublisher.read(account, checkNotNull(key.item))) {
             is Exact.Entry -> exact.entry
             Exact.Absent -> {
@@ -363,12 +407,12 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         val revision = BlogPublisher.revision(held)
         if (revision != shown.revision) {
             service.blogFeedCache.reread(account, account.jid.asBareJid())
-        } else if (rows[key] == draft && (sure || BlogPublisher.faithful(held))) {
+        } else if (rows[key] == draft && key !in typing && (asked == generation || !answered && BlogPublisher.faithful(held))) {
             // The revision of an entry the parser cut says nothing of what it dropped, so only a fresh answer counts there.
-            return retract(account, key, held)
+            return retract(account, key, held, generation)
         }
         val fresh = PostReader.content(held) ?: PostResult.Content(null, null)
-        return Phase.Confirm(fresh.copy(revision = revision), changed = shown.revision != null && revision != shown.revision)
+        return Phase.Confirm(fresh.copy(revision = revision), changed = shown.revision != null && revision != shown.revision, generation)
     }
 
     /** Sends an unresolved operation again after a tap; [shown] is the audience of a post. */
@@ -376,22 +420,30 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         val row = rows[key] ?: return
         if (row.op != DELETE) return publish(key, shown)
         start(key) { account ->
+            val generation = session(account.uuid)
             val held = BlogPublisher.read(account, row.itemId)
-            if (held is Exact.Entry && BlogPublisher.unchanged(held.entry, row.opEntry)) return@start retract(account, key, held.entry)
+            if (held is Exact.Entry && BlogPublisher.unchanged(held.entry, row.opEntry)) return@start retract(account, key, held.entry, generation)
             settle(account, key, row, held).takeUnless { it == Phase.Working }
         }
     }
 
-    private suspend fun retract(account: Account, key: Key, held: Element): Phase? {
+    /** Retracts [held], read over the connection [generation]: over another one it is read again first. */
+    private suspend fun retract(account: Account, key: Key, held: Element, generation: Int): Phase? {
         ready(account.uuid) ?: return Phase.Waiting
         val before = rows[key]
-        val sending = (before ?: Draft(key.account, key.slot, checkNotNull(key.item), BlogPublisher.text(held, "id"), "", "", savedAt = System.currentTimeMillis()))
-            .copy(op = DELETE, opState = SENDING, opEntry = BlogPublisher.xml(held))
+        // Without the Atom ID, which only a new post uses: the server's can be larger than a row.
+        val deleting = (before ?: Draft(key.account, key.slot, checkNotNull(key.item), "", "", "", savedAt = System.currentTimeMillis()))
+            .copy(op = DELETE, opState = SENDING)
+        // Without a copy that reads back as it is, or room for it, a lost answer leaves a conflict that is asked about again.
+        // Measured in the longest state it can take: a lost answer or a restart makes it unresolved.
+        val sending = deleting.copy(opEntry = BlogPublisher.xml(held)).takeIf { BlogPublisher.faithful(held) && BlogPublisher.fits(it.copy(opState = UNRESOLVED)) }
+            ?: deleting.copy(opEntry = null)
+        if (!BlogPublisher.fits(sending.copy(opState = UNRESOLVED))) return Phase.Stopped(R.string.tatrak_blog_too_large)
         if (!mark(key, sending)) {
             if (before == null) rows -= key else rows[key] = before
             return Phase.Stopped(R.string.tatrak_blog_draft_failed)
         }
-        if (ready(account.uuid) == null) {
+        if (ready(account.uuid) == null || session(account.uuid) != generation) {
             if (before == null) remove(key) else settled(key, before)?.let { return it }
             return Phase.Waiting
         }

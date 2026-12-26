@@ -27,6 +27,35 @@ internal class BlogPublishTest : BlogPublishFixture() {
 
     // Plan test 1: a missing blog.
 
+    // Review 5 of slice 3a, finding 4: the writer drops U+0085 from the text, so the post would arrive changed.
+    @Test
+    fun aPostWithACharacterTheWriterDropsIsNotSent() {
+        openComposer()
+        write("A\u0085B")
+
+        publish()
+
+        assertSent(0, Kind.PUBLISH)
+        assertShown("This text has a character Tatrak cannot send")
+        assertEquals("A\u0085B", draft()?.get("body"))
+        write("A B  \n\n  C ")
+        publish()
+        assertSent(1, Kind.PUBLISH)
+    }
+
+    // Coordinator's re-check of that fix: XML reads a carriage return as a line break, so a pasted Windows line break must still send.
+    @Test
+    fun aPastedWindowsLineBreakIsSentAsALineBreak() {
+        openComposer()
+        write("A\r\nB\rC")
+
+        publish()
+
+        assertSent(1, Kind.PUBLISH)
+        val entry = publishedEntry()
+        assertEquals("A\nB\nC", entry.findChild("content", "http://www.w3.org/2005/Atom")?.content)
+    }
+
     @Test
     fun aMissingBlogIsCreatedForContactsAndReadBackBeforeThePost() {
         openComposer()
@@ -898,6 +927,28 @@ internal class BlogPublishTest : BlogPublishFixture() {
         assertEquals("a result without items", BlogPublisher.Exact.Failed, read(id))
         server.next(Kind.ITEM, Fault.DROPPED)
         assertEquals("a timeout", BlogPublisher.Exact.Failed, read(id))
+    }
+
+    // Review 6, finding 2: the composer of a published post pauses as it finishes; the next post in the slot is a new one.
+    @Test
+    fun aPublishedPostIsNotSavedAgainWhenItsComposerPauses() {
+        server.node = BlogServer.Node()
+        val screen = openComposer()
+        write("First")
+        publish()
+        assertSent(1, Kind.PUBLISH)
+        close(screen)
+        settle()
+        assertNoDraft()
+
+        openComposer()
+        write("Second")
+        publish()
+
+        assertSent(2, Kind.PUBLISH)
+        assertNotEquals("the item IDs", publishedItem(0).getAttribute("id"), publishedItem(1).getAttribute("id"))
+        assertNotEquals("the Atom IDs", publishedEntry(0).findChildContent("id"), publishedEntry(1).findChildContent("id"))
+        assertEquals("the posts on the server", 2, server.node!!.items.size)
     }
 
     /** The requests sent before the change of [publishedOnceThen]. */

@@ -105,11 +105,12 @@ internal class AuthorPosts : ViewModel() {
 
     private fun load(count: Int) {
         request?.cancel()
-        requested = service?.blogFeedCache?.token() ?: requested
+        // Until it is sent every page is older than its reply; then its own token, also for a retry.
+        requested = Int.MAX_VALUE
         asked = count
         request = viewModelScope.launch {
             loading {
-                val read = connection()?.let { service?.blogFeedCache?.older(key.reader, key.publisher, it, count) }
+                val read = connection()?.let { service?.blogFeedCache?.older(key.reader, key.publisher, it, count) { requested = it } }
                 if (read == null) {
                     // The older posts may be out of date: they go, rather than stay beside a newer page.
                     fresh?.let { show(it, BlogFeedCache.PAGE_SIZE) }

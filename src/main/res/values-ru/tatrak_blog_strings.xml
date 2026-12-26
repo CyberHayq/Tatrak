@@ -76,6 +76,7 @@
     <string name="tatrak_blog_edit_newer">Изменить новую версию</string>
     <string name="tatrak_blog_formatting">В этой записи есть форматирование, которое Tatrak пока не умеет изменять</string>
     <string name="tatrak_blog_too_large">Эта запись слишком велика, чтобы изменять её в Tatrak</string>
+    <string name="tatrak_blog_unsendable">В этом тексте есть символ, который Tatrak не может отправить</string>
     <string name="tatrak_blog_edited">изменено</string>
     <string name="tatrak_blog_options">Действия с записью</string>
     <string name="tatrak_blog_delete_question">Удалить эту запись?</string>
