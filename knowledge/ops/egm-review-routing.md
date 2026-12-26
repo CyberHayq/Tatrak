@@ -80,7 +80,7 @@ EGM can be checked against the same probes (the probes stay in the development r
   orca terminal wait --terminal <handle> --for exit --timeout-ms <ms> --json
   ```
 
-  For a Goldfish run this replaces the reporting rule of `AGENTS.md` ("Handing work to
+  For a Goldfish run this replaces the reporting rule of `ops/delegation.md` ("Handing work to
   another agent"): the owner sees the tab, the Elephant
   reads `<report.md>`. A non-zero exit or a missing report file means `not run`.
 
@@ -99,6 +99,6 @@ EGM can be checked against the same probes (the probes stay in the development r
 * Structural and style run on Sonnet at medium, not low: they read files and apply a standard,
   and Anthropic's guidance starts Sonnet 5.5 at medium for multi-step tool use.
 * Documents about Tatrak's storage or encryption get Codex `gpt-6.3-astra` at high, the same
-  model that reviews that code (see "Models for coding" in `AGENTS.md`).
+  model that reviews that code (see "Models for coding" in `ops/delegation.md`).
 
 
