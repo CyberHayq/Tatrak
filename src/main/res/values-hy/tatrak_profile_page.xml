@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_my_profile">Իմ պրոֆիլը</string>
+    <string name="tatrak_edit_account">Խմբագրել հաշիվը</string>
+    <string name="tatrak_choose_account">Ընտրել հաշիվ</string>
+</resources>

@@ -114,4 +114,9 @@
     <string name="tatrak_command_value_copied">Պատճենվեց սեղմատախտակին</string>
     <string name="tatrak_command_via">→ %1$s</string>
     <string name="tatrak_commands">Հրամաններ</string>
+    <string name="tatrak_viewer_playback">Նվագարկում</string>
+    <string name="tatrak_autoplay_videos">Տեսանյութերի ինքնաշխատ նվագարկում</string>
+    <string name="tatrak_autoplay_videos_summary">Ինքնաշխատ նվագարկել տեսանյութերը, երբ թերթելով հասնում եք դրանց</string>
+    <string name="tatrak_presence_in_app">Հավելվածում</string>
+    <string name="tatrak_presence_online_idle">Առցանց · %s</string>
 </resources>

@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_scheduled_not_sent">%1$s-ին ծրագրված հաղորդագրությունը չի ուղարկվել</string>
+    <string name="tatrak_scheduled_not_sent_text">Բացեք զրույցը՝ այն հիմա ուղարկելու կամ ջնջելու համար։</string>
+    <string name="tatrak_scheduled_sent">%1$s-ին ծրագրված հաղորդագրությունն ուղարկվել է</string>
+    <string name="tatrak_scheduled_new_key_contact">%1$s-ը նոր բանալի ունի։ Հաղորդագրությունը կարող են կարդալ միայն վստահելի սարքերը։ Սեղմեք՝ բանալիները ստուգելու համար։</string>
+    <string name="tatrak_scheduled_new_key_own">Այս հաշիվը նոր բանալի ունի։ Հաղորդագրությունը կարող են կարդալ միայն վստահելի սարքերը։ Սեղմեք՝ բանալիները ստուգելու համար։</string>
+    <string name="tatrak_scheduled_menu">Ծրագրել ուղարկումը</string>
+    <string name="tatrak_scheduled_next">Հաջորդը</string>
+    <string name="tatrak_scheduled_pick_time">Ուղարկման ժամը</string>
+    <string name="tatrak_scheduled_schedule">Ծրագրել</string>
+    <string name="tatrak_scheduled_too_soon">Ընտրեք ժամ, որը հիմիկվանից առնվազն մեկ րոպե ուշ է</string>
+    <string name="tatrak_scheduled_zone">Ժամերը նշված են «%1$s» ժամային գոտով, %2$s։</string>
+    <string name="tatrak_scheduled_by_phone">Ուղարկելու է այս հեռախոսը։ Եթե այդ պահին այն անջատված լինի կամ առցանց չլինի, կուղարկվի ավելի ուշ։</string>
+    <string name="tatrak_scheduled_may_be_late">Կարող է ուղարկվել մի քանի րոպե ուշացումով։</string>
+    <string name="tatrak_scheduled_allow_exact">Թույլատրել ճշգրիտ զարթուցիչները</string>
+    <plurals name="tatrak_scheduled_count">
+        <item quantity="one">%d ծրագրված հաղորդագրություն</item>
+        <item quantity="other">%d ծրագրված հաղորդագրություն</item>
+    </plurals>
+    <string name="tatrak_scheduled_count_blocked">Ծրագրված՝ %1$d, չուղարկված՝ %2$d</string>
+    <plurals name="tatrak_scheduled_count_not_sent">
+        <item quantity="one">%d ծրագրված հաղորդագրություն չի ուղարկվել</item>
+        <item quantity="other">%d ծրագրված հաղորդագրություն չի ուղարկվել</item>
+    </plurals>
+    <string name="tatrak_scheduled_title">Ծրագրված հաղորդագրություններ</string>
+    <string name="tatrak_scheduled_send_now">Ուղարկել հիմա</string>
+    <string name="tatrak_scheduled_change_time">Փոխել ժամը</string>
+    <string name="tatrak_scheduled_sending">Ուղարկվում է</string>
+    <string name="tatrak_scheduled_changed">Այս հաղորդագրությունն ուղարկվում է կամ փոխվել է։ Կրկին ստուգեք այն։</string>
+    <string name="tatrak_scheduled_failed">Չհաջողվեց ծրագրել հաղորդագրությունը</string>
+    <string name="tatrak_scheduled_reason_unavailable">Չի ուղարկվել․ զրույցը ջնջվել է, կամ հաշիվն անջատված է։</string>
+    <string name="tatrak_scheduled_reason_encryption">Չի ուղարկվել․ զրույցի գաղտնագրումը փոխվել է։</string>
+    <string name="tatrak_scheduled_reason_chat">Չի ուղարկվել․ զրույցը փոխվել է։</string>
+    <string name="tatrak_scheduled_reason_trust">Չի ուղարկվել․ նոր բանալու վերաբերյալ ձեր որոշումն է պետք։</string>
+    <string name="tatrak_scheduled_reason_network">Չի ուղարկվել․ չհաջողվեց կապվել ստացողի սարքերի հետ։</string>
+    <string name="tatrak_scheduled_reason_participant">Չի ուղարկվել․ դուք խմբի մասնակից չեք։</string>
+    <string name="tatrak_scheduled_reason_unclear">Ուղարկումն ընդհատվել է, ուստի հաղորդագրությունը գուցե ուղարկվել է։ Ստուգեք զրույցը, նախքան այն կրկին ուղարկելը։</string>
+    <plurals name="tatrak_scheduled_also_delete">
+        <item quantity="one">Ջնջել նաև %d ծրագրված հաղորդագրություն</item>
+        <item quantity="other">Ջնջել նաև %d ծրագրված հաղորդագրություն</item>
+    </plurals>
+</resources>

@@ -52,6 +52,10 @@
 - Share your activity by default on new installs. An update does not change the setting;
   it is in Settings → Privacy.
 
+### Interface
+- Armenian: the screens that still showed English text (blogs, scheduled messages, Activity,
+  My profile, video autoplay and others) are translated in both orthographies.
+
 ## 0.9.0-beta.5
 
 ### Privacy

@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="tatrak_activity_title">Իրադարձութիւններ</string>
+    <string name="tatrak_activity_empty">Դեռ իրադարձութիւններ չկան</string>
+    <string name="tatrak_activity_invitations">Հրաւէրներ</string>
+    <string name="tatrak_activity_contact_requests">Կապ հաստատելու հարցումներ</string>
+    <string name="tatrak_activity_accounts">Հաշիւների խնդիրներ</string>
+    <string name="tatrak_activity_invitation">Խմբի հրաւէր</string>
+    <string name="tatrak_activity_contact_request">Կապ հաստատելու հարցում</string>
+    <string name="tatrak_activity_room_source">Հրաւիրողի մասին յայտնել է խումբը</string>
+    <string name="tatrak_activity_unknown_invites_title">Հրաւէրներ անհայտ աղբյուրներից</string>
+    <string name="tatrak_activity_unknown_invites_summary">Ցուցադրել հրաւէրներն այն մարդկանցից, ովքեր ձեր կապերում չեն, եւ խմբի փոխանցած հրաւէրները</string>
+    <string name="tatrak_activity_wait_subscription">Սպասում է, մինչեւ սպասարկիչը հաստատի հարցումը</string>
+    <string name="tatrak_activity_dismiss">Հեռացնել</string>
+    <string name="tatrak_activity_join_failed">Չհաջողուեց ստուգել խումբը կամ միանալ դրան։ Փորձէք կրկին։</string>
+    <string name="tatrak_activity_subscription_permission">Ցուցադրե՞լ՝ երբ էք առցանց։</string>
+    <string name="tatrak_activity_subscription_explained">Այս կապի անձը կկարողանա տեսնել՝ երբ էք առցանց։ Եթէ նա արդէն յետ է վերցրել հարցումը, թոյլտվութիւնը կարող է կիրառուել յետագայ հարցման համար։</string>
+    <string name="tatrak_activity_reject_explained">Կապի անձը կտեղեկանա, որ մերժել էք հարցումը։ Նա կարող է նոր հարցում ուղարկել։</string>
+    <string name="tatrak_activity_pending">Իրադարձութիւններ · %1$d</string>
+</resources>

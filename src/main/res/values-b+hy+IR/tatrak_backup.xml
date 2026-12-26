@@ -21,4 +21,7 @@
     <string name="tatrak_restore_omemo_trust_summary">Այս սարքը կստանա նոր բանալի․ ձեր ստուգած կապի անձինք կմնան ստուգուած։ Կապի անձինք կտեսնեն ձեր նոր սարքը։</string>
     <string name="tatrak_restore_omemo_none">Ոչինչ</string>
     <string name="tatrak_restore_omemo_none_summary">Կստեղծուի նոր բանալի, եւ բոլոր կապի անձանց բանալիները պէտք է կրկին ստուգուեն։</string>
+    <string name="tatrak_backup_weak_title">Աւելի թոյլ պաշտպանութիւն</string>
+    <string name="tatrak_backup_weak_message">Conversations-ի ձեւաչափով պահուստային պատճենները պաշտպանուած են ձեր հաշուի գաղտնաբառով, բայց շատ աւելի թոյլ բանալիով։ Ով ձեռք բերի ֆայլը, կկարողանա գաղտնաբառեր փորձել շատ անգամ աւելի արագ, քան Tatrak-ի պահուստային պատճենի դեպքում։ Օգտագործէք այս ձեւաչափը միայն Conversations տեղափոխուելու համար եւ ֆայլը ոչ ոքի մի տուէք։</string>
+    <string name="tatrak_backup_weak_use">Օգտագործել այս ձեւաչափը</string>
 </resources>

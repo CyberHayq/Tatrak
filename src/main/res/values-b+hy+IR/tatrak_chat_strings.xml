@@ -138,4 +138,12 @@
     <string name="tatrak_read_marks_read_by_count">Կարդացել են՝ %1$d</string>
     <string name="tatrak_read_marks_show">Ցուցադրել, թե ով է կարդացել</string>
     <string name="tatrak_read_marks_text">Գրահիւս հաղորդագրութեան տակ</string>
+    <string name="tatrak_show_contact_local_time">Ամբողջ օրը ցուցադրել կապի անձի տեղական ժամը</string>
+    <string name="tatrak_show_contact_local_time_summary">Ցուցադրել ժամը հաղորդագրութեան դաշտի վերեւում, երբ այն հասանելի է։ Օգտագործում է «Կիսուել տեղական ժամով» կարգաւորումը «Գաղտնիութիւն» բաժնից։</string>
+    <string name="tatrak_contact_local_time_label">Տեղական ժամը</string>
+    <string name="tatrak_contact_local_time">Տեղական ժամը՝ %1$s</string>
+    <string name="tatrak_camera_app">Տեսախցիկի յաւելուած</string>
+    <string name="tatrak_camera_system">Համակարգի տեսախցիկ</string>
+    <string name="tatrak_show_contact_local_time_at_night">Գիշերային յուշում</string>
+    <string name="tatrak_show_contact_local_time_at_night_summary">Յուշում ցուցադրել լուռ զրոյցում, երբ այլ ժամային գօտում գտնուող կապի անձի մօտ գիշեր է։</string>
 </resources>
