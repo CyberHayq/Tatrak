@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="tatrak_blogs">Բլոգներ</string>
-    <string name="tatrak_blog_subscriptions">Հետեւուողներ</string>
+    <string name="tatrak_blog_subscriptions">Հետեւում եմ</string>
     <string name="tatrak_blog_my_blog">Իմ բլոգը</string>
     <string name="tatrak_blog_refresh_feed">Թարմացնել գրառումները</string>
     <string name="tatrak_blog_feed_retry">Չհաջողուեց բեռնել բոլոր գրառումները։ Ստուգէք կապը եւ թարմացրէք։</string>
