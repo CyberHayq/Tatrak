@@ -30,7 +30,8 @@ branch `upstream/master`); fork work happens on branch `main`.
    [UI bridge](ui-bridge-fragments.md)).
 2. **Prefixed resources.** New resources use the `tatrak_` prefix in separate files:
    `values/tatrak_strings.xml`, `values-ru/tatrak_strings.xml`, `values/tatrak_dimens.xml`,
-   `drawable/tatrak_ic_*.xml`. Upstream resource files are not edited for new strings.
+   `drawable/tatrak_ic_*.xml`. Every new string also goes into both Armenian orthographies,
+   `values-hy/` and `values-b+hy+IR/`. Upstream resource files are not edited for new strings.
 3. **Minimal upstream edits.** Upstream Java/XML files are edited only where unavoidable,
    with a short explanatory comment (some mention "Tatrak"). Current edits: `build.gradle`,
    `Conversation.java`, `ConversationFragment.java`, `ConversationsActivity.java`, and the

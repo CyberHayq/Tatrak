@@ -21,8 +21,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - A question is not an instruction: "what if we commit X?" gets an answer (can it be done, pros,
   cons, a recommendation) and a wait; nothing is moved, edited or staged until the owner says so.
 - A short approval approves only the action it names: "write" approves writing, not launching
-  the agents or committing; Codex runs, commits, pushes and installs need their own yes (on
-  2026-11-10 a "write" also launched two Codex reviews and spent the owner's limit).
+  the agents; Codex runs, pushes and installs need their own yes (on 2026-11-10 a "write" also
+  launched two Codex reviews and spent the owner's limit). For commits see "Commits".
 - Decisions go to the owner one at a time: one question, an example, every difference, a
   recommendation. The `knowledge/` page that records one keeps the rejected options and why.
 - Tatrak has some users (owner, 2026-12-05): a schema or storage change needs an upgrade path that
@@ -68,7 +68,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - **Security and encryption code stays untouched** (`knowledge/decisions/security-untouched.md`):
   OMEMO / OpenPGP, `crypto/`, key storage and trust, choice of message encryption, TLS, SASL,
   DNSSEC, the `xmpp/` package and stanza parsers. The new UI only calls the existing APIs and
-  opens the existing security screens. Changes elsewhere outside `ui/`, `res/` and
+  opens the existing security screens. Changes to other upstream code outside `ui/`, `res/` and
   `entities/Conversation.Attributes` need the owner's agreement first.
 - **Reuse the legacy screens' actions and dialogs 1:1**: call the same methods in the same order
   (permission checks, call start, file save, …) instead of rewriting them; share a helper when two
@@ -77,8 +77,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - **Upstream merge policy** (`knowledge/decisions/upstream-merge-policy.md`):
   - new Kotlin code under `src/main/kotlin/am/cyberhayq/chat/`; only bridge classes that need
     package-private access go to `src/main/kotlin/eu/siacs/conversations/ui/`;
-  - new resources in separate `tatrak_*` files with `tatrak_`-prefixed names, English in `values/`
-    and Russian in `values-ru/`; upstream resource files are not edited for new strings;
+  - new resources in separate `tatrak_*` files with `tatrak_`-prefixed names; strings in `values/`,
+    `values-ru/`, `values-hy/`, `values-b+hy+IR/`; upstream resource files get no new strings;
   - string literals with `tatrak` are often persisted data (preference keys, DB columns, the
     `tatrak-db-key-v1` AAD, `tatrak-databases`, backup format value, `android:key`): renaming
     one breaks existing installs unless a migration is written;
@@ -174,7 +174,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - The briefs name the shared files a task may touch (`tatrak_strings.xml`, `ChatFragment.kt`,
   `knowledge/log.md`, `risks.md`, `backlog.md`): agents only append to the knowledge pages, and
   the main session merges the branches and resolves conflicts there.
-- Finished work is committed (when the owner asks) before new tasks start in the same tree, so
+- Finished work is committed (see "Commits") before new tasks start in the same tree, so
   tasks do not mix in one working tree.
 - An agent's report names the main session's current Orca terminal handle (`$ORCA_TERMINAL_HANDLE`
   of the main session, read at the time the brief is written; it changes when a session restarts).
@@ -183,14 +183,14 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 | Work | Who | Effort |
 |---|---|---|
-| Main session: plans, designs, resolving reviews, re-checking others' changes | Claude Opus 5.6 | xhigh |
+| Main session: plans, designs, resolving reviews, re-checking others' changes | Claude Opus 5.6 | high |
 | A feature or fix with a written plan that changes state or logic (Compose state, storage, services) | Claude Opus 5.6 subagent, or the main session ("Who writes, and where") | high |
-| A feature or fix with a written plan and no state or logic change (layout, resources, screenshot tests, plain Kotlin); a trial from 2026-11-27, judged by Codex findings against Opus | Claude Sonnet 5.6 subagent | high |
-| Mechanical work: strings and translations, screenshot tests, throwaway probes, emulator checks | Claude Sonnet 5.6 | medium |
+| A feature or fix with a written plan and no state or logic change (layout, resources, plain Kotlin, with their screenshot tests); a trial from 2026-11-27, judged by Codex findings against Opus | Claude Sonnet 5.6 subagent | high |
+| Mechanical work: strings and translations, screenshot tests as a task of their own, throwaway probes, emulator checks | Claude Sonnet 5.6 | medium |
 | Search and reading for the main session (where code is, who calls it, reference clones, long logs); never code | Claude Haiku 5.5; Claude Sonnet 5.6 when the reading must judge (how another app built a feature, its fix history) | medium |
 | Measurements on the `benchmark` build, a batch of fixes in its own worktree | Codex `gpt-6.3-astra` | medium |
 | Very complex work: Tatrak's own storage and encryption code, migrations, races | Claude Opus 5.6 subagent writes, Codex `gpt-6.3-astra` reviews | high / high |
-| Small fixes to storage or encryption code from a review whose findings already give the fix | Claude Opus 5.6 (main session) | xhigh |
+| Small fixes to storage or encryption code from a review whose findings already give the fix | Claude Opus 5.6 (main session) | high |
 | A bug whose root cause the main session did not find | Codex `gpt-6.3-astra` | high |
 
 - The table covers every kind of work in a task, not only writing code. When the work changes
@@ -210,8 +210,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - When Codex is out of limits, do not start an Opus instance in its place: run the Claude
   reviewers that are due, mark the Codex one "deferred (Codex limit)" and tell the owner. A Claude
   review runs instead only when the owner asks for it, and is recorded as a Claude review.
-- Nothing in this table is measured on Tatrak yet; it rests on a few tasks per model. Record in
-  `knowledge/log.md` when a choice fails, and change the table.
+- The `Outcome:` lines (next rule) are the data for this table. Record in `knowledge/log.md` when
+  a choice fails, and change the table.
 - To check the table against data, every `knowledge/log.md` entry for a piece of work ends with
   `Outcome: written by <model, effort>; review by <model, effort>: <N findings, M fixed>; reverted:
   <yes/no>`; the main session reads its effort from `$CLAUDE_EFFORT`, never this table (2026-12-20).

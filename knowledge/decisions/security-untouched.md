@@ -33,7 +33,7 @@ Out of scope for modification (the new UI may only *call* these or *open* their 
 - Key trust: `TrustKeysActivity`, trust/verification calls on the axolotl service.
 - Transport: TLS, SASL, DNSSEC, the `xmpp/` package and stanza parsers.
 
-Any change outside `ui/`, `res/` and `entities/Conversation.Attributes` requires the
+Any change to other upstream code outside `ui/`, `res/` and `entities/Conversation.Attributes` requires the
 owner's agreement.[^plan]
 
 For issue #17, the vCard4 payload model is an approved exception. It edits the `TZ` field
