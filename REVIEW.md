@@ -30,3 +30,18 @@ costliest failures are the silent ones.
 - Say when a finding is one case of a pattern, and where else the pattern occurs.
 - Severity: critical (the list above), major (a user-visible bug), minor. Style remarks at most
   five, as nits; skip anything a compiler, lint or CI already checks, generated code and lockfiles.
+
+## Re-reviews of a fix round
+
+The first review and the first re-review of a piece of code look at everything. From the second
+re-review of the same code on:
+
+- Check that each earlier finding is closed by its fix and that the fix added no regression next
+  to it.
+- Report a new finding as critical or major only when it happens in a realistic scenario: user
+  actions, network loss and reconnect, process death, another device of the same account, in any
+  order and timing a person or a network produces. A scenario that needs a thread to stop between
+  two given statements, or two independent rare events at the same moment, is not realistic.
+- List every other new finding under "Residual", with its scenario. The coordinator records them
+  in the project's risks page for a device check before the release; they are not fixed in
+  that round unless the owner asks.

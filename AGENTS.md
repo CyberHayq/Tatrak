@@ -200,7 +200,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - Pass the model and effort explicitly: a Claude subagent started without them inherits the main
   session's model and effort.
 - Sonnet gets no Compose state or other logic changes; it missed a state bug in `DrawerHost`.
-- A review brief points the reviewer to `REVIEW.md` (what counts as critical, how to report).
+- A review brief points the reviewer to `REVIEW.md` (what is critical, how to report, re-reviews).
 - A Codex brief for code says to call the legacy methods as they are, not rewrite them (a Codex
   fix batch once replaced the legacy Settings intent and lost the profile media fallback).
 - A non-trivial change is reviewed by the other vendor's model than the one that wrote it
