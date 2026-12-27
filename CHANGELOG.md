@@ -53,6 +53,9 @@
   it is in Settings → Privacy.
 
 ### Interface
+- A photo taken with the camera from a chat is now compressed like a gallery photo. It used to
+  go out in full size, with the location if the camera app had written one. With compression
+  turned off, and for very long or wide pictures, the original file is still sent as it is.
 - Armenian: the screens that still showed English text (blogs, scheduled messages, Activity,
   My profile, video autoplay and others) are translated in both orthographies.
 

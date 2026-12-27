@@ -642,6 +642,19 @@ public class FileBackend {
         }
     }
 
+    /** Tatrak: a file:// URI into the media store (a sticker, a camera draft) is read decrypted, never as its ciphertext. */
+    private static InputStream openDecrypted(final Context context, final Uri uri)
+            throws IOException {
+        final var file = getFile(uri);
+        if (file.isPresent()) {
+            final var store = am.cyberhayq.chat.storage.media.EncryptedMediaStore.get(context);
+            if (store.isEncrypted(file.get())) {
+                return store.inputStream(file.get());
+            }
+        }
+        return context.getContentResolver().openInputStream(uri);
+    }
+
     private void copyFileToPrivateStorage(final File file, final Uri uri) throws FileCopyException {
         final var parent = file.getParentFile();
         if (parent != null && parent.mkdirs()) {
@@ -655,13 +668,7 @@ public class FileBackend {
         } catch (final IOException e) {
             throw new FileCopyException(R.string.error_unable_to_create_temporary_file);
         }
-        // Tatrak: a file:// URI into the media store (a sticker) is read decrypted, never as its ciphertext
-        final var source = getFile(uri);
-        final var store = am.cyberhayq.chat.storage.media.EncryptedMediaStore.get();
-        try (final InputStream is =
-                source.isPresent() && store.isEncrypted(source.get())
-                        ? store.inputStream(source.get())
-                        : mXmppConnectionService.getContentResolver().openInputStream(uri)) {
+        try (final InputStream is = openDecrypted(mXmppConnectionService, uri)) {
             if (is == null) {
                 throw new FileCopyException(R.string.error_file_not_found);
             }
@@ -754,6 +761,15 @@ public class FileBackend {
         }
     }
 
+    /**
+     * Tatrak: an attachment file of the media store. As the source of a compression it is an unsent
+     * draft (camera, drawing): a file that belongs to a message comes as a content:// URI with its uuid.
+     */
+    private boolean isStoredAttachment(final File file) {
+        return am.cyberhayq.chat.storage.media.EncryptedMediaStore.generationOf(file.getName()) != null
+                && am.cyberhayq.chat.storage.media.EncryptedMediaStore.get(mXmppConnectionService).isEncrypted(file);
+    }
+
     private void copyImageToPrivateStorage(final File file, final Uri image, int sampleSize)
             throws FileCopyException, ImageCompressionException {
         final File parent = file.getParentFile();
@@ -765,7 +781,7 @@ public class FileBackend {
         // Tatrak: compressed into memory and written once through the media store
         final var os = new java.io.ByteArrayOutputStream();
         try {
-            is = mXmppConnectionService.getContentResolver().openInputStream(image);
+            is = openDecrypted(mXmppConnectionService, image); // Tatrak
             if (is == null) {
                 throw new FileCopyException(R.string.error_not_an_image_file);
             }
@@ -831,11 +847,10 @@ public class FileBackend {
         }
         final var originalFile = getFile(image);
         if (originalFile.isPresent()
-                && new Cache(mXmppConnectionService).isCachedFile(originalFile.get())) {
+                && (new Cache(mXmppConnectionService).isCachedFile(originalFile.get())
+                        || isStoredAttachment(originalFile.get()))) {
             if (originalFile.get().delete()) {
-                Log.d(
-                        Config.LOGTAG,
-                        "deleted temporary file: " + originalFile.get().getAbsolutePath());
+                Log.d(Config.LOGTAG, "deleted temporary file"); // Tatrak: no stored file name in the log
             }
         }
     }
@@ -950,8 +965,7 @@ public class FileBackend {
         try {
             final BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
-            final InputStream inputStream =
-                    mXmppConnectionService.getContentResolver().openInputStream(image);
+            final InputStream inputStream = openDecrypted(mXmppConnectionService, image); // Tatrak
             BitmapFactory.decodeStream(inputStream, null, options);
             close(inputStream);
             float ratio = (float) options.outHeight / options.outWidth;
@@ -971,7 +985,7 @@ public class FileBackend {
     }
 
     private static int getRotation(final Context context, final Uri image) {
-        try (final InputStream is = context.getContentResolver().openInputStream(image)) {
+        try (final InputStream is = openDecrypted(context, image)) { // Tatrak
             return is == null ? 0 : getRotation(is);
         } catch (final Exception e) {
             return 0;
