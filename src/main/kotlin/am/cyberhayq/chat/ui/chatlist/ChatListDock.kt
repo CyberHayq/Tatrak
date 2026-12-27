@@ -7,6 +7,7 @@ import am.cyberhayq.chat.ui.theme.LocalChatColors
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.barShape
 import am.cyberhayq.chat.ui.theme.glassBackdrop
+import am.cyberhayq.chat.ui.theme.outerShadow
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
@@ -63,7 +64,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -183,7 +183,7 @@ internal fun FloatingTopBar(
         if (tabs != null) {
             val bar = barShape()
             // 4 dp above and below: the tab indicator stays clear of the round ends
-            Box(Modifier.padding(start = 11.dp, end = 11.dp, top = 7.dp - PieceInset).shadow(3.dp, bar).glassBackdrop(backdrop, bar).background(fill).padding(vertical = 4.dp)) {
+            Box(Modifier.padding(start = 11.dp, end = 11.dp, top = 7.dp - PieceInset).outerShadow(3.dp, bar).clip(bar).glassBackdrop(backdrop, bar).background(fill).padding(vertical = 4.dp)) {
                 CompositionLocalProvider(LocalChatColors provides clear, content = tabs)
             }
         }
@@ -278,7 +278,7 @@ private fun HeaderPiece(pills: HeaderPills, glass: Boolean = true, modifier: Mod
     val shape = barShape()
     Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         // empty (no actions): zero wide, so it draws nothing
-        if (glass) Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, shape).glassBackdrop(pills.backdrop, shape).background(pills.fill))
+        if (glass) Box(Modifier.matchParentSize().padding(PieceInset).outerShadow(3.dp, shape).clip(shape).glassBackdrop(pills.backdrop, shape).background(pills.fill))
         content()
     }
 }
@@ -311,7 +311,8 @@ internal fun FloatingBottomBar(
                 .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 .pageDock()
-                .shadow(3.dp, shape)
+                .outerShadow(3.dp, shape)
+                .clip(shape)
                 .glassBackdrop(backdrop, shape)
                 .background(bar)
                 .padding(4.dp)
@@ -330,8 +331,7 @@ internal fun FloatingSearchButton(onClick: () -> Unit, backdrop: BarBackdrop?, m
         shape = shape,
         color = floatingBar(backdrop),
         contentColor = TatrakTheme.chatColors.onTopBar,
-        shadowElevation = 3.dp,
-        modifier = modifier.size(48.dp).glassBackdrop(backdrop, shape),
+        modifier = modifier.size(48.dp).outerShadow(3.dp, shape).glassBackdrop(backdrop, shape),
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_search_24dp), stringResource(R.string.search)) }
     }

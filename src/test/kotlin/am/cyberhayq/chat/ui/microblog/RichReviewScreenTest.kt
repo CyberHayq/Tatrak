@@ -213,6 +213,53 @@ class RichReviewScreenTest {
         assertEquals("parsed on the main thread", emptyList<Boolean>(), mains.filter { it })
     }
 
+    // Re-review of the 3b-1 merge, 2: after a paste that starts new blocks the caret stood before the pasted text.
+    @Test
+    fun typingAfterAPasteOfSeveralBlocksGoesOnAfterIt() {
+        for ((source, paste, expected) in listOf(
+            Triple("", "one\r\n\r\ntwo\r\n\r\nthree", listOf("one", "two", "three!")),
+            Triple("", "one\n\ntwo", listOf("one", "two!")),
+            Triple("# Title", " one\r\ntwo", listOf("Title one", "two!")),
+            Triple("- item", " one\r\ntwo", listOf("item one", "two!")),
+        )) {
+            val editor = RichEditor(source)
+            present { RichEditorView(editor, true) { true } }
+            compose.waitForIdle()
+            val field = compose.onAllNodes(hasSetTextAction())[0]
+            field.performTextInputSelection(TextRange(editor.blocks[0].state.text.length))
+            field.performTextInput(paste)
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction())[expected.lastIndex].performTextInput("!")
+            compose.waitForIdle()
+
+            assertEquals("after a paste of ${paste.replace("\r", "\\r").replace("\n", "\\n")} in '$source'", expected, editor.doc().blocks.map { it.text })
+        }
+    }
+
+    // Re-review of the 3b-1 merge, residual 1: the bound was checked before the Windows line breaks became shorter.
+    @Test
+    fun aPasteThatFitsOnceItsLineBreaksAreConvertedIsTaken() {
+        val editor = RichEditor("```\na\n```")
+        show { RichEditorView(editor, true) { true } }
+        compose.waitForIdle()
+        val line = "x".repeat(80)
+        val paste = List(400) { line }.joinToString("") { "$it\r\n" }
+        assertEquals("the paste in UTF-16 units", 32_800, paste.length)
+        field("a").performTextInputSelection(TextRange(0, 1))
+        field("a").performTextInput(paste)
+        compose.waitForIdle()
+
+        assertEquals(paste.replace("\r", ""), editor.blocks[0].state.text.toString())
+    }
+
+    private var shown by mutableStateOf<(@Composable () -> Unit)?>(null)
+
+    /** As [show], again for each content in one test. */
+    private fun present(content: @Composable () -> Unit) {
+        if (shown == null) show { androidx.compose.runtime.key(shown) { shown?.invoke() } }
+        shown = content
+    }
+
     private fun show(content: @Composable () -> Unit) = compose.setContent { MaterialTheme { content() } }
 
     private fun field(text: String) = compose.onNode(hasSetTextAction() and hasText(text))

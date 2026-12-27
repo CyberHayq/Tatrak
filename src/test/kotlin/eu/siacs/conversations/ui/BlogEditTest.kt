@@ -992,7 +992,7 @@ internal class BlogEditTest : BlogPublishFixture() {
         sendDelete(Fault.DROPPED, atomEntry(ITEM).replace("<id>tag:example.com,2026-12-20:$ITEM</id>", "<id>$large</id>"))
 
         val bytes = db.rawQuery(
-            "SELECT " + listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry")
+            "SELECT " + listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry", "markup", "format")
                 .joinToString(" + ") { "length(CAST(coalesce($it, '') AS BLOB))" } + " FROM tatrak_blog_draft",
             null,
         ).use { it.moveToFirst(); it.getLong(0) }
@@ -1159,18 +1159,19 @@ internal class BlogEditTest : BlogPublishFixture() {
             service.a.uuid, "item:$ITEM", ITEM, "", "", "", op = "delete", opState = state,
             opEntry = BlogPublisher.xml(checkNotNull(BlogPublisher.parsed(entry(n)))), savedAt = 0,
         )
-        fun size(row: BlogDrafts.Draft) = with(row) { listOf(account, slot, itemId, atomId, title, body, base, op, opState, opEntry) }
+        fun size(row: BlogDrafts.Draft) = with(row) { listOf(account, slot, itemId, atomId, title, body, base, op, opState, opEntry, markup, format) }
             .sumOf { it?.toByteArray()?.size ?: 0 }
         // Not from an empty element, which the writer closes shorter.
         val n = 512 * 1024 - size(row(1, "sending")) + 1
         assertEquals("the row while it is sent", 512 * 1024, size(row(n, "sending")))
+        assertTrue("the row does not fit while it is sent", BlogPublisher.fits(row(n, "sending")))
         assertFalse("the unresolved row fits", BlogPublisher.fits(row(n, "unresolved")))
         return entry(n)
     }
 
     private fun assertWithinARow(stage: String) {
         val bytes = db.rawQuery(
-            "SELECT " + listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry")
+            "SELECT " + listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry", "markup", "format")
                 .joinToString(" + ") { "length(CAST(coalesce($it, '') AS BLOB))" } + " FROM tatrak_blog_draft",
             null,
         ).use { it.moveToFirst(); it.getLong(0) }

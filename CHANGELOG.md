@@ -51,6 +51,11 @@ nothing about them is requested or announced.
   the viewer shows the whole text. Other XMPP clients get the same post as XHTML and as
   Markdown text.
 
+### Interface
+- With floating bars the capsules have one clean outline. A second line used to show inside the tabs,
+  the search field, the chat header, the selection bar and the profile's round buttons, and a line
+  crossed the tabs in Media.
+
 ## 0.9.0-beta.6
 
 ### Contact presence

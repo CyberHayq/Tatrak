@@ -8,6 +8,7 @@ import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.glassBackdrop
+import am.cyberhayq.chat.ui.theme.outerShadow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -102,13 +103,13 @@ fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop:
             color = floatingPill(backdrop?.mode ?: BarBlur.OFF),
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
-            shadowElevation = 2.dp,
             // the margins take touches too, as the header's: the list under them is faded out
             modifier =
                 Modifier.pointerInput(Unit) {}
                     .sideInsets()
                     .padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset)
                     .fillMaxWidth()
+                    .outerShadow(2.dp, shape)
                     .glassBackdrop(backdrop, shape),
         ) { VoiceBarContent(shown, actions) }
     } else {

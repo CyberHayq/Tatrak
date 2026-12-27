@@ -159,6 +159,29 @@ class PostReaderTest {
         assertEquals(PostResult.Failure.Unsupported, PostReader.decode(response, itemId))
     }
 
+    // Re-review of the 3b-1 merge, 1: each descendant of an extension carries its namespace, and all of them were hashed for the
+    // revision: 34 KiB on the wire made hundreds of megabytes of work.
+    @Test
+    fun dropsAnEntryWhoseExtensionRepeatsALongNamespaceInEveryChild() {
+        val namespace = "urn:example:" + "x".repeat(32 * 1024)
+        val iq = response {
+            addChild("content", atom).setContent("Text")
+            addChild("place", namespace).apply { repeat(10_000) { addChild("p", namespace) } }
+        }
+        assertEquals(PostResult.Failure.Unsupported, PostReader.decode(iq, itemId))
+    }
+
+    // The author must still be able to open and delete a post with a large ID or another app's large extension.
+    @Test
+    fun readsAnEntryWithALargeIdAndALargeExtension() {
+        val iq = response {
+            addChild("id", atom).setContent("x".repeat(600 * 1024))
+            addChild("content", atom).setContent("Text")
+            addChild("place", "urn:example:extension").setContent("x".repeat(600 * 1024))
+        }
+        assertEquals(PostResult.Content(null, "Text"), PostReader.decode(iq, itemId))
+    }
+
     private fun response(id: String = itemId, build: Element.() -> Unit) = Iq(Iq.Type.RESULT).apply {
         addExtension(PubSub()).addExtension(PubSub.ItemsWrapper()).apply {
             setNode(MICROBLOG_NODE)

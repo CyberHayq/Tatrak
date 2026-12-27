@@ -55,7 +55,7 @@ internal class BlogPublishTest : BlogPublishFixture() {
         assertSent(1, Kind.PUBLISH)
         val entry = publishedEntry()
         // The Markdown beside the XHTML: a backslash before a line break keeps it.
-        assertEquals("A\\\nB\\\nC", entry.children.single { it.name == "content" && it.getAttribute("type") == "text" }.content)
+        assertEquals("A\\\nB\\\nC", entry.children.single { it.name == "content" && it.namespace == "http://www.w3.org/2005/Atom" && it.getAttribute("type") == "text" }.content)
     }
 
     @Test

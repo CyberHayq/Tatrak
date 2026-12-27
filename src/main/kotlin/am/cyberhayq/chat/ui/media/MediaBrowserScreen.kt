@@ -155,7 +155,8 @@ fun MediaBrowserScreen(
     val open: (String) -> Unit = { key -> if (selection.isEmpty()) actions.open(key) else toggle(key) }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         // floating: the tabs sit in their own pill, which draws the fill; glass bars: on the bars' glass
-        val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
+        val floating = LocalFloatingBars.current
+        val tabFill = if (floating || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
         TatrakScaffold(
             topBar = {
                 if (selection.isEmpty()) {
@@ -167,7 +168,7 @@ fun MediaBrowserScreen(
             bottomBar = dock,
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
-                PagerTabs(MediaTab.entries.map { it.label }, pager, tabFill, MaterialTheme.colorScheme.onSurfaceVariant) { HorizontalDivider() }
+                PagerTabs(MediaTab.entries.map { it.label }, pager, tabFill, MaterialTheme.colorScheme.onSurfaceVariant) { if (!floating) HorizontalDivider() }
             },
         ) { top ->
             // swipes between the tabs as the Calls screen's pager

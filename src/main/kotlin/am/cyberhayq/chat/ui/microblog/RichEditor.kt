@@ -267,6 +267,7 @@ internal class RichEditor(source: String, private val now: () -> Long = SystemCl
         val gap = if (block.kind == Kind.PARAGRAPH || block.kind == Kind.QUOTE) "\n\n" else "\n"
         val at = text.indexOf(gap).takeIf { it >= 0 } ?: return
         val end = at + gap.length
+        val selection = block.state.selection
         val ranges = block.state.spans()
         val tail = ranges.mapNotNull { (style, range) ->
             val start = maxOf(range.start, end) - end
@@ -275,10 +276,12 @@ internal class RichEditor(source: String, private val now: () -> Long = SystemCl
         }
         block.state.load(text.substring(0, at), ranges.mapNotNull { (style, range) ->
             if (range.start < at) style to TextRange(range.start, minOf(range.end, at)) else null
-        })
+        }, TextRange(minOf(selection.start, at), minOf(selection.end, at)))
         val next = RichBlock(if (block.kind.heading) Kind.PARAGRAPH else block.kind, block.level)
-        next.state.load(text.substring(end), tail, TextRange(0))
+        // The caret keeps its place in the text: after Enter at the start of the new block, after a paste at the paste's end.
+        next.state.load(text.substring(end), tail, TextRange(maxOf(selection.start - end, 0), maxOf(selection.end - end, 0)))
         blocks.add(index + 1, next)
+        if (selection.max <= at) return
         focused = index + 1
         next.focus = true
     }
@@ -469,15 +472,17 @@ private val TRIGGERS = listOf(
  */
 private class BlockInput(private val block: RichBlock, private val refused: () -> Unit) : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
-        // Past POST_BYTES UTF-16 units the post is over its UTF-8 limit: a huge paste is refused here, before the field lays it
-        // out and the editor writes and parses it, which took gigabytes for 3,000,000 characters.
-        if (length > BlogFeedCache.POST_BYTES && length > originalText.length) {
+        val typed = toString()
+        // Past POST_BYTES UTF-16 units, a Windows line break counted as the one it becomes, the post is over its UTF-8 limit: a
+        // huge paste is refused here, before the field lays it out and the editor writes and parses it, which took gigabytes for
+        // 3,000,000 characters.
+        val size = length - typed.indices.count { typed[it] == '\r' && typed.getOrNull(it + 1) == '\n' }
+        if (size > BlogFeedCache.POST_BYTES && size > originalText.length) {
             revertAllChanges()
             refused()
             return
         }
         // A pasted Windows line break becomes the one the Markdown reads back; as it is, the whole paste would be refused.
-        val typed = toString()
         for (i in typed.indices.reversed()) if (typed[i] == '\r') replace(i, i + 1, if (typed.getOrNull(i + 1) == '\n') "" else "\n")
         val text = asCharSequence()
         if (text.toString() == originalText.toString()) {

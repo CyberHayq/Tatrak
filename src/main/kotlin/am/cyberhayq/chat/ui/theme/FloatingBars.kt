@@ -208,7 +208,8 @@ fun Modifier.glassBackdrop(backdrop: BarBackdrop?, shape: Shape, rim: Boolean = 
 /**
  * The shadow of a translucent bar, only outside its [shape]. A Surface's own shadowElevation is drawn under the whole bar too
  * and shows through the glass: a darker face with a lighter box in the middle, plain to see once the composer grows tall.
- * Goes before [glassBackdrop], on a Surface without shadowElevation.
+ * Goes before [glassBackdrop], on a Surface without shadowElevation; elsewhere with a clip of its own after it, which
+ * Modifier.shadow brings along and this one does not.
  */
 fun Modifier.outerShadow(elevation: Dp, shape: Shape): Modifier = drawWithCache {
     if (size.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }

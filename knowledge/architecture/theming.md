@@ -91,9 +91,12 @@ sources:
   also tells the layout (`overChild`) when the page may be left to the right.
 - No swipe back on purpose: account editing (unsaved form), trust and certificate screens, the call,
   scanner, recorder, media viewer, maps, onboarding, backup import, update and storage screens.
-- The chat's glass surfaces (composer, reply block, banner) cast their shadow with `outerShadow`
-  (`FloatingBars.kt`), clipped to outside the shape: a Surface's `shadowElevation` is drawn under a
-  translucent fill too and shows through it, on a phone as a lighter box in a tall message field.
+- Every translucent floating surface (composer, reply block, banner, voice bar, tabs pill, header pieces,
+  bottom bar, search and profile buttons) casts its shadow with `outerShadow` (`FloatingBars.kt`), clipped
+  to outside the shape: a Surface's `shadowElevation` or `Modifier.shadow` is drawn under a translucent
+  fill too and shows through it as a second outline. `Modifier.shadow` also clips and `outerShadow` does
+  not, so outside a Surface it is followed by `clip(shape)`. Tabs in a floating pill have no divider: it
+  crossed the pill near its lower edge. `FloatingPillTest` checks the outline, the corners and the divider.
 - Grouped lists (2026-11-24, owner's choice "B"): settings home, `PreferenceList` and
   `ProfileScreen` draw rows on `surface` over `ColorScheme.groupedBackground` (Theme.kt):
   `surfaceVariant` by day, `surface` mixed 35 % with black at night, so the gaps are darker than

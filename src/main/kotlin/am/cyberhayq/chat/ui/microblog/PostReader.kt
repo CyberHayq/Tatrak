@@ -48,6 +48,11 @@ internal object PostReader {
     internal const val DEADLINE = 15_000L
     /** The deepest nesting a post may have: Tatrak's own XHTML stays far below it. */
     private const val MAX_DEPTH = 32
+    /**
+     * The most a whole entry may hold, the namespace counted again in each element as it is hashed again in each: a long one
+     * over thousands of empty elements turned a small post into hundreds of megabytes of work.
+     */
+    private const val ENTRY_BYTES = 2 * 1024 * 1024
     /** The elements of an entry [content] takes its text and format from. */
     private val READ = setOf("title", "summary", "content", "blog")
     const val PUBSUB_ERRORS = "http://jabber.org/protocol/pubsub#errors"
@@ -89,14 +94,12 @@ internal object PostReader {
      * and the Markdown, or the plain text (rich-plan Decision 10). The feed (BlogFeedCache) and the post read it alike, and
      * Publish checks it first (review of the 3b-1 fixes, round 3, 3). Before anything parses it, each element read here keeps
      * near that bound, with room for its attributes, and the XHTML near twice it, as it holds a bare link's address twice:
-     * one post cannot fill the screen's memory. The rest, an ID or another app's extension, is not shown and only keeps its
-     * depth, so the author can still open the post and delete it.
+     * one post cannot fill the screen's memory. The rest, an ID or another app's extension, is not shown and only counts in
+     * [ENTRY_BYTES], so the author can still open the post and delete it.
      */
     internal fun bounded(entry: Element): Pair<PostResult.Content, Int>? {
-        val near = { element: Element ->
-            if (element.name !in READ) Int.MAX_VALUE else (if (element.getAttribute("type") == "xhtml") 2 else 1) * BlogFeedCache.POST_BYTES + 1024
-        }
-        if (!entry.children.all { within(it, near(it)) }) return null
+        val near = { element: Element -> (if (element.getAttribute("type") == "xhtml") 2 else 1) * BlogFeedCache.POST_BYTES + 1024 }
+        if (!within(entry, ENTRY_BYTES, names = true) || !entry.children.all { it.name !in READ || within(it, near(it)) }) return null
         val text = content(entry) ?: return null
         val parts = listOfNotNull(text.title, text.rich ?: text.body)
         if (parts.sumOf { it.length } > BlogFeedCache.POST_BYTES) return null
@@ -106,16 +109,18 @@ internal object PostReader {
 
     /**
      * Whether [element] keeps within one post's bound before anything parses it: the UTF-8 bytes of all its text and
-     * attribute values, nested ones too, in a bounded number of elements and depth (code review of the 3b-1 fixes, 5).
+     * attribute values, nested ones too, in a bounded number of elements and depth (code review of the 3b-1 fixes, 5). With
+     * [names] also each element's namespace and the names, all that [BlogPublisher.revision] hashes.
      */
-    internal fun within(element: Element, limit: Int = BlogFeedCache.POST_BYTES): Boolean {
+    internal fun within(element: Element, limit: Int = BlogFeedCache.POST_BYTES, names: Boolean = false): Boolean {
         var bytes = 0L
         var count = 0
         val open = ArrayDeque<Pair<Element, Int>>().apply { add(element to 0) }
         while (open.isNotEmpty()) {
             val (next, depth) = open.removeLast()
             if (++count > limit || depth > MAX_DEPTH) return false
-            for (text in listOfNotNull(next.content) + next.attributes.values) {
+            val named = if (names) listOfNotNull(next.name, next.namespace) + next.attributes.keys else emptyList()
+            for (text in listOfNotNull(next.content) + next.attributes.values + named) {
                 // A UTF-16 unit is at least a byte: a text longer than the bound is not encoded to be measured.
                 if (text.length > limit) return false
                 bytes += text.toByteArray().size

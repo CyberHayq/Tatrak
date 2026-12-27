@@ -34,6 +34,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -129,19 +130,23 @@ internal fun BlogsScreen(
     }
     BlogFeed.entries.forEach { view -> LaunchedEffect(inputs.getValue(view)) { feeds.getValue(view).prune(inputs.getValue(view)) } }
     val colors = MaterialTheme.colorScheme
-    val tabColor = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else colors.surface
+    val floating = LocalFloatingBars.current
+    val tabColor = if (floating || LocalGlassBars.current) Color.Transparent else colors.surface
     TatrakScaffold(
         modifier = Modifier.fillMaxSize().background(colors.surface),
         topBar = {
             TatrakTopBar(stringResource(R.string.tatrak_blogs), onBack = if (dock == null) onBack else null)
         },
         tabs = {
-            PrimaryTabRow(selectedTabIndex = feed.ordinal, containerColor = tabColor) {
+            // no line across the floating pill
+            PrimaryTabRow(selectedTabIndex = feed.ordinal, containerColor = tabColor, divider = { if (!floating) HorizontalDivider() }) {
                 BlogFeed.entries.forEach { option ->
                     Tab(
                         selected = feed == option,
                         onClick = { feed = option },
                         text = { Text(stringResource(option.label)) },
+                        selectedContentColor = colors.primary,
+                        unselectedContentColor = colors.onSurfaceVariant,
                     )
                 }
             }
