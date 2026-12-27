@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -82,6 +83,8 @@ private const val SWIPE_FLING_PX_PER_SECOND = 3500f
 private const val LEAVE_MS = 120
 private const val RETURN_MS = 200
 private const val LIST_CHANGE_MS = 180
+/** key_dialogSwipeRemove; the night theme's own error colour is a light pink. */
+private val NightRemove = Color(0xFFE56555)
 /** Ours: how long a row that has left waits for the list to drop it, before it comes back. */
 private const val STILL_THERE_MS = 1000L
 
@@ -157,7 +160,14 @@ internal fun SwipeableRow(
             settle()
         }
     }
-    val fill = iconFill(if (swipe == ChatSwipe.DELETE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    val scheme = MaterialTheme.colorScheme
+    val fill = iconFill(
+        when {
+            swipe != ChatSwipe.DELETE -> scheme.primary
+            scheme.background.luminance() < 0.5f -> NightRemove
+            else -> scheme.error
+        }
+    )
     Box(
         modifier
             .onSizeChanged { width = it.width.coerceAtLeast(1) }

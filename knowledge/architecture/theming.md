@@ -248,7 +248,8 @@ sources:
   the recording microphone, "Commands", "All accounts", the strip under a swiped chat, the tick on
   the chosen swatch and check boxes (`ui/common/CheckMark.kt`). Classic check boxes take it from
   `tatrakIconFill` and `Widget.Tatrak.CheckBox` in the accent overlays; under dynamic colours these
-  stay the system's. Telegram's icons on such fills are white in all its themes. Rejected: white on
+  stay the system's. The "Delete" strip at night is Telegram's `E56555` (`key_dialogSwipeRemove`, 3.3:1;
+  owner), because the night error colour darkened for white came out a dull pink. Telegram's icons on such fills are white in all its themes. Rejected: white on
   the unchanged accent (down to 1.8:1 on gold) and the darker 4.5:1 of the FAB everywhere.
 - Text on accent fills (unread badges, folder-tab counters, scroll-down counter, own reaction counts)
   uses `contentOn(fill)`: near-black `1A1A1A` on a fill with luminance > 0.30, white otherwise (was

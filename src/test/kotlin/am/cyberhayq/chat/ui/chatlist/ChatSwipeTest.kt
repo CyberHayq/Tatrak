@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.theme.BarBlur
@@ -280,7 +281,8 @@ class ChatSwipeTest {
             val row = compose.onNodeWithText("Ani").fetchSemanticsNode().boundsInRoot
             // the icon, 24 dp wide, ends 24 dp before the edge
             val icon = Offset(compose.onRoot().fetchSemanticsNode().size.width - with(compose.density) { 36.dp.toPx() }, row.center.y)
-            compose.assertWhiteGlyph(action, icon, 40.dp)
+            val fill = compose.assertWhiteGlyph(action, icon, 40.dp)
+            if (action == "delete") assertEquals(Color(0xFFE56555), fill) // Telegram's key_dialogSwipeRemove
             compose.onNodeWithText("Ani").performTouchInput { cancel() }
             compose.waitForIdle()
         }
