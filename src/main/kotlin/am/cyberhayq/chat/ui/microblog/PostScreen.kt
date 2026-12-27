@@ -116,7 +116,7 @@ internal fun PostScreen(
                 PostViewModel.Phase.Result -> when (val result = state.result) {
                     is PostResult.Content -> {
                         result.title?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
-                        result.body?.let { Text(it) }
+                        PostBody(result, state.selected?.uuid)
                         if (result.edited) Text(stringResource(R.string.tatrak_blog_edited), style = MaterialTheme.typography.bodySmall)
                     }
                     is PostResult.Failure -> Text(stringResource(result.message()))

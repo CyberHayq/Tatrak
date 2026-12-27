@@ -207,7 +207,7 @@ class BlogReaderSchemaTest {
         // An upgraded follow has no baseline: its first read takes one.
         assertEquals(1L, DatabaseUtils.longForQuery(sqlite, "SELECT COUNT(*) FROM tatrak_blog_follow WHERE baseline_at IS NULL", null))
         assertEquals(0L, count(UNREAD))
-        backend.onUpgrade(encrypted, 71, 73)
+        backend.onUpgrade(encrypted, 71, 74)
         val upgradedSchema = schema(readerTables)
         sqlite.close()
 
@@ -270,7 +270,7 @@ class BlogReaderSchemaTest {
         val plan = sqlite.rawQuery("EXPLAIN QUERY PLAN SELECT account_uuid, alerted FROM $SEEN WHERE publisher = ? AND item_id = ?", arrayOf("blog@example.com", "entry+1"))
             .use { c -> buildList { while (c.moveToNext()) add(c.getString(3)) } }
         assertTrue("the lookup scans the table: $plan", plan.single().startsWith("SEARCH"))
-        backend.onUpgrade(encrypted, 72, 73)
+        backend.onUpgrade(encrypted, 72, 74)
         val upgradedSchema = schema(readerTables)
         sqlite.close()
 
@@ -310,7 +310,7 @@ class BlogReaderSchemaTest {
             sqlite.execSQL("INSERT INTO $table (account_uuid, publisher, item_id) VALUES (?, 'blog@example.com', 'entry+2')", arrayOf(reader.uuid))
         }
 
-        backend.onUpgrade(encrypted, 72, 73)
+        backend.onUpgrade(encrypted, 72, 74)
 
         assertTableExists(DRAFT)
         assertEquals("kept copy", scalar("SELECT body FROM tatrak_blog_post"))
@@ -332,11 +332,57 @@ class BlogReaderSchemaTest {
         backend.onUpgrade(encrypted, 68, 69)
         seedReader(account("alice"), "kept copy")
 
-        backend.onUpgrade(encrypted, 69, 73)
+        backend.onUpgrade(encrypted, 69, 74)
 
         assertTableExists(DRAFT)
         assertEquals("kept copy", scalar("SELECT body FROM tatrak_blog_post"))
         assertPublishingSchemaOfAFreshInstall()
+    }
+
+    // Rich posts plan, test 26.
+    @Test
+    fun upgradingFrom73KeepsEveryDraftAsPlainTextWithFormatAuto() {
+        openDatabase(temp.newFile("rich73.db").path)
+        backend.onCreate(encrypted)
+        readerTables.forEach { sqlite.execSQL("DROP TABLE IF EXISTS $it") }
+        backend.onUpgrade(encrypted, 68, 73)
+        val reader = account("alice")
+        seedReader(reader, "kept copy")
+        for ((slot, body) in listOf("new" to "2*3*4 is _not_ italic", "entry+4" to "# not a heading")) {
+            sqlite.execSQL(
+                "INSERT INTO $DRAFT (account_uuid, slot, item_id, atom_id, title, body, saved_at) VALUES (?, ?, 'entry+4', 'tag:example.com,2026-12-20:entry+4', '', ?, 1)",
+                arrayOf(reader.uuid, slot, body),
+            )
+        }
+
+        backend.onUpgrade(encrypted, 73, DatabaseBackend.DATABASE_VERSION)
+
+        assertTrue("the draft columns: ${columns(DRAFT)}", columns(DRAFT).containsAll(listOf("markup", "format")))
+        assertTrue("the post columns: ${columns()}", columns().containsAll(listOf("format", "rich")))
+        assertEquals(
+            listOf("entry+4|# not a heading|plain|auto", "new|2*3*4 is _not_ italic|plain|auto"),
+            sqlite.rawQuery("SELECT slot, body, markup, format FROM $DRAFT ORDER BY slot", null).use { c ->
+                buildList { while (c.moveToNext()) add((0..3).joinToString("|") { c.getString(it) }) }
+            },
+        )
+        assertEquals("kept copy", scalar("SELECT body FROM tatrak_blog_post"))
+        val upgradedSchema = schema(readerTables)
+        sqlite.close()
+
+        openDatabase(temp.newFile("freshRich.db").path)
+        backend.onCreate(encrypted)
+        assertEquals(upgradedSchema, schema(readerTables))
+    }
+
+    // Rich posts plan, test 34: the draft table gets markup and format, the post table format and rich (Decision 12).
+    @Test
+    fun aFreshInstallHasTheRichDraftAndPostColumns() {
+        openDatabase()
+
+        backend.onCreate(encrypted)
+
+        assertTrue("the draft columns: ${columns(DRAFT)}", columns(DRAFT).containsAll(listOf("markup", "format")))
+        assertTrue("the post columns: ${columns()}", columns().containsAll(listOf("format", "rich")))
     }
 
     // Publishing plan, test 12.
@@ -362,7 +408,7 @@ class BlogReaderSchemaTest {
 
     private fun assertPublishingSchemaOfAFreshInstall() {
         assertEquals(
-            listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry", "saved_at"),
+            listOf("account_uuid", "slot", "item_id", "atom_id", "title", "body", "base", "op", "op_state", "op_entry", "saved_at", "markup", "format"),
             columns(DRAFT),
         )
         val upgradedSchema = schema(readerTables)

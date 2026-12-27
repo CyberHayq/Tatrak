@@ -6,6 +6,7 @@ import am.cyberhayq.chat.ui.microblog.PostLink
 import am.cyberhayq.chat.ui.microblog.PostReader
 import am.cyberhayq.chat.ui.microblog.PostResult
 import am.cyberhayq.chat.ui.microblog.await
+import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.xml.Element
 import eu.siacs.conversations.xml.Namespace
@@ -37,6 +38,8 @@ import kotlinx.coroutines.withTimeout
 internal object BlogPublisher {
     const val EVERYONE = "open"
     const val CONTACTS = "presence"
+    /** Tatrak's own element in an entry it writes (rich-plan Decision 11); frozen at the first release. */
+    const val EXTENSION = "https://cyberhayq.am/ns/tatrak-blog/0"
     private const val NODE_CONFIG = "${Namespace.PUB_SUB}#node_config"
     private const val PERSIST = "pubsub#persist_items"
     private const val MAX_ITEMS = "pubsub#max_items"
@@ -71,6 +74,7 @@ internal object BlogPublisher {
         /** The server answered that it did not apply the write. */
         data class Refused(val error: IqErrorException) : Outcome {
             fun preconditionNotMet() = error.error?.hasExtension(PubSubError.PreconditionNotMet::class.java) == true
+            fun tooBig() = error.error?.findChild("payload-too-big", PostReader.PUBSUB_ERRORS) != null
         }
         /** No answer, or one that leaves open whether the write was applied. */
         data object Unknown : Outcome
@@ -190,72 +194,184 @@ internal object BlogPublisher {
 
     fun now(): String = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
 
-    /** A new post by [account]. */
-    fun entry(account: Account, atomId: String, title: String, body: String): Element = Element("entry", PostReader.ATOM).apply {
+    /** The title as published: the author's, or one derived from the text, Markdown or [plain] (rich-plan Decision 2). */
+    fun title(title: String, markdown: String, plain: Boolean = false): String =
+        lines(title).ifBlank { BlogMarkdown.derive(if (plain) lines(markdown) else BlogMarkdown.visibleText(markdown)) }
+
+    /**
+     * A new post by [account]: [markdown] as XHTML and as text, and the [format] chosen or suggested (rich-plan Decision 1);
+     * a [plain] text (an old draft) goes out as 3a wrote it, the one text content alone.
+     */
+    fun entry(account: Account, atomId: String, title: String, markdown: String, format: String, plain: Boolean = false): Element = Element("entry", PostReader.ATOM).apply {
         val now = now()
         addChild("id", PostReader.ATOM).content = atomId
-        addChild("title", PostReader.ATOM).setText(lines(title))
-        addChild("content", PostReader.ATOM).apply { setAttribute("type", "text") }.content = lines(body)
+        addChild("title", PostReader.ATOM).setText(title(title, markdown, plain))
+        contents(markdown, plain).forEach(::addChild)
         addChild("published", PostReader.ATOM).content = now
         addChild("updated", PostReader.ATOM).content = now
         addChild("author", PostReader.ATOM).apply {
             addChild("name", PostReader.ATOM).content = account.displayName?.takeIf { it.isNotBlank() } ?: account.jid.local ?: account.jid.asBareJid().toString()
             addChild("uri", PostReader.ATOM).content = "xmpp:${account.jid.asBareJid()}"
         }
+        if (!plain) addChild(Element("blog", EXTENSION)).setAttribute("format", format(markdown, format))
     }
 
     /** [text] with a Windows or old Mac line break as `\n`, as an XML reader takes it: a pasted text still sends. */
     private fun lines(text: String) = text.replace("\r\n", "\n").replace('\r', '\n')
 
-    /** [base] with another title, text and `updated`; every other child is kept as it came. */
-    fun edited(base: String, rawTitle: String, rawBody: String): Element = parse(base).apply {
-        val title = lines(rawTitle)
-        val body = lines(rawBody)
-        val held = child("title")
-        // An entry without a title gets one only when there is something to say, before its text.
-        if (held != null) held.setText(title) else if (title.isNotEmpty()) {
-            val at = children.indexOf(child("content"))
-            children = children.toMutableList().apply { add(at, Element("title", PostReader.ATOM).setContent(title)) }
+    /**
+     * [base] with another title, both contents in place of its own, the extension and `updated`, or for a [plain] text its
+     * one text content and no extension; every other child is kept as it came.
+     */
+    fun edited(base: String, title: String, markdown: String, format: String, plain: Boolean = false): Element = parse(base).apply {
+        val kept = mutableListOf<Element>()
+        for (child in children) {
+            if (plain && child.name == "blog" && child.namespace == EXTENSION) continue
+            if (!child.isContent()) kept += child else if (kept.none { it.isContent() }) kept += contents(markdown, plain)
         }
-        child("content")?.setText(body)
+        if (kept.none { it.isContent() }) kept += contents(markdown, plain)
+        val shown = title(title, markdown, plain)
+        val held = kept.firstOrNull { it.name == "title" && it.namespace == PostReader.ATOM }
+        // An entry without a title gets one only when there is something to say, before its text.
+        if (held != null) held.setText(shown) else if (shown.isNotEmpty()) kept.add(kept.indexOfFirst { it.isContent() }, Element("title", PostReader.ATOM).setContent(shown))
+        // A parsed element's attributes cannot change: the extension is written anew in its place.
+        if (!plain) {
+            val extension = Element("blog", EXTENSION).setAttribute("format", format(markdown, format))
+            val at = kept.indexOfFirst { it.name == "blog" && it.namespace == EXTENSION }
+            if (at >= 0) kept[at] = extension else kept += extension
+        }
+        children = kept
         (child("updated") ?: addChild("updated", PostReader.ATOM)).content = now()
+    }
+
+    private fun format(markdown: String, format: String) = (BlogMarkdown.Format.of(format) ?: BlogMarkdown.suggest(markdown)).value
+
+    private fun contents(markdown: String, plain: Boolean) = listOfNotNull(
+        if (plain) null else Element("content", PostReader.ATOM).apply {
+            setAttribute("type", "xhtml")
+            addChild(BlogXhtml.render(BlogMarkdown.parse(markdown)))
+        },
+        Element("content", PostReader.ATOM).apply {
+            setAttribute("type", "text")
+            setText(lines(markdown))
+        },
+    )
+
+    private fun Element.isContent() = name == "content" && namespace == PostReader.ATOM
+
+    private fun Element.rich() = findChild("blog", EXTENSION) != null
+
+    /**
+     * Tatrak's marker as Tatrak writes it, the one on [entry]: empty, with a known format and no other attribute; null when
+     * there is none or it has another shape (code review of the 3b-1 fixes, 3).
+     */
+    private fun marker(entry: Element): Element? = entry.children.filter { it.name == "blog" && it.namespace == EXTENSION }.singleOrNull()?.takeIf {
+        it.children.isEmpty() && it.content.isNullOrEmpty() && it.attributes.keys.all { key -> key == "xmlns" || key == "format" } &&
+            BlogMarkdown.Format.of(it.getAttribute("format")) != null
+    }
+
+    private fun xhtml(entry: Element) = entry.children.filter { it.isContent() && it.getAttribute("type") == "xhtml" }
+
+    /** Whether [entry]'s one XHTML content is the one Tatrak writes for its Markdown: only then may Tatrak write it anew. */
+    private fun regenerated(entry: Element): Boolean {
+        val held = xhtml(entry).singleOrNull()?.children?.singleOrNull() ?: return false
+        // Both through the writer and the parser, which drops what it cannot keep.
+        return revision(parse(xml(held))) == revision(parse(xml(BlogXhtml.render(BlogMarkdown.parse(markdown(entry))))))
     }
 
     /**
      * Whether all of [entry] survived the parser, which drops text next to elements and what a prefix of an attribute
      * stands for, and survives the writer, which drops some characters. Only the entry and its people may hold elements:
-     * Atom has no text between theirs.
+     * Atom has no text between theirs. In an entry with Tatrak's extension whose XHTML is the one its Markdown gives, that
+     * content may hold anything, since Tatrak writes it anew from the Markdown (rich-plan Decision 9).
      */
     fun faithful(entry: Element): Boolean {
-        fun kept(element: Element, nests: Boolean): Boolean =
-            element.attributes.keys.none { ':' in it && !it.startsWith("xml:") } && (nests || element.children.isEmpty()) &&
-                element.children.all { kept(it, element === entry && it.namespace == PostReader.ATOM && it.name in listOf("author", "contributor")) }
+        val rich = marker(entry) != null && regenerated(entry)
+        fun kept(element: Element, nests: Boolean, xhtml: Boolean = false): Boolean =
+            element.attributes.keys.none { ':' in it && !it.startsWith("xml:") } && (nests || xhtml || element.children.isEmpty()) &&
+                element.children.all {
+                    val top = element === entry && it.namespace == PostReader.ATOM
+                    kept(it, top && it.name in listOf("author", "contributor"), xhtml || rich && top && it.name == "content" && it.getAttribute("type") == "xhtml")
+                }
         return kept(entry, nests = true) && parsed(xml(entry))?.let { revision(it) == revision(entry) } == true
     }
 
-    /** Whether an edit of [base] fits in one row that can be read back: [base], the entry sent instead of it, and the text. */
-    fun fits(base: String): Boolean = 2 * (base.toByteArray().size + BlogFeedCache.POST_BYTES) <= ROW_BYTES
+    /**
+     * Whether an edit of [base] (none for a new post) fits in one row that can be read back: [base], the [entry] sent
+     * instead of it, and the text. Before the entry is written its text stands for it. The [entry] is the next edit's
+     * base, so it has to fit as one too.
+     */
+    fun fits(base: String?, entry: String? = null): Boolean {
+        val sent = entry?.toByteArray()?.size
+        return 2 * ((base?.toByteArray()?.size ?: 0) + (sent ?: BlogFeedCache.POST_BYTES)) <= ROW_BYTES && (sent == null || fits(entry))
+    }
 
     /** Whether [row], with the entry it sends, takes no more than an edit may: the check by the actual bytes of every text it stores. */
-    fun fits(row: Draft): Boolean = with(row) { listOf(account, slot, itemId, atomId, title, body, base, op, opState, opEntry) }
+    fun fits(row: Draft): Boolean = with(row) { listOf(account, slot, itemId, atomId, title, body, base, op, opState, opEntry, markup, format) }
         .sumOf { it?.toByteArray()?.size ?: 0 } <= ROW_BYTES
 
-    /** Whether Tatrak can rewrite the entry without losing what it does not show: plain text only, and nothing the parser dropped. */
+    /**
+     * The base an edit of [entry] replaces; else [refused] gets why Tatrak cannot edit it, too large first, then formatting
+     * it cannot keep. A large entry is checked off the main thread, its size bound first (review of the 3b-1 fixes, round 3, 4).
+     */
+    internal suspend inline fun base(entry: Element, refused: (Int) -> Nothing): String {
+        val large = !PostReader.within(entry, BlogMarkdown.SMALL)
+        val base = BlogMarkdown.reading(large) { xml(entry) }
+        if (!fits(base)) refused(R.string.tatrak_blog_too_large)
+        if (!BlogMarkdown.reading(large) { editable(entry) }) refused(R.string.tatrak_blog_formatting)
+        return base
+    }
+
+    /**
+     * Whether Tatrak can rewrite the entry without losing what it does not show (rich-plan Decision 9): one text content,
+     * contents with no attribute but their type, and nothing the parser dropped; with Tatrak's extension also its [marker],
+     * the XHTML content its Markdown gives and Markdown within the subset (code review 3b-1, 3).
+     */
     fun editable(entry: Element): Boolean {
+        val rich = entry.rich()
         val texts = entry.children.filter { it.namespace == PostReader.ATOM && it.name in listOf("title", "content", "summary") }
-        return faithful(entry) && texts.count { it.name == "content" } == 1 && texts.count { it.name == "title" } <= 1 && texts.none {
-            it.name == "summary" || it.children.isNotEmpty() || it.getAttribute("src") != null || it.getAttribute("type") !in listOf(null, "text")
-        }
+        val xhtml = texts.filter { it.name == "content" && it.getAttribute("type") == "xhtml" && it.getAttribute("src") == null }
+        val plain = texts - xhtml.toSet()
+        return faithful(entry) && plain.count { it.name == "content" } == 1 && texts.count { it.name == "title" } <= 1 &&
+            xhtml.size == (if (rich) 1 else 0) && plain.none {
+                it.name == "summary" || it.children.isNotEmpty() || it.getAttribute("src") != null || it.getAttribute("type") !in listOf(null, "text")
+            } && texts.filter { it.name == "content" }.all { content -> content.attributes.keys.all { it == "xmlns" || it == "type" } } &&
+            (!rich || marker(entry) != null && BlogMarkdown.unsupported(markdown(entry)).isEmpty() && regenerated(entry))
+    }
+
+    /** The text content of an [editable] entry, Markdown or plain; "" when it has none. */
+    private fun markdown(entry: Element): String =
+        entry.children.firstOrNull { it.isContent() && it.getAttribute("type") in listOf(null, "text") }?.content.orEmpty()
+
+    /** [draft] holding the text of the [editable] [entry]: a title derived from that text opens empty (rich-plan Decisions 2 and 9). */
+    fun held(draft: BlogDrafts.Draft, entry: Element): BlogDrafts.Draft {
+        val text = markdown(entry)
+        val rich = entry.rich()
+        return draft.copy(
+            title = text(entry, "title").takeUnless { it == title("", text, plain = !rich) }.orEmpty(),
+            body = text,
+            markup = if (rich) BlogDrafts.MARKDOWN else BlogDrafts.PLAIN,
+            // The format published is the author's choice, a suggested one too: an edit keeps it (EGM round 1, 8).
+            format = BlogMarkdown.Format.of(entry.findChild("blog", EXTENSION)?.getAttribute("format"))?.value ?: BlogDrafts.AUTO,
+        )
     }
 
     fun text(entry: Element, name: String): String = entry.child(name)?.content.orEmpty()
 
-    /** Whether [a] carries the text sent as [b]; a server may add to an entry it accepts. */
-    fun same(a: Element, b: Element?): Boolean = b != null && listOf("id", "updated", "title", "content").all { text(a, it) == text(b, it) }
+    /**
+     * Whether [a] carries the text sent as [b]; a server may add to an entry it accepts. A formatted [b] also needs its
+     * format and its XHTML; an entry sent before formatting existed has neither.
+     */
+    fun same(a: Element, b: Element?): Boolean =
+        b != null && listOf("id", "updated", "title").all { text(a, it) == text(b, it) } && markdown(a) == markdown(b) && (
+            !b.rich() || a.findChild("blog", EXTENSION)?.getAttribute("format") == b.findChild("blog", EXTENSION)?.getAttribute("format") &&
+                xhtml(a).map(::revision) == xhtml(b).map(::revision)
+            )
 
     /** Whether the server still holds exactly the entry stored as [stored]; false when that cannot be told. */
-    fun unchanged(held: Element, stored: String?): Boolean =
+    suspend fun unchanged(held: Element, stored: String?): Boolean = BlogMarkdown.reading(!PostReader.within(held, BlogMarkdown.SMALL)) {
         faithful(held) && parsed(stored)?.let { revision(it) == revision(parse(xml(held))) } == true
+    }
 
     /** A digest of everything an entry holds: another one for any change, whether or not Tatrak shows it. */
     fun revision(entry: Element): String {

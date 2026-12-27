@@ -81,7 +81,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "history";
     // Tatrak: public so DatabaseStorage accepts every schema this build can write
-    public static final int DATABASE_VERSION = 73; // Tatrak: blog publishing
+    public static final int DATABASE_VERSION = 74; // Tatrak: rich blog posts
 
     private static boolean requiresMessageIndexRebuild = false;
     private static DatabaseBackend instance = null;
@@ -649,6 +649,7 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         am.cyberhayq.chat.microblog.BlogReaderSchema.addReadState(db); // Tatrak
         am.cyberhayq.chat.microblog.BlogReaderSchema.addAlerts(db); // Tatrak: blog alerts
         am.cyberhayq.chat.microblog.BlogReaderSchema.addPublishing(db); // Tatrak: blog publishing
+        am.cyberhayq.chat.microblog.BlogReaderSchema.addRich(db); // Tatrak: rich blog posts
         // Tatrak: the master key of encrypted media is made only here, with a new database; there
         // is no upgrade step, so a database that lacks it never gets a replacement key
         am.cyberhayq.chat.storage.media.MediaKeyTable.create(db);
@@ -1311,6 +1312,9 @@ public class DatabaseBackend extends SQLiteOpenHelper {
         }
         if (oldVersion < 73 && newVersion >= 73) {
             am.cyberhayq.chat.microblog.BlogReaderSchema.addPublishing(db); // Tatrak: blog publishing
+        }
+        if (oldVersion < 74 && newVersion >= 74) {
+            am.cyberhayq.chat.microblog.BlogReaderSchema.addRich(db); // Tatrak: rich blog posts
         }
     }
 

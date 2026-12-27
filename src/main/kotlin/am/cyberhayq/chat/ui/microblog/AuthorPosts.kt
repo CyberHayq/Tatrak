@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.microblog.BlogMarkdown
 import am.cyberhayq.chat.microblog.BlogFeedCache
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -150,7 +151,7 @@ internal class AuthorPosts : ViewModel() {
         posts = newestFirst(rows.map {
             val sortAt = Instant.ofEpochMilli(it.sortAt)
             cache.sortKeys[Triple(key.reader, it.publisher, it.itemId)] = sortAt
-            ContactsFeed.Post(PostLink.Item(key.publisher, it.itemId), PostResult.Content(it.title, it.body, it.edited, it.revision), sortAt, it.atomId)
+            ContactsFeed.Post(PostLink.Item(key.publisher, it.itemId), PostResult.Content(it.title, it.body, it.edited, it.revision, it.rich, BlogMarkdown.Format.of(it.format)), sortAt, it.atomId)
         })
     }
 

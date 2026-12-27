@@ -37,7 +37,8 @@ class PostReaderTest {
             }
             addChild("content", atom).setContent("Text")
         }
-        assertEquals(PostResult.Content("Title", "Text"), PostReader.decode(response, itemId))
+        // A text content beside an XHTML one is Markdown (rich-plan Decision 4).
+        assertEquals(PostResult.Content("Title", "Text", rich = "Text"), PostReader.decode(response, itemId))
         val repeated = response {
             addChild("title", atom).setContent("Title")
             addChild("content", atom).setContent("Title")
@@ -91,6 +92,71 @@ class PostReaderTest {
         assertEquals(PostResult.Failure.Server, failure(Condition.NotAllowed()))
         assertEquals(PostResult.Failure.Unavailable, failure(Condition.ItemNotFound()))
         assertEquals(PostResult.Failure.Connection, failure(Condition.RemoteServerTimeout()))
+    }
+
+    // Code finding 12: the text directly inside a container was lost.
+    @Test
+    fun keepsTheTextDirectlyInsideAContainerOfAnXhtmlOnlyEntry() {
+        // The stream's parser keeps an element's text only when it has no children.
+        val alone = response {
+            addChild("content", atom).apply {
+                setAttribute("type", "xhtml")
+                addChild("div", "http://www.w3.org/1999/xhtml").content = "Only text"
+            }
+        }
+        assertEquals(PostResult.Content(null, "Only text"), PostReader.decode(alone, itemId))
+        val quoted = response {
+            addChild("content", atom).apply {
+                setAttribute("type", "xhtml")
+                addChild("div", "http://www.w3.org/1999/xhtml").apply {
+                    addChild("p").content = "Para"
+                    addChild("blockquote").content = "Quoted"
+                }
+            }
+        }
+        assertEquals(PostResult.Content(null, "Para\n\nQuoted"), PostReader.decode(quoted, itemId))
+    }
+
+    // Code finding 6: the single-item read had no size bound before the Markdown parser.
+    @Test
+    fun dropsAContentOver32KiBAsTheFeedDoes() {
+        val response = response {
+            addChild("content", atom).apply { setAttribute("type", "xhtml"); addChild("div", "http://www.w3.org/1999/xhtml") }
+            addChild("content", atom).setContent("x".repeat(33_000))
+        }
+        assertEquals(PostResult.Failure.Unsupported, PostReader.decode(response, itemId))
+    }
+
+    // Review of the 3b-1 fixes, 5: the bound counted UTF-16 units, so 20,000 Armenian letters (40,000 bytes) passed it.
+    @Test
+    fun countsTheBoundInUtf8Bytes() {
+        val response = response {
+            addChild("content", atom).apply { setAttribute("type", "xhtml"); addChild("div", "http://www.w3.org/1999/xhtml") }
+            addChild("content", atom).setContent("ա".repeat(20_000))
+        }
+        assertEquals(PostResult.Failure.Unsupported, PostReader.decode(response, itemId))
+    }
+
+    // Review of the 3b-1 fixes, 5: the bound looked only at the entry's own children, not the text nested in the XHTML.
+    @Test
+    fun countsTheTextNestedInTheXhtml() {
+        val response = response {
+            addChild("content", atom).apply {
+                setAttribute("type", "xhtml")
+                addChild("div", "http://www.w3.org/1999/xhtml").apply { repeat(40) { addChild("p").content = "x".repeat(1_000) } }
+            }
+        }
+        assertEquals(PostResult.Failure.Unsupported, PostReader.decode(response, itemId))
+    }
+
+    // Review of the 3b-1 fixes, round 3, 3: the single post took a title and a text that the feed drops together.
+    @Test
+    fun dropsATitleAndATextOverTheBoundTogetherAsTheFeedDoes() {
+        val response = response {
+            addChild("title", atom).setContent("t".repeat(20 * 1024))
+            addChild("content", atom).setContent("x".repeat(20 * 1024))
+        }
+        assertEquals(PostResult.Failure.Unsupported, PostReader.decode(response, itemId))
     }
 
     private fun response(id: String = itemId, build: Element.() -> Unit) = Iq(Iq.Type.RESULT).apply {

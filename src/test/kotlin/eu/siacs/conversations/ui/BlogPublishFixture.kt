@@ -12,6 +12,7 @@ import am.cyberhayq.chat.ui.theme.FloatingBars
 import android.Manifest
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import android.os.Bundle
 import android.os.Looper
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.semantics.SemanticsActions
@@ -152,17 +153,29 @@ internal abstract class BlogPublishFixture {
         settle()
     }
 
-    protected fun <T : XmppActivity> launch(type: Class<T>, intent: Intent): ActivityController<T> {
+    /** [saved] is the state a screen left at a process death, see [kill]. */
+    protected fun <T : XmppActivity> launch(type: Class<T>, intent: Intent, saved: Bundle? = null): ActivityController<T> {
         // Android destroys a screen that finished itself; Robolectric leaves its window in the tree.
         screens.filter { it.get().isFinishing }.forEach(::close)
         // The activities resolve their account through the real service lookup.
         ReflectionHelpers.setField(service, "accounts", ArrayList(service.accounts))
-        val screen = Robolectric.buildActivity(type, intent).create()
+        val screen = Robolectric.buildActivity(type, intent).create(saved)
         screen.get().xmppConnectionService = service
         screen.get().xmppConnectionServiceBound = true
-        screen.start().postCreate(null).resume().visible()
+        screen.start().postCreate(saved).resume().visible()
         screens += screen
         return screen
+    }
+
+    /** What a process death leaves of [screen]: its saved state; the screen goes away without finishing. */
+    protected fun kill(screen: ActivityController<out XmppActivity>): Bundle {
+        screens -= screen
+        val saved = Bundle()
+        screen.pause().saveInstanceState(saved).stop()
+        screen.get().xmppConnectionServiceBound = false
+        screen.destroy()
+        compose.waitForIdle()
+        return saved
     }
 
     protected fun close(screen: ActivityController<out XmppActivity>) {

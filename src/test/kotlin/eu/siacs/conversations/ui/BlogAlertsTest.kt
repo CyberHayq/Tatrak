@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.microblog.BlogAlerts
+import am.cyberhayq.chat.microblog.TATRAK_BLOG
 import am.cyberhayq.chat.scheduled.PlatformDatabase
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.DockItems
@@ -355,7 +356,7 @@ class BlogAlertsTest {
             db.execSQL("INSERT INTO tatrak_blog_unread (account_uuid, publisher, item_id) VALUES (?, ?, 'waiting')", row)
             backend.onUpgrade(encrypted, 71, 72)
             // The current code reads the current schema.
-            backend.onUpgrade(encrypted, 72, 73)
+            backend.onUpgrade(encrypted, 72, 74)
         }
         pages[publisher] = listOf("waiting" to "Waiting post", "old" to "Old post")
         serve()
@@ -574,6 +575,22 @@ class BlogAlertsTest {
         h.automaticReply = { _, response -> response.set(postPage(title = null, body = "First line\nSecond line", id = "new")) }
         announce(service.a, publisher, "new", "New post")
         assertAlerts("First line")
+    }
+
+    // Rich posts plan, test 38: the extension makes the text Markdown (rich-plan Decision 4); the notification shows what a reader sees.
+    @Test
+    fun aFormattedPostWithoutATitleShowsItsVisibleFirstLine() {
+        following()
+        h.automaticReply = { _, response ->
+            response.set(
+                postPage(title = null, body = "**Bold** first line\n\nSecond paragraph", id = "new").apply {
+                    getOnlyExtension(PubSub::class.java)!!.getOnlyExtension(PubSub.ItemsWrapper::class.java)!!.children.single().children.single()
+                        .addChild("blog", TATRAK_BLOG).setAttribute("format", "post")
+                },
+            )
+        }
+        announce(service.a, publisher, "new", "New post")
+        assertAlerts("Bold first line")
     }
 
     // 9

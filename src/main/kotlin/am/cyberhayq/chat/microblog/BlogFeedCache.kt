@@ -91,6 +91,9 @@ class BlogFeedCache(
         val validatedElapsed: Long = 0,
         val edited: Boolean = false,
         val revision: String? = null,
+        /** The format's value and the Markdown of a rich post (rich-plan Decision 12). */
+        val format: String? = null,
+        val rich: String? = null,
     )
 
     /** What this process must not show although storage may still hold it: a failed invalidation, a viewer denial, a block. */
@@ -209,6 +212,11 @@ class BlogFeedCache(
         if (service.databaseBackend == null) emptyList() else withContext(executor.asCoroutineDispatcher()) {
             displayable(account, now, publisher)
         }?.filterNot { hides(account, it.publisher, it.itemId) }
+            // Read here, so that the feed draws them from the parse cache (code review of the 3b-1 fixes, 5).
+            ?.also { rows ->
+                val large = rows.mapNotNull { row -> row.rich?.takeIf(BlogMarkdown::large) }
+                if (large.isNotEmpty()) BlogMarkdown.reading(true) { large.forEach(BlogMarkdown::parse) }
+            }
 
     /** On the database thread: the rows of [fresh], with those this process [hides]. */
     private fun displayable(account: String, now: Long, publisher: String?): List<Row>? {
@@ -217,14 +225,14 @@ class BlogFeedCache(
         val elapsed = SystemClock.elapsedRealtime()
         return guarded {
             service.databaseBackend.readableDatabase.rawQuery(
-                "SELECT publisher, item_id, atom_id, title, body, sort_at, validated_at, validated_elapsed, edited, revision FROM $POST" +
+                "SELECT publisher, item_id, atom_id, title, body, sort_at, validated_at, validated_elapsed, edited, revision, format, rich FROM $POST" +
                     " WHERE account_uuid = ? AND validated_boot = ? AND validated_elapsed <= ? AND validated_elapsed > ?" +
                     " AND validated_at > ? AND validated_at <= ? AND sort_at <= validated_at" + if (publisher == null) "" else " AND publisher = ?",
                 listOfNotNull(account, boot.toString(), elapsed.toString(), (elapsed - LIFETIME).toString(), (now - LIFETIME).toString(), now.toString(), publisher).toTypedArray(),
             ).use { c ->
                 buildList {
                     while (c.moveToNext()) {
-                        add(Row(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7), c.getInt(8) != 0, c.getString(9)))
+                        add(Row(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6), c.getLong(7), c.getInt(8) != 0, c.getString(9), c.getString(10), c.getString(11)))
                     }
                 }
             }
@@ -288,13 +296,13 @@ class BlogFeedCache(
                             val at = held[row.itemId] ?: boot
                             db.execSQL(
                                 "INSERT OR IGNORE INTO $POST (account_uuid, publisher, item_id, atom_id, title, body," +
-                                    " sort_at, edited, revision, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, if (row.edited) 1 else 0, row.revision, now, elapsed, at),
+                                    " sort_at, edited, revision, format, rich, validated_at, validated_elapsed, validated_boot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                arrayOf<Any?>(account, publisher, row.itemId, row.atomId, row.title, row.body, row.sortAt, if (row.edited) 1 else 0, row.revision, row.format, row.rich, now, elapsed, at),
                             )
                             db.execSQL(
-                                "UPDATE $POST SET atom_id = ?, title = ?, body = ?, edited = ?, revision = ?, validated_at = ?," +
+                                "UPDATE $POST SET atom_id = ?, title = ?, body = ?, edited = ?, revision = ?, format = ?, rich = ?, validated_at = ?," +
                                     " validated_elapsed = ?, validated_boot = ? WHERE account_uuid = ? AND publisher = ? AND item_id = ?",
-                                arrayOf<Any?>(row.atomId, row.title, row.body, if (row.edited) 1 else 0, row.revision, now, elapsed, at, account, publisher, row.itemId),
+                                arrayOf<Any?>(row.atomId, row.title, row.body, if (row.edited) 1 else 0, row.revision, row.format, row.rich, now, elapsed, at, account, publisher, row.itemId),
                             )
                         }
                         // By the clock, not [now]: a read sent later may already have stored a later validation.
@@ -783,7 +791,7 @@ class BlogFeedCache(
                     if (!result.complete) publish(key, page, sent)
                     settled = result.complete
                     fun rows(posts: List<ContactsFeed.Post>) =
-                        posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt, edited = it.text.edited, revision = it.text.revision) }
+                        posts.map { Row(author, it.link.id, it.atomId, it.text.title, it.text.body, it.published.toEpochMilli(), sentAt, edited = it.text.edited, revision = it.text.revision, format = it.text.format?.value, rich = it.text.rich) }
                     val stored = replace(
                         account, author, rows(posts + result.dropped), sentAt, sent, followWritesAtSend, result.denied,
                         result.listed, result.count, rows(older.posts.without(account to author, orders)), store = result.complete,
@@ -1064,7 +1072,7 @@ class BlogFeedCache(
             ?.getOnlyExtension(PubSub.ItemsWrapper::class.java)
         if (result.type != Iq.Type.RESULT || result.from != publisher || items?.node != MICROBLOG_NODE ||
             items.children.size > limit
-        ) null else decodePage(publisher, items, sentAt, PAGE_BYTES * (limit / PAGE_SIZE))
+        ) null else BlogMarkdown.reading(!PostReader.within(items, BlogMarkdown.SMALL)) { decodePage(publisher, items, sentAt, PAGE_BYTES * (limit / PAGE_SIZE)) }
     } catch (_: TimeoutCancellationException) {
         null
     } catch (_: TimeoutException) {
@@ -1091,12 +1099,8 @@ class BlogFeedCache(
             val id = item.id?.takeIf { it.isNotEmpty() && it.length <= 1024 && ids.add(it) } ?: return@mapNotNull null
             val entry = item.children.singleOrNull()
                 ?.takeIf { it.name == "entry" && it.namespace == PostReader.ATOM } ?: return@mapNotNull null
-            if (entry.children.any { (it.content?.length ?: 0) > POST_BYTES }) return@mapNotNull null
-            val text = PostReader.content(entry) ?: return@mapNotNull null
-            val parts = listOfNotNull(text.title, text.body)
-            if (parts.sumOf { it.length } > POST_BYTES) return@mapNotNull null
-            val bytes = parts.sumOf { it.toByteArray(Charsets.UTF_8).size }
-            if (bytes > POST_BYTES) return@mapNotNull null
+            // The Markdown is what is stored and what the author's limit counts (rich-plan Decision 10).
+            val (text, bytes) = PostReader.bounded(entry) ?: return@mapNotNull null
             sizes[id] = bytes
             fun time(name: String) = entry.findChild(name, PostReader.ATOM)?.content?.let { timestamp ->
                 try {

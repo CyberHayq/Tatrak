@@ -40,8 +40,27 @@ internal class BlogEditTest : BlogPublishFixture() {
         val updated = publishedEntry().findChild("updated")?.content
         assertNotEquals("2026-12-20T10:00:00Z", updated)
         val expected = atomEntry(ITEM, title = "New title", text = "New text", updated = updated, more = EXTRAS)
+        // A plain post written as plain text stays in the form of 3a, without XHTML or Tatrak's extension (code review 3b-1, 2).
         assertEquals(parseElement(expected).xml(), publishedEntry().xml().replace(Regex(">\\s+<"), "><"))
         assertNoDraft(ITEM)
+    }
+
+    // Code review 3b-1, test notes: an edit of a formatted post holds one XHTML content and one extension with the format kept; the rest stays.
+    @Test
+    fun anEditOfAFormattedPostKeepsOneXhtmlContentItsFormatAndTheRest() {
+        fun contents(text: String) = "<content type='xhtml'><div xmlns='http://www.w3.org/1999/xhtml'><p><span>$text</span></p></div></content>" +
+            "<content type='text'>$text</content>"
+        val marker = "<blog xmlns='https://cyberhayq.am/ns/tatrak-blog/0' format='article'/>"
+        hold(ITEM to atomEntry(ITEM, content = contents("Text of $ITEM"), more = EXTRAS + marker))
+        openComposer(item = ITEM)
+        assertWritten("Text of $ITEM")
+        write("New text", title = "New title")
+
+        publish()
+
+        assertSent(1, Kind.PUBLISH)
+        val updated = publishedEntry().findChild("updated")?.content
+        assertEquals(parseElement(atomEntry(ITEM, title = "New title", content = contents("New text"), updated = updated, more = EXTRAS + marker)).xml(), publishedEntry().xml())
     }
 
     @Test
@@ -231,7 +250,7 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertWritten("New text")
         publish()
         assertSent(2, Kind.PUBLISH)
-        assertEquals("New text", publishedEntry(1).findChild("content")?.content)
+        assertEquals("New text", publishedEntry(1).children.last { it.name == "content" }.content)
         assertEquals(listOf("A new post"), drafts().map { it["body"] })
     }
 
@@ -250,7 +269,7 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertWritten("My version")
         publish()
         assertSent(1, Kind.PUBLISH)
-        assertEquals("My version", publishedEntry().findChild("content")?.content)
+        assertEquals("My version", publishedEntry().children.last { it.name == "content" }.content)
     }
 
     @Test
@@ -298,7 +317,7 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertSent(2, Kind.PUBLISH)
         assertTrue("the post was not read again before the second try", server.sent(Kind.ITEM).size > reads)
         assertNoDraft(ITEM)
-        assertEquals("New text", parseElement(server.node!!.items[ITEM]!!).findChild("content")?.content)
+        assertEquals("New text", parseElement(server.node!!.items[ITEM]!!).children.last { it.name == "content" }.content)
     }
 
     @Test
@@ -316,7 +335,7 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertSent(2, Kind.PUBLISH)
         assertNotEquals("the deleted post is back", ITEM, publishedItem(1).getAttribute("id"))
         assertNotEquals(publishedEntry(0).findChild("id")?.content, publishedEntry(1).findChild("id")?.content)
-        assertEquals("New text", publishedEntry(1).findChild("content")?.content)
+        assertEquals("New text", publishedEntry(1).children.last { it.name == "content" }.content)
     }
 
     @Test
@@ -960,7 +979,8 @@ internal class BlogEditTest : BlogPublishFixture() {
     @Test
     fun aRowIsMeasuredByEveryTextItHolds() {
         val row = BlogDrafts.Draft("a", "item:i", "i", "", "", "", savedAt = 0)
-        val full = row.copy(atomId = "x".repeat(512 * 1024 - 8))
+        // Without the other texts: "a", "item:i", "i", "markdown" and "auto".
+        val full = row.copy(atomId = "x".repeat(512 * 1024 - 20))
         assertTrue("a row of exactly 512 KiB does not fit", BlogPublisher.fits(full))
         assertFalse("a row over 512 KiB fits", BlogPublisher.fits(full.copy(atomId = full.atomId + "x")))
     }

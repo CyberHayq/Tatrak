@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.microblog.BlogPublisher
+import am.cyberhayq.chat.microblog.BlogMarkdown
 import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
 import android.os.Looper
 import eu.siacs.conversations.ui.BlogServer.Companion.ACCESS
@@ -53,7 +54,8 @@ internal class BlogPublishTest : BlogPublishFixture() {
 
         assertSent(1, Kind.PUBLISH)
         val entry = publishedEntry()
-        assertEquals("A\nB\nC", entry.findChild("content", "http://www.w3.org/2005/Atom")?.content)
+        // The Markdown beside the XHTML: a backslash before a line break keeps it.
+        assertEquals("A\\\nB\\\nC", entry.children.single { it.name == "content" && it.getAttribute("type") == "text" }.content)
     }
 
     @Test
@@ -585,9 +587,12 @@ internal class BlogPublishTest : BlogPublishFixture() {
         assertEquals("http://www.w3.org/2005/Atom", entry.namespace)
         assertTrue("atom:id ${entry.text("id")}", Regex("tag:example\\.com,\\d{4}-\\d{2}-\\d{2}:$id").matches(entry.text("id").orEmpty()))
         assertEquals("First post", entry.text("title"))
-        val content = entry.children.single { it.name == "content" }
-        assertEquals("text", content.getAttribute("type"))
-        assertEquals("Hello & <welcome>", content.content)
+        // XHTML first, then the text escaped as Markdown (rich-plan Decision 1).
+        assertEquals(listOf("xhtml", "text"), entry.children.filter { it.name == "content" }.map { it.getAttribute("type") })
+        val content = entry.children.last { it.name == "content" }
+        // The wire text pinned, not computed by the code under test (code review 3b-1, test notes).
+        assertEquals("Hello & \\<welcome>", content.content)
+        assertEquals("Hello & <welcome>", BlogMarkdown.visibleText(content.content))
         assertNotNull("no published time", entry.text("published"))
         assertEquals(entry.text("published"), entry.text("updated"))
         val author = entry.children.single { it.name == "author" }
@@ -596,7 +601,7 @@ internal class BlogPublishTest : BlogPublishFixture() {
     }
 
     @Test
-    fun aPostNeedsNoTitle() {
+    fun aPostWithoutATitleGetsADerivedOne() {
         server.node = BlogServer.Node()
         openComposer()
         write("Only text")
@@ -604,8 +609,9 @@ internal class BlogPublishTest : BlogPublishFixture() {
         publish()
 
         assertSent(1, Kind.PUBLISH)
+        // Movim hides an entry without a title (rich-plan Decision 2).
         assertEquals(1, publishedEntry().children.count { it.name == "title" })
-        assertEquals("", publishedEntry().text("title").orEmpty())
+        assertEquals("Only text", publishedEntry().text("title").orEmpty())
     }
 
     @Test

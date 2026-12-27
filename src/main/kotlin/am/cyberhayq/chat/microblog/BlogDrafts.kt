@@ -26,6 +26,10 @@ internal class BlogDrafts(private val service: XmppConnectionService) {
         val opState: String? = null,
         val opEntry: String? = null,
         val savedAt: Long,
+        /** [PLAIN] for a draft saved before formatting existed, else [MARKDOWN]: [body] holds that form. */
+        val markup: String = MARKDOWN,
+        /** [AUTO], or the author's Post or Article choice. */
+        val format: String = AUTO,
     )
 
     /** The draft in [slot]; null when there is none or it cannot be read. */
@@ -48,13 +52,13 @@ internal class BlogDrafts(private val service: XmppConnectionService) {
     }
 
     private fun read(db: SQLiteDatabase, key: BlogOperations.Key): Draft? = db.rawQuery(
-        "SELECT account_uuid, slot, item_id, atom_id, title, body, base, op, op_state, op_entry, saved_at FROM $DRAFT WHERE account_uuid = ? AND slot = ?",
+        "SELECT account_uuid, slot, item_id, atom_id, title, body, base, op, op_state, op_entry, saved_at, markup, format FROM $DRAFT WHERE account_uuid = ? AND slot = ?",
         arrayOf(key.account, key.slot),
     ).use { c -> if (c.moveToFirst()) c.draft() else null }
 
     private fun Cursor.draft() = Draft(
         getString(0), getString(1), getString(2), getString(3), getString(4), getString(5),
-        getString(6), getString(7), getString(8), getString(9), getLong(10),
+        getString(6), getString(7), getString(8), getString(9), getLong(10), getString(11), getString(12),
     )
 
     /** False when the draft was not stored. */
@@ -76,9 +80,9 @@ internal class BlogDrafts(private val service: XmppConnectionService) {
     suspend fun delete(account: String, slot: String): Boolean = stored { remove(it, account, slot) } != null
 
     private fun write(db: SQLiteDatabase, draft: Draft) = db.execSQL(
-        "INSERT OR REPLACE INTO $DRAFT (account_uuid, slot, item_id, atom_id, title, body, base, op, op_state, op_entry, saved_at)" +
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        with(draft) { arrayOf<Any?>(account, slot, itemId, atomId, title, body, base, op, opState, opEntry, savedAt) },
+        "INSERT OR REPLACE INTO $DRAFT (account_uuid, slot, item_id, atom_id, title, body, base, op, op_state, op_entry, saved_at, markup, format)" +
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        with(draft) { arrayOf<Any?>(account, slot, itemId, atomId, title, body, base, op, opState, opEntry, savedAt, markup, format) },
     )
 
     private fun remove(db: SQLiteDatabase, account: String, slot: String) =
@@ -98,6 +102,9 @@ internal class BlogDrafts(private val service: XmppConnectionService) {
     companion object {
         /** The new post of an account. No item's slot can be this one: an item may have any ID. */
         const val NEW = "new"
+        const val PLAIN = "plain"
+        const val MARKDOWN = "markdown"
+        const val AUTO = "auto"
         private const val ITEM = "item:"
 
         /** The place of the edit of [item], or of the new post. */

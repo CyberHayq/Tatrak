@@ -100,4 +100,17 @@ object BlogReaderSchema {
                 " saved_at INTEGER NOT NULL, PRIMARY KEY(account_uuid, slot))",
         )
     }
+
+    /**
+     * For `DatabaseBackend.onCreate` after [addPublishing] and its upgrade step to 74: a draft's markup
+     * (`plain` for every older row, which stays plain text until its author saves it) and its Post or
+     * Article choice; a cached post's format and its Markdown (null for a plain or XHTML-only entry).
+     */
+    @JvmStatic
+    fun addRich(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE $DRAFT ADD COLUMN markup TEXT NOT NULL DEFAULT 'plain'")
+        db.execSQL("ALTER TABLE $DRAFT ADD COLUMN format TEXT NOT NULL DEFAULT 'auto'")
+        db.execSQL("ALTER TABLE $POST ADD COLUMN format TEXT")
+        db.execSQL("ALTER TABLE $POST ADD COLUMN rich TEXT")
+    }
 }

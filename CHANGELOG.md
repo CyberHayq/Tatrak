@@ -45,6 +45,11 @@ nothing about them is requested or announced.
   a publication the server has not confirmed stays locked until it is checked again.
   Posts with formatting Tatrak cannot write back faithfully are not offered for
   editing. Edited posts carry an edited label.
+- Format posts: bold, italic, strikethrough, code, links, headings, quotes and lists, in a
+  visual editor or as Markdown. A text over 500 characters is suggested as an article,
+  and you can choose either form. The feed shows an article as a card with its beginning;
+  the viewer shows the whole text. Other XMPP clients get the same post as XHTML and as
+  Markdown text.
 
 ## 0.9.0-beta.6
 

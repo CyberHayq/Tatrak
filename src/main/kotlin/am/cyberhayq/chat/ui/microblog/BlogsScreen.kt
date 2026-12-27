@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.microblog.BlogAlerts
 import am.cyberhayq.chat.microblog.BlogDrafts
+import am.cyberhayq.chat.microblog.BlogMarkdown
 import am.cyberhayq.chat.microblog.BlogFeedCache
 import am.cyberhayq.chat.microblog.BlogOperations
 import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
@@ -218,7 +219,10 @@ private fun FeedPage(
                 }
                 items(operations.drafts(input.selected).mapNotNull { row -> row.status()?.let { row to it } }) { (row, status) ->
                     ListItem(
-                        headlineContent = { Text(row.title.ifBlank { row.body }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        headlineContent = {
+                            val text = row.title.ifBlank { if (row.markup == BlogDrafts.MARKDOWN) BlogMarkdown.visibleText(row.body) else row.body }
+                            Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        },
                         supportingContent = { Text(stringResource(status)) },
                         modifier = Modifier.clickable { compose(row.account, row.slot) },
                     )
@@ -341,14 +345,15 @@ internal fun BlogCards(
             val text = card.post.text
             val unread = card.unread
             val unreadLabel = stringResource(R.string.tatrak_blog_unread)
+            val account = card.readers.singleOrNull()?.id
             ListItem(
                 headlineContent = {
-                    Text(
-                        text.title ?: text.body.orEmpty(),
+                    if (text.title != null) Text(
+                        text.title,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null,
-                    )
+                    ) else PostPreview(text, account, if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null)
                 },
                 overlineContent = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -360,7 +365,7 @@ internal fun BlogCards(
                     }
                 },
                 supportingContent = if (text.title != null && text.body != null) {
-                    { Text(text.body, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+                    { PostPreview(text, account) }
                 } else null,
                 trailingContent = cache?.operations?.owner(card.post.link.publisher)?.let { owner ->
                     { OwnPostMenu(cache.operations, owner.uuid, card.post.link.id, text) }

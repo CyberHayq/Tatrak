@@ -225,7 +225,7 @@ internal class BlogDraftsTest : BlogPublishFixture() {
         assertFalse("the text is still reported as not saved", shown(NOT_SAVED))
         publish()
         assertSent(1, Kind.PUBLISH)
-        assertEquals("First", publishedEntry().findChild("content")?.content)
+        assertEquals("First", publishedText())
     }
 
     @Test
@@ -242,7 +242,7 @@ internal class BlogDraftsTest : BlogPublishFixture() {
         service.blogFeedCache.executor = java.util.concurrent.Executor { it.run() }
         while (writes.isNotEmpty()) writes.removeFirst().run()
         assertSent(1, Kind.PUBLISH)
-        assertEquals("Hello", publishedEntry().findChild("content")?.content)
+        assertEquals("Hello", publishedText())
         assertNoDraft()
     }
 
@@ -256,7 +256,7 @@ internal class BlogDraftsTest : BlogPublishFixture() {
 
         catchUp(storage)
         assertSent(1, Kind.PUBLISH)
-        assertEquals("First", publishedEntry().findChild("content")?.content)
+        assertEquals("First", publishedText())
         assertNoDraft()
     }
 
@@ -410,7 +410,7 @@ internal class BlogDraftsTest : BlogPublishFixture() {
         publish()
 
         assertSent(1, Kind.PUBLISH)
-        assertEquals(10_922, publishedEntry().findChild("content")?.content?.length)
+        assertEquals(10_922, publishedText()?.length)
     }
 
     @Test
@@ -696,4 +696,7 @@ internal class BlogDraftsTest : BlogPublishFixture() {
         const val SAVE = 1_100L
         const val TIMEOUT = 16_000L
     }
+
+    /** The text the post was published with: its `type="text"` content, the Markdown after the XHTML (rich-plan Decision 1). */
+    private fun publishedText() = publishedEntry().children.single { it.name == "content" && it.getAttribute("type") == "text" }.content
 }

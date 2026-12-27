@@ -26,7 +26,8 @@ class PostWireFormatTest {
     @Test
     fun plainContentBesideXhtmlIsReadOnce() {
         val iq = response(mixedParagraph, "<content type='text'>$body</content>")
-        assertEquals(PostResult.Content(null, body), PostReader.decode(iq, itemId))
+        // A text content beside an XHTML one is Markdown (rich-plan Decision 4).
+        assertEquals(PostResult.Content(null, body, rich = body), PostReader.decode(iq, itemId))
     }
 
     @Test

@@ -97,4 +97,34 @@
         <item quantity="many">Осталось %1$d байт</item>
         <item quantity="other">Осталось %1$d байта</item>
     </plurals>
+    <string name="tatrak_blog_mode_markdown">Markdown</string>
+    <string name="tatrak_blog_mode_visual">Визуально</string>
+    <string name="tatrak_blog_bold">Жирный</string>
+    <string name="tatrak_blog_italic">Курсив</string>
+    <string name="tatrak_blog_strike">Зачёркнутый</string>
+    <string name="tatrak_blog_code">Код</string>
+    <string name="tatrak_blog_link">Ссылка</string>
+    <string name="tatrak_blog_link_url">Адрес</string>
+    <string name="tatrak_blog_undo">Отменить</string>
+    <string name="tatrak_blog_block">Блок</string>
+    <string name="tatrak_blog_block_paragraph">Абзац</string>
+    <string name="tatrak_blog_block_heading">Заголовок</string>
+    <string name="tatrak_blog_block_bullet">Маркированный список</string>
+    <string name="tatrak_blog_block_numbered">Нумерованный список</string>
+    <string name="tatrak_blog_block_quote">Цитата</string>
+    <string name="tatrak_blog_block_code">Блок кода</string>
+    <string name="tatrak_blog_format_post">Пост</string>
+    <string name="tatrak_blog_format_article">Статья</string>
+    <string name="tatrak_blog_unsupported_question">Визуальный редактор уберёт эти части текста:</string>
+    <string name="tatrak_blog_unsupported_drop">Убрать</string>
+    <string name="tatrak_blog_link_confirm_title">Открыть эту ссылку?</string>
+    <string name="tatrak_blog_link_open">Открыть</string>
+    <string name="tatrak_blog_style_refused">Этот стиль здесь не сохранится</string>
+    <string name="tatrak_blog_change_refused">Это изменение нельзя сохранить в оформленной записи</string>
+    <string name="tatrak_blog_over_limit">Текст превысил бы предельный размер</string>
+    <string name="tatrak_blog_too_many_blocks">В посте может быть не больше 200 блоков</string>
+    <string name="tatrak_blog_convert_question">Изменить вид черновика?</string>
+    <string name="tatrak_blog_convert_text">В тексте с форматированием нет пробелов в начале и конце строк и больше одной пустой строки подряд, а абзацы после 200-го объединяются. Этот черновик изменится.</string>
+    <string name="tatrak_blog_convert">Преобразовать</string>
+    <string name="tatrak_blog_title_needed">Добавьте заголовок: в тексте нет слов, из которых его можно взять</string>
 </resources>

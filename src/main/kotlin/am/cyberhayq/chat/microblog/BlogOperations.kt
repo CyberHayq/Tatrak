@@ -258,6 +258,26 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         // Each step may have taken the account offline: then all of it is checked again once it is back.
         ready(account.uuid) ?: return Phase.Waiting
         if (!account.xmppConnection.getManager(PepManager::class.java).hasPublishOptions()) return Phase.Stopped(R.string.tatrak_blog_no_options)
+        // An old plain draft goes out as 3a wrote it, so it reads as written (code review 3b-1, 2).
+        val plain = row.markup == BlogDrafts.PLAIN
+        val entry = first ?: if (base != null) BlogPublisher.edited(base, row.title, row.body, row.format, plain) else BlogPublisher.entry(account, row.atomId, row.title, row.body, row.format, plain)
+        val xml = BlogPublisher.xml(entry)
+        val sending = row.copy(op = if (base != null) EDIT else CREATE, opState = SENDING, opEntry = xml)
+        // Its XHTML can be several times the text: an entry that cannot be read back is not sent, and nothing is written for it (rich-plan Decision 10).
+        // The row is measured in the longest state it can take: a lost answer or a restart makes it unresolved.
+        if (first == null && !BlogPublisher.fits(base, xml) || !BlogPublisher.fits(sending.copy(opState = UNRESOLVED))) {
+            return Phase.Stopped(R.string.tatrak_blog_too_large)
+        }
+        BlogMarkdown.reading(BlogMarkdown.large(xml)) {
+            val read = BlogPublisher.parsed(xml)
+            when {
+                // The writer drops some characters: the server would get another text than the author's.
+                read?.let(BlogPublisher::revision) != BlogPublisher.revision(entry) -> R.string.tatrak_blog_unsendable
+                // What Tatrak's own readers would drop is not sent either (review of the 3b-1 fixes, round 3, 3).
+                first == null && read?.let(PostReader::bounded) == null -> R.string.tatrak_blog_too_large
+                else -> null
+            }
+        }?.let { return Phase.Stopped(it) }
         var blog = BlogPublisher.settings(account)
         ready(account.uuid) ?: return Phase.Waiting
         val accepted = accepted(account.uuid)
@@ -279,14 +299,6 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         }
         blog as Settings.Blog
         if (asks(blog.limit, accepted)) return Phase.Limit(blog.limit, blog.raisable, shown)
-        val entry = first ?: if (base != null) BlogPublisher.edited(base, row.title, row.body) else BlogPublisher.entry(account, row.atomId, row.title, row.body)
-        val xml = BlogPublisher.xml(entry)
-        // The writer drops some characters: the server would get another text than the author's.
-        if (BlogPublisher.parsed(xml)?.let(BlogPublisher::revision) != BlogPublisher.revision(entry)) return Phase.Stopped(R.string.tatrak_blog_unsendable)
-        val sending = row.copy(op = if (base != null) EDIT else CREATE, opState = SENDING, opEntry = xml)
-        // Escaping can make the entry several times the text: a row too large to read back would lose the draft.
-        // Measured in the longest state it can take: a lost answer or a restart makes it unresolved.
-        if (!BlogPublisher.fits(sending.copy(opState = UNRESOLVED))) return Phase.Stopped(R.string.tatrak_blog_too_large)
         if (!mark(key, sending)) {
             rows[key] = row
             return Phase.Stopped(R.string.tatrak_blog_draft_failed)
@@ -296,6 +308,7 @@ internal class BlogOperations(private val service: XmppConnectionService) {
             Outcome.Done -> complete(account, key)
             is Outcome.Refused -> {
                 settled(key, if (first != null) row else row.copy(op = null, opState = null, opEntry = null))?.let { return it }
+                if (outcome.tooBig()) return Phase.Stopped(R.string.tatrak_blog_too_large)
                 if (!outcome.preconditionNotMet()) return Phase.Stopped(R.string.tatrak_blog_refused)
                 settings[account.uuid] = BlogPublisher.settings(account)
                 Phase.Stopped(R.string.tatrak_blog_config_changed)
@@ -341,7 +354,7 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         val row = rows[key] ?: return@withContext null
         val account = service.accounts.firstOrNull { it.uuid == key.account } ?: return@withContext null
         val draft = newDraft(account, if (key.item == null) key.slot else BlogDrafts.replacement())
-            .copy(title = row.title, body = row.body, savedAt = System.currentTimeMillis())
+            .copy(title = row.title, body = row.body, markup = row.markup, format = row.format, savedAt = System.currentTimeMillis())
         if (!store.replace(key.slot, draft)) {
             phases[key] = Phase.Stopped(R.string.tatrak_blog_draft_failed)
             return@withContext null
@@ -356,15 +369,9 @@ internal class BlogOperations(private val service: XmppConnectionService) {
         val row = rows[key] ?: return@start null
         when (val held = BlogPublisher.read(account, row.itemId)) {
             is Exact.Entry -> {
-                if (!BlogPublisher.editable(held.entry)) return@start Phase.Stopped(R.string.tatrak_blog_formatting)
-                val base = BlogPublisher.xml(held.entry)
-                if (!BlogPublisher.fits(base)) return@start Phase.Stopped(R.string.tatrak_blog_too_large)
+                val base = BlogPublisher.base(held.entry) { return@start Phase.Stopped(it) }
                 val own = row.title.isNotEmpty() || row.body.isNotEmpty()
-                val newer = row.copy(
-                    title = if (own) row.title else BlogPublisher.text(held.entry, "title"),
-                    body = if (own) row.body else BlogPublisher.text(held.entry, "content"),
-                    base = base, op = null, opState = null, opEntry = null,
-                )
+                val newer = (if (own) row else BlogPublisher.held(row, held.entry)).copy(base = base, op = null, opState = null, opEntry = null)
                 if (mark(key, newer)) null else Phase.Stopped(R.string.tatrak_blog_draft_failed)
             }
             // A deletion is done then.
@@ -405,13 +412,14 @@ internal class BlogOperations(private val service: XmppConnectionService) {
             Exact.Denied, Exact.Failed -> return stopped(account, R.string.tatrak_blog_connection)
         }
         val revision = BlogPublisher.revision(held)
+        val large = !PostReader.within(held, BlogMarkdown.SMALL)
         if (revision != shown.revision) {
             service.blogFeedCache.reread(account, account.jid.asBareJid())
-        } else if (rows[key] == draft && key !in typing && (asked == generation || !answered && BlogPublisher.faithful(held))) {
+        } else if (rows[key] == draft && key !in typing && (asked == generation || !answered && BlogMarkdown.reading(large) { BlogPublisher.faithful(held) })) {
             // The revision of an entry the parser cut says nothing of what it dropped, so only a fresh answer counts there.
             return retract(account, key, held, generation)
         }
-        val fresh = PostReader.content(held) ?: PostResult.Content(null, null)
+        val fresh = BlogMarkdown.reading(large) { PostReader.content(held) } ?: PostResult.Content(null, null)
         return Phase.Confirm(fresh.copy(revision = revision), changed = shown.revision != null && revision != shown.revision, generation)
     }
 
@@ -436,8 +444,8 @@ internal class BlogOperations(private val service: XmppConnectionService) {
             .copy(op = DELETE, opState = SENDING)
         // Without a copy that reads back as it is, or room for it, a lost answer leaves a conflict that is asked about again.
         // Measured in the longest state it can take: a lost answer or a restart makes it unresolved.
-        val sending = deleting.copy(opEntry = BlogPublisher.xml(held)).takeIf { BlogPublisher.faithful(held) && BlogPublisher.fits(it.copy(opState = UNRESOLVED)) }
-            ?: deleting.copy(opEntry = null)
+        val kept = BlogMarkdown.reading(!PostReader.within(held, BlogMarkdown.SMALL)) { BlogPublisher.xml(held).takeIf { BlogPublisher.faithful(held) } }
+        val sending = deleting.copy(opEntry = kept).takeIf { BlogPublisher.fits(it.copy(opState = UNRESOLVED)) } ?: deleting.copy(opEntry = null)
         if (!BlogPublisher.fits(sending.copy(opState = UNRESOLVED))) return Phase.Stopped(R.string.tatrak_blog_too_large)
         if (!mark(key, sending)) {
             if (before == null) rows -= key else rows[key] = before
