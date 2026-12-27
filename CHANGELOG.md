@@ -46,6 +46,8 @@ nothing about them is requested or announced.
   Posts with formatting Tatrak cannot write back faithfully are not offered for
   editing. Edited posts carry an edited label.
 
+## 0.9.0-beta.6
+
 ### Contact presence
 - See who has the app open right now: a filled dot and "In the app". Contacts who are only
   connected get a ring and "Online", with the time they left the app when they share it.
@@ -84,7 +86,7 @@ nothing about them is requested or announced.
   and circles, and the title is larger. The search field and the open chat's header keep theirs.
 - With floating bars the bar for selected chats, messages and files is one shared bar instead of
   several separate pieces.
-- Armenian: the screens that still showed English text (blogs, scheduled messages, Activity,
+- Armenian: the screens that still showed English text (scheduled messages, Activity,
   My profile, video autoplay and others) are translated in both orthographies.
 
 ## 0.9.0-beta.5
