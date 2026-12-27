@@ -145,7 +145,7 @@ on both Prosody and ejabberd.
 
 Exploratory ideas, not accepted implementation commitments:
 
-- Next encryption step: the password mode (phase 2), which must also wrap the media keys carried in Tatrak backups.
+- Next encryption step: the password mode (phase 2). A PIN and fingerprint lock and a separate random key for backups come before it (owner, 2026-12-27; not built).
 - Standard OMEMO 2 is planned (owner, 2026-11-13: listed as "Planned" in the README); a post-quantum OMEMO profile (such as monocles' custom PQ profile) remains under assessment; no post-quantum session implementation is included. See backlog and [OMEMO 2 feasibility](../protocol/omemo2-feasibility.md).
 
 # Compose coverage: 34/54 screens

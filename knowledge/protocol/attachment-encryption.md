@@ -20,7 +20,7 @@ sources:
     title: Agent reports of 2026-11-08 (git-ignored; Codex opinion, Opus and Codex comparisons, briefs, session summary)
 ---
 
-Nothing here is implemented. Comparisons are from reading the source snapshots listed in
+Written before the implementation; phase 3 is done since 2026-11-16. Comparisons are from reading the source snapshots listed in
 reference sources; no app was built or run. Two independent
 agents (Opus 5.5 high, Codex gpt-6.1-sol high) wrote the comparisons; the coordinator re-checked
 the points where they disagreed and every finding below against the code.
@@ -62,7 +62,9 @@ the points where they disagreed and every finding below against the code.
   import after a lost Keystore key opens the old attachments, wallpapers and sticker packs still
   on disk.
   Accepted exposure: one account's backup (with its password and a folder copy) opens every
-  account's media; phase 2 must wrap these keys with its password.
+  account's media; phase 2 must wrap these keys with its password. Changed on 2026-12-27: with the
+  password mode on, a separate random backup key will open backups instead, so that a forgotten
+  password does not also lose the files. Not built yet.
 - **Jingle** (2026-11-09): the receiver reports success only after the encrypted store published
   the file (a logic change the owner allowed in `xmpp/jingle/`).
 - **Temporary plaintext** (voice revised 2026-11-09): voice stays OGG/Opus into a pipe on API
