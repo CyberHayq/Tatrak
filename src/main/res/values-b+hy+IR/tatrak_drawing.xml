@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_drawing_photo">Նկարել լուսանկարի վրայ</string>
+    <string name="tatrak_drawing_area">Նկարելու դաշտ</string>
+    <string name="tatrak_drawing_discard_title">Դեն նետե՞լ նկարածը։</string>
+    <string name="tatrak_drawing_cannot_open">Այս պատկերի վրայ հնարաւոր չէ նկարել</string>
+    <string name="tatrak_drawing_cannot_save">Չյաջողուեց պահպանել նկարածը</string>
+    <string name="tatrak_drawing_yellow">Դեղին</string>
+    <string name="tatrak_drawing_white">Սպիտակ</string>
+</resources>

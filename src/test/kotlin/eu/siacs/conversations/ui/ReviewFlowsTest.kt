@@ -219,15 +219,35 @@ class ReviewFlowsTest {
             return com.google.common.util.concurrent.Futures.immediateVoidFuture() as com.google.common.util.concurrent.ListenableFuture<Void>
         }
 
-        /** The message part of the real method (its first lines), without copying the file. */
-        override fun attachFileToConversation(conversation: Conversation, uri: android.net.Uri, type: String?): com.google.common.util.concurrent.ListenableFuture<Void> {
+        /** The files' copies, when a test holds or fails them: for every file, or by file name. */
+        var preparing: com.google.common.util.concurrent.ListenableFuture<*>? = null
+        val copies = HashMap<String, com.google.common.util.concurrent.ListenableFuture<*>>()
+
+        /** Without compression, as with "never": MimeUtils' List.of rejects null here, the app's desugared one does not. */
+        override fun prepareImageMessage(conversation: Conversation, uri: android.net.Uri, type: String?) = prepareFileMessage(conversation, uri, type)
+
+        /** The message part of the real method, without copying the file; its body is the file's name. */
+        override fun prepareFileMessage(conversation: Conversation, uri: android.net.Uri, type: String?): com.google.common.util.concurrent.ListenableFuture<Message> {
             attached += uri
-            val message = Message(conversation, "", conversation.nextEncryption)
+            val message = Message(conversation, uri.lastPathSegment, conversation.nextEncryption)
             if (!Message.configurePrivateFileMessage(message)) {
                 message.counterpart = conversation.nextCounterpart
                 message.type = Message.TYPE_FILE
             }
+            val copy = copies[uri.lastPathSegment] ?: preparing ?: com.google.common.util.concurrent.Futures.immediateVoidFuture()
+            return com.google.common.util.concurrent.Futures.transform(copy, { message }, com.google.common.util.concurrent.MoreExecutors.directExecutor())
+        }
+
+        /** The send after the copy, when a test fails it. */
+        var sending: com.google.common.util.concurrent.ListenableFuture<Void>? = null
+
+        override fun sendAlbum(messages: List<Message>) = messages.forEach { encryptIfNeededAndSend(it) }
+
+        /** As the real method: a sent file joins the end of the chat. */
+        override fun encryptIfNeededAndSend(message: Message): com.google.common.util.concurrent.ListenableFuture<Void> {
+            sending?.let { return it }
             sent += message
+            (message.conversation as Conversation).add(message)
             @Suppress("UNCHECKED_CAST")
             return com.google.common.util.concurrent.Futures.immediateVoidFuture() as com.google.common.util.concurrent.ListenableFuture<Void>
         }
@@ -260,6 +280,7 @@ class ReviewFlowsTest {
 
     @After
     fun stop() {
+        UploadSizeChecks.checked.clear()
         try {
             if (::controller.isInitialized) {
                 // Posts of the screens (the classic composer's postEditUiModification) run while they are attached.
@@ -1584,6 +1605,355 @@ class ReviewFlowsTest {
         assertEquals(activity.getString(R.string.tatrak_chat_changed_not_sent), org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
         switchTo(secondary as ChatFragment, first)
         assertEquals(emptyList<Message>(), service.sent)
+    }
+
+    // --- text typed with files attached: it goes right after them, as a message of its own ---
+
+    private val sentKinds get() = service.sent.map { (if (it.type == Message.TYPE_FILE) "file" else it.body) to it.conversation }
+
+    private fun withFileAndText(chat: ChatFragment, text: String) {
+        service.a.setOption(Account.OPTION_HTTP_UPLOAD_AVAILABLE, true)
+        model(chat).previews = generatedFile("photo.txt")
+        typeInto(chat, text)
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun textTypedWithAFileGoesRightAfterItWithOneTap() {
+        val (chat, first) = twoChats()
+        withFileAndText(chat, "under it")
+        chat.send()
+        idle()
+        assertEquals(listOf("file" to first, "under it" to first), sentKinds)
+        assertEquals("", model(chat).input.text)
+        assertEquals(emptyList<Attachment>(), model(chat).previews)
+    }
+
+    /** The text goes at once (a video can take minutes to compress); the file, added when it is ready, stands above it. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun textGoesAtOnceAndItsFileStandsAboveItWhenReady() {
+        val (chat, first, second) = twoChats()
+        val copy = com.google.common.util.concurrent.SettableFuture.create<Void?>()
+        service.preparing = copy
+        withFileAndText(chat, "under it")
+        chat.send()
+        idle()
+        assertEquals(listOf("under it" to first), sentKinds)
+        assertEquals("", model(chat).input.text)
+        typeInto(chat, "next")
+        switchTo(chat, second)
+        // as the service: a sent message joins the end of the chat
+        first.add(service.sent.single())
+        copy.set(null)
+        idle()
+        assertEquals(listOf("under it" to first, "file" to first), sentKinds)
+        assertEquals(listOf("photo.txt", "under it"), bodies(first))
+        assertEquals("next", first.draft?.message())
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun spacesTypedWithAFileAreNotSentAsAMessage() {
+        val (chat) = twoChats()
+        withFileAndText(chat, "  \n")
+        chat.send()
+        idle()
+        assertEquals(1, sentKinds.size)
+        assertEquals("  \n", model(chat).input.text)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun textIsSentWhenItsFileCannotBeCopied() {
+        val (chat, first) = twoChats()
+        service.preparing = com.google.common.util.concurrent.Futures.immediateFailedFuture<Any>(java.io.IOException("no space"))
+        withFileAndText(chat, "under it")
+        chat.send()
+        idle()
+        assertEquals(listOf("under it" to first), sentKinds)
+        assertEquals("", model(chat).input.text)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun aReplyWithAFileQuotesInTheText() {
+        val (chat, first) = twoChats()
+        val asked = Message(first, "Where?", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply { counterpart = peer }
+        first.add(asked)
+        chat.reply(asked.uuid)
+        withFileAndText(chat, "here")
+        chat.send()
+        idle()
+        assertEquals(listOf("file" to first, "> Where?\nhere" to first), sentKinds)
+        assertEquals(null, model(chat).reply)
+    }
+
+    /** As before: files picked during an edit go alone, the edit stays open. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun aFileSentDuringAnEditLeavesTheEditOpen() {
+        val (chat, first) = twoChats()
+        val own = Message(first, "typo", Message.ENCRYPTION_NONE, Message.STATUS_SEND_RECEIVED)
+        first.add(own)
+        chat.edit(own.uuid)
+        withFileAndText(chat, "fixed")
+        chat.send()
+        idle()
+        assertEquals(listOf("file" to first), sentKinds)
+        assertSame(own, first.correctingMessage)
+        assertEquals("fixed", model(chat).input.text)
+    }
+
+    /** The trust screen answered after nothing, a rotation or a process death: the file, then the text. */
+    private fun fileAndTextAfterTrust(text: String = "under it", recreate: () -> Unit) {
+        val trust = keysToTrust()
+        val (chat, first) = twoChats(Message.ENCRYPTION_AXOLOTL)
+        withFileAndText(chat, text)
+        chat.send()
+        val request = checkNotNull(shadowOf(activity).nextStartedActivityForResult)
+        assertEquals(TrustKeysActivity::class.java.name, request.intent.component?.className)
+        assertEquals(emptyList<Message>(), service.sent)
+        recreate()
+        backendConnected()
+        trust()
+        approve(request.requestCode)
+        assertEquals(listOf("file" to first, "under it" to first), sentKinds.map { it.copy(first = it.first.trim()) })
+        assertEquals("", model(secondary as ChatFragment).input.text)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun fileAndTextGoTogetherAfterTheKeyTrustScreen() = fileAndTextAfterTrust {}
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun fileAndTextGoTogetherAfterTheKeyTrustScreenAndAProcessDeath() = fileAndTextAfterTrust(recreate = ::restoreProcess)
+
+    /** The stored draft is trimmed: the restored text is still the one that was sent. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun spacesAroundTheTextDoNotKeepItFromItsFileAfterAProcessDeath() = fileAndTextAfterTrust(" under it ", ::restoreProcess)
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun textChangedDuringTheKeyTrustScreenStaysWhileTheFileGoes() {
+        val trust = keysToTrust()
+        val (chat, first) = twoChats(Message.ENCRYPTION_AXOLOTL)
+        withFileAndText(chat, "one")
+        val screen = trustScreenAfterSend(chat)
+        typeInto(chat, "two")
+        trust()
+        shadowOf(activity).receiveResult(screen, android.app.Activity.RESULT_OK, null)
+        idle()
+        assertEquals(listOf("file" to first), sentKinds)
+        assertEquals("two", model(chat).input.text)
+    }
+
+    /** A chat whose encryption is only the default, so it can change while the trust screen is open (a group made open). */
+    private fun chatWithDefaultOmemo(): Pair<ChatFragment, () -> Unit> {
+        var encryption = Message.ENCRYPTION_AXOLOTL
+        val c = object : Conversation(peer.toString(), service.a, peer, Conversation.MODE_SINGLE) {
+            override fun getNextEncryption() = encryption
+        }
+        service.chats += c
+        activity.switchToConversation(c)
+        fm.executePendingTransactions()
+        drainStartedActivities()
+        return (secondary as ChatFragment) to { encryption = Message.ENCRYPTION_NONE }
+    }
+
+    private fun approveAfterTheDefaultDropped(chat: ChatFragment, drop: () -> Unit, data: Intent?) {
+        val trust = keysToTrust()
+        val screen = trustScreenAfterSend(chat)
+        drop()
+        trust()
+        shadowOf(activity).receiveResult(screen, android.app.Activity.RESULT_OK, data)
+        idle()
+    }
+
+    private val approved get() = Intent().putExtra("disabled", false)
+
+    /** Sent for OMEMO, and nobody turned it off: nothing goes unencrypted, the file and the text stay in the composer. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun fileAndTextStayWhenTheChatLostItsEncryptionDuringTheTrustScreen() {
+        val (chat, drop) = chatWithDefaultOmemo()
+        withFileAndText(chat, "secret")
+        approveAfterTheDefaultDropped(chat, drop, approved)
+        assertEquals(emptyList<Message>(), service.sent)
+        assertEquals("secret", model(chat).input.text)
+        assertEquals(1, model(chat).previews.size)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
+    fun textStaysWhenTheChatLostItsEncryptionDuringTheTrustScreen() {
+        val (chat, drop) = chatWithDefaultOmemo()
+        typeInto(chat, "secret")
+        approveAfterTheDefaultDropped(chat, drop, approved)
+        assertEquals(emptyList<Message>(), service.sent)
+        assertEquals("secret", model(chat).input.text)
+    }
+
+    /** The trust screen's own "disable encryption" is a choice: the send goes on unencrypted, as before. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun fileAndTextGoWhenTheUserTurnedEncryptionOffOnTheTrustScreen() {
+        val (chat, drop) = chatWithDefaultOmemo()
+        withFileAndText(chat, "plain")
+        approveAfterTheDefaultDropped(chat, drop, Intent().putExtra("disabled", true))
+        assertEquals(listOf("file", "plain"), sentKinds.map { it.first })
+    }
+
+    /** Back on the trust screen, after nothing or a process death: nothing is sent, the file and the text stay in the composer. */
+    private fun backOnTheTrustScreen(recreate: () -> Unit) {
+        keysToTrust()
+        val (chat) = twoChats(Message.ENCRYPTION_AXOLOTL)
+        withFileAndText(chat, "look")
+        val file = model(chat).previews.single().uuid
+        chat.send()
+        val request = checkNotNull(shadowOf(activity).nextStartedActivityForResult)
+        recreate()
+        backendConnected()
+        activity.activityResultRegistry.dispatchResult(request.requestCode, android.app.Activity.RESULT_CANCELED, null)
+        idle()
+        assertEquals(emptyList<Pair<String, Conversation>>(), sentKinds)
+        val composer = model(secondary as ChatFragment)
+        assertEquals("look", composer.input.text)
+        assertEquals(listOf(file), composer.previews.map { it.uuid })
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun fileAndTextStayAfterBackOnTheKeyTrustScreen() = backOnTheTrustScreen {}
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun fileAndTextStayAfterAProcessDeathAndBackOnTheKeyTrustScreen() = backOnTheTrustScreen(::restoreProcess)
+
+    /** A location goes without the preview strip; after Back it waits there. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
+    fun aLocationWaitsInTheComposerAfterBackOnTheKeyTrustScreen() {
+        keysToTrust()
+        val (chat) = twoChats(Message.ENCRYPTION_AXOLOTL)
+        shadowOf(activity).receiveResult(pickLocation(chat), android.app.Activity.RESULT_OK, location())
+        idle()
+        val screen = checkNotNull(shadowOf(activity).nextStartedActivityForResult).intent
+        assertEquals(TrustKeysActivity::class.java.name, screen.component?.className)
+        shadowOf(activity).receiveResult(screen, android.app.Activity.RESULT_CANCELED, null)
+        idle()
+        assertEquals(listOf(Attachment.Type.LOCATION), model(chat).previews.map { it.type })
+    }
+
+    /** Another chat was opened meanwhile: the file of the first chat does not land in its composer. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun backOnTheKeyTrustScreenPutsNoFileIntoTheChatOpenedMeanwhile() {
+        keysToTrust()
+        val (chat, _, second) = twoChats(Message.ENCRYPTION_AXOLOTL)
+        withFileAndText(chat, "look")
+        val screen = trustScreenAfterSend(chat)
+        switchTo(chat, second)
+        shadowOf(activity).receiveResult(screen, android.app.Activity.RESULT_CANCELED, null)
+        idle()
+        assertEquals(emptyList<Pair<String, Conversation>>(), sentKinds)
+        assertEquals(emptyList<Attachment>(), model(chat).previews)
+    }
+
+    /** A message delayed on its way arrives between the text and its file: only the file moves, so it stays last and unread. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun aFileReadyLateLeavesADelayedIncomingMessageLastAndUnread() {
+        val (chat, first, second) = twoChats()
+        val copy = com.google.common.util.concurrent.SettableFuture.create<Void?>()
+        service.preparing = copy
+        withFileAndText(chat, "under it")
+        chat.send()
+        idle()
+        switchTo(chat, second)
+        val delayed = Message(first, "delayed", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+            counterpart = peer
+            setTime(service.sent.single().timeSent - 60_000)
+            markUnread()
+        }
+        first.add(service.sent.single())
+        first.add(delayed)
+        copy.set(null)
+        idle()
+        assertEquals(listOf("photo.txt", "under it", "delayed"), bodies(first))
+        assertEquals(1, first.unreadCount())
+    }
+
+    private fun bodies(c: Conversation) = ArrayList<Message>().also(c::populateWithMessages).map { it.body }
+
+    /** An own message from another device, delayed on its way, is not a file of this send: it stays where it arrived. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun aFileReadyLateLeavesAnOwnMessageFromAnotherDeviceInPlace() {
+        val (chat, first) = twoChats()
+        val copy = com.google.common.util.concurrent.SettableFuture.create<Void?>()
+        service.preparing = copy
+        withFileAndText(chat, "under it")
+        chat.send()
+        idle()
+        val text = service.sent.single()
+        first.add(text)
+        first.add(Message(first, "other device", Message.ENCRYPTION_NONE, Message.STATUS_SEND).apply { setTime(text.timeSent - 60_000) })
+        copy.set(null)
+        idle()
+        assertEquals(listOf("photo.txt", "under it", "other device"), bodies(first))
+    }
+
+    /** A long video before a small file: they stand as they were picked, not as they got ready. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun filesReadyInAnotherOrderStandAsPicked() {
+        val (chat, first) = twoChats()
+        val a = com.google.common.util.concurrent.SettableFuture.create<Void?>()
+        val b = com.google.common.util.concurrent.SettableFuture.create<Void?>()
+        service.copies["a.txt"] = a
+        service.copies["b.txt"] = b
+        withFileAndText(chat, "under them")
+        model(chat).previews = generatedFile("a.txt") + generatedFile("b.txt")
+        chat.send()
+        idle()
+        first.add(service.sent.single())
+        b.set(null)
+        idle()
+        assertEquals(listOf("b.txt", "under them"), bodies(first))
+        a.set(null)
+        idle()
+        assertEquals(listOf("a.txt", "b.txt", "under them"), bodies(first))
+    }
+
+    /** The chat's messages are read on other threads (history, receipts): none of them sees the file missing during its move. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])
+    fun aFileIsNeverMissingWhileItMovesAboveItsText() {
+        val (chat, first) = twoChats()
+        val copy = com.google.common.util.concurrent.SettableFuture.create<Void?>()
+        service.preparing = copy
+        withFileAndText(chat, "under it")
+        val seen = java.util.concurrent.CopyOnWriteArrayList<List<String>>()
+        val readers = ArrayList<Thread>()
+        val messages = object : ArrayList<Message>() {
+            override fun remove(element: Message): Boolean = super.remove(element).also {
+                // ends within the wait only when the list's lock is free in the middle of the move
+                readers += kotlin.concurrent.thread { seen += bodies(first) }.apply { join(500) }
+            }
+        }
+        ReflectionHelpers.setField(first, "messages", messages)
+        chat.send()
+        idle()
+        first.add(service.sent.single())
+        copy.set(null)
+        idle()
+        readers.forEach { it.join(5_000) }
+        assertEquals(listOf(listOf("photo.txt", "under it")), seen.toList())
     }
 
     /** As after process death: a new activity, view model and fragments from the saved state, the service not bound yet. */

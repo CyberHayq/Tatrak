@@ -263,8 +263,38 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   [security stays untouched](../decisions/security-untouched.md).
 - Attachments through the service's existing `attach*ToConversation` methods
   (encryption stays inside the service).
-- Gallery, file and camera picks wait in a preview strip that replaces the text field until Send
-  (classic `MediaPreviewAdapter` behaviour, no caption); each has a remove button.
+- Gallery, file and camera picks wait in a preview strip above the text field until Send; each has
+  a remove button. Text typed with them is sent on the same tap as a message of its own
+  (`sendAfter`), with the reply's quote, dated after the files. It waits for neither their
+  preparation nor their upload. The service adds a file to the chat only when it is prepared, so
+  `filesAbove` then moves the files of that send, and only them, to directly above it in the order
+  they were picked (`Conversation.moveAbove`, one step under the message list's lock): a delayed
+  incoming message keeps its place and stays unread, and so does an own one from another device. Text changed while the
+  key-trust screen was open stays in the composer. If the chat no longer uses OMEMO when that screen
+  returns, and the user did not turn it off there, nothing is sent and the files go back to the strip; so they do
+  after Back on that screen, unless another chat was opened meanwhile. In an edit, a group private message, PGP or scheduling the files go alone.
+- A tap on a photo in the preview strip opens it for drawing with a finger (`PhotoDrawing`,
+  `PhotoDrawingScreen`; owner, 2026-12-27): five colours, undo, done. The photo is decoded upright (all
+  eight EXIF orientations) with a long side of at most 1920 px; beyond 21:9 (a long screenshot, sent
+  uncompressed) it keeps its size up to 12 million pixels, so text stays readable. Done writes a new encrypted file of
+  the media store from the pixels only, so no EXIF; JPEG, or PNG when it is transparent. The copy is a new
+  preview with its own id (the thumbnail cache goes by it) and is deleted like a camera draft
+  (`cameraDrafts`): when removed, redrawn or left. Sending compresses it like any
+  photo (see the next item); a transparent PNG is adopted as the message's file. Lines are
+  kept as fractions of the picture, so a rotation, the screen size and the saved state (at most 20,000
+  points) do not matter. A copy that gets ready while the chat is in the background waits for its
+  return (`ChatViewModel.started`): the saved state still names the old photo, which must exist if
+  the process ends. Not offered for GIF, animated WebP, video and pictures attached as files.
+  The strip's tap area lies beside the remove button, not around it: that button's 48 dp touch
+  target reached the middle of the thumbnail and took its taps.
+- A camera photo or a drawn-on copy waits as an encrypted draft in the media store. The compression
+  (`FileBackend.copyImageToPrivateStorage`, `unusualBounds`) reads it decrypted through
+  `openDecrypted`, writes the compressed picture without EXIF as a new store file and deletes the
+  draft only after that commit; a failed write keeps it, and the photo goes back to the strip of its
+  chat (`backIfNotWritten`, any picked photo); when another chat is open or the chat was left, it is
+  dropped and its draft deleted. With compression off, for a picture longer
+  or wider than 21:9 and for one with transparency, the draft itself becomes the message's file,
+  EXIF included.
 - Header: call buttons for one-to-one chats (`RtpCallStarter`) and a menu with search, mute, pin,
   wallpaper, archive, clear history, block / unblock and the classic view. Long-press menu extras
   (edit history, error text, open with, delete file, copy link / URL, Forward) copy the classic

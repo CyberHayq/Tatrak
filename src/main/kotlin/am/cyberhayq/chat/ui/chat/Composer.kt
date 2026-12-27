@@ -231,9 +231,9 @@ fun Composer(
     BackHandler(enabled = panel != KeyboardPanel.NONE) { panel = KeyboardPanel.NONE }
     // a private message is text only: an open attach panel closes
     LaunchedEffect(privateTo != null) { if (privateTo != null && panel == KeyboardPanel.ATTACH) panel = KeyboardPanel.NONE }
-    // NONE asks the keyboard back, except while picked attachments hide the text field
+    // NONE asks the keyboard back
     val onPanel: (KeyboardPanel) -> Unit = { next ->
-        leaving = if (next == KeyboardPanel.NONE && previews.isEmpty()) (if (panel != KeyboardPanel.NONE) panel else leaving) else KeyboardPanel.NONE
+        leaving = if (next == KeyboardPanel.NONE) (if (panel != KeyboardPanel.NONE) panel else leaving) else KeyboardPanel.NONE
         panel = next
     }
     val emojiPicker = remember { EmojiPickerSlot() }
@@ -282,7 +282,7 @@ fun Composer(
     }
     val mentions =
         rememberMentionSuggestions(
-            composer.mentions && composer.canWrite && !composer.requiresClassic && previews.isEmpty(),
+            composer.mentions && composer.canWrite && !composer.requiresClassic,
             input,
             onInputChange,
             actions,
@@ -514,57 +514,44 @@ private fun InputRow(
     fun toggle(target: KeyboardPanel) {
         if (panel == target) {
             onPanel(KeyboardPanel.NONE)
-            if (previews.isEmpty()) {
-                focus.requestFocus()
-                keyboard?.show()
-            }
+            focus.requestFocus()
+            keyboard?.show()
         } else {
             keyboard?.hide()
             onPanel(target)
         }
     }
-    Row(
-        verticalAlignment = Alignment.Bottom,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(end = 2.dp),
-    ) {
-        if (recording.active) {
-            RecordingIndicator(recording, locked, slide, actions, Modifier.weight(1f))
-        } else if (previews.isNotEmpty()) {
-            // as the classic screen: the strip takes the text field's place until Send
-            PreviewStrip(previews, actions, Modifier.weight(1f))
-            if (!textOnly) {
-                IconButton(onClick = { toggle(KeyboardPanel.ATTACH) }, modifier = Modifier.padding(bottom = 1.dp)) {
+    Column {
+        if (previews.isNotEmpty() && !recording.active) PreviewStrip(previews, actions, Modifier.fillMaxWidth())
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(end = 2.dp),
+        ) {
+            if (recording.active) {
+                RecordingIndicator(recording, locked, slide, actions, Modifier.weight(1f))
+            } else {
+                // the chat's ad-hoc commands (XEP-0050): Telegram's bot menu pill, an icon once typing starts
+                val openCommands = LocalCommandsButton.current
+                val ime = WindowInsets.ime
+                val density = LocalDensity.current
+                val imeUp by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+                AnimatedVisibility(openCommands != null, enter = scaleIn(initialScale = 0.6f) + fadeIn(), exit = scaleOut() + fadeOut()) {
+                    CommandsButton(
+                        expanded = input.text.isEmpty() && !imeUp && panel == KeyboardPanel.NONE,
+                        onClick = { openCommands?.invoke() },
+                        modifier = Modifier.padding(start = 8.dp, bottom = 9.dp),
+                    )
+                }
+                val emojiOpen = panel == KeyboardPanel.EMOJI
+                IconButton(onClick = { toggle(KeyboardPanel.EMOJI) }, modifier = Modifier.padding(bottom = 1.dp)) {
                     Icon(
-                        painterResource(R.drawable.ic_attach_file_24dp),
-                        contentDescription = stringResource(R.string.tatrak_chat_attach),
+                        painterResource(if (emojiOpen) R.drawable.ic_keyboard_24dp else R.drawable.tatrak_ic_emoji_24dp),
+                        contentDescription =
+                            stringResource(if (emojiOpen) R.string.tatrak_chat_keyboard else R.string.tatrak_chat_emoji),
                         tint = colors.onSurfaceVariant,
                     )
                 }
             }
-        } else {
-            // the chat's ad-hoc commands (XEP-0050): Telegram's bot menu pill, an icon once typing starts
-            val openCommands = LocalCommandsButton.current
-            val ime = WindowInsets.ime
-            val density = LocalDensity.current
-            val imeUp by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-            AnimatedVisibility(openCommands != null, enter = scaleIn(initialScale = 0.6f) + fadeIn(), exit = scaleOut() + fadeOut()) {
-                CommandsButton(
-                    expanded = input.text.isEmpty() && !imeUp && panel == KeyboardPanel.NONE,
-                    onClick = { openCommands?.invoke() },
-                    modifier = Modifier.padding(start = 8.dp, bottom = 9.dp),
-                )
-            }
-            val emojiOpen = panel == KeyboardPanel.EMOJI
-            IconButton(onClick = { toggle(KeyboardPanel.EMOJI) }, modifier = Modifier.padding(bottom = 1.dp)) {
-                Icon(
-                    painterResource(if (emojiOpen) R.drawable.ic_keyboard_24dp else R.drawable.tatrak_ic_emoji_24dp),
-                    contentDescription =
-                        stringResource(if (emojiOpen) R.string.tatrak_chat_keyboard else R.string.tatrak_chat_emoji),
-                    tint = colors.onSurfaceVariant,
-                )
-            }
-        }
-        if (previews.isEmpty()) {
             val interactions = remember { MutableInteractionSource() }
             val pressed by interactions.collectIsPressedAsState()
             // tapping the field brings the keyboard back in place of the panel
@@ -645,26 +632,26 @@ private fun InputRow(
                     )
                 }
             }
-        }
-        val canSend = input.text.isNotEmpty() || editing || locked || previews.isNotEmpty()
-        AnimatedContent(
-            targetState = canSend,
-            transitionSpec = {
-                (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith
-                    (scaleOut(targetScale = 0.6f) + fadeOut())
-            },
-            label = "send",
-            modifier = Modifier.padding(bottom = 1.dp),
-        ) { send ->
-            if (send) {
-                val schedulable = composer.canSchedule && input.text.isNotBlank() && !locked && !recording.active && previews.isEmpty()
-                SendButton(editing, schedulable, actions::scheduleMessage) { if (locked) actions.stopRecording(send = true) else send() }
-            } else if (!textOnly || recording.active) {
-                MicButton(recording, actions, onSlide = { slide = it }) { locked = true }
-            } else {
-                // a private message: the classic Send button shows Cancel here, which is the bar's X
-                IconButton(onClick = {}, enabled = false) {
-                    Icon(painterResource(R.drawable.ic_send_24dp), contentDescription = stringResource(R.string.tatrak_chat_send))
+            val canSend = input.text.isNotEmpty() || editing || locked || previews.isNotEmpty()
+            AnimatedContent(
+                targetState = canSend,
+                transitionSpec = {
+                    (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith
+                        (scaleOut(targetScale = 0.6f) + fadeOut())
+                },
+                label = "send",
+                modifier = Modifier.padding(bottom = 1.dp),
+            ) { send ->
+                if (send) {
+                    val schedulable = composer.canSchedule && input.text.isNotBlank() && !locked && !recording.active && previews.isEmpty()
+                    SendButton(editing, schedulable, actions::scheduleMessage) { if (locked) actions.stopRecording(send = true) else send() }
+                } else if (!textOnly || recording.active) {
+                    MicButton(recording, actions, onSlide = { slide = it }) { locked = true }
+                } else {
+                    // a private message: the classic Send button shows Cancel here, which is the bar's X
+                    IconButton(onClick = {}, enabled = false) {
+                        Icon(painterResource(R.drawable.ic_send_24dp), contentDescription = stringResource(R.string.tatrak_chat_send))
+                    }
                 }
             }
         }
@@ -979,7 +966,7 @@ private fun KeyboardHeight(ime: WindowInsets, target: WindowInsets, nav: WindowI
     SideEffect { if (keyboardSettled(bottom, targetBottom, navBottom)) onHeight(bottom - navBottom) }
 }
 
-/** Picked attachments waiting for Send: square previews with a remove button, file icon otherwise. */
+/** Picked attachments waiting for Send: square previews with a remove button, file icon otherwise; a tap on a photo draws on it. */
 @Composable
 private fun PreviewStrip(previews: List<String>, actions: ChatActions, modifier: Modifier) {
     val sizePx = with(LocalDensity.current) { PreviewSize.roundToPx() }
@@ -1006,6 +993,11 @@ private fun PreviewStrip(previews: List<String>, actions: ChatActions, modifier:
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center),
                     )
+                }
+                if (remember(key) { actions.canDrawOn(key) }) {
+                    val draw = stringResource(R.string.tatrak_drawing_photo)
+                    // beside the remove button, not around it: that one's enlarged touch target would take the middle too
+                    Box(Modifier.matchParentSize().clickable(role = Role.Button) { actions.drawOn(key) }.semantics { contentDescription = draw })
                 }
                 Box(
                     Modifier.align(Alignment.TopEnd)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_drawing_photo">Нарисовать на фото</string>
+    <string name="tatrak_drawing_area">Область рисования</string>
+    <string name="tatrak_drawing_discard_title">Удалить рисунок?</string>
+    <string name="tatrak_drawing_cannot_open">На этой картинке нельзя рисовать</string>
+    <string name="tatrak_drawing_cannot_save">Не удалось сохранить рисунок</string>
+    <string name="tatrak_drawing_yellow">Жёлтый</string>
+    <string name="tatrak_drawing_white">Белый</string>
+</resources>

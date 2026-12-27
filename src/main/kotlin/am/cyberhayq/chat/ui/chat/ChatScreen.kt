@@ -294,6 +294,12 @@ interface ChatActions {
 
     fun removePreview(key: String) {}
 
+    /** Whether the picked attachment is a photo that can be drawn on ([drawOn]). */
+    fun canDrawOn(key: String): Boolean = false
+
+    /** Opens [PhotoDrawingScreen] for a picked photo. */
+    fun drawOn(key: String) {}
+
     /** Header call button; the classic audio / video call flow with its permission checks. */
     fun call(video: Boolean) {}
 

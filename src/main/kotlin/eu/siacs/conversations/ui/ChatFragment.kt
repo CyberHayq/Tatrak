@@ -22,6 +22,8 @@ import am.cyberhayq.chat.ui.common.deleteFilesText
 import am.cyberhayq.chat.ui.chat.ChatActions
 import am.cyberhayq.chat.ui.chat.ChatBanner
 import am.cyberhayq.chat.ui.chat.ChatScreen
+import am.cyberhayq.chat.ui.chat.PhotoDrawing
+import am.cyberhayq.chat.ui.chat.PhotoDrawingScreen
 import am.cyberhayq.chat.ui.chat.ChatViewModel
 import am.cyberhayq.chat.ui.chat.findMessageOrChild
 import am.cyberhayq.chat.ui.chat.FrequentReactions
@@ -157,6 +159,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -182,7 +185,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         /** [to]: the group private-message target; [text], [reply], [editing]: the composer it confirmed (uuids). */
         data class Text(override val chat: String?, val to: Jid?, val text: String, val reply: String?, val editing: String?) : AfterTrust
 
-        data class Attachments(val attachments: List<Attachment>, override val chat: String?) : AfterTrust
+        /** [text]: the composer's text that goes after the files. */
+        data class Attachments(val attachments: List<Attachment>, override val chat: String?, val text: Text?) : AfterTrust
 
         /** Schedule message: the composer's [text] it confirmed, for [due]. */
         data class Schedule(override val chat: String?, val text: String, val due: Long) : AfterTrust
@@ -220,6 +224,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     private var afterTrust: AfterTrust? = null
     /** The trust screen said yes before the chat and its composer were bound again (recreation): [bind] runs it. */
     private var trustApproved = false
+    /** That yes was the screen's "disable encryption". */
+    private var trustDisabled = false
     private var afterPermissions: (() -> Unit)? = null
     private var userTyping = false
     private var typingTimeout: Job? = null
@@ -231,9 +237,12 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     private val trustKeysLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode != Activity.RESULT_OK) {
+                // not sent: the files wait in the composer again
+                (afterTrust as? AfterTrust.Attachments)?.let { addPreviews(it.attachments, it.chat) }
                 afterTrust = null
                 return@registerForActivityResult
             }
+            trustDisabled = result.data?.getBooleanExtra("disabled", false) == true
             val c = conversation
             if (c == null || xmppConnectionService == null || !showing(c)) trustApproved = true else runAfterTrust()
         }
@@ -243,6 +252,15 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val pending = afterTrust
         afterTrust = null
         trustApproved = false
+        // confirmed for OMEMO, and the chat lost it meanwhile (a group made open) without the user turning it off:
+        // nothing goes unencrypted, the files wait in the composer again
+        if (pending != null && !trustDisabled && conversation?.nextEncryption != Message.ENCRYPTION_AXOLOTL) {
+            if (stillShowing(pending.chat)) {
+                if (pending is AfterTrust.Attachments) addPreviews(pending.attachments, pending.chat)
+                notSent()
+            }
+            return
+        }
         when (pending) {
             is AfterTrust.Text ->
                 when {
@@ -254,7 +272,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                         viewModel.reply?.uuid != pending.reply || conversation?.correctingMessage?.uuid != pending.editing -> notSent()
                     else -> sendMessage()
                 }
-            is AfterTrust.Attachments -> if (stillShowing(pending.chat)) commitAttachments(pending.attachments)
+            is AfterTrust.Attachments -> if (stillShowing(pending.chat)) commitAttachments(pending.attachments, text = pending.text)
             is AfterTrust.Schedule -> {
                 val c = conversation
                 when {
@@ -415,18 +433,21 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         // the trust screen's result can arrive in a recreated fragment (rotation, process death)
         savedInstanceState?.let { state ->
             val chat = state.getString(STATE_TRUST_CHAT)
+            val trustText =
+                state.getStringArray(STATE_TRUST_TEXT)?.let { (text, to, reply, editing) ->
+                    AfterTrust.Text(chat, to?.let { Jid.of(it) }, text.orEmpty(), reply, editing)
+                }
             afterTrust =
                 BundleCompat.getParcelableArrayList(state, STATE_TRUST_ATTACHMENTS, Attachment::class.java)
-                    ?.let { AfterTrust.Attachments(it, chat) }
-                    ?: state.getStringArray(STATE_TRUST_TEXT)?.let { (text, to, reply, editing) ->
-                        AfterTrust.Text(chat, to?.let { Jid.of(it) }, text.orEmpty(), reply, editing)
-                    }
+                    ?.let { AfterTrust.Attachments(it, chat, trustText) }
+                    ?: trustText
                     ?: state.getString(STATE_TRUST_SCHEDULE_TEXT)?.let { AfterTrust.Schedule(chat, it, state.getLong(STATE_TRUST_SCHEDULE_DUE)) }
                     ?: state.getString(STATE_TRUST_SEND_SCHEDULED)?.let { uuid ->
                         val (rowState, reason) = state.getIntArray(STATE_TRUST_SEND_SCHEDULED_SEEN) ?: intArrayOf(0, 0)
                         AfterTrust.SendScheduled(chat, uuid, rowState, reason)
                     }
             trustApproved = state.getBoolean(STATE_TRUST_APPROVED)
+            trustDisabled = state.getBoolean(STATE_TRUST_DISABLED)
             state.getBundle(STATE_RESULT_CHAT)?.let { resultFor = it }
             pendingAttachments = BundleCompat.getParcelableArrayList(state, STATE_PENDING_ATTACHMENTS, Attachment::class.java)
             pendingFor = state.getString(STATE_PENDING_CHAT)
@@ -445,6 +466,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     viewModel.held = it
                     viewModel.heldFor = savedInstanceState.getString(STATE_MEDIA_PREVIEWS_CHAT)
                     savedInstanceState.getStringArrayList(STATE_CAMERA_DRAFTS)?.mapTo(viewModel.cameraDrafts, UUID::fromString)
+                    viewModel.drawing = savedInstanceState.getBundle(STATE_DRAWING)?.let(PhotoDrawing::restore)
                 }
             }
     }
@@ -494,6 +516,17 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                                 schedulePick = viewModel.schedulePick,
                             )
                             CommandsOverlay()
+                            val drawing = viewModel.drawing?.takeIf { open -> viewModel.previews.any { it.uuid == open.key } }
+                            // a line drawn to the right is not a swipe back to the list
+                            SideEffect { layout.swipeEnabled = drawing == null && !ConversationsActivity.isTabletView(requireActivity()) }
+                            if (drawing != null) {
+                                PhotoDrawingScreen(
+                                    drawing,
+                                    onLoad = { viewModel.loadDrawing(drawing) },
+                                    onDone = viewModel::finishDrawing,
+                                    onClose = { viewModel.drawing = null },
+                                )
+                            }
                         }
                     }
                 }
@@ -529,13 +562,19 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         return chatAnimator(this, nextAnim, fromPreview)
     }
 
+    private fun saveTrustText(outState: Bundle, trust: AfterTrust.Text) =
+        outState.putStringArray(STATE_TRUST_TEXT, arrayOf(trust.text, trust.to?.toString(), trust.reply, trust.editing))
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // also before the service found the chat again (a second recreation)
         shownUuid()?.let { outState.putString(STATE_CONVERSATION_UUID, it) }
         when (val trust = afterTrust) {
-            is AfterTrust.Attachments -> outState.putParcelableArrayList(STATE_TRUST_ATTACHMENTS, ArrayList(trust.attachments))
-            is AfterTrust.Text -> outState.putStringArray(STATE_TRUST_TEXT, arrayOf(trust.text, trust.to?.toString(), trust.reply, trust.editing))
+            is AfterTrust.Attachments -> {
+                outState.putParcelableArrayList(STATE_TRUST_ATTACHMENTS, ArrayList(trust.attachments))
+                trust.text?.let { saveTrustText(outState, it) }
+            }
+            is AfterTrust.Text -> saveTrustText(outState, trust)
             is AfterTrust.Schedule -> {
                 outState.putString(STATE_TRUST_SCHEDULE_TEXT, trust.text)
                 outState.putLong(STATE_TRUST_SCHEDULE_DUE, trust.due)
@@ -548,6 +587,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         afterTrust?.let { outState.putString(STATE_TRUST_CHAT, it.chat) }
         outState.putBoolean(STATE_TRUST_APPROVED, trustApproved)
+        outState.putBoolean(STATE_TRUST_DISABLED, trustDisabled)
         outState.putBundle(STATE_RESULT_CHAT, Bundle(resultFor))
         pendingAttachments?.let {
             outState.putParcelableArrayList(STATE_PENDING_ATTACHMENTS, ArrayList(it))
@@ -569,11 +609,13 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             outState.putParcelableArrayList(STATE_MEDIA_PREVIEWS, ArrayList(previews))
             outState.putString(STATE_MEDIA_PREVIEWS_CHAT, previewsFor)
             outState.putStringArrayList(STATE_CAMERA_DRAFTS, viewModel.cameraDrafts.mapTo(ArrayList()) { it.toString() })
+            viewModel.drawing?.let { outState.putBundle(STATE_DRAWING, it.save()) }
         }
     }
 
     override fun onStart() {
         super.onStart()
+        viewModel.started.value = true
         VoiceSession.setChatShown(shownUuid())
         val service = xmppConnectionService ?: return
         val c = conversation ?: return
@@ -590,6 +632,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     override fun onStop() {
         super.onStop()
+        viewModel.started.value = false
         VoiceSession.clearChatShown(shownUuid())
         // like RecordingActivity.onStop: leaving the screen discards the recording
         if (voiceRecorder.state.value.active) stopRecording(send = false)
@@ -808,11 +851,14 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     /** The sequence of ConversationFragment.sendMessage(), minus PGP which stays classic. */
     private fun sendMessage() {
-        // ConversationFragment.sendMessage: with previews, Send commits them and nothing else
+        // ConversationFragment.sendMessage: with previews, Send commits them; Tatrak: the text goes after them
         val previews = viewModel.previews
         if (previews.isNotEmpty()) {
+            // the text cannot go yet (no service): both stay in the composer
+            if (viewModel.input.text.isNotEmpty() && (conversation == null || xmppConnectionService == null)) return
+            val text = conversation?.let(::textWithFiles)
             viewModel.previews = emptyList()
-            commitAttachments(previews)
+            commitAttachments(previews, text = text)
             return
         }
         val c = conversation ?: return
@@ -829,12 +875,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val typed = viewModel.input.text
         dropDeletedReply()
         val reply = viewModel.reply
-        val quote =
-            if (reply != null && c.correctingMessage == null && typed.isNotEmpty()) {
-                quoteBlock(reply.text) + "\n"
-            } else {
-                ""
-            }
+        val quote = if (c.correctingMessage == null) replyQuote(typed) else ""
         val body = quote + typed
         if (body.isEmpty()) return
         if (c.nextEncryption == Message.ENCRYPTION_PGP) {
@@ -846,11 +887,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         // a private message is never an edit (entering PM clears it; this also covers a correction not loaded yet)
         val correcting = if (privateTarget(c) != null) null else c.correctingMessage
         if (correcting == null) {
-            message = Message(c, body, c.nextEncryption)
-            Message.configurePrivateMessage(message)
-            if (quote.isNotEmpty()) {
-                message.replyTo = reply?.let { message(it.uuid) }?.let { replyTo(c, it, quote) }
-            }
+            message = textMessage(c, quote, typed)
         } else {
             message = correcting
             val uuid = message.uuid
@@ -865,6 +902,61 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         service.sendMessage(message)
         messageSent(c)
+    }
+
+    /** The quote of the composer's reply that goes before [typed]. */
+    private fun replyQuote(typed: String): String =
+        viewModel.reply?.takeIf { typed.isNotEmpty() }?.let { quoteBlock(it.text) + "\n" }.orEmpty()
+
+    /** The composer's text as a new message, with the reference to the message it replies to. */
+    private fun textMessage(c: Conversation, quote: String, typed: String): Message {
+        val message = Message(c, quote + typed, c.nextEncryption)
+        Message.configurePrivateMessage(message)
+        if (quote.isNotEmpty()) {
+            message.replyTo = viewModel.reply?.let { message(it.uuid) }?.let { replyTo(c, it, quote) }
+        }
+        return message
+    }
+
+    /** The composer's text to send after its files; null when they go alone: no text, or an edit, a private message, PGP. */
+    private fun textWithFiles(c: Conversation): AfterTrust.Text? {
+        val typed = viewModel.input.text
+        if (typed.isBlank() || c.correctingMessage != null || privateTarget(c) != null || viewModel.privateTo != null ||
+            viewModel.scheduling == c.uuid || c.nextEncryption == Message.ENCRYPTION_PGP) return null
+        dropDeletedReply()
+        return AfterTrust.Text(c.uuid, null, typed, viewModel.reply?.uuid, null)
+    }
+
+    /**
+     * Sends the composer's [text], after the preparation of its [files] has started; [sent] ends as they are sent. The
+     * service adds a file to the chat only when it is ready (a video after its compression), so it is moved above the text then, where it stands when
+     * loaded from the database. Text changed since Send stays in the composer.
+     */
+    private fun sendAfter(
+        files: List<ListenableFuture<Message>>,
+        sent: List<ListenableFuture<*>>,
+        c: Conversation,
+        text: AfterTrust.Text,
+        service: XmppConnectionService,
+    ) {
+        if (!showing(c)) return
+        // a draft restored after a process death is trimmed
+        fun AfterTrust.Text.trimmed() = copy(text = this.text.trim())
+        val current = textWithFiles(c) ?: return
+        if (current.trimmed() != text.trimmed()) return
+        val message = textMessage(c, replyQuote(current.text), current.text)
+        message.setTime(message.timeSent + 1)
+        service.sendMessage(message)
+        messageSent(c)
+        sent.forEach {
+            it.addListener({ filesAbove(c, files, message); service.updateConversationUi() }, ContextCompat.getMainExecutor(service))
+        }
+    }
+
+    /** Moves the ready ones of [files], those of one send in their order, above the later ones and [text]; the rest stays. */
+    private fun filesAbove(c: Conversation, files: List<ListenableFuture<Message>>, text: Message) {
+        val ready = files.filter { it.isDone }.mapNotNull { runCatching { Futures.getDone(it) }.getOrNull() } + text
+        for (i in ready.lastIndex - 1 downTo 0) c.moveAbove(ready[i], ready.drop(i + 1))
     }
 
     // --- scheduled messages ------------------------------------------------------------------
@@ -1234,7 +1326,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     /** The chat [key]'s request was opened in; taken once, also for a cancelled request. */
     private fun resultChat(key: String): String? = resultFor.getString(key).also { resultFor.remove(key) }
 
-    private fun commitAttachments(attachments: List<Attachment>, target: Conversation? = conversation) {
+    /** [text]: the composer's text that goes after them; only the composer's Send has one. */
+    private fun commitAttachments(attachments: List<Attachment>, target: Conversation? = conversation, text: AfterTrust.Text? = null) {
         if (attachments.isEmpty()) return
         val c = target
         val service = xmppConnectionService
@@ -1249,12 +1342,12 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         if (attachments.any { it.type != Attachment.Type.LOCATION }) {
             if (!hasPermissions(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE))) {
                 withPermissions(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
-                    commitAttachments(attachments, c)
+                    commitAttachments(attachments, c, text)
                 }
                 return
             }
         }
-        if (trustKeysIfNeeded(c, AfterTrust.Attachments(attachments, c.uuid))) return
+        if (trustKeysIfNeeded(c, AfterTrust.Attachments(attachments, c.uuid, text))) return
         val callback =
             PresenceSelector.OnPresenceSelected {
                 val encryption = c.nextEncryption
@@ -1279,12 +1372,21 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                                 activity, if (encryption == Message.ENCRYPTION_NONE) attachments else eligible, getMaxHttpUploadSize(c),
                             )
                     ) eligible else emptyList()
+                val files = ArrayList<ListenableFuture<Message>>()
+                val sent = ArrayList<ListenableFuture<*>>()
+                // the two steps of the service's attachImageToConversation and attachFileToConversation, to know the message
+                fun send(file: ListenableFuture<Message>): ListenableFuture<Void> {
+                    files += file
+                    return Futures.transformAsync(file, service::encryptIfNeededAndSend, MoreExecutors.directExecutor())
+                }
+                fun prepareImage(image: Attachment) =
+                    service.prepareImageMessage(c, image.uri, image.mime).also { backIfNotWritten(image, it, c) }
                 if (album.size > 1) {
                     val prepared =
                         album.mapNotNull { attachment ->
                             if (attachment.type == Attachment.Type.IMAGE) {
                                 attach(R.string.preparing_image, attachment.uri) {
-                                    service.prepareImageMessage(c, attachment.uri, attachment.mime)
+                                    prepareImage(attachment)
                                 }
                             } else {
                                 attach(R.string.preparing_file, attachment.uri) {
@@ -1292,26 +1394,29 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                                 }
                             }
                         }
-                    Futures.transform(
-                        Futures.successfulAsList(prepared),
-                        { files -> files.filterNotNull().chunked(StatelessFileShare.MAX_FILES).forEach(service::sendAlbum) },
-                        MoreExecutors.directExecutor(),
-                    )
+                    files += prepared
+                    sent +=
+                        Futures.transform(
+                            Futures.successfulAsList(prepared),
+                            { messages -> messages.filterNotNull().chunked(StatelessFileShare.MAX_FILES).forEach(service::sendAlbum) },
+                            MoreExecutors.directExecutor(),
+                        )
                 }
                 for (attachment in if (album.size > 1) single else attachments) {
                     when (attachment.type) {
                         Attachment.Type.LOCATION ->
-                            service.attachLocationToConversation(c, attachment.uri)
+                            sent += service.attachLocationToConversation(c, attachment.uri)
                         Attachment.Type.IMAGE ->
                             attach(R.string.preparing_image, attachment.uri) {
-                                service.attachImageToConversation(c, attachment.uri, attachment.mime)
-                            }
+                                send(prepareImage(attachment))
+                            }?.let(sent::add)
                         else ->
                             attach(R.string.preparing_file, attachment.uri) {
-                                service.attachFileToConversation(c, attachment.uri, attachment.mime)
-                            }
+                                send(service.prepareFileMessage(c, attachment.uri, attachment.mime))
+                            }?.let(sent::add)
                     }
                 }
+                text?.let { sendAfter(files, sent, c, it, service) }
             }
         if (
             c.mode == Conversation.MODE_MULTI ||
@@ -1329,6 +1434,21 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
             (activity as? XmppActivity)?.selectPresence(c) { if (stillShowing(c.uuid)) callback.onPresenceSelected() }
         }
     }
+
+    /** A photo that [prepared] could not write goes back above the input field of [c], or is deleted like any late photo. */
+    private fun backIfNotWritten(photo: Attachment, prepared: ListenableFuture<Message>, c: Conversation) =
+        Futures.addCallback(
+            prepared,
+            object : FutureCallback<Message> {
+                override fun onSuccess(result: Message) = Unit
+
+                override fun onFailure(t: Throwable) {
+                    if (viewModel.viewModelScope.isActive) addPreviews(listOf(photo), c.uuid)
+                    else TemporaryMedia.deleteDrafts(viewModel.cameraDrafts, listOf(photo)) // the chat was left for good
+                }
+            },
+            ContextCompat.getMainExecutor(requireContext()),
+        )
 
     private fun <T> attach(
         preparing: Int,
@@ -1350,7 +1470,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                 override fun onFailure(t: Throwable) {
                     Log.d(Config.LOGTAG, "could not attach file", t)
                     toast.cancel()
-                    val context = context ?: return
+                    val context = context ?: activity // also after the chat was left: the file is not sent
                     if (t is FileBackend.FileCopyException) {
                         Toast.makeText(context, t.resId, Toast.LENGTH_LONG).show()
                     } else if (!t.message.isNullOrEmpty()) {
@@ -1623,6 +1743,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     fun endPrivateMessage() = cancelPrivateMessage()
 
     private fun dropPreviews() {
+        // a restored drawing waits for its photo, which is not among them yet
+        if (viewModel.previews.any { it.uuid == viewModel.drawing?.key }) viewModel.drawing = null
         TemporaryMedia.deleteDrafts(viewModel.cameraDrafts, viewModel.previews)
         viewModel.previews = emptyList()
     }
@@ -2558,6 +2680,14 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         TemporaryMedia.deleteDrafts(viewModel.cameraDrafts, removed)
     }
 
+    override fun canDrawOn(key: String): Boolean =
+        viewModel.previews.any { it.uuid.toString() == key && PhotoDrawing.canDraw(it) }
+
+    override fun drawOn(key: String) {
+        val photo = viewModel.previews.firstOrNull { it.uuid.toString() == key } ?: return
+        viewModel.drawing = PhotoDrawing(photo.uuid)
+    }
+
     /**
      * Picked files wait in the strip above the keyboard until Send, like the classic screen; only in the composer of
      * [chat], the chat they were picked in (see endPrivate). Before that chat is bound again (a recreation) they are
@@ -2914,6 +3044,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         private const val STATE_PHOTO_URI = "tatrak_chat_photo_uri"
         private const val STATE_MEDIA_PREVIEWS = "tatrak_chat_media_previews"
         private const val STATE_CAMERA_DRAFTS = "tatrak_chat_camera_drafts"
+        private const val STATE_DRAWING = "tatrak_chat_drawing"
         private const val STATE_CONFIRM_ATTACHMENTS = "tatrak_chat_confirm_attachments"
         private const val STATE_CONFIRM_CHAT = "tatrak_chat_confirm_chat"
         private const val STATE_CLEAR_CHAT = "tatrak_chat_clear_chat"
@@ -2926,6 +3057,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         private const val STATE_TRUST_SEND_SCHEDULED = "tatrak_chat_trust_send_scheduled"
         private const val STATE_TRUST_SEND_SCHEDULED_SEEN = "tatrak_chat_trust_send_scheduled_seen"
         private const val STATE_TRUST_APPROVED = "tatrak_chat_trust_approved"
+        private const val STATE_TRUST_DISABLED = "tatrak_chat_trust_disabled"
         private const val STATE_PENDING_ATTACHMENTS = "tatrak_chat_pending_attachments"
         private const val STATE_PENDING_CHAT = "tatrak_chat_pending_chat"
         private const val STATE_MEDIA_PREVIEWS_CHAT = "tatrak_chat_media_previews_chat"

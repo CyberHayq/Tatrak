@@ -52,7 +52,20 @@
 - Share your activity by default on new installs. An update does not change the setting;
   it is in Settings → Privacy.
 
+### Encryption
+- If a chat stops using encryption while its key-trust screen is open, the message is not
+  sent: the text and the files stay in the message field. Turning encryption off on that
+  screen still sends. Leaving the screen with Back sends nothing and keeps both as well.
+
 ### Interface
+- Write a text together with attached photos or files: the text field stays under the previews,
+  and one tap on Send sends both. The text is a message of its own under the files.
+- Draw on an attached photo before sending it: tap its preview, draw with a finger in one of five
+  colours, and tap the check mark. The drawing goes on an encrypted copy without the photo's
+  location; the photo itself stays as it was. A long screenshot keeps its size, so its text stays
+  readable.
+- A photo that could not be prepared for sending, for example because the phone's storage is full,
+  goes back above the text field, to send again or remove.
 - A photo taken with the camera from a chat is now compressed like a gallery photo. It used to
   go out in full size, with the location if the camera app had written one. With compression
   turned off, and for very long or wide pictures, the original file is still sent as it is.

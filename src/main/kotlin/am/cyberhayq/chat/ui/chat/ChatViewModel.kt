@@ -1,8 +1,12 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.storage.media.TemporaryMedia
+import am.cyberhayq.chat.ui.media.mediaDecodeDispatcher
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import am.cyberhayq.chat.ui.state.SnapshotSource
 import android.app.Application
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import eu.siacs.conversations.ui.util.Attachment
@@ -12,11 +16,19 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import eu.siacs.conversations.AppSettings
+import eu.siacs.conversations.Config
+import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.services.XmppConnectionService
+import java.io.File
 import java.util.UUID
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -85,16 +97,80 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Picked attachments waiting for Send, like ConversationFragment's media preview strip. */
     var previews by mutableStateOf<List<Attachment>>(emptyList())
 
-    /** The [previews] that are camera captures encrypted into the store: deleted when discarded unsent. */
+    /** The [previews] that are camera captures or drawn-on photos encrypted into the store: deleted when discarded unsent. */
     val cameraDrafts = HashSet<UUID>()
 
     /** Previews for chat [heldFor] that is not bound yet (restored, or a result that came first); see ChatFragment.bind. */
     var held: List<Attachment> = emptyList()
     var heldFor: String? = null
 
+    /** The open drawing; shown only while its photo is among the [previews] (a restored one waits for them). */
+    var drawing by mutableStateOf<PhotoDrawing?>(null)
+
+    /** Reads [open]'s photo; one that cannot be read closes the drawing and stays attached as it is. */
+    fun loadDrawing(open: PhotoDrawing) {
+        val uri = previews.firstOrNull { it.uuid == open.key }?.uri
+        if (uri == null || open.photo != null) return
+        viewModelScope.launch {
+            open.photo = withContext(mediaDecodeDispatcher) { PhotoDrawing.load(getApplication(), uri) }
+            if (open.photo == null && drawing === open) {
+                drawing = null
+                toast(R.string.tatrak_drawing_cannot_open)
+            }
+        }
+    }
+
+    /** The chat is on the screen (the fragment is started); the state saved in the background still names the old previews. */
+    val started = MutableStateFlow(false)
+
+    /** Puts the drawn-on copy in the photo's place; the photo itself is not written to. */
+    fun finishDrawing() {
+        val open = drawing ?: return
+        val photo = open.photo ?: return
+        if (open.saving) return
+        if (open.strokes.isEmpty()) {
+            drawing = null
+            return
+        }
+        open.saving = true
+        val strokes = open.strokes.toList()
+        viewModelScope.launch {
+            var copy: Attachment? = null
+            fun drop() = copy?.uri?.path?.let { File(it).delete() }
+            try {
+                withContext(mediaDecodeDispatcher) { copy = PhotoDrawing.saveCopy(getApplication(), photo, strokes) }
+                // in the background the process can end, and the saved state then needs the old photo
+                started.first { it }
+            } catch (e: CancellationException) {
+                drop() // the chat was closed meanwhile
+                throw e
+            } catch (e: Exception) {
+                Log.w(Config.LOGTAG, "drawing: not saved: ${e.javaClass.simpleName}")
+                open.saving = false
+                toast(R.string.tatrak_drawing_cannot_save)
+                return@launch
+            }
+            val marked = copy ?: return@launch
+            val old = previews.firstOrNull { it.uuid == open.key }
+            if (drawing !== open || old == null) { // another chat was opened meanwhile
+                drop()
+                return@launch
+            }
+            cameraDrafts += marked.uuid
+            previews = previews.map { if (it === old) marked else it }
+            drawing = null
+            TemporaryMedia.deleteDrafts(cameraDrafts, listOf(old))
+        }
+    }
+
+    private fun toast(text: Int) {
+        val context = appLanguageContext(getApplication())
+        Toast.makeText(context, context.getString(text), Toast.LENGTH_LONG).show()
+    }
+
     // the chat screen is gone for good (Back to the list): its unsent camera drafts go with it
     override fun onCleared() {
-        am.cyberhayq.chat.storage.media.TemporaryMedia.deleteDrafts(cameraDrafts, previews + held)
+        TemporaryMedia.deleteDrafts(cameraDrafts, previews + held)
     }
 
     /** The open schedule picker (Schedule message or Change time); reopened with its old choice after the trust screen. */

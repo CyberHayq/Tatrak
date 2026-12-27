@@ -1080,9 +1080,31 @@ public class Conversation extends AbstractEntity
     }
 
     public boolean remove(final Message message) {
-        final var success = this.messages.remove(message);
-        this.untieMessages();
-        return success;
+        synchronized (this.messages) {
+            final var success = this.messages.remove(message);
+            this.untieMessages();
+            return success;
+        }
+    }
+
+    /**
+     * Tatrak: moves message directly above the first of others that is in this chat, in one step
+     * for the other threads that read it. Does nothing when it already stands above them.
+     */
+    public void moveAbove(final Message message, final List<Message> others) {
+        synchronized (this.messages) {
+            final int from = this.messages.indexOf(message);
+            final int to =
+                    others.stream()
+                            .mapToInt(this.messages::indexOf)
+                            .filter(i -> i >= 0)
+                            .min()
+                            .orElse(from);
+            if (from <= to) return;
+            this.messages.remove(message);
+            this.messages.add(to, message);
+            this.untieMessages();
+        }
     }
 
     private void untieMessages() {

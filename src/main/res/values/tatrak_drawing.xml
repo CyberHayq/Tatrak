@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_drawing_photo">Draw on the photo</string>
+    <string name="tatrak_drawing_area">Drawing area</string>
+    <string name="tatrak_drawing_discard_title">Discard the drawing?</string>
+    <string name="tatrak_drawing_cannot_open">This picture cannot be drawn on</string>
+    <string name="tatrak_drawing_cannot_save">Could not save the drawing</string>
+    <string name="tatrak_drawing_yellow">Yellow</string>
+    <string name="tatrak_drawing_white">White</string>
+</resources>
