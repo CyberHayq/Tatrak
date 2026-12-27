@@ -8,4 +8,5 @@
     <attr name="tatrakUnreadBadge" format="color" />
     <attr name="tatrakAccentIn" format="color" />
     <attr name="tatrakAccentOut" format="color" />
+    <attr name="tatrakIconFill" format="color" />
 </resources>

@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.commands
 
+import am.cyberhayq.chat.ui.theme.iconFill
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandHorizontally
@@ -60,8 +61,8 @@ fun CommandsButton(expanded: Boolean, onClick: () -> Unit, modifier: Modifier = 
     val label = stringResource(R.string.tatrak_commands)
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
+        color = iconFill(MaterialTheme.colorScheme.primary),
+        contentColor = Color.White,
         modifier = modifier.height(32.dp).widthIn(min = 40.dp).clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
     ) {
         Row(

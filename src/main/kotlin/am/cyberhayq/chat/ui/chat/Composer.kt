@@ -13,6 +13,7 @@ import am.cyberhayq.chat.ui.theme.frostedContent
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.glassBackdrop
+import am.cyberhayq.chat.ui.theme.iconFill
 import am.cyberhayq.chat.ui.theme.outerShadow
 import am.cyberhayq.chat.ui.theme.barAlpha
 import android.graphics.Bitmap
@@ -836,12 +837,12 @@ private fun MicButton(recording: VoiceRecording, actions: ChatActions, onSlide: 
             label = "micScale",
         )
         val fill by animateColorAsState(
-            if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+            if (active) iconFill(MaterialTheme.colorScheme.primary) else Color.Transparent,
             tween(160),
             label = "micFill",
         )
         val tint by animateColorAsState(
-            if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             tween(160),
             label = "micTint",
         )

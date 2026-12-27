@@ -197,13 +197,13 @@ sources:
   bars' text, tabs and link over the translucent bar on pure black and white
   (floating bars), 6165 pairs, and the chat's floating composer and banner pills, 7965 pairs, and both again for "Blur under bars:
   Frosted" over the style's own content (background, chat background, incoming bubble, the accent's
-  outgoing bubble, primary; primary added to the alpha search as a 3:1 part), 16965 pairs, all pass.
+  outgoing bubble, primary; primary added to the alpha search as a 3:1 part), 17685 pairs, all pass.
   "Clear" (fixed 0.72) is reported, not failed: 9000 more pairs, the ones below the need listed per set. Per surface set: text on background / top bar / incoming bubble / chat background
   / sheets / highest container / surface variant (4.5), muted text on the same except the bare chat
   background (4.5), top-bar muted, incoming time, warning bubble (4.5); for the generated sets also
   outline (3), date chip, drawer header (4.5) and the archive icon (3). Per accent: text, time and
   link on the outgoing bubble, link on background and incoming bubble, button text on primary (4.5);
-  primary on background, badge text, glyphs on primary / FAB (secondary) / round file buttons,
+  primary on background, badge text, white icons on `iconFill` of the primary and of the round file buttons,
   read check, `accent_in` / `accent_out` (3); the Telegram day drawer header on `primary_container`
   (4.5); reaction chips: the count on an own chip (`contentOn` on `accent_in` / `accent_out`) and on
   another's chip (the accent on itself at 14 % over the bubble), 3 as badge counts; Slate dock,
@@ -242,12 +242,19 @@ sources:
   `ThemeOverlay.Tatrak` (neutrals only) under dynamic colours too, so XML screens match; since
   2026-11-15 that includes `colorSurfaceContainer*` (dialogs and bottom sheets lost the wallpaper
   tint and use the Telegram containers, as Compose does).
-- Glyphs on accent fills (unread badges, folder-tab counters, scroll-down counter, round file
-  buttons in bubbles, swatches, saved-messages avatar) use `contentOn(fill)`: near-black `1A1A1A` on
-  a fill with luminance > 0.30, white otherwise (was 0.45 until 2026-11-15). At 0.30 any fill
-  reaches 3:1 (white at least 3.0 below, near-black at least 5.8 above); `glyph()` in the generator
-  mirrors it. Effect: the night accents, cyan / orange / gold swatches and the grey muted badges
-  take dark glyphs; blue's day badge `229AF0` keeps white (3.0).
+- Icons on accent fills are white in both themes (owner, 2026-12-27): the fill is `iconFill(accent)`,
+  the accent darkened (as `fabFill` does) just until white reaches 3:1, e.g. night blue `5DA7E8` ->
+  `569AD5`; an accent that already carries white is unchanged. Used by the round buttons in bubbles,
+  the recording microphone, "Commands", "All accounts", the strip under a swiped chat, the tick on
+  the chosen swatch and check boxes (`ui/common/CheckMark.kt`). Classic check boxes take it from
+  `tatrakIconFill` and `Widget.Tatrak.CheckBox` in the accent overlays; under dynamic colours these
+  stay the system's. Telegram's icons on such fills are white in all its themes. Rejected: white on
+  the unchanged accent (down to 1.8:1 on gold) and the darker 4.5:1 of the FAB everywhere.
+- Text on accent fills (unread badges, folder-tab counters, scroll-down counter, own reaction counts)
+  uses `contentOn(fill)`: near-black `1A1A1A` on a fill with luminance > 0.30, white otherwise (was
+  0.45 until 2026-11-15). At 0.30 any fill reaches 3:1 (white at least 3.0 below, near-black at least
+  5.8 above); `glyph()` in the generator mirrors it. Effect: the night accents and the grey muted
+  badges take dark text; blue's day badge `229AF0` keeps white (3.0).
   The chat list FAB (owner, 2026-11-15) instead has a white pencil on `fabFill(primary)`: the
   primary darkened until white reaches 4.5:1 (most day primaries unchanged; night blue `447AA9`).
 

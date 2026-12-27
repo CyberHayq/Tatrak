@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.ui.theme.contentOn
+import am.cyberhayq.chat.ui.theme.iconFill
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1124,18 +1125,18 @@ private fun RoundIcon(
     contentDescription: String? = null,
 ) {
     Box(
-        modifier.size(44.dp).clip(CircleShape).background(background),
+        modifier.size(44.dp).clip(CircleShape).background(iconFill(background)),
         contentAlignment = Alignment.Center,
     ) {
         if (progress >= 0) {
             CircularProgressIndicator(
                 progress = { progress / 100f },
-                color = contentOn(background),
+                color = Color.White,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(36.dp),
             )
         }
-        Icon(painterResource(icon), contentDescription, tint = contentOn(background), modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription, tint = Color.White, modifier = Modifier.size(22.dp))
     }
 }
 

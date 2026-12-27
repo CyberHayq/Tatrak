@@ -147,6 +147,7 @@
     <color name="tatrak_accent_blue_badge">#FF3E6A99</color>
     <color name="tatrak_accent_blue_accent_in">#FF64B5EF</color>
     <color name="tatrak_accent_blue_accent_out">#FF7AB5EA</color>
+    <color name="tatrak_accent_blue_icon_fill">#FF569AD5</color>
     <color name="tatrak_accent_cyan_primary">#FF56BCC8</color>
     <color name="tatrak_accent_cyan_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_cyan_primary_container">#FF212D3B</color>
@@ -161,6 +162,7 @@
     <color name="tatrak_accent_cyan_badge">#FF187482</color>
     <color name="tatrak_accent_cyan_accent_in">#FF62C1CC</color>
     <color name="tatrak_accent_cyan_accent_out">#FF62C1CC</color>
+    <color name="tatrak_accent_cyan_icon_fill">#FF49A0AA</color>
     <color name="tatrak_accent_sea_primary">#FF5CC4CE</color>
     <color name="tatrak_accent_sea_on_primary">#FF0B1F22</color>
     <color name="tatrak_accent_sea_primary_container">#FF12414A</color>
@@ -175,6 +177,7 @@
     <color name="tatrak_accent_sea_badge">#FF0B6F7A</color>
     <color name="tatrak_accent_sea_accent_in">#FF7FD6DE</color>
     <color name="tatrak_accent_sea_accent_out">#FF7FD6DE</color>
+    <color name="tatrak_accent_sea_icon_fill">#FF4BA1A9</color>
     <color name="tatrak_accent_green_primary">#FF6FBA7A</color>
     <color name="tatrak_accent_green_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_green_primary_container">#FF212D3B</color>
@@ -189,6 +192,7 @@
     <color name="tatrak_accent_green_badge">#FF2E723E</color>
     <color name="tatrak_accent_green_accent_in">#FF79BF82</color>
     <color name="tatrak_accent_green_accent_out">#FF79BF82</color>
+    <color name="tatrak_accent_green_icon_fill">#FF61A26A</color>
     <color name="tatrak_accent_violet_primary">#FFAA8ADA</color>
     <color name="tatrak_accent_violet_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_violet_primary_container">#FF212D3B</color>
@@ -203,6 +207,7 @@
     <color name="tatrak_accent_violet_badge">#FF614891</color>
     <color name="tatrak_accent_violet_accent_in">#FFB092DD</color>
     <color name="tatrak_accent_violet_accent_out">#FFB092DD</color>
+    <color name="tatrak_accent_violet_icon_fill">#FFA586D3</color>
     <color name="tatrak_accent_pink_primary">#FFE883AA</color>
     <color name="tatrak_accent_pink_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_pink_primary_container">#FF212D3B</color>
@@ -217,6 +222,7 @@
     <color name="tatrak_accent_pink_badge">#FF964267</color>
     <color name="tatrak_accent_pink_accent_in">#FFE98CAF</color>
     <color name="tatrak_accent_pink_accent_out">#FFE98CAF</color>
+    <color name="tatrak_accent_pink_icon_fill">#FFD3779B</color>
     <color name="tatrak_accent_orange_primary">#FFF0A763</color>
     <color name="tatrak_accent_orange_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_orange_primary_container">#FF212D3B</color>
@@ -231,6 +237,7 @@
     <color name="tatrak_accent_orange_badge">#FF9E612A</color>
     <color name="tatrak_accent_orange_accent_in">#FFF1AD6D</color>
     <color name="tatrak_accent_orange_accent_out">#FFF1AD6D</color>
+    <color name="tatrak_accent_orange_icon_fill">#FFC28750</color>
     <color name="tatrak_accent_red_primary">#FFE27E7B</color>
     <color name="tatrak_accent_red_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_red_primary_container">#FF212D3B</color>
@@ -245,6 +252,7 @@
     <color name="tatrak_accent_red_badge">#FF923E3F</color>
     <color name="tatrak_accent_red_accent_in">#FFE48784</color>
     <color name="tatrak_accent_red_accent_out">#FFE48784</color>
+    <color name="tatrak_accent_red_icon_fill">#FFD97976</color>
     <color name="tatrak_accent_gold_primary">#FFDFB851</color>
     <color name="tatrak_accent_gold_on_primary">#FF1A1A1A</color>
     <color name="tatrak_accent_gold_primary_container">#FF212D3B</color>
@@ -259,4 +267,5 @@
     <color name="tatrak_accent_gold_badge">#FF8F701A</color>
     <color name="tatrak_accent_gold_accent_in">#FFE1BC5D</color>
     <color name="tatrak_accent_gold_accent_out">#FFE1BC5D</color>
+    <color name="tatrak_accent_gold_icon_fill">#FFB09140</color>
 </resources>

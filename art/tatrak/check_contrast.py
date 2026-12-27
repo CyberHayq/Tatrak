@@ -13,6 +13,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 sys.argv=[sys.argv[0],os.path.join(tmp,'res')]
 import gen_accents as g
 W='FFFFFF'
+def icon_fill(c): return g.fit(c,W,3)  # iconFill() in Theme.kt: the fill darkened until a white icon reaches 3:1
 def fab_fill(primary): return g.fit(primary,W,4.5)  # fabFill() in Theme.kt: primary darkened until white reaches 4.5:1
 CLEAR=0.72  # ClearBarAlpha in FloatingBars.kt
 def bar_alpha(bar,fgs,parts=(),mode='off',under=('000000',W)):  # barAlpha() in FloatingBars.kt: off from 0.96, frosted from 0.72, up until every fg reaches 4.5 (the non-text parts 3) on the bar over every colour in under; clear = CLEAR
@@ -67,13 +68,17 @@ for (style,mode),S in MODES.items():
         check(key,'button text (on_primary) on primary',A['on_primary'],A['primary'],4.5,a)
         check(key,'primary on background',A['primary'],S['background'],3,a)
         check(key,'badge text (contentOn) on badge',g.glyph(A['badge']),A['badge'],3,a)
-        check(key,'glyph (contentOn) on primary',g.glyph(A['primary']),A['primary'],3,a)
+        check(key,'white icon on iconFill(primary)',W,icon_fill(A['primary']),3,a)
+        check(key,'iconFill(primary) on background',icon_fill(A['primary']),S['background'],3,a)
         # owner's choice (2026-11-15): white pencil on a FAB filled with the primary darkened to 4.5:1 (fabFill() in Theme.kt)
         check(key,'FAB white pencil on fabFill(primary)',W,fab_fill(A['primary']),4.5,a)
         check(key,'check_read on outgoing bubble',A['check_read'],A['bubble_out'],3,a)
         check(key,'accent_out on outgoing bubble',A['accent_out'],A['bubble_out'],3,a)
         check(key,'accent_in on incoming bubble',A['accent_in'],S['bubble_in'],3,a)
-        check(key,'round file button glyph (contentOn) on accent_in',g.glyph(A['accent_in']),A['accent_in'],3,a)
+        for side,bub in (('in',S['bubble_in']),('out',A['bubble_out'])):
+            fill=icon_fill(A[f'accent_{side}'])
+            check(key,f'white icon on the round button, {side}',W,fill,3,a)
+            check(key,f'round button on its bubble, {side}',fill,bub,2,a)
         if style=='telegram' and day: check(key,'drawer header text (white) on primary_container',W,A['primary_container'],4.5,a)
         # reaction chips (MessageBubble Reactions): mine = contentOn count on the accent fill (3, as badge counts);
         # not mine = the accent count on the accent at 14 % over the bubble

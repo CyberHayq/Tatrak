@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.ui.theme.LocalAvatarShape
 import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.theme.iconFill
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -290,7 +291,7 @@ private const val DISABLED_ALPHA = 0.38f
 /** "All accounts": a group icon on the accent, in the avatars' shape (the switcher's row, the dock's Profile item). */
 @Composable
 internal fun AllAccountsIcon(size: Dp) {
-    Box(Modifier.size(size).background(MaterialTheme.colorScheme.primary, LocalAvatarShape.current), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_group_24dp), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(size * 0.6f))
+    Box(Modifier.size(size).background(iconFill(MaterialTheme.colorScheme.primary), LocalAvatarShape.current), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_group_24dp), null, tint = Color.White, modifier = Modifier.size(size * 0.6f))
     }
 }

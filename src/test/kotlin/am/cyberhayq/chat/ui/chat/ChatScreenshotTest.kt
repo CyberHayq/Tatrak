@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.common.center
+import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.common.assertOneSelectionBar
 import androidx.compose.ui.platform.LocalView
 import android.view.View
@@ -532,6 +534,33 @@ class ChatScreenshotTest {
         capture("chat_recording", darkTheme = false, recording = VoiceRecording(true, SystemClock.elapsedRealtime() - 12_000)) {
             privateChat(it)
         }
+    }
+
+    /** Play, pause and cancel on the round accent buttons, incoming and outgoing (all four kinds share RoundIcon). */
+    private fun roundButtonsAreWhite(accent: Accent, dark: Boolean) {
+        capture("chat_white_icons_${accent.key}_${if (dark) "dark" else "light"}", darkTheme = dark, accent = accent) { mediaChat(it) }
+        for (label in listOf("Pause audio", "Play audio", "Cancel transmission")) {
+            compose.assertWhiteGlyph("${accent.key} dark=$dark, $label", compose.onNodeWithContentDescription(label, useUnmergedTree = true).center)
+        }
+    }
+
+    @Test @Config(qualifiers = "+night") fun roundButtonsAreWhiteAtNight() = roundButtonsAreWhite(Accent.BLUE, dark = true)
+
+    @Test @Config(qualifiers = "+night") fun roundButtonsAreWhiteOnGoldAtNight() = roundButtonsAreWhite(Accent.GOLD, dark = true)
+
+    @Test fun roundButtonsAreWhiteByDay() = roundButtonsAreWhite(Accent.CYAN, dark = false)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun theRecordingMicrophoneIsWhiteAtNight() {
+        compose.mainClock.autoAdvance = false
+        capture(
+            "chat_recording_dark",
+            darkTheme = true,
+            recording = VoiceRecording(true, SystemClock.elapsedRealtime() - 12_000),
+            act = { compose.mainClock.advanceTimeBy(1_000) },
+        ) { privateChat(it) }
+        compose.assertWhiteGlyph("recording", compose.onNodeWithContentDescription("Record a voice message", useUnmergedTree = true).center)
     }
 
     @Test

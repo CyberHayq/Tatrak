@@ -213,6 +213,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_blue_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_blue_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_blue_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_blue_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Cyan">
         <item name="colorPrimary">@color/tatrak_accent_cyan_primary</item>
@@ -234,6 +236,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_cyan_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_cyan_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_cyan_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_cyan_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Sea">
         <item name="colorPrimary">@color/tatrak_accent_sea_primary</item>
@@ -255,6 +259,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_sea_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_sea_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_sea_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_sea_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Green">
         <item name="colorPrimary">@color/tatrak_accent_green_primary</item>
@@ -276,6 +282,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_green_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_green_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_green_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_green_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Violet">
         <item name="colorPrimary">@color/tatrak_accent_violet_primary</item>
@@ -297,6 +305,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_violet_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_violet_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_violet_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_violet_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Pink">
         <item name="colorPrimary">@color/tatrak_accent_pink_primary</item>
@@ -318,6 +328,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_pink_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_pink_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_pink_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_pink_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Orange">
         <item name="colorPrimary">@color/tatrak_accent_orange_primary</item>
@@ -339,6 +351,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_orange_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_orange_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_orange_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_orange_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Red">
         <item name="colorPrimary">@color/tatrak_accent_red_primary</item>
@@ -360,6 +374,8 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_red_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_red_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_red_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_red_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
     <style name="ThemeOverlay.Tatrak.Accent.Gold">
         <item name="colorPrimary">@color/tatrak_accent_gold_primary</item>
@@ -381,5 +397,7 @@
         <item name="tatrakUnreadBadge">@color/tatrak_accent_gold_badge</item>
         <item name="tatrakAccentIn">@color/tatrak_accent_gold_accent_in</item>
         <item name="tatrakAccentOut">@color/tatrak_accent_gold_accent_out</item>
+        <item name="tatrakIconFill">@color/tatrak_accent_gold_icon_fill</item>
+        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>
     </style>
 </resources>

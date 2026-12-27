@@ -95,6 +95,10 @@ pointer here. When every rule earns its place, the owner raises the limit.
   log of the files, their issue tracker), so Tatrak does not repeat bugs they already fixed (owner,
   2026-11-24). The plan or report says what was read and what was taken from it. The
   `../telegram-ref` clone is shallow: read Telegram's history on GitHub (`gh api`).
+- Any change to the UI, a gesture or an animation starts from Telegram's own values (owner,
+  2026-12-27): read them in its code (distances, thresholds, velocities, durations, easing, haptics,
+  and what happens in which order), and propose them to the owner next to Tatrak's current ones, with
+  the file and commit. Never pick such numbers by eye; when Telegram has none or they do not fit, say so.
 - Reference clones next to the repo are read-only: `../monocles-ref` (AGPL-3.0),
   `../telegram-ref`, `../grapheneos-messaging-ref` (re-clone instructions in
   `knowledge/project/reference-sources.md`). Check the licence before copying: Tatrak is GPL-3.0, so AGPL code is not copied (see `knowledge/project/reference-sources.md`).

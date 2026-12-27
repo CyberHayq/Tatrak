@@ -83,6 +83,15 @@ class TatrakStyleTest {
         assertEquals(Color(0xFF247BB8), fabFill(Color(0xFF247BB8)))
     }
 
+    /** The fill under a white icon carries it at 3:1 (luminance <= 0.30) and stays the accent where white already reads. */
+    @Test
+    fun iconFillTakesWhiteAtThreeToOne() {
+        for (fill in listOf(Color(0xFF5DA7E8), Color(0xFFE1BC5D), Color(0xFFFFFFFF), Color(0xFFB7CAFF))) {
+            assertTrue(contrast(iconFill(fill), Color.White) >= 2.98f)
+        }
+        assertEquals(Color(0xFF298ACF), iconFill(Color(0xFF298ACF)))
+    }
+
     /** Unset, the avatar shape follows the style; a stored choice wins in either style. */
     @Test
     fun avatarShapeFollowsStyleUntilChosen() {

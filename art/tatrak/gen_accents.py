@@ -7,7 +7,7 @@ def h(c): return tuple(int(c[i:i+2],16) for i in (0,2,4))
 def x(t): return '%02X%02X%02X'%tuple(max(0,min(255,round(v))) for v in t)
 def mix(a,b,t): a,b=h(a),h(b); return x(tuple(a[i]+(b[i]-a[i])*t for i in range(3)))
 W,K,DARK_TEXT,NIGHT_BG,NIGHT_DEEP='FFFFFF','000000','1A1A1A','1D2733','0E1621'
-ROLES=['primary','on_primary','primary_container','on_primary_container','secondary','secondary_container','on_secondary_container','link','bubble_out','time_out','check_read','badge','accent_in','accent_out']
+ROLES=['primary','on_primary','primary_container','on_primary_container','secondary','secondary_container','on_secondary_container','link','bubble_out','time_out','check_read','badge','accent_in','accent_out','icon_fill']
 def light(s): return dict(primary=s,on_primary=W,primary_container=mix(s,K,0.3),on_primary_container=W,secondary=mix(s,W,0.25),secondary_container=mix(s,W,0.8),on_secondary_container=mix(s,K,0.6),link=mix(s,K,0.1),bubble_out=mix(s,W,0.86),time_out=mix(s,K,0.1),check_read=s,badge=s,accent_in=s,accent_out=mix(s,K,0.05))
 def dark(s): p=mix(s,W,0.25); return dict(primary=p,on_primary=W,primary_container='212D3B',on_primary_container=W,secondary=p,secondary_container=mix(s,NIGHT_BG,0.6),on_secondary_container=W,link=mix(s,W,0.4),bubble_out=mix(s,NIGHT_DEEP,0.55),time_out=mix(s,W,0.45),check_read=mix(s,W,0.3),badge=mix(s,NIGHT_DEEP,0.35),accent_in=mix(s,W,0.3),accent_out=mix(s,W,0.3))
 # the nine accents (owner, 2026-11-15), in picker order; the seed is also the picker swatch (Accent.swatch)
@@ -155,6 +155,8 @@ HEAD='<?xml version="1.0" encoding="utf-8"?>\n<!-- generated: one seed per accen
 # night overlays: equal to their style's day neutrals by day, so BaseActivity can apply them in either mode
 OVERLAYS=[('graphite',NEUTRAL_L,GRAPHITE),('amoled',NEUTRAL_L,AMOLED),('slate',SLATE_L,SLATE_D),('slate_graphite',SLATE_L,SLATE_GRAPHITE),('slate_amoled',SLATE_L,SLATE_AMOLED),
           ('glass',GLASS_L,GLASS_D),('glass_graphite',GLASS_L,GLASS_GRAPHITE),('glass_amoled',GLASS_L,GLASS_AMOLED),('warm',WARM_L,WARM_D),('warm_graphite',WARM_L,WARM_GRAPHITE),('warm_amoled',WARM_L,WARM_AMOLED)]
+for T in (L,D):
+    for a in T: T[a]['icon_fill']=fit(T[a]['primary'],W,3)  # iconFill() in Theme.kt: the fill under a white check mark in XML
 def colors(table,neutral,night):
     out=HEAD
     for k,v in neutral.items(): out+=f'    <color name="tatrak_neutral_{k}">#FF{v}</color>\n'
@@ -166,7 +168,7 @@ def colors(table,neutral,night):
 open(f'{res}/values/tatrak_accent_colors.xml','w').write(colors(L,NEUTRAL_L,False))
 open(f'{res}/values-night/tatrak_accent_colors.xml','w').write(colors(D,NEUTRAL_D,True))
 M3={'colorPrimary':'primary','colorOnPrimary':'on_primary','colorPrimaryContainer':'primary_container','colorOnPrimaryContainer':'on_primary_container','colorSecondary':'secondary','colorOnSecondary':'on_primary','colorSecondaryContainer':'secondary_container','colorOnSecondaryContainer':'on_secondary_container','colorTertiary':'secondary','colorOnTertiary':'on_primary','colorTertiaryContainer':'secondary_container','colorOnTertiaryContainer':'on_secondary_container'}
-TATRAK={'tatrakLink':'link','tatrakBubbleOutgoing':'bubble_out','tatrakTimeOutgoing':'time_out','tatrakCheckRead':'check_read','tatrakUnreadBadge':'badge','tatrakAccentIn':'accent_in','tatrakAccentOut':'accent_out'}
+TATRAK={'tatrakLink':'link','tatrakBubbleOutgoing':'bubble_out','tatrakTimeOutgoing':'time_out','tatrakCheckRead':'check_read','tatrakUnreadBadge':'badge','tatrakAccentIn':'accent_in','tatrakAccentOut':'accent_out','tatrakIconFill':'icon_fill'}
 # containers as ColorScheme.withNeutrals in Theme.kt maps them, so XML dialogs and sheets match Compose (Low = the background)
 NEU={'android:colorBackground':'background','colorOnBackground':'on_background','colorSurface':'surface','colorOnSurface':'on_surface','colorSurfaceVariant':'surface_variant','colorOnSurfaceVariant':'on_surface_variant','colorOutline':'outline',
      'colorSurfaceContainerLowest':'container_lowest','colorSurfaceContainerLow':'background','colorSurfaceContainer':'container','colorSurfaceContainerHigh':'container','colorSurfaceContainerHighest':'container_highest','colorOutlineVariant':'outline_variant'}
@@ -185,7 +187,7 @@ for name,label in (('Glass','Glass (and Tinted Glass, whose tint is Compose only
 # parent="": without it aapt2 makes the dotted name inherit ThemeOverlay.Tatrak, and every accent would re-apply the default neutrals over the night background
 out+='    <style name="ThemeOverlay.Tatrak.Accent" parent="" />\n'
 for a,_ in ACC:
-    out+=f'    <style name="ThemeOverlay.Tatrak.Accent.{a.capitalize()}">\n'+''.join(f'        <item name="{k}">@color/tatrak_accent_{a}_{v}</item>\n' for k,v in list(M3.items())+list(TATRAK.items()))+'    </style>\n'
+    out+=f'    <style name="ThemeOverlay.Tatrak.Accent.{a.capitalize()}">\n'+''.join(f'        <item name="{k}">@color/tatrak_accent_{a}_{v}</item>\n' for k,v in list(M3.items())+list(TATRAK.items()))+'        <item name="checkboxStyle">@style/Widget.Tatrak.CheckBox</item>\n    </style>\n'
 out+='</resources>\n'
 open(f'{res}/values/tatrak_accent_themes.xml','w').write(out)
 attrs='<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <!-- accent colours the chat UI needs beyond Material3, set by ThemeOverlay.Tatrak.Accent.* -->\n'+''.join(f'    <attr name="{k}" format="color" />\n' for k in TATRAK)+'</resources>\n'

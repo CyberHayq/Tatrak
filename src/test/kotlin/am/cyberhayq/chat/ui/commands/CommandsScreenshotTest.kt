@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.commands
 
+import androidx.compose.ui.geometry.Offset
+import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.commands.ADD_USER_FORM
 import am.cyberhayq.chat.commands.COMPLETED
 import am.cyberhayq.chat.commands.CommandError
@@ -157,6 +159,16 @@ class CommandsScreenshotTest {
         ) {
             CommandsButton(expanded = true, onClick = {})
             CommandsButton(expanded = false, onClick = {})
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun formChecksAreWhiteAtNight() {
+        shot("commands_form_dark", dark = true) { CommandContent("Add User", form, false, false, setOf("accountjid"), Shown) }
+        for (label in listOf("Send welcome", "Archive")) {
+            val row = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+            compose.assertWhiteGlyph(label, Offset(row.left + with(compose.density) { 12.dp.toPx() }, row.center.y), 14.dp)
         }
     }
 

@@ -3,7 +3,7 @@ package am.cyberhayq.chat.ui.settings
 import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.chat.CallButtons
 import am.cyberhayq.chat.ui.chat.ReadMarks
-import am.cyberhayq.chat.ui.theme.contentOn
+import am.cyberhayq.chat.ui.theme.iconFill
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import am.cyberhayq.chat.ui.chat.ChatScreenTheme
@@ -323,14 +323,14 @@ private fun AccentRow(accent: Accent, onAccent: (Accent) -> Unit) {
                     modifier =
                         Modifier.size(40.dp)
                             .clip(CircleShape)
-                            .background(option.swatch)
+                            .background(if (option == accent) iconFill(option.swatch) else option.swatch)
                             .then(
                                 if (option == accent) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                                 else Modifier
                             ),
                 ) {
                     if (option == accent) {
-                        Icon(painterResource(R.drawable.ic_check_24dp), contentDescription = null, tint = contentOn(option.swatch), modifier = Modifier.size(20.dp))
+                        Icon(painterResource(R.drawable.ic_check_24dp), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
             }

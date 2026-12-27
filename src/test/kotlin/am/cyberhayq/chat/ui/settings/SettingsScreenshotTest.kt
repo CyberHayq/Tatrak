@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.settings
 
+import am.cyberhayq.chat.ui.common.center
+import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.theme.Accent
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import am.cyberhayq.chat.ui.theme.NightBackground
@@ -270,6 +272,20 @@ class SettingsScreenshotTest {
         compose.runOnIdle { available = false; dynamic = true }
         header.assertExists()
         savedAccent.assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun theChosenAccentsTickIsWhite() {
+        var accent by mutableStateOf(Accent.BLUE)
+        compose.setContent { Appearance(TatrakStyle.TELEGRAM, accent, dark = true, NightBackground.BLUE_GREY) }
+        for (a in Accent.entries) {
+            compose.runOnIdle { accent = a }
+            val swatch = compose.onNodeWithContentDescription(ApplicationProvider.getApplicationContext<android.content.Context>().getString(a.label))
+            swatch.performScrollTo()
+            compose.waitForIdle()
+            compose.assertWhiteGlyph("swatch ${a.key}", swatch.center, 20.dp)
+        }
     }
 
     /** On a 360 dp phone every accent keeps a full 48 x 48 dp target (the row wraps), none overlapping, all on screen. */

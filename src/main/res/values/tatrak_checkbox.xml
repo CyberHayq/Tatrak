@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Check boxes of the classic screens: a white mark in both themes, as CheckMark.kt. Set by the accent overlays (gen_accents.py) -->
+    <style name="Widget.Tatrak.CheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
+        <item name="buttonTint">@color/tatrak_checkbox_fill</item>
+        <item name="buttonIconTint">@color/tatrak_checkbox_mark</item>
+    </style>
+</resources>

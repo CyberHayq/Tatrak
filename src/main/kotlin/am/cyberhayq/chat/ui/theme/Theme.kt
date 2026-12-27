@@ -218,10 +218,18 @@ internal fun readableLink(fill: Color, candidates: List<Color>): Color =
  * i.e. luminance <= 1.05 / 4.5 - 0.05 = 0.1833; owner's choice 2026-11-15 (Telegram's white pencil without lowering contrast). Already dark accents
  * are returned unchanged; `fab_fill()` in check_contrast.py mirrors it.
  */
-fun fabFill(accent: Color): Color {
+fun fabFill(accent: Color): Color = darkenedTo(accent, 0.1833f)
+
+/**
+ * The fill under a white icon: [accent] darkened the same way until white reaches 3:1 (luminance <= 1.05 / 3 - 0.05 = 0.30), so icons
+ * are light in both themes, as in Telegram (owner, 2026-12-27); `icon_fill()` in check_contrast.py mirrors it.
+ */
+fun iconFill(accent: Color): Color = darkenedTo(accent, 0.30f)
+
+private fun darkenedTo(accent: Color, luminance: Float): Color {
     var t = 0f
     var c = accent
-    while (c.luminance() > 0.1833f && t < 1f) {
+    while (c.luminance() > luminance && t < 1f) {
         t += 0.01f
         c = Color(accent.red * (1 - t), accent.green * (1 - t), accent.blue * (1 - t), accent.alpha)
     }

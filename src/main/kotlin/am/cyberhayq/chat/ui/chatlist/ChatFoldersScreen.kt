@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.CheckMark
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -33,7 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -502,7 +502,7 @@ private fun ChatPicker(chats: List<ChatListItem>, picked: List<String>, onToggle
                     subtitle = if (chat.isArchived) AnnotatedString(stringResource(R.string.tatrak_folder_archived)) else AnnotatedString(""),
                     avatar = chat.avatar,
                     onClick = { onToggle(chat.uuid) },
-                    trailing = { Checkbox(checked = checked, onCheckedChange = null) },
+                    trailing = { CheckMark(checked) },
                 )
             }
         }

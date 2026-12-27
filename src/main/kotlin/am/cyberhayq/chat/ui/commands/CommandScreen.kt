@@ -9,6 +9,7 @@ import am.cyberhayq.chat.commands.EXECUTING
 import am.cyberhayq.chat.commands.FormField
 import am.cyberhayq.chat.commands.isTrue
 import am.cyberhayq.chat.ui.chat.BlockSwipeBack
+import am.cyberhayq.chat.ui.common.CheckMark
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -41,7 +42,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -273,7 +273,7 @@ private fun Field(field: FormField, missing: Boolean, actions: CommandScreenActi
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) { actions.set(field, listOf(it.toString())) },
                 ) {
-                    Checkbox(checked, onCheckedChange = null)
+                    CheckMark(checked)
                     Spacer(Modifier.width(12.dp))
                     Text(field.title, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -292,7 +292,7 @@ private fun Field(field: FormField, missing: Boolean, actions: CommandScreenActi
                                 actions.set(field, multiValues(field, values, option.value, it))
                             }.padding(vertical = 6.dp),
                     ) {
-                        Checkbox(checked, onCheckedChange = null)
+                        CheckMark(checked)
                         Spacer(Modifier.width(12.dp))
                         Text(option.label, style = MaterialTheme.typography.bodyLarge)
                     }

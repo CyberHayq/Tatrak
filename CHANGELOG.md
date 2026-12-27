@@ -70,6 +70,11 @@ nothing about them is requested or announced.
 - Choose what a swipe on a chat in the list does (Settings → Interface): switch folders, as
   before, or archive, pin, mark as read, mute or delete the chat. Archiving can be undone and
   deleting asks first. With any choice but folders, tap a folder's name to switch to it.
+- A chat swiped to the archive slides out and the list closes up behind it. A swipe acts from a little
+  under half of the row's width, and a short vibration marks that point.
+- Icons on coloured buttons are white in the dark theme too: play, pause and download in messages, the
+  recording microphone, "Commands", "All accounts", the swipe strip and check marks. The colour under
+  them is slightly darker where white was hard to see.
 - With few chats and a hidden archive, no grey circle shows below the last chat any more.
 - Write a text together with attached photos or files: the text field stays under the previews,
   and one tap on Send sends both. The text is a message of its own under the files.

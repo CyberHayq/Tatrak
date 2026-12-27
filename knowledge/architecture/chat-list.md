@@ -208,8 +208,12 @@ keep their initials without requesting a photo.
   Interface; owner, 2026-12-27). `FOLDERS` is the default and the value for an unknown key: it changes
   the folder (the pager below) and the rows have no swipe of their own, as since 2026-11-05. Archive,
   pin, read, mute and delete belong to the row: `SwipeableRow` moves it left (right in a right-to-left
-  layout) over a coloured strip with the action's icon and runs the action past a third of the width
-  or on a fling; the row then springs back. The actions are the selection bar's, with its Undo, mute
+  layout) over a coloured strip with the action's icon. The numbers are Telegram's (2026-12-27,
+  reference sources): the action runs past 45 % of the width or on a
+  fling of 3500 px/s, with a haptic tap each time the finger crosses the 45 %. For the archive the row
+  slides out in 120 ms and the rows below close up in 180 ms (`listChange`, the timing of every row
+  change in the list); a row that stays in the list, as in a folder with archived chats, comes back.
+  For the other actions the row returns in 200 ms. The actions are the selection bar's, with its Undo, mute
   durations and delete question. The pager and the dock's page swipe from Chats are off then, so
   folders change by a tap on their tabs. The row claims a drag to either side, otherwise a drag that
   moves nothing would end as a tap and open the chat. Search results do not swipe, and nothing moves

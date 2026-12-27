@@ -1,11 +1,20 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import androidx.compose.ui.unit.dp
+import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.annotation.SuppressLint
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
@@ -101,11 +110,12 @@ class ChatSwipeTest {
         selection: List<String> = emptyList(),
         query: String? = null,
         menuLayout: Boolean = false,
+        dark: Boolean = false,
     ) {
         PreferenceManager.getDefaultSharedPreferences(app).edit().putString("tatrak_chat_swipe", swipe).commit()
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                TatrakTheme(darkTheme = false, style = if (menuLayout) TatrakStyle.TELEGRAM else TatrakStyle.GLASS, floatingBars = !menuLayout, barBlur = BarBlur.OFF) {
+                TatrakTheme(darkTheme = dark, style = if (menuLayout) TatrakStyle.TELEGRAM else TatrakStyle.GLASS, floatingBars = !menuLayout, barBlur = BarBlur.OFF) {
                     ChatListScreen(state, actions, folders = folders, initialArchiveOpen = archiveOpen, initialSelection = selection, initialQuery = query)
                 }
             }
@@ -255,6 +265,28 @@ class ChatSwipeTest {
     }
 
     @Test
+    @Config(qualifiers = "+night")
+    fun theActionIsWhiteAtNight() {
+        for (action in listOf("archive", "delete")) {
+            if (action == "archive") list(action, dark = true)
+            else PreferenceManager.getDefaultSharedPreferences(app).edit().putString("tatrak_chat_swipe", action).commit()
+            compose.waitForIdle()
+            compose.onNodeWithText("Ani").performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(-width * 0.025f, 0f)) }
+            }
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_swipe_${action}_dark.png")
+            val row = compose.onNodeWithText("Ani").fetchSemanticsNode().boundsInRoot
+            // the icon, 24 dp wide, ends 24 dp before the edge
+            val icon = Offset(compose.onRoot().fetchSemanticsNode().size.width - with(compose.density) { 36.dp.toPx() }, row.center.y)
+            compose.assertWhiteGlyph(action, icon, 40.dp)
+            compose.onNodeWithText("Ani").performTouchInput { cancel() }
+            compose.waitForIdle()
+        }
+    }
+
+    @Test
     fun theHiddenArchiveDrawsNothingUnderAShortList() {
         list("folders")
         val row = compose.onNodeWithText("Dev team").fetchSemanticsNode().boundsInRoot
@@ -320,6 +352,161 @@ class ChatSwipeTest {
         compose.waitForIdle()
         compose.onNodeWithText("Settings").assertIsDisplayed()
         assertEquals(1, calls.size)
+    }
+
+    // ---- Telegram's motion (DialogsActivity.SwipeController, ItemTouchHelper, DialogsItemAnimator) ----
+
+    private val taps = mutableListOf<HapticFeedbackType>()
+
+    /** The list as the app has it: an archived chat leaves the chats, unless [keep] holds the state still. */
+    private fun liveList(swipe: String, keep: Boolean = false) {
+        var live by mutableStateOf(state)
+        val acting =
+            object : ChatListActions by actions {
+                override fun setArchived(uuids: List<String>, archived: Boolean) {
+                    actions.setArchived(uuids, archived)
+                    if (keep) return
+                    val all = (live.chats + live.archived).map { if (it.uuid in uuids) it.copy(isArchived = archived) else it }
+                    val (inArchive, chats) = all.partition { it.isArchived }
+                    live = live.copy(chats = state.chats.mapNotNull { old -> chats.find { it.uuid == old.uuid } }, archived = inArchive)
+                }
+            }
+        val haptics = object : HapticFeedback { override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { taps += hapticFeedbackType } }
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putString("tatrak_chat_swipe", swipe).commit()
+        compose.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, floatingBars = true, barBlur = BarBlur.OFF) {
+                    ChatListScreen(live, acting, folders = work)
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun drag(title: String, widths: Float, millis: Long) =
+        compose.onNodeWithText(title).performTouchInput {
+            // the node is the whole row; from its right edge, so a long drag stays on the screen
+            val from = Offset(width * 0.95f, centerY)
+            swipe(from, from.copy(x = from.x - width * widths), millis)
+        }
+
+    private fun place(title: String): Offset? =
+        compose.onAllNodesWithText(title).fetchSemanticsNodes().firstOrNull()?.positionInRoot
+
+    @Test
+    fun aSlowDragActsPast45PercentOfTheWidth() {
+        list("archive")
+        drag("Ani", 0.42f, 1500)
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), calls)
+        drag("Ani", 0.55f, 1500)
+        compose.waitForIdle()
+        assertEquals(listOf("archive [ani] true"), calls)
+    }
+
+    @Test
+    fun onlyAFastFlickActsEarlier() {
+        list("archive")
+        drag("Ani", 0.2f, 100) // about 2500 px/s, Telegram asks for 3500
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), calls)
+        drag("Ani", 0.3f, 60) // about 6000 px/s
+        compose.waitForIdle()
+        assertEquals(listOf("archive [ani] true"), calls)
+    }
+
+    @Test
+    fun anArchivedRowSlidesOutAndTheListCloses() {
+        liveList("archive")
+        val home = place("Ani")!!
+        val width = compose.onRoot().fetchSemanticsNode().size.width
+        compose.mainClock.autoAdvance = false
+        drag("Ani", 0.55f, 1500)
+        var last = place("Ani")!!.x
+        var out = 0L
+        while (calls.isEmpty() && out < 1000) {
+            compose.mainClock.advanceTimeByFrame()
+            out += 16
+            val x = place("Ani")?.x ?: break
+            assertTrue("the row came back: $last to $x after $out ms", x <= last + 1f)
+            last = x
+        }
+        assertTrue("archived before the row had left: ${home.x - last} of $width", home.x - last >= width * 0.95f)
+        assertTrue("sliding out took $out ms, Telegram 120", out in 96..176)
+        compose.mainClock.advanceTimeBy(96)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_swipe_closing.png")
+        compose.mainClock.advanceTimeBy(144) // Telegram closes the gap in 180 ms; the rest is frames for the new list
+        assertEquals("the next chat has not closed the gap", home.y, place("Davit")!!.y, 1f)
+    }
+
+    @Test
+    fun aRowLetGoEarlyReturnsIn200Ms() {
+        liveList("archive")
+        val home = place("Ani")!!.x
+        compose.mainClock.autoAdvance = false
+        drag("Ani", 0.3f, 1500)
+        val start = home - place("Ani")!!.x
+        assertTrue("the row did not follow the finger", start > 0f)
+        compose.mainClock.advanceTimeBy(112)
+        val half = (home - place("Ani")!!.x) / start
+        assertTrue("halfway through $half of the way is left", half in 0.3f..0.7f)
+        compose.mainClock.advanceTimeBy(128)
+        assertEquals(home, place("Ani")!!.x, 0.5f)
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun crossingTheLineTapsBothWays() {
+        liveList("archive")
+        compose.onNodeWithText("Ani").performTouchInput {
+            down(Offset(width * 0.95f, centerY))
+            repeat(11) { moveBy(Offset(-width * 0.05f, 0f)) }
+            repeat(6) { moveBy(Offset(width * 0.05f, 0f)) }
+            cancel()
+        }
+        compose.waitForIdle()
+        assertEquals(2, taps.size)
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun aPinnedRowComesBack() {
+        liveList("pin")
+        val home = place("Ani")!!
+        swipeRow("Ani")
+        assertEquals(listOf("pin [ani] true"), calls)
+        assertEquals(home, place("Ani"))
+    }
+
+    @Test
+    fun undoShowsTheChatInItsPlace() {
+        liveList("archive")
+        val home = place("Ani")!!
+        swipeRow("Ani")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals(home, place("Ani"))
+    }
+
+    @Test
+    fun aChatArchivedInItsFolderStaysThere() {
+        liveList("archive")
+        compose.onNodeWithText("Work").performClick()
+        compose.waitForIdle()
+        val home = place("Davit")!!.x
+        swipeRow("Davit")
+        assertEquals(listOf("archive [davit] true"), calls)
+        assertEquals(home, place("Davit")!!.x, 0.5f)
+    }
+
+    @Test
+    fun aChatThatWasNotArchivedComesBack() {
+        liveList("archive", keep = true)
+        val home = place("Ani")!!
+        swipeRow("Ani")
+        compose.mainClock.advanceTimeBy(2000)
+        compose.waitForIdle()
+        assertEquals(home, place("Ani"))
     }
 
     @SuppressLint("RestrictedApi")

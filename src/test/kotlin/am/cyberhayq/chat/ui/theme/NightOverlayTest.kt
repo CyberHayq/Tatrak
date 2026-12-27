@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import com.google.android.material.R as MaterialR
 import eu.siacs.conversations.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -68,5 +69,27 @@ class NightOverlayTest {
         for (night in NightBackground.entries) {
             assertEquals(Color.White, themed(TatrakStyle.TELEGRAM, night).color(MaterialR.attr.colorSurfaceContainer))
         }
+    }
+
+    /** Classic check boxes: a white mark on a fill that carries it. */
+    @Test
+    @Config(qualifiers = "+night")
+    fun checkMarksAreWhiteAtNight() {
+        val box = themed(TatrakStyle.TELEGRAM, NightBackground.BLUE_GREY).layoutInflater.inflate(R.layout.tatrak_dialog_checkbox, null)
+            .findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.tatrak_checkbox)
+        val checked = intArrayOf(android.R.attr.state_enabled, android.R.attr.state_checked)
+        assertEquals(Color.White, Color(box.buttonIconTintList!!.getColorForState(checked, 0)))
+        val fill = Color(box.buttonTintList!!.getColorForState(checked, 0))
+        assertTrue("white on $fill", contrast(fill, Color.White) >= 2.98f)
+    }
+
+    /** The round button of the map and of the contact choice keeps the theme's white icon. */
+    @Test
+    @Config(qualifiers = "+night")
+    fun floatingButtonIconIsWhiteAtNight() {
+        val button = com.google.android.material.floatingactionbutton.FloatingActionButton(themed(TatrakStyle.TELEGRAM, NightBackground.BLUE_GREY))
+        val enabled = intArrayOf(android.R.attr.state_enabled)
+        assertEquals(Color.White, Color(button.imageTintList!!.getColorForState(enabled, 0)))
+        assertTrue(contrast(Color(button.backgroundTintList!!.getColorForState(enabled, 0)), Color.White) >= 2.98f)
     }
 }

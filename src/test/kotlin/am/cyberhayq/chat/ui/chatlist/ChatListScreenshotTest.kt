@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.common.assertOneSelectionBar
 import androidx.compose.ui.test.hasSetTextAction
 import am.cyberhayq.chat.ui.media.MediaTab
@@ -2147,6 +2148,15 @@ class ChatListScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun folderPickerDark() = folderScreen(true, "chat_folders_picker_dark", folder = "work", picker = true)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderPickerCheckIsWhiteAtNight() {
+        folderScreen(true, "chat_folders_picker_dark", folder = "work", picker = true)
+        val row = compose.onNodeWithText("Dev team").fetchSemanticsNode().boundsInRoot
+        val box = androidx.compose.ui.geometry.Offset(row.right - with(compose.density) { 28.dp.toPx() }, row.center.y)
+        compose.assertWhiteGlyph("picker", box, 14.dp)
+    }
 
     /** Save waits for a change to an existing folder, and for a name and a chat in a new one. */
     @Test

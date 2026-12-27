@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.microblog.Blogs
+import am.cyberhayq.chat.ui.common.CheckMark
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.key
 import android.graphics.Bitmap
@@ -152,7 +153,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
@@ -801,7 +801,7 @@ fun ChatListScreen(
                             modifier =
                                 Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(alsoScheduled, role = Role.Checkbox) { alsoScheduled = it },
                         ) {
-                            Checkbox(checked = alsoScheduled, onCheckedChange = null)
+                            CheckMark(alsoScheduled)
                             Spacer(Modifier.width(12.dp))
                             Text(pluralStringResource(R.plurals.tatrak_scheduled_also_delete, scheduled, scheduled))
                         }
@@ -936,7 +936,7 @@ private fun ChatList(
                 item(key = "archive", contentType = "archive") {
                     // blur under bars: the hidden row waits under the top bar, which would show it blurred; it shows once pulled
                     val hide = if (hiddenArchive && blurred) Modifier.graphicsLayer { alpha = if (reveal.revealed || reveal.pullProgress > 0f) 1f else 0f } else Modifier
-                    Box(Modifier.animateItem().then(hide)) {
+                    Box(listChange().then(hide)) {
                         ArchiveRow(
                             archive.chats,
                             archive.hidden,
@@ -953,7 +953,7 @@ private fun ChatList(
                 }
             }
             items(chats, key = { it.uuid }, contentType = { "chat" }) { chat ->
-                SwipeableRow(chat, swipe, enabled = selected.isEmpty(), { callbacks.onSwipe(chat) }, Modifier.animateItem()) { row ->
+                SwipeableRow(chat, swipe, enabled = selected.isEmpty(), { callbacks.onSwipe(chat) }, listChange()) { row ->
                     ChatRow(
                         chat = chat,
                         time = formatter.format(chat.timestamp),
