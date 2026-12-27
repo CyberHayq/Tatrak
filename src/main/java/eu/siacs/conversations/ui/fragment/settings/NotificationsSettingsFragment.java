@@ -57,6 +57,7 @@ public class NotificationsSettingsFragment extends XmppPreferenceFragment {
     public void onCreatePreferences(
             @Nullable final Bundle savedInstanceState, final @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences_notifications, rootKey);
+        findPreference("tatrak_blog_alerts").setVisible(am.cyberhayq.chat.microblog.Blogs.getEnabled()); // Tatrak
         final var messageNotificationSettings = findPreference("message_notification_settings");
         final var fullscreenNotification = findPreference("fullscreen_notification");
         final var notificationRingtone = findPreference(AppSettings.NOTIFICATION_RINGTONE);

@@ -9,6 +9,8 @@
     <string name="tatrak_no_chats">No chats yet</string>
     <string name="tatrak_no_chats_hint">Tap the pencil button to start a new chat</string>
     <string name="tatrak_no_chats_hint_menu">Choose New chat in the menu to start a chat</string>
+    <string name="tatrak_no_chats_hint_profile">Choose New chat in Profile to start a chat</string>
+    <string name="tatrak_no_chats_hint_settings">Choose New chat in Settings to start a chat</string>
     <string name="tatrak_nothing_found">Nothing found</string>
     <string name="tatrak_connecting">Connecting…</string>
     <string name="tatrak_archive">Archive</string>

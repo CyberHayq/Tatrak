@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_chat_swipe">Զրոյցը ցանկում սահեցնելիս</string>
+    <string-array name="tatrak_chat_swipe_entries">
+        <item>Փոխել պանակը</item>
+        <item>Արխիւացնել</item>
+        <item>Ամրացնել կամ ապամրացնել</item>
+        <item>Նշել որպես կարդացուած</item>
+        <item>Լռեցնել կամ հանել լռեցումը</item>
+        <item>Ջնջել զրոյցը</item>
+    </string-array>
+</resources>

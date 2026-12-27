@@ -183,7 +183,7 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
                     }
                 }
             }
-            val more = MainTab.entries.filter { it !in stored }
+            val more = DockItems.AVAILABLE.filter { it !in stored }
             if (more.isNotEmpty()) {
                 SectionLabel(R.string.tatrak_dock_more)
                 val full = stored.size >= DockItems.MAX

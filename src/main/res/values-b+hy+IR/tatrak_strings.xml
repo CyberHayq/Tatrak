@@ -9,6 +9,8 @@
     <string name="tatrak_no_chats">Դեռ զրոյցներ չկան</string>
     <string name="tatrak_no_chats_hint">Սեղմէք մատիտի կոճակը՝ նոր զրոյց սկսելու համար</string>
     <string name="tatrak_no_chats_hint_menu">Բացէք «Նոր զրոյց»-ն ընտրացանկում՝ զրոյց սկսելու համար</string>
+    <string name="tatrak_no_chats_hint_profile">Բացէք «Նոր զրոյց»-ն պրոֆիլում՝ զրոյց սկսելու համար</string>
+    <string name="tatrak_no_chats_hint_settings">Բացէք «Նոր զրոյց»-ն կարգաւորումներում՝ զրոյց սկսելու համար</string>
     <string name="tatrak_nothing_found">Ոչինչ չի գտնուել</string>
     <string name="tatrak_connecting">Միանում է…</string>
     <string name="tatrak_archive">Արխիւ</string>

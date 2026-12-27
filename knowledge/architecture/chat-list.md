@@ -74,7 +74,7 @@ sources:
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListViewModel.kt` | Owns the [SnapshotSource](snapshot-source.md) |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListState.kt` | `ChatListItem`, `AccountHeader`, `ChatListState`, `OutgoingStatus`, `ChatListSnapshot.build` |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListScreen.kt` | `ChatListScreen` scaffold: top bars (normal / search / archive / selection), folder tabs + pager, drawer, mute and delete dialogs, snackbar |
-| `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatRows.kt` | `SwipeableChatRow`, `ChatRow`, `ArchiveRow`, avatars with online/selected marks, unread badges |
+| `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatRows.kt` | `ChatRow`, `ArchiveRow`, avatars with online/selected marks, unread badges |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/MainTabs.kt` | `MainTab`, `MainTabs`, `DockItems`, `DockLabels`: the dock's items as tabs of the list pane (see "Main tabs") |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/DockEditor.kt` | `DockEditorSheet`: the dock's item editor (see "Editable dock") |
 | `src/main/kotlin/am/cyberhayq/chat/ui/chatlist/ChatListDock.kt` | The docks (floating bar, Slate and Sea bar), `TabDock`, the floating top bar pieces |
@@ -134,7 +134,15 @@ keep their initials without requesting a photo.
 
 # UI (stage 1, implemented)
 
-- Side menu (`DrawerHost`) with account header and items: New chat (only with the new chat button
+- **Menu entries** (`menuSections` in `DockPages.kt`). Since 2026-12-26 (owner) a layout with a bottom
+  bar (`hasMainTabs`) has no side menu, no menu button and no swipe for one: the Profile page shows
+  the entries under the account, the classic bar's Settings page above the settings. The day / night
+  button is in that page's bar and the version is its last line. Entries the bar holds are left out.
+  Activity opens inside the Profile page (`activityOn` in `ChatListFragment`), so Back returns there;
+  Archive switches to Chats and opens the archive, and leaving it (Back, the arrow, the swipe) returns
+  to Profile (`archiveFromProfile`); Back from Blogs outside the bar returns to Profile too. Telegram 13 has no side menu either.
+- Telegram's style without floating bars has no bottom bar and keeps the side menu (`DrawerHost`)
+  with account header and the same items: New chat (only with the new chat button
   hidden), Contacts (only in layouts without tabs, 2026-12-08), Activity, Archive, Calls, Media
   (files of all chats, 2026-12-03), Saved messages, Accounts, Scan QR
   code, Invite to server (2026-11-19; shown when `AccountPickerDialog.EasyInvite.hasAnyAccounts()`,
@@ -142,13 +150,13 @@ keep their initials without requesting a photo.
   the activity; the open state is saved (`rememberDrawerController`), so the menu stays open. The
   drawer width is 80% of the window width, capped at 320 dp; the items scroll above the pinned
   version line when the window is too short for them (2026-12-08).[^screen]
-- Activity opens from the drawer or the pending-events row. It filters invitation, contact request
+- Activity opens from the menu entry or the pending-events row. It filters invitation, contact request
   and current account problem rows across all accounts. Back restores the chat list's saved state.
   Its tabs support horizontal swipes and use the same bar styles as Calls.
   A contact request waiting for server redelivery can be dismissed locally. Room-mediated
   invitations show the reported inviter's address and initials.
   Activity feed.
-- A left-to-right drag opens the menu only on the first folder. A drag that starts on the folder
+- A left-to-right drag opens the side menu, where there is one, only on the first folder. A drag that starts on the folder
   row while the row can still scroll back scrolls the row instead (2026-12-03; Telegram's
   `ActionBarLayout.findScrollingChild`): the row marks a finger held on it in the Initial pass and
   `canOpenByDrag` checks the row's `ScrollState.canScrollBackward`.
@@ -176,9 +184,9 @@ keep their initials without requesting a photo.
   every layout: the FAB, the floating bars' FAB and Slate's 48 dp FAB above its dock (and the
   list's room for either, `FabClearance`). Until 2026-12-16 Slate's button was a row of the bottom
   bar, which cut the list off above it over the whole width. With it off the
-  drawer gets a New chat item (`actions.newChat`, the full screen), so groups and channels stay
+  menu gets a New chat item (`actions.newChat`, the full screen), so groups and channels stay
   reachable in every layout (the Contacts tab's `ContactsTab` model has no group rows), and the
-  empty list's hint names that item (`tatrak_no_chats_hint_menu`). Until 2026-12-08 the drawer's
+  empty list's hint names that item and its place (`tatrak_no_chats_hint_menu`, `_profile`, `_settings`). Until 2026-12-08 the drawer's
   Contacts opened the full screen instead; the owner chose to drop that item where the dock has a
   Contacts tab, and Codex's consultation (`gpt-6.2-sol`, high) found that the full screen then
   needed its own way in.
@@ -196,10 +204,17 @@ keep their initials without requesting a photo.
   before the list refreshes does not hide it. `ChatListFragment.refresh()` clears the flag on
   the main thread before invalidating, so the snapshot build only reads entities.
   Deleting a chat clears the flag first, so a chat started again later is not archived.[^fragment]
-- **Swipe left** on a row (`SwipeToDismissBox`, 35 % threshold) archives with an Undo
-  snackbar; in the archive the same gesture unarchives. The swipe state is deliberately not
-  saveable and is keyed by uuid and archive flag, so a row that changes side (also in search)
-  starts settled.[^rows]
+- **Horizontal swipe** does what `ChatSwipe` says (preference `tatrak_chat_swipe`, Settings →
+  Interface; owner, 2026-12-27). `FOLDERS` is the default and the value for an unknown key: it changes
+  the folder (the pager below) and the rows have no swipe of their own, as since 2026-11-05. Archive,
+  pin, read, mute and delete belong to the row: `SwipeableRow` moves it left (right in a right-to-left
+  layout) over a coloured strip with the action's icon and runs the action past a third of the width
+  or on a fling; the row then springs back. The actions are the selection bar's, with its Undo, mute
+  durations and delete question. The pager and the dock's page swipe from Chats are off then, so
+  folders change by a tap on their tabs. The row claims a drag to either side, otherwise a drag that
+  moves nothing would end as a tap and open the chat. Search results do not swipe, and nothing moves
+  while chats are selected. Archive and unarchive are also in the selection bar, with an Undo
+  snackbar.[^rows]
 - **Folder tabs.** "All", then the built-ins Personal / Groups / Unread and the user's own
   folders in the stored order, in a `PrimaryScrollableTabRow` driving a `HorizontalPager`; each
   tab shows the number of unread, unmuted chats, counted directly with the page’s `ChatFolder.matches`
@@ -344,7 +359,7 @@ The owner's decisions and what was taken from Telegram are in the plan.[^folders
 Chats, Contacts, Calls and Profile are one level, as in Telegram's `MainTabsActivity`:[^telegram]
 tabs of the list pane of `ConversationsActivity` (also in two panes, where the chat stays in the
 second pane). Only the dock styles have tabs (floating bars in any style; Slate and Sea's classic
-bar), both with the user's list of items (below, by default Chats, Contacts, Calls, Profile, which
+bar), both with the user's list of items (below, by default Chats, Contacts, Calls, Profile; a build with the blogs has Blogs in place of Calls, which
 the classic bar shows as Settings); Telegram's style
 without floating bars has no dock and stays on Chats.[^tabs] Sizes in the floating style follow Telegram 13
 (`21f7d10`): the folder tab pill is 36 dp (`DialogsActivity.FILTER_TABS_HEIGHT`) with 14 sp titles
@@ -369,8 +384,8 @@ own.
   the current tab is tapped. Back on Chats aborts an active swipe and keeps Chats open.
   A cancelled touch springs back, and
   until the swipe settles its target is only drawn (CREATED, no semantics), so Back and TalkBack
-  stay with the selected tab. Nothing else claims the drag first: there are no row
-  swipes, and edge swipes are the system's back gesture. During the switch the
+  stay with the selected tab. Nothing else claims the drag first: with a row action
+  chosen (`ChatSwipe`) Chats gives up its forward swipe, and edge swipes are the system's back gesture. During the switch the
   pages' own tab bars hide and `MainTabs` draws one dock over both, in place, blurring both
   pages (`backdropSource` on the pages' box), so only the selection moves. What else the dock
   carries on Chats (the floating search button, Slate's compose button, the
@@ -432,11 +447,10 @@ own.
     that opens the account list (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
     Settings item (`profileIsSettings`), else My profile.
   - **Saved messages** stays the chat itself; a tap opens it as the drawer does.
-- The drawer has no Contacts in a layout with tabs (2026-12-08, owner): the tab is the one way
-  there (`hasMainTabs`, shared with `ChatListFragment`); without tabs the drawer's Contacts opens
+- Without tabs the drawer's Contacts opens
   `StartConversationActivity` in contacts-only mode (`EXTRA_CONTACTS`), as Telegram's
   `ContactsActivity` is one screen with a New message and a Contacts mode. Since the dock became
-  editable the drawer repeats nothing the dock holds (owner): Contacts, Calls, Media, Saved
+  editable the menu entries repeat nothing the dock holds (owner): Contacts, Calls, Media, Saved
   messages, and Settings when the dock has Settings (or, in the classic bar, Profile shown as
   Settings). A long press on the floating bar's Profile opens the account switcher (below).
 - **Editable dock (2026-12-08, owner, not yet verified on a device).** `DockItems`
@@ -467,8 +481,8 @@ own.
 | Contacts menu: details, call, QR, block/unblock, delete | `switchToContactDetails`, `RtpCallStarter`, `showQrCode`, `BlockContactDialog.show`, `ContactFlows.deleteContact` |
 | Contacts: "Hide offline", contact-list permission | `ContactFlows.setHideOfflineContacts`, `ContactFlows.askForContactsPermissions` (tab shown, fragment start) |
 | Calls: open chat, call back, filter tabs | Calls tab over `CallList` |
-| Settings: account header (manage accounts), each page, About | Classic bar Settings and drawer; pages in `SettingsActivity` |
-| "Note to self" (search suggestion: `AccountPickerDialog.Enabled`, then `findOrCreateConversation` of the self contact) | Drawer and Profile tab "Saved messages" (`SavedMessages.open`; the account filter's writable account first) |
+| Settings: account header (manage accounts), each page, About | Classic bar Settings and the menu's Settings; pages in `SettingsActivity` |
+| "Note to self" (search suggestion: `AccountPickerDialog.Enabled`, then `findOrCreateConversation` of the self contact) | The menu's "Saved messages" (`SavedMessages.open`; the account filter's writable account first) |
 
 # Account switcher and account filter (2026-11-21, checked on the emulator 2026-12-14)
 

@@ -12,6 +12,7 @@ public class PrivacySettingsFragment extends XmppPreferenceFragment {
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences_privacy, rootKey);
+        findPreference("tatrak_open_microblog_links_automatically").setVisible(am.cyberhayq.chat.microblog.Blogs.getEnabled()); // Tatrak
         final var googlePushPreference = findPreference(AppSettings.GOOGLE_PUSH);
         if (googlePushPreference == null) {
             throw new IllegalStateException("The preference resource file is missing preferences");

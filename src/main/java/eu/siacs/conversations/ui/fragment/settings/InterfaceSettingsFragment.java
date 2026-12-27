@@ -30,6 +30,7 @@ public class InterfaceSettingsFragment extends XmppPreferenceFragment {
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences_interface, rootKey);
+        findPreference("tatrak_blogs").setVisible(am.cyberhayq.chat.microblog.Blogs.getEnabled()); // Tatrak
         final var themePreference = findPreference(AppSettings.THEME);
         final var dynamicColors = findPreference(AppSettings.DYNAMIC_COLORS);
         final ListPreference quickAction = findPreference(AppSettings.QUICK_ACTION);

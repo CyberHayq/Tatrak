@@ -403,6 +403,14 @@ class MainTabsTest {
         assertEquals("CHATS,CALLS,CONTACTS,SETTINGS,PROFILE", PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext()).getString(DockItems.KEY, null))
     }
 
+    /** The names agree with the bar: the classic one calls Profile Settings while it has no Settings item. */
+    @Test
+    fun theClassicBarsEditorCallsProfileSettings() {
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.SLATE_SEA, floatingBars = false) { DockEditorSheet(floating = false) {} } }
+        compose.onNodeWithText("Bottom bar").assertIsDisplayed()
+        compose.onNodeWithText("Profile").assertDoesNotExist()
+    }
+
     /** Each page of a dock style, in its order (Profile and Settings open a screen of their own); on the other tabs the dock is the same, only the selection moves. */
     private fun tabs(style: TatrakStyle, dark: Boolean, name: String, labels: List<String>) {
         show(style, dark)

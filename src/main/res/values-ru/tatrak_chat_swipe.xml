@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_chat_swipe">Свайп по чату в списке</string>
+    <string-array name="tatrak_chat_swipe_entries">
+        <item>Переключать папки</item>
+        <item>В архив</item>
+        <item>Закрепить или открепить</item>
+        <item>Отметить прочитанным</item>
+        <item>Выключить или включить звук</item>
+        <item>Удалить чат</item>
+    </string-array>
+</resources>

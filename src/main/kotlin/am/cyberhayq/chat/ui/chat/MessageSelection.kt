@@ -234,6 +234,7 @@ internal fun SelectionBar(
     val bar = TatrakTheme.chatColors
     StatusBarIcons(dark = bar.topBar.luminance() > 0.5f)
     TatrakAppBar(
+        selection = true,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         colors =
             TopAppBarDefaults.topAppBarColors(

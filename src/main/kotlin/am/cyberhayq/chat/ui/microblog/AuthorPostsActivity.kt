@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.content.Context
 import android.content.Intent
@@ -39,7 +40,7 @@ class AuthorPostsActivity : XmppActivity(), XmppConnectionService.OnAccountUpdat
         super.onCreate(savedInstanceState)
         val publisher = intent.getStringExtra(PUBLISHER)
         val account = intent.getStringExtra(READER)
-        if (publisher == null || account == null) {
+        if (!Blogs.enabled || publisher == null || account == null) {
             finish()
             return
         }

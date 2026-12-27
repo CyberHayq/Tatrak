@@ -67,7 +67,6 @@ public class DiscoManager extends AbstractManager {
                     Namespace.DISCO_INFO,
                     notify(Namespace.AVATAR_METADATA),
                     notify(Namespace.NICK),
-                    notify(am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE), // Tatrak: blog live updates
                     Namespace.PING,
                     Namespace.VERSION,
                     Namespace.CHAT_STATES,
@@ -339,6 +338,10 @@ public class DiscoManager extends AbstractManager {
         final var account = this.getAccount();
         final ImmutableList.Builder<String> features = ImmutableList.builder();
         features.addAll(STATIC_FEATURES);
+        // Tatrak: blog live updates, only in a build that has the blogs
+        if (am.cyberhayq.chat.microblog.Blogs.getEnabled()) {
+            features.add(notify(am.cyberhayq.chat.ui.microblog.PostLinkKt.MICROBLOG_NODE));
+        }
         if (Config.MESSAGE_DISPLAYED_SYNCHRONIZATION) {
             features.add(notify(Namespace.MDS_DISPLAYED));
         }

@@ -120,7 +120,7 @@ use.
 
 ## 👋 Bring your friends
 
-- **Invite links.** If your provider supports invitations, the side menu offers "Invite to
+- **Invite links.** If your provider supports invitations, the Profile page offers "Invite to
   server": your friend gets a link that sets up an account and adds you as a contact.
 - **Any XMPP app works.** Your friends do not need Tatrak: other platforms have their own XMPP
   apps, for example Monal on iPhone, and Gajim or Dino on the desktop.
@@ -209,6 +209,8 @@ is still pending. Planned features have no committed release dates.
 | Chat folders (All, Personal, Groups, Unread), archive, pin, mute, select several chats | ✅ Verified |
 | Own chat folders: tabs of chosen chats, built-in folders hidden or reordered | 🧪 In testing |
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
+| A chosen action for a swipe on a chat in the list: folders, archive, pin, read, mute or delete | 🧪 In testing |
+| Drawing with a finger on an attached photo before sending it | 🧪 In testing |
 | Swipe back one level from Settings, folders, calls, details, search, media and About | 🧪 In testing |
 | Media, Files and Audio tabs in the chat list search, filtered by file name | 🧪 In testing |
 | Videos play in the app's own viewer and start at once when opened from the chat (a setting also starts the ones you swipe to): pinch to zoom, a list of speeds from 0.5× to 2×; unzoomed, a double tap on the left or right side jumps 10 seconds and one in the middle zooms in, and a double tap on a zoomed video goes back to fit | 🧪 In testing |
@@ -227,14 +229,14 @@ is still pending. Planned features have no committed release dates.
 | Updates from GitHub releases inside the app (beta versions optional), release signature checked | 🧪 In testing |
 | Private messages to a group participant from the chat (text and replies) | 🧪 In testing |
 | App language chosen in the settings, on every Android version | ✅ Verified |
-| "Saved messages" in the side menu, pinned for every new account | ✅ Verified |
+| "Saved messages" on the Profile page, pinned for every new account | ✅ Verified |
 | Editable bottom bar (up to five items, Saved messages and Media included) and sideways swipes between its pages | 🧪 In testing |
 | Voice messages keep playing outside the chat and in the background: a mini bar, a notification and the system media controls | 🧪 In testing |
 | Waveform on voice messages, read from the audio file itself (the protocol carries none) | 🧪 In testing |
 | Ad-hoc commands (XEP-0050): a Commands button in chats that offer them, with a form screen | 🧪 In testing |
 | Calls to phone numbers through a gateway (JMP) from the system Phone app, incoming calls and dial pad tones included (beta) | 🧪 In testing |
 | Bluetooth headset microphone for voice messages in Attachment settings, with switching during recording | 🧪 In testing |
-| Media of all chats in one place (side menu → Media), each file with its chat | 🧪 In testing |
+| Media of all chats in one place (Profile → Media), each file with its chat | 🧪 In testing |
 | Albums of up to ten photos and videos in one-to-one OMEMO chats | 🧪 In testing |
 | Activity feed for contact requests, group invitations and account problems | 🧪 In testing |
 | Who has the app open (a filled dot) and who is only online (a ring) in the chat list, the new chat screen and the chat header; "Show last seen" on by default for new installs | 🧪 In testing |
@@ -249,11 +251,11 @@ is still pending. Planned features have no committed release dates.
 | Feature | Status |
 |---|---|
 | Simple sign-up: a provider suggested for you, no jargon on the way | 🗓️ Planned |
-| "Invite a friend" where people look for it: contacts and profile, not only the side menu | 🗓️ Planned |
+| "Invite a friend" where people look for it: contacts, not only the Profile page | 🗓️ Planned |
 | Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
 | A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
 | App lock (PIN or biometric) | 🗓️ Planned |
-| Personal XMPP blogs (XEP-0277) | Shared text post links, following, and Subscriptions, Contacts and My blog feeds with live updates, unread counts, new post notifications and an author's older posts in development builds; writing, editing and deleting text posts. |
+| Personal XMPP blogs (XEP-0277) | Shared text post links, following, and Subscriptions, Contacts and My blog feeds with live updates, unread counts, new post notifications and an author's older posts and writing, editing and deleting text posts, all in development builds only; release builds have no blogs yet. |
 | Password mode for local encryption | 🗓️ Planned |
 | OMEMO 2 | 🗓️ Planned |
 | Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |

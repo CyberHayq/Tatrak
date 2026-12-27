@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.microblog.BlogDrafts
 import am.cyberhayq.chat.microblog.BlogOperations
+import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.content.Context
 import android.content.Intent
@@ -32,7 +33,7 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
         super.onCreate(savedInstanceState)
         val publisher = intent.getStringExtra(PUBLISHER)
         val item = intent.getStringExtra(ITEM)
-        if (publisher == null || item == null) {
+        if (!Blogs.enabled || publisher == null || item == null) {
             finish()
             return
         }
@@ -119,6 +120,7 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
             route(context, uri, account = null, fromChat = false)
 
         private fun route(context: Context, uri: MiniUri.Xmpp, account: String?, fromChat: Boolean): Boolean {
+            if (!Blogs.enabled) return false
             val link = PostLink.parse(uri)
             when {
                 link == PostLink.Unrelated -> return false

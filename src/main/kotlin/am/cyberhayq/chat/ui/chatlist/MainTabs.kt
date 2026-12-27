@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.chat.LocalSwipeBack
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import androidx.activity.compose.BackHandler
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
@@ -71,13 +73,15 @@ object DockItems {
     const val KEY = "tatrak_dock_items"
     /** Five fit a 320 dp screen with their labels shrunk. */
     const val MAX = 5
-    val DEFAULT = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.BLOGS, MainTab.PROFILE)
+    val DEFAULT get() = listOf(MainTab.CHATS, MainTab.CONTACTS, if (Blogs.enabled) MainTab.BLOGS else MainTab.CALLS, MainTab.PROFILE)
+    /** What a dock can hold: everything, but Blogs only in a build that has them. */
+    val AVAILABLE get() = MainTab.entries.filter { it != MainTab.BLOGS || Blogs.enabled }
     val FIXED = setOf(MainTab.CHATS, MainTab.PROFILE)
 
     /** The stored order made valid: known items once each, Chats and Profile always, at most [MAX]. */
     fun parse(stored: String?): List<MainTab> {
         if (stored == null) return DEFAULT
-        val items = stored.split(',').mapNotNull { name -> MainTab.entries.find { it.name == name } }.distinct()
+        val items = stored.split(',').mapNotNull { name -> AVAILABLE.find { it.name == name } }.distinct()
         var room = MAX - FIXED.size
         return (items + FIXED.filter { it !in items }).filter { it in FIXED || room-- > 0 }
     }
@@ -145,6 +149,8 @@ internal fun SwipeGate(canLeave: (forward: Boolean) -> Boolean) {
     val window = LocalSwipeBack.current
     // the swipe back goes right, which is towards the next page in a right-to-left layout
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // a screen shown inside a page (Activity in Profile) leaves no gate behind for a page without one
+    DisposableEffect(gate) { onDispose { gate?.canLeave = { true } } }
     SideEffect {
         gate?.canLeave = canLeave
         window?.overChild = { canLeave(rtl) }

@@ -3,10 +3,12 @@
 ## Unreleased
 
 ### XMPP blogs
+Development builds only. Release builds have no blogs yet: no screens or settings, and
+nothing about them is requested or announced.
 - Open a shared XMPP blog post as text using the chat’s account. For links from other
   apps, Tatrak asks who should open the link before sending the XMPP request, unless
   automatic opening is enabled and exactly one account is enabled.
-- Add a Blogs destination to the development build. It is available from the drawer
+- Add a Blogs destination to the development build. It is available from Profile
   and takes the third slot in the default bottom bar. Existing saved layouts keep
   their order.
 - Read recent text posts from roster contacts on the Blogs screen. Each account
@@ -23,7 +25,7 @@
   including authors outside the roster. My blog shows the posts the account has
   published.
 - Mark new posts from followed authors as unread, with a dot or a bold first line, and
-  show their number on the Blogs tab and in the drawer. A post counts as read after
+  show their number on the Blogs tab and in Profile. A post counts as read after
   its card stays on screen for two seconds, when the feed is opened, or only when the
   post is opened, as chosen in Settings → Interface. The posts shown on the first read
   after following an author count as read. Read state stays on the device.
@@ -58,6 +60,15 @@
   screen still sends. Leaving the screen with Back sends nothing and keeps both as well.
 
 ### Interface
+- The side menu is gone where there is a bottom bar. Its entries are in Profile: Activity,
+  Archive, accounts, QR code, "Invite to server", the day / night button, the app version, and
+  whatever the bottom bar does not hold. If your bottom bar shows Settings in place of Profile,
+  they are at the top of Settings. Telegram's style without floating bars has no bottom bar and
+  keeps the side menu.
+- Choose what a swipe on a chat in the list does (Settings → Interface): switch folders, as
+  before, or archive, pin, mark as read, mute or delete the chat. Archiving can be undone and
+  deleting asks first. With any choice but folders, tap a folder's name to switch to it.
+- With few chats and a hidden archive, no grey circle shows below the last chat any more.
 - Write a text together with attached photos or files: the text field stays under the previews,
   and one tap on Send sends both. The text is a message of its own under the files.
 - Draw on an attached photo before sending it: tap its preview, draw with a finger in one of five
@@ -69,6 +80,10 @@
 - A photo taken with the camera from a chat is now compressed like a gallery photo. It used to
   go out in full size, with the location if the camera app had written one. With compression
   turned off, and for very long or wide pictures, the original file is still sent as it is.
+- With floating bars a page's title and its buttons stand on the background, without capsules
+  and circles, and the title is larger. The search field and the open chat's header keep theirs.
+- With floating bars the bar for selected chats, messages and files is one shared bar instead of
+  several separate pieces.
 - Armenian: the screens that still showed English text (blogs, scheduled messages, Activity,
   My profile, video autoplay and others) are translated in both orthographies.
 

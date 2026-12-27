@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.settings
 
+import am.cyberhayq.chat.ui.theme.TatrakTheme
+import am.cyberhayq.chat.ui.chatlist.UnreadBadge
 import am.cyberhayq.chat.ui.theme.groupedBackground
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,6 +59,8 @@ data class SettingsRow(
     val title: String,
     val summary: String?,
     val tint: Color,
+    /** Unread things behind the row; 0 shows nothing. */
+    val badge: Int = 0,
     val onClick: () -> Unit,
 )
 
@@ -73,6 +77,8 @@ fun SettingsHomeScreen(
     /** A line under the account's address, see [AccountHeaderRow]. */
     status: String? = null,
     statusColor: Color = Color.Unspecified,
+    /** A small line under the last row. */
+    footer: String? = null,
 ) {
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
@@ -91,8 +97,13 @@ fun SettingsHomeScreen(
                 Spacer(Modifier.height(10.dp))
             }
             sections.forEachIndexed { index, rows ->
-                items(rows, key = { it.title }) { row -> SettingsRowItem(row, divider = row !== rows.last()) }
+                items(rows, key = { "$index/${it.title}" }) { row -> SettingsRowItem(row, divider = row !== rows.last()) }
                 if (index != sections.lastIndex) item(key = "gap$index") { Spacer(Modifier.height(10.dp)) }
+            }
+            if (footer != null) {
+                item(key = "footer") {
+                    Text(footer, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                }
             }
         }
     }
@@ -166,6 +177,7 @@ private fun SettingsRowItem(row: SettingsRow, divider: Boolean) {
                     )
                 }
             }
+            if (row.badge > 0) UnreadBadge(row.badge, TatrakTheme.chatColors.unreadBadge, Modifier)
         }
         if (divider) HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }

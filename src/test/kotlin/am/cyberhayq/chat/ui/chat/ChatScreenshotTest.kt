@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.common.assertOneSelectionBar
 import androidx.compose.ui.platform.LocalView
 import android.view.View
 import am.cyberhayq.chat.ui.sideNavigationBar
@@ -1630,12 +1631,13 @@ class ChatScreenshotTest {
         compose.onNodeWithText("Gallery").assertDoesNotExist()
     }
 
-    /** Two picks waiting for Send (a photo and a file without a preview) replace the text field. */
+    /** Two picks waiting for Send (a photo and a file without a preview) stand above the text field, which stays. */
     @Test
     fun chatAttachmentPreviews() {
         capture("chat_attachment_previews", darkTheme = false, previews = listOf("p1", "f1")) { privateChat(it) }
         compose.onAllNodesWithContentDescription("Remove attachment").assertCountEquals(2)
         compose.onNodeWithContentDescription("Send").assertExists()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     /** A search result opened: the chat jumps to the message and flashes it. */
@@ -2050,6 +2052,13 @@ class ChatScreenshotTest {
             input = TextFieldValue("Sure, 10 works"),
             reply = ReplyPreview("m4", "Ani", "See you tomorrow at 10?", 0xFFE17076.toInt()),
         ) { privateChat(it) }
+
+    @Test fun floatingSelectionIsOneBar() {
+        capture("chat_floating_selection_dark", darkTheme = true, style = TatrakStyle.TELEGRAM, floating = true, act = {
+            compose.onNodeWithText("Yes, an hour ago", substring = true).performTouchInput { longClick() }
+        }) { privateChat(it) }
+        compose.assertOneSelectionBar("Cancel selection", "Copy")
+    }
 
     @Test fun chatFloatingSelection() {
         capture("chat_floating_selection", darkTheme = false, style = TatrakStyle.GLASS, floating = true, act = {

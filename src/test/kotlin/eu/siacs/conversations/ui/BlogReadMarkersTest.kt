@@ -159,11 +159,17 @@ class BlogReadMarkersTest {
         assertEquals(listOf("A:$publisher:between"), unreadRows(db))
         assertTrue("the follow has no baseline_at", baselines(db).single() != null)
 
-        // Review 2c, T3: the production count reaches the drawer's Blogs entry through ChatListFragment.
-        selectTab(MainTab.CHATS)
+        // Review 2c, T3: the production count reaches the Blogs entry of Profile (the menu's place with a bottom bar) through ChatListFragment.
+        DockItems.set(app, listOf(MainTab.CHATS, MainTab.PROFILE))
+        selectTab(MainTab.PROFILE)
         settle()
-        compose.onNode(hasContentDescription("Open menu") and hasClickAction()).performClick()
-        assertTrue("the drawer's Blogs entry does not show the count", eventually { drawerCount() == 1 })
+        // the bar has no Blogs now, so the only one is the page's row
+        assertTrue("Profile's Blogs entry does not show the count", eventually { dockCount() == 1 })
+        compose.onNode(hasText("Blogs") and hasClickAction()).performClick()
+        settle()
+        compose.runOnIdle { controller.get().onBackPressedDispatcher.onBackPressed() }
+        settle()
+        assertTrue("Back from Blogs does not return to Profile", shown("Scan QR Code"))
     }
 
     // 3
@@ -1148,13 +1154,6 @@ class BlogReadMarkersTest {
     }
 
     /** The count on the drawer's Blogs entry (a tab); 0 when it shows none. */
-    private fun drawerCount(): Int {
-        val item = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Blogs") and hasClickAction()
-        val nodes = compose.onAllNodes(item).fetchSemanticsNodes()
-        val texts = nodes.singleOrNull()?.config?.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
-        return texts.filter { it != "Blogs" }.singleOrNull()?.toIntOrNull() ?: 0
-    }
-
     /** [page] with one more item [id] that has no readable text, so the reply is incomplete. */
     private fun withUnreadable(page: Iq, id: String) = page.apply {
         getOnlyExtension(PubSub::class.java)!!.getOnlyExtension(PubSub.ItemsWrapper::class.java)!!

@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.media
 
+import am.cyberhayq.chat.ui.common.assertOneSelectionBar
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
@@ -20,6 +21,14 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
 import eu.siacs.conversations.R
 
 @RunWith(RobolectricTestRunner::class)
@@ -119,5 +128,36 @@ class MediaBrowserScreenshotTest {
             compose.waitForIdle()
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$file.png")
+    }
+
+    /** Selecting: the close button, the count and the actions share one bar. */
+    @Test
+    fun floatingSelectionIsOneBar() {
+        compose.setContent {
+            TatrakTheme(darkTheme = true, style = TatrakStyle.TELEGRAM, floatingBars = true, barBlur = BarBlur.OFF) { MediaBrowserScreen(state, NoActions) }
+        }
+        compose.onRoot().performTouchInput { longClick(Offset(60.dp.toPx(), 200.dp.toPx())) }
+        compose.assertOneSelectionBar("Back", "Share")
+    }
+
+    /** Selected items are acted on from a bar, as in the chat list: its buttons keep their glass, a page's title has none. */
+    @Test
+    fun floatingSelectionKeepsItsGlass() {
+        compose.setContent {
+            TatrakTheme(darkTheme = true, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) { MediaBrowserScreen(state, NoActions) }
+        }
+        val page = circleEdge()
+        compose.onRoot().performTouchInput { longClick(Offset(60.dp.toPx(), 200.dp.toPx())) }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/media_floating_selection.png")
+        compose.onNodeWithText("1").assertIsDisplayed()
+        val selection = circleEdge()
+        assertTrue("page $page, selection $selection", page < 6 && selection >= 6)
+    }
+
+    /** The sharpest step in the column between the first button's circle and its icon, within the bar. */
+    private fun circleEdge(): Int {
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        val x = (image.width * 0.035f).toInt()
+        return (1 until image.height / 14).maxOf { y -> abs(Color.green(image.getPixel(x, y - 1)) - Color.green(image.getPixel(x, y))) }
     }
 }

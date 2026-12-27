@@ -637,6 +637,10 @@ class BlogFeedCache(
      * on connect, and that event rereads it.
      */
     fun online(account: Account) {
+        if (!Blogs.enabled) {
+            if (service.databaseBackend != null) executor.execute { cancelAlerts() }
+            return
+        }
         // A new set, at once: a read still running for the old one, or its queued write, must not count for this connection.
         synchronized(gate(account.uuid)) { caughtUp[account.uuid] = HashSet() }
         operations.reconnected(account.uuid)
@@ -1222,6 +1226,7 @@ class BlogFeedCache(
      * choice is on and who did not block the author. One whose own reader is no longer among them goes to another.
      */
     private fun cancelAlerts() = BlogAlerts.retain(service) { shown ->
+        if (!Blogs.enabled) return@retain emptySet()
         val wanted = HashSet<String>()
         val moved = ArrayList<Pair<Account, Row>>()
         service.databaseBackend.readableDatabase.rawQuery(

@@ -192,7 +192,8 @@ class DockPagesScreenshotTest {
     private fun profile(floating: Boolean, dark: Boolean, name: String) {
         // a bar with a Settings item, so the classic one's Profile is My profile too
         show(floating, dark, MainTab.PROFILE, listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.SETTINGS, MainTab.PROFILE)) {
-            ProfilePage(ani, online, {}, {}, it)
+            val items = DockItems.remember()
+            ProfilePage(ani, online, {}, {}, it, menu = menuSections(NoListActions, items, {}, true, {}, 3), onToggleTheme = {})
         }
         compose.onNodeWithText("Online").assertExists()
         compose.onNodeWithText("Edit account").assertExists()

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_chat_swipe">Swipe on a chat in the list</string>
+    <string-array name="tatrak_chat_swipe_entries">
+        <item>Switch folders</item>
+        <item>Archive</item>
+        <item>Pin or unpin</item>
+        <item>Mark as read</item>
+        <item>Mute or unmute</item>
+        <item>Delete chat</item>
+    </string-array>
+    <string-array name="tatrak_chat_swipe_values" translatable="false">
+        <item>folders</item>
+        <item>archive</item>
+        <item>pin</item>
+        <item>read</item>
+        <item>mute</item>
+        <item>delete</item>
+    </string-array>
+</resources>

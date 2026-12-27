@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.assertOneSelectionBar
 import androidx.compose.ui.test.hasSetTextAction
 import am.cyberhayq.chat.ui.media.MediaTab
 import am.cyberhayq.chat.ui.media.MediaState
@@ -150,13 +151,16 @@ class ChatListScreenshotTest {
                 if (showActivity) {
                     ActivityFeedScreen(state.connections, state.loaded, { showActivity = false }, actions::openAccount)
                 } else {
-                    ChatListScreen(state, actions, onOpenActivity = { showActivity = true })
+                    // with a bottom bar Activity is on the Profile page
+                    ProfilePage(
+                        null, null, {}, {}, {},
+                        menu = menuSections(actions, DockItems.DEFAULT, onArchive = null, canInvite = false, onOpenActivity = { showActivity = true }, blogUnread = 0),
+                    )
                 }
             }
         }
         val error = compose.onNodeWithText("me@two.example: Unauthorized")
         error.assertDoesNotExist()
-        compose.onNodeWithContentDescription("Open menu").performClick()
         compose.onNodeWithText("Activity").performClick()
         error.assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/activity_feed_account_problem.png")
@@ -623,7 +627,7 @@ class ChatListScreenshotTest {
 
     @Test
     fun swipeRightOpensTheDrawerOnTheFirstTabOnly() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = false) { ChatListScreen(sampleState(), NoListActions) } }
         compose.onNodeWithText("Settings").assertDoesNotExist()
         compose.onRoot().performTouchInput { swipeRight() }
         compose.waitForIdle()
@@ -642,7 +646,7 @@ class ChatListScreenshotTest {
     /** A long press on the avatar opens the chat preview; moving the same finger right afterwards must not open the menu. */
     @Test
     fun swipeAfterAvatarLongPressKeepsTheDrawerClosed() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ChatListScreen(sampleState(), NoListActions) } }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = false) { ChatListScreen(sampleState(), NoListActions) } }
         val row = compose.onNodeWithText("Saved Messages").fetchSemanticsNode().boundsInRoot
         compose.onRoot().performTouchInput {
             down(Offset(30.dp.toPx(), row.center.y))
@@ -903,11 +907,26 @@ class ChatListScreenshotTest {
     fun emptyListHintFollowsTheNewChatButton() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
         compose.setContent {
-            TatrakTheme(darkTheme = false) { ChatListScreen(sampleState().copy(chats = emptyList(), archived = emptyList()), NoListActions) }
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = false) { ChatListScreen(sampleState().copy(chats = emptyList(), archived = emptyList()), NoListActions) }
         }
         compose.onNodeWithText("Tap the pencil button to start a new chat").assertIsDisplayed()
         compose.runOnIdle { NewChatFab.set(app, false) }
         compose.onNodeWithText("Choose New chat in the menu to start a chat").assertIsDisplayed()
+    }
+
+    /** With a bottom bar there is no menu to choose New chat in. */
+    @Test
+    fun emptyListWithABottomBarDoesNotPointToTheMenu() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<Application>()
+        compose.runOnIdle { NewChatFab.set(app, false) }
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, floatingBars = true, barBlur = BarBlur.OFF) {
+                ChatListScreen(sampleState().copy(chats = emptyList(), archived = emptyList()), NoListActions)
+            }
+        }
+        compose.onNodeWithText("New chat", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Choose New chat in the menu to start a chat").assertDoesNotExist()
+        compose.runOnIdle { NewChatFab.set(app, true) }
     }
 
     /**
@@ -927,7 +946,11 @@ class ChatListScreenshotTest {
         var floating by mutableStateOf(false)
         compose.runOnIdle { NewChatFab.set(app, true) }
         compose.setContent {
-            TatrakTheme(darkTheme = false, style = style, floatingBars = floating) { ChatListDrawer(null, actions, canInvite = false) {} }
+            TatrakTheme(darkTheme = false, style = style, floatingBars = floating) {
+                // a bottom bar takes the menu's place: the entries are on its Profile page
+                if (hasMainTabs()) ProfilePage(null, null, {}, {}, {}, menu = menuSections(actions, DockItems.DEFAULT, null, false, null, 0))
+                else ChatListDrawer(null, actions, canInvite = false) {}
+            }
         }
         compose.onNodeWithText("Contacts").performClick()
         compose.onNodeWithText("New chat").assertDoesNotExist()
@@ -935,10 +958,10 @@ class ChatListScreenshotTest {
             compose.runOnIdle { style = option; floating = float }
             compose.onNodeWithText("Contacts").assertDoesNotExist()
         }
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_drawer_docked.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_menu.png")
         compose.runOnIdle { NewChatFab.set(app, false) }
         compose.onNodeWithText("New chat").performClick()
-        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_list_drawer_docked_no_fab.png")
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/dock_profile_menu_no_fab.png")
         compose.runOnIdle { style = TatrakStyle.TELEGRAM; floating = false }
         compose.onNodeWithText("Contacts").assertIsDisplayed()
         compose.onNodeWithText("New chat").assertIsDisplayed()
@@ -1403,6 +1426,17 @@ class ChatListScreenshotTest {
         assertEquals(pixels[pixels.width / 2, 0], pixels[pixels.width / 2, title.center.y.toInt()])
     }
 
+    /** Selecting: the close button, the count and the actions share one bar. */
+    @Test
+    fun floatingSelectionIsOneBar() {
+        compose.setContent {
+            TatrakTheme(darkTheme = true, style = TatrakStyle.TELEGRAM, floatingBars = true, barBlur = BarBlur.OFF) {
+                ChatListScreen(sampleState(), NoListActions, initialSelection = listOf("chat-3", "chat-4"))
+            }
+        }
+        compose.assertOneSelectionBar("Cancel selection", "Pin")
+    }
+
     /** Rows under both bars fade out; the first and last rows clear the bars; the snackbar sits above the bottom bar and the FAB. */
     @Test
     fun floatingBarsPadAndFadeTheList() {
@@ -1665,7 +1699,7 @@ class ChatListScreenshotTest {
         compose.runOnIdle { SearchOnTop.set(app, false) }
     }
 
-    /** Pull-to-archive, swipe back and the menu by swipe with the list running under the bars. */
+    /** Pull-to-archive and swipe back, and no menu by swipe, with the list running under the bars. */
     @Test
     fun floatingBarsKeepTheGestures() {
         compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) { ChatListScreen(sampleState(), NoListActions) } }
@@ -1687,7 +1721,9 @@ class ChatListScreenshotTest {
         assertTrue(compose.onNodeWithText("Archive").getUnclippedBoundsInRoot().bottom <= barBottom)
         compose.onRoot().performTouchInput { swipeRight() }
         compose.waitForIdle()
-        compose.onNodeWithText("Settings").assertExists()
+        // no side menu with a bottom bar: the list stays
+        compose.onNodeWithText("Settings").assertDoesNotExist()
+        compose.onNodeWithText("Saved Messages").assertIsDisplayed()
     }
 
     @Test

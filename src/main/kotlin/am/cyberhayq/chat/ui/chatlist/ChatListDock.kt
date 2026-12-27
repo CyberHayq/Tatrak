@@ -209,7 +209,8 @@ internal val PieceInset = 1.dp
  * The top bar of the list and chat screens: an M3 [TopAppBar] (unchanged outside floating bars) or, inside
  * [FloatingTopBar], Telegram 13's glass header: the [navigationIcon] in a circle, the [title] in a capsule filling the
  * room between, and the
- * [actions] in a capsule; a piece with nothing in it (no actions) is left out with its gap.
+ * [actions] in a capsule; a piece with nothing in it (no actions) is left out with its gap. A page ([glass] false) has
+ * its name and buttons plain on the fade instead.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -221,8 +222,10 @@ internal fun TatrakAppBar(
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     /** The title pads itself (the chat's avatar row) instead of the 18 dp inset. */
     ownTitlePadding: Boolean = false,
-    /** False: the floating header's title has no glass of its own (the chat list's app name; the rows fade out under it). */
-    titleGlass: Boolean = true,
+    /** False: a page's floating header, no glass and a larger title (owner, 2026-12-26); the rows fade out under it. */
+    glass: Boolean = true,
+    /** The selected items' bar: its close button, count and actions share one glass bar (owner, 2026-12-26). */
+    selection: Boolean = false,
 ) {
     val pills = LocalHeaderPills.current
     if (pills == null) {
@@ -230,23 +233,25 @@ internal fun TatrakAppBar(
         return
     }
     val gap = 6.dp - PieceInset * 2
+    val pieces = glass && !selection
     // Telegram: the title 18 dp in from its glass; the chat's avatar row pads itself
-    val titlePad = if (ownTitlePadding) 0.dp else 18.dp
+    val titlePad = if (ownTitlePadding) 0.dp else if (pieces) 18.dp else 12.dp
     CompositionLocalProvider(
         LocalContentColor provides TatrakTheme.chatColors.onTopBar,
         // 22 sp lines: Telegram's chat subtitle starts 22 dp under its title, and both fit the 46 dp glass
-        LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(fontSize = HeaderTitleSize, lineHeight = 22.sp),
+        LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(fontSize = if (glass) HeaderTitleSize else 20.sp, lineHeight = if (glass) 22.sp else 24.sp),
     ) {
+        if (selection) HeaderPiece(pills, modifier = Modifier.fillMaxWidth().windowInsetsPadding(windowInsets)) {}
         Layout(
             contents =
                 listOf(
-                    { HeaderPiece(pills) { navigationIcon() } },
+                    { HeaderPiece(pills, pieces) { navigationIcon() } },
                     {
-                        HeaderPiece(pills, glass = titleGlass) {
+                        HeaderPiece(pills, pieces) {
                             Box(Modifier.padding(PieceInset).clip(barShape()).padding(horizontal = titlePad), contentAlignment = Alignment.CenterStart) { title() }
                         }
                     },
-                    { HeaderPiece(pills) { Row(verticalAlignment = Alignment.CenterVertically, content = actions) } },
+                    { HeaderPiece(pills, pieces) { Row(verticalAlignment = Alignment.CenterVertically, content = actions) } },
                 ),
             modifier = Modifier.fillMaxWidth().windowInsetsPadding(windowInsets),
         ) { (nav, middle, end), constraints ->
@@ -269,9 +274,9 @@ internal fun TatrakAppBar(
 
 /** One glass piece of the floating header: 46 dp of glass inside a 48 dp touch target, as tall as its content. */
 @Composable
-private fun HeaderPiece(pills: HeaderPills, glass: Boolean = true, content: @Composable () -> Unit) {
+private fun HeaderPiece(pills: HeaderPills, glass: Boolean = true, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val shape = barShape()
-    Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         // empty (no actions): zero wide, so it draws nothing
         if (glass) Box(Modifier.matchParentSize().padding(PieceInset).shadow(3.dp, shape).glassBackdrop(pills.backdrop, shape).background(pills.fill))
         content()

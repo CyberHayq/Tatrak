@@ -12,6 +12,7 @@ object BlogEvents {
     /** An items, purge or delete event for the microblog node from a bare JID (null: the account's own): a signal to reread, never content. */
     @JvmStatic
     fun event(account: Account, publisher: Jid?, kind: String) {
+        if (!Blogs.enabled) return
         Log.d(Config.LOGTAG, "${account.jid.asBareJid()}: microblog $kind event from $publisher")
         cache?.event(account, publisher ?: return, kind)
     }

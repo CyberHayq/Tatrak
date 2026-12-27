@@ -63,14 +63,17 @@ Planned for the project goals (owner, 2026-11-23; listed as "Planned" in the REA
 
 - Simple sign-up: a provider suggested for the user, no jargon on the way.
 - "Invite a friend" where people look for it (contacts and profile); today "Invite to server" is
-  only in the side menu and only when the provider supports XEP-0401 invitations.
+  only on the Profile page and only when the provider supports XEP-0401 invitations.
 - Plain words on the main screens ("address" instead of "JID").
 - A clear warning before a message goes out without end-to-end encryption.
 
+Blogs are switched off in release builds until they are ready; everything below about them is in
+development builds only.
+
 Development builds can open shared XMPP blog items as text. The reader uses the chat’s
 account for in-chat links and asks before opening links from other apps by default. The viewer
-is the first internal step toward the combined Blogs release. Development builds
-also open the Blogs destination from the drawer and the bottom bar. The default
+is the first internal step toward the Blogs release. Development builds
+also open the Blogs destination from Profile and the bottom bar. The default
 bar places Blogs in the third slot. Saved layouts keep their current order.
 The development Contacts feed can load recent text posts from visible roster
 contacts and open them under the account that can read them.
@@ -88,7 +91,7 @@ followed authors' posts, including authors outside the roster. My blog shows the
 account's own posts. A reconnect also rereads followed authors without a presence
 subscription.
 Posts that appear after an author's first read are unread, marked with a dot or a
-bold first line, and the Blogs tab and the drawer show their number. A post counts
+bold first line, and the Blogs tab and Profile show their number. A post counts
 as read after its card stays visible for two seconds (the default), when the feed
 is opened, or when the post is opened, as chosen in Settings → Interface. The read
 state stays on the device.
@@ -104,6 +107,11 @@ device. Tatrak reads the blog settings before each publication, warns when the
 server keeps only a few posts, and keeps an unconfirmed publication locked until it
 is checked again. Posts with formatting Tatrak cannot write back are not offered for
 editing.
+
+The first Blogs release will be a basic one (owner, 2026-12-27): reading and following, notifications,
+text posts with formatting, long articles, and photos. Video, files, blog profiles, choosing readers and sync
+between devices follow in later releases. The next beta is still without blogs. The rest of this
+section describes the full plan.
 
 The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.

@@ -866,6 +866,25 @@ class BlogAlertsTest {
     }
 
     /** [readers] follow [authors], whose pages were read once with only "Old post"; the other account is disabled. */
+    /** Notifications left by a build with blogs on: gone once online, and a block does not post them again. */
+    @Test
+    fun withBlogsOffComingOnlineRemovesTheAlerts() = leftAlert { service.blogFeedCache.online(service.a) }
+
+    @Test
+    fun withBlogsOffABlockRemovesTheAlerts() = leftAlert { block(writer) }
+
+    private fun leftAlert(action: () -> Unit) {
+        following(authors = listOf(publisher, writer))
+        publish("new", "New post")
+        assertAlerts("New post")
+        RecordedNotifications.calls.clear()
+        withoutBlogs {
+            action()
+            assertCancelled()
+            assertNotified()
+        }
+    }
+
     private fun following(
         global: Boolean? = true,
         readers: List<ReviewFlowsTest.TestAccount> = listOf(service.a),

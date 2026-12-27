@@ -256,6 +256,7 @@ private fun SelectionBar(
         title = selection.size.toString(),
         onBack = { onSelection(emptySet()) },
         navigationIcon = R.drawable.ic_close_24dp,
+        selection = true,
         menu = listOf(MenuEntry(stringResource(R.string.select_all)) { onSelection(selection + shown.map { it.key }) }),
     ) {
         IconButton(onClick = {

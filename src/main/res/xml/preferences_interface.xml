@@ -42,11 +42,21 @@
             android:key="tatrak_swipe_method"
             android:title="@string/tatrak_swipe_method"
             app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:defaultValue="folders"
+            android:entries="@array/tatrak_chat_swipe_entries"
+            android:entryValues="@array/tatrak_chat_swipe_values"
+            android:icon="@drawable/ic_archive_24dp"
+            android:key="tatrak_chat_swipe"
+            android:title="@string/tatrak_chat_swipe"
+            app:useSimpleSummaryProvider="true" />
 
 
     </PreferenceCategory>
     <!-- Tatrak: blog read markers -->
-    <PreferenceCategory android:title="@string/tatrak_blogs">
+    <PreferenceCategory
+        android:key="tatrak_blogs"
+        android:title="@string/tatrak_blogs">
         <ListPreference
             android:defaultValue="reading"
             android:entries="@array/tatrak_blog_read_mode_entries"

@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.microblog.Blogs
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.key
 import android.graphics.Bitmap
@@ -28,6 +29,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import am.cyberhayq.chat.ui.common.sideInsets
@@ -130,6 +132,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -141,6 +144,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -285,7 +289,13 @@ fun ChatListScreen(
     media: MediaState = MediaState(),
     /** Unread blog posts, on the dock's and the drawer's Blogs. */
     blogUnread: Int = 0,
+    /** Whether the archive is shown; the Profile page opens it too. */
+    archiveOpen: MutableState<Boolean> = rememberSaveable { mutableStateOf(initialArchiveOpen) },
+    /** The user left the archive: Back, its arrow or the swipe. */
+    onArchiveClosed: () -> Unit = {},
 ) {
+    // with a bottom bar the menu's entries are on its Profile page ([menuSections])
+    val hasMenu = !hasMainTabs()
     val drawer = rememberDrawerController()
     val connections = remember(state.connections, state.selectedAccount) {
         state.connections.filter { state.selectedAccount == null || it.uuid == state.selectedAccount }
@@ -296,7 +306,11 @@ fun ChatListScreen(
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(initialQuery != null) }
     var query by rememberSaveable { mutableStateOf(initialQuery.orEmpty()) }
-    var showArchive by rememberSaveable { mutableStateOf(initialArchiveOpen) }
+    var showArchive by archiveOpen
+    val closeArchive = {
+        showArchive = false
+        onArchiveClosed()
+    }
     var selection by rememberSaveable { mutableStateOf(initialSelection) }
     var muteDialog by remember { mutableStateOf<List<String>?>(null) }
     var deleteDialog by rememberSaveable { mutableStateOf<List<String>?>(null) }
@@ -379,7 +393,7 @@ fun ChatListScreen(
         searching = false
         query = ""
     }
-    BackHandler(enabled = showArchive && !searching && !selectionMode) { showArchive = false }
+    BackHandler(enabled = showArchive && !searching && !selectionMode) { closeArchive() }
 
     // messages are searched once typing pauses, like Telegram; closing the search stops it
     LaunchedEffect(searching, query) {
@@ -402,11 +416,24 @@ fun ChatListScreen(
     // created once: new lambdas on every snapshot would make every visible row recompose
     val currentSelectionMode by rememberUpdatedState(selectionMode)
     val currentActions by rememberUpdatedState(actions)
+    val swipe = ChatSwipe.remember()
+    val onSwipe by rememberUpdatedState<(ChatListItem) -> Unit> { chat ->
+        val uuid = listOf(chat.uuid)
+        when (swipe) {
+            ChatSwipe.FOLDERS -> Unit
+            ChatSwipe.ARCHIVE -> archive(uuid, !chat.isArchived)
+            ChatSwipe.PIN -> actions.setPinned(uuid, !chat.isPinned)
+            ChatSwipe.READ -> if (chat.unreadCount > 0) actions.markRead(uuid)
+            ChatSwipe.MUTE -> if (chat.isMuted) actions.setMuted(uuid, null) else muteDialog = uuid
+            ChatSwipe.DELETE -> deleteDialog = uuid
+        }
+    }
     val rowCallbacks = remember(canPreview) {
         RowCallbacks(
             onClick = { uuid -> if (currentSelectionMode) toggle(uuid) else currentActions.openChat(uuid) },
             onLongClick = { uuid -> toggle(uuid) },
             onAvatarLongClick = if (canPreview) { uuid -> currentActions.previewChat(uuid) } else null,
+            onSwipe = { onSwipe(it) },
         )
     }
     val openArchive = remember { { showArchive = true } }
@@ -415,15 +442,16 @@ fun ChatListScreen(
     val toggleArchiveHidden = remember { { setArchiveHidden(context, !currentArchiveHidden) } }
 
     // Telegram's DialogsActivity.canParentTabsSlide: on to the next main tab from the last folder only; back is the menu's and the folders'
+    // with an action on the chats' swipe it is theirs
     SwipeGate { forward ->
-        forward && state.loaded && !searching && !showArchive && !selectionMode && !drawer.isOpen &&
+        forward && swipe == ChatSwipe.FOLDERS && state.loaded && !searching && !showArchive && !selectionMode && !drawer.isOpen &&
             !pagerState.canScrollForward && !(onTabs[0] && tabScroll.canScrollForward)
     }
-    // left-to-right on the All tab opens the menu; other tabs keep it for the pager (previous tab)
+    // left-to-right on the All tab opens the menu, if there is one; other tabs keep it for the pager (previous tab)
     DrawerHost(
         controller = drawer,
         canOpenByDrag = {
-            state.loaded && !searching && !showArchive && !selectionMode && pagerState.currentPage == 0 &&
+            hasMenu && state.loaded && !searching && !showArchive && !selectionMode && pagerState.currentPage == 0 &&
                 !(onTabs[0] && tabScroll.canScrollBackward)
         },
         drawerContent = {
@@ -491,7 +519,7 @@ fun ChatListScreen(
                             title = stringResource(R.string.tatrak_archive),
                             navigationIcon = R.drawable.ic_arrow_back_24dp,
                             navigationLabel = stringResource(R.string.tatrak_close_search),
-                            onNavigation = { showArchive = false },
+                            onNavigation = { closeArchive() },
                             onSearch = { searching = true },
                         )
                     else ->
@@ -502,11 +530,10 @@ fun ChatListScreen(
                                 ),
                             navigationIcon = R.drawable.tatrak_ic_menu_24dp,
                             navigationLabel = stringResource(R.string.tatrak_open_menu),
-                            onNavigation = { drawer.open() },
+                            onNavigation = if (hasMenu) ({ drawer.open() }) else null,
                             onSearch = { searching = true },
                             // floating (also over Slate): the search button sits in the bottom bar, unless "Search at the top"
                             showSearch = !floating || searchOnTop,
-                            titleGlass = false,
                         )
                 }
             }
@@ -667,12 +694,13 @@ fun ChatListScreen(
                                 listModifier.claimHorizontalDrag(
                                     canClaim = { dx -> dx * sign > 0f && !selectionMode },
                                     onEnd = { velocity, dx ->
-                                        if (drawerOpensOnRelease(dx * sign / widthPx, velocity * sign, false)) showArchive = false
+                                        if (drawerOpensOnRelease(dx * sign / widthPx, velocity * sign, false)) closeArchive()
                                     },
                                 ),
                                 EmptyKind.ARCHIVE,
                                 dock = if (slate) false else null,
                                 pad = pad,
+                                swipe = swipe,
                             )
                         }
                         else ->
@@ -682,6 +710,7 @@ fun ChatListScreen(
                                 beyondViewportPageCount = 0,
                                 key = { currentTabs[it].id },
                                 modifier = listModifier,
+                                userScrollEnabled = swipe == ChatSwipe.FOLDERS,
                             ) { page ->
                                 val folder = currentTabs[page]
                                 val chats = remember(state.chats, state.archived, folder) { folder.chatsIn(state.chats, state.archived) }
@@ -703,6 +732,7 @@ fun ChatListScreen(
                                         scrollToTop = scrollToTop,
                                         dock = if (slate) dockVisible(searching, inArchive, selectionMode) else null,
                                         pad = pad,
+                                        swipe = swipe,
                                     )
                                 }
                             }
@@ -805,6 +835,7 @@ private class RowCallbacks(
     val onClick: (String) -> Unit,
     val onLongClick: (String) -> Unit,
     val onAvatarLongClick: ((String) -> Unit)?,
+    val onSwipe: (ChatListItem) -> Unit,
 )
 
 // a data class with the remembered opener, so an unchanged archive lets ChatList skip
@@ -834,6 +865,8 @@ private fun ChatList(
     dock: Boolean? = null,
     /** Floating bars: the list runs under them and pads for them; replaces [dock]. */
     pad: PaddingValues? = null,
+    /** What a swipe on a chat does; [ChatSwipe.FOLDERS] leaves it to the pager. */
+    swipe: ChatSwipe = ChatSwipe.FOLDERS,
 ) {
     if (chats.isEmpty() && archive == null) {
         EmptyChatList(empty, if (pad == null) modifier else modifier.padding(pad))
@@ -914,21 +947,24 @@ private fun ChatList(
                                 if (!archive.hidden) scope.launch { listState.animateScrollToItem(1) }
                             },
                         )
-                        if (hiddenArchive) ArchivePullForeground(reveal, Modifier.matchParentSize())
+                        // its circles are wider than the row: unclipped they show below a short list
+                        if (hiddenArchive) ArchivePullForeground(reveal, Modifier.matchParentSize().clipToBounds())
                     }
                 }
             }
             items(chats, key = { it.uuid }, contentType = { "chat" }) { chat ->
-                ChatRow(
-                    chat = chat,
-                    time = formatter.format(chat.timestamp),
-                    selected = chat.uuid in selected,
-                    onClick = { callbacks.onClick(chat.uuid) },
-                    onLongClick = { callbacks.onLongClick(chat.uuid) },
-                    modifier = Modifier.animateItem(),
-                    // while selecting, the avatar is part of the row: its long press toggles, no preview action
-                    onAvatarLongClick = if (selected.isEmpty()) callbacks.onAvatarLongClick?.let { preview -> { preview(chat.uuid) } } else null,
-                )
+                SwipeableRow(chat, swipe, enabled = selected.isEmpty(), { callbacks.onSwipe(chat) }, Modifier.animateItem()) { row ->
+                    ChatRow(
+                        chat = chat,
+                        time = formatter.format(chat.timestamp),
+                        selected = chat.uuid in selected,
+                        onClick = { callbacks.onClick(chat.uuid) },
+                        onLongClick = { callbacks.onLongClick(chat.uuid) },
+                        modifier = row,
+                        // while selecting, the avatar is part of the row: its long press toggles, no preview action
+                        onAvatarLongClick = if (selected.isEmpty()) callbacks.onAvatarLongClick?.let { preview -> { preview(chat.uuid) } } else null,
+                    )
+                }
             }
             // Telegram's end gap: a list shorter than the screen must still scroll the hidden row out of view
             if (hiddenArchive) {
@@ -1263,20 +1299,22 @@ private fun PlainTopBar(
     title: String,
     navigationIcon: Int,
     navigationLabel: String,
-    onNavigation: () -> Unit,
+    /** Null: no button, the title starts at the edge. */
+    onNavigation: (() -> Unit)?,
     onSearch: () -> Unit,
     showSearch: Boolean = true,
-    titleGlass: Boolean = true,
 ) {
     TatrakAppBar(
-        titleGlass = titleGlass,
+        glass = false,
         colors = topBarColors(),
         navigationIcon = {
-            IconButton(onClick = onNavigation) {
-                Icon(painterResource(navigationIcon), contentDescription = navigationLabel)
+            if (onNavigation != null) {
+                IconButton(onClick = onNavigation) {
+                    Icon(painterResource(navigationIcon), contentDescription = navigationLabel)
+                }
             }
         },
-        title = { Text(title, fontWeight = FontWeight.Medium, fontSize = barTitleSize(20.sp)) },
+        title = { Text(title, fontWeight = FontWeight.Medium, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         actions = {
             if (showSearch) {
                 IconButton(onClick = onSearch) {
@@ -1357,6 +1395,7 @@ private fun SelectionTopBar(
     // "Add to folder" turns the menu into the folder list, as Telegram's submenu
     var folderMenu by remember { mutableStateOf(false) }
     TatrakAppBar(
+        selection = true,
         colors = topBarColors(),
         navigationIcon = {
             IconButton(onClick = onClose) {
@@ -1489,7 +1528,15 @@ private fun MuteDialog(onPick: (Instant) -> Unit, onDismiss: () -> Unit) {
 private fun EmptyChatList(kind: EmptyKind, modifier: Modifier) {
     val (title, hint) =
         when (kind) {
-            EmptyKind.NO_CHATS -> R.string.tatrak_no_chats to if (NewChatFab.remember()) R.string.tatrak_no_chats_hint else R.string.tatrak_no_chats_hint_menu
+            EmptyKind.NO_CHATS ->
+                R.string.tatrak_no_chats to
+                    when {
+                        NewChatFab.remember() -> R.string.tatrak_no_chats_hint
+                        !hasMainTabs() -> R.string.tatrak_no_chats_hint_menu
+                        // the classic bar's Profile is called Settings
+                        profileIsSettings(LocalFloatingBars.current, DockItems.remember()) -> R.string.tatrak_no_chats_hint_settings
+                        else -> R.string.tatrak_no_chats_hint_profile
+                    }
             EmptyKind.ARCHIVE -> R.string.tatrak_archive_empty to R.string.tatrak_archive_empty_hint
             EmptyKind.NOTHING_FOUND -> R.string.tatrak_nothing_found to null
         }
@@ -1528,10 +1575,6 @@ internal fun ChatListDrawer(
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val header = TatrakTheme.chatColors.drawerHeader
-    val context = LocalContext.current
-    val version = remember(context) {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-    }
     val drawerWidth = drawerWidth(LocalConfiguration.current.screenWidthDp.dp)
     ModalDrawerSheet(modifier = Modifier.width(drawerWidth), drawerShape = RectangleShape, windowInsets = WindowInsets(0)) {
         // scrolls when a short window (landscape, small tablet) cannot fit every item above the version
@@ -1558,82 +1601,19 @@ internal fun ChatListDrawer(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            // without the new chat button the menu is the way to groups and channels
-            if (!NewChatFab.remember()) {
-                DrawerItem(R.drawable.ic_edit_24dp, stringResource(R.string.tatrak_new_chat)) {
-                    close()
-                    actions.newChat()
-                }
-            }
-            // what the dock holds stays out of the menu (owner, 2026-12-08)
-            val floating = LocalFloatingBars.current
-            val docked = if (hasMainTabs()) DockItems.remember() else emptyList()
-            if (MainTab.CONTACTS !in docked) {
-                DrawerItem(R.drawable.ic_contacts_24dp, stringResource(R.string.contacts)) {
-                    close()
-                    actions.openContacts()
-                }
-            }
-            if (onOpenActivity != null) {
-                DrawerItem(R.drawable.ic_notifications_none_24dp, stringResource(R.string.tatrak_activity_title)) {
-                    close()
-                    onOpenActivity()
-                }
-            }
-            if (onArchive != null) {
-                DrawerItem(R.drawable.ic_archive_24dp, stringResource(R.string.tatrak_archive)) {
-                    close()
-                    onArchive()
-                }
-            }
-            if (MainTab.CALLS !in docked) {
-                DrawerItem(R.drawable.ic_call_24dp, stringResource(R.string.tatrak_calls)) {
-                    close()
-                    actions.openCalls()
-                }
-            }
-            if (MainTab.MEDIA !in docked) {
-                DrawerItem(R.drawable.ic_image_24dp, stringResource(R.string.tatrak_media_tab_media)) {
-                    close()
-                    actions.openMedia()
-                }
-            }
-            DrawerItem(R.drawable.ic_description_24dp, stringResource(R.string.tatrak_blogs), blogUnread) {
-                close()
-                actions.openBlogs()
-            }
-            if (MainTab.SAVED !in docked) {
-                DrawerItem(R.drawable.tatrak_ic_bookmark_24dp, stringResource(R.string.tatrak_saved_messages)) {
-                    close()
-                    actions.openSavedMessages()
-                }
-            }
-            DrawerDivider()
-            DrawerItem(R.drawable.ic_person_24dp, stringResource(R.string.action_accounts)) {
-                close()
-                actions.manageAccounts()
-            }
-            DrawerItem(R.drawable.ic_qr_code_scanner_24dp, stringResource(R.string.scan_qr_code)) {
-                close()
-                actions.scanQrCode()
-            }
-            if (canInvite) {
-                DrawerItem(R.drawable.ic_join_24dp, stringResource(R.string.server_invite)) {
-                    close()
-                    actions.inviteToServer()
-                }
-            }
-            // the classic bar's Profile is Settings
-            if (MainTab.SETTINGS !in docked && (floating || MainTab.PROFILE !in docked)) {
-                DrawerDivider()
-                DrawerItem(R.drawable.ic_settings_24dp, stringResource(R.string.action_settings)) {
-                    close()
-                    actions.openSettings()
+            // shown only without a bottom bar, so nothing is docked
+            menuSections(actions, emptyList(), onArchive, canInvite, onOpenActivity, blogUnread).forEachIndexed { index, rows ->
+                if (index > 0) DrawerDivider()
+                for (row in rows) {
+                    DrawerItem(row.icon, row.title, row.badge) {
+                        close()
+                        row.onClick()
+                    }
                 }
             }
         }
         Text(
-            stringResource(R.string.app_name) + if (version.isEmpty()) "" else " $version",
+            appVersion(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).navigationBarsPadding().padding(bottom = 12.dp),

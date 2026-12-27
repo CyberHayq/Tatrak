@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.scheduled.ScheduledDispatcher
 import am.cyberhayq.chat.ui.chat.scheduledFor
 import am.cyberhayq.chat.activity.ActivityStore
@@ -45,6 +46,8 @@ import am.cyberhayq.chat.ui.chatlist.FolderSetup
 import am.cyberhayq.chat.ui.chatlist.MainTab
 import am.cyberhayq.chat.ui.chatlist.MainTabs
 import am.cyberhayq.chat.ui.chatlist.hasMainTabs
+import am.cyberhayq.chat.ui.chatlist.menuSections
+import am.cyberhayq.chat.ui.settings.SettingsRow
 import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.profileIsSettings
 import am.cyberhayq.chat.ui.chatlist.ProfilePage
@@ -185,7 +188,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
         contactsTab = ContactsTab(activity, calls)
         // Blogs has a drawer entry even after its dock item is removed.
         savedInstanceState?.getString(STATE_TAB)?.let { name -> MainTab.entries.firstOrNull { it.name == name } }
-            ?.takeIf { it == MainTab.BLOGS || it in DockItems.get(activity) }?.let { tab = it }
+            ?.takeIf { (it == MainTab.BLOGS && Blogs.enabled) || it in DockItems.get(activity) }?.let { tab = it }
         parentFragmentManager.addOnBackStackChangedListener(handOffs)
         // The chat applies the write before closing. The tab host offers Undo as soon as it is visible.
         parentFragmentManager.setFragmentResultListener(ARCHIVE_FROM_CHAT, this) { _, result ->
@@ -237,7 +240,25 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     val voiceBar = if (chatShown != null && ConversationsActivity.isTabletView(requireActivity())) NoVoiceBar else VoiceSession.bar
                     val voiceBarActions = remember { VoiceSession.barActions(requireActivity()) }
                     var editingDock by remember { mutableStateOf(false) }
-                    var showActivity by rememberSaveable { mutableStateOf(false) }
+                    // the tab Activity was opened from, which it covers and Back returns to
+                    var activityOn by rememberSaveable { mutableStateOf<MainTab?>(null) }
+                    val activityFeed = @Composable {
+                        ActivityFeedScreen(
+                            state.connections,
+                            state.loaded,
+                            onBack = { activityOn = null },
+                            onAccount = ::openAccount,
+                            entries = state.activity,
+                            onAccept = ::acceptActivity,
+                            onReject = ::rejectActivity,
+                            onDismiss = ::dismissActivity,
+                        )
+                    }
+                    val archiveOpen = rememberSaveable { mutableStateOf(false) }
+                    // the archive lives on Chats; opened from Profile it returns there
+                    var archiveFromProfile by rememberSaveable { mutableStateOf(false) }
+                    // Blogs outside the bar was opened from Profile, or from the side menu without a bar
+                    val onBack = { selectTab(if (tab == MainTab.BLOGS && docked && tab !in order) MainTab.PROFILE else MainTab.CHATS) }
                     val chatListStateHolder = rememberSaveableStateHolder()
                     if (editingDock) DockEditorSheet(floating) { editingDock = false }
                     CompositionLocalProvider(
@@ -252,7 +273,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                 MainTabs(
                                     shown,
                                     order,
-                                    onBack = { selectTab(MainTab.CHATS) },
+                                    onBack = onBack,
                                     dock = { selected, backdrop, cancelSwipe ->
                                         if (docked && selected in order) {
                                             TabDock(selected, state.account, { tab ->
@@ -264,17 +285,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                     onSwipe = if (docked) onTab else null,
                                 ) { page ->
                                     when (page) {
-                                        MainTab.CHATS -> if (showActivity) {
-                                            ActivityFeedScreen(
-                                                state.connections,
-                                                state.loaded,
-                                                onBack = { showActivity = false },
-                                                onAccount = ::openAccount,
-                                                entries = state.activity,
-                                                onAccept = ::acceptActivity,
-                                                onReject = ::rejectActivity,
-                                                onDismiss = ::dismissActivity,
-                                            )
+                                        MainTab.CHATS -> if (activityOn == page) {
+                                            activityFeed()
                                         } else {
                                             chatListStateHolder.SaveableStateProvider("chat-list") {
                                                 ChatListScreen(
@@ -288,9 +300,14 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                     canPreview = !ConversationsActivity.isTabletView(requireActivity()),
                                                     voiceBar = voiceBar,
                                                     voiceBarActions = voiceBarActions,
-                                                    onOpenActivity = { showActivity = true },
+                                                    onOpenActivity = { activityOn = MainTab.CHATS },
                                                     media = media,
                                                     blogUnread = blogUnread,
+                                                    archiveOpen = archiveOpen,
+                                                    onArchiveClosed = {
+                                                        if (archiveFromProfile) selectTab(MainTab.PROFILE)
+                                                        archiveFromProfile = false
+                                                    },
                                                 )
                                             }
                                         }
@@ -304,10 +321,27 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                         }
                                         MainTab.SETTINGS -> settingsPage(state, dock(page))
                                         // the classic bar's Profile is the Settings page while the bar has no Settings item
-                                        MainTab.PROFILE ->
-                                            if (profileIsSettings(floating, order)) settingsPage(state, dock(page))
-                                            // the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
-                                            else ProfilePage(state.account, state.profile, { editProfile(state.profile?.key) }, ::manageAccounts, dock(page), scrollToTop, state.loaded)
+                                        MainTab.PROFILE -> if (activityOn == page) {
+                                            activityFeed()
+                                        } else {
+                                            chatListStateHolder.SaveableStateProvider("profile") {
+                                                val menu = menuSections(
+                                                    this@ChatListFragment,
+                                                    order,
+                                                    onArchive = if (state.archived.isEmpty()) null else ({
+                                                        archiveOpen.value = true
+                                                        archiveFromProfile = true
+                                                        selectTab(MainTab.CHATS)
+                                                    }),
+                                                    canInvite = canInvite,
+                                                    onOpenActivity = { activityOn = MainTab.PROFILE },
+                                                    blogUnread = blogUnread,
+                                                )
+                                                if (profileIsSettings(floating, order)) settingsPage(state, dock(page), menu)
+                                                // the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
+                                                else ProfilePage(state.account, state.profile, { editProfile(state.profile?.key) }, ::manageAccounts, dock(page), scrollToTop, state.loaded, menu, ::toggleNightMode)
+                                            }
+                                        }
                                         // another account: a new selection and media tab, as the page stays composed (MainTabs)
                                         MainTab.MEDIA -> key(state.selectedAccount) {
                                             // as the search's file tabs load it: on first show, on return and with the account
@@ -320,7 +354,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             MediaBrowserScreen(files, mediaPage, dock = dock(page))
                                         }
                                         MainTab.BLOGS -> BlogsScreen(
-                                            onBack = { selectTab(MainTab.CHATS) },
+                                            onBack = onBack,
                                             dock = if (docked && page in order) dock(page) else null,
                                             contacts = blogContacts ?: ContactsFeedInput(),
                                         )
@@ -415,7 +449,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
     private fun refreshTab() {
         xmppConnectionService?.let { service ->
             // Read from storage at start, so the badge is right before Blogs is opened or anything is read.
-            service.blogFeedCache.loadFollows()
+            if (Blogs.enabled) service.blogFeedCache.loadFollows()
             blogAccounts = (AccountFilter.selected(service)?.let(::listOf) ?: service.accounts).filter { it.isEnabled }.map { it.uuid }
         }
         // MainTabs can draw a previously opened Blogs page before committing a swipe.
@@ -721,7 +755,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     /** The dock's Settings page: the settings home's rows, each opening its page as the first of a `SettingsActivity`. */
     @Composable
-    private fun settingsPage(state: ChatListState, dock: @Composable (BarBackdrop?) -> Unit) =
+    private fun settingsPage(state: ChatListState, dock: @Composable (BarBackdrop?) -> Unit, menu: List<List<SettingsRow>> = emptyList()) =
         SettingsPage(
             state.account,
             ::manageAccounts,
@@ -732,6 +766,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             },
             dock,
             scrollToTop,
+            menu,
+            onToggleTheme = if (menu.isEmpty()) null else ::toggleNightMode,
         )
 
     /** Same two calls as the Appearance screen's theme choice. */

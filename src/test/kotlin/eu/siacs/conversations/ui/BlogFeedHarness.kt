@@ -1,6 +1,7 @@
 package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.microblog.BlogFeedCache
+import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.scheduled.PlatformDatabase
 import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
 import android.database.sqlite.SQLiteDatabase
@@ -444,4 +445,14 @@ internal fun Element.xml(within: String? = null): String {
     val declared = if (space != within && space != null) " xmlns='$space'" else ""
     val attributes = getAttributes().filterKeys { it != "xmlns" }.toSortedMap().entries.joinToString("") { (name, value) -> " $name='${escape(value)}'" }
     return "<$name$declared$attributes>${content?.let(::escape).orEmpty()}${children.joinToString("") { it.xml(space) }}</$name>"
+}
+
+/** Runs [test] as a release build, which has no blogs. */
+internal fun withoutBlogs(test: () -> Unit) {
+    Blogs.enabled = false
+    try {
+        test()
+    } finally {
+        Blogs.enabled = true
+    }
 }

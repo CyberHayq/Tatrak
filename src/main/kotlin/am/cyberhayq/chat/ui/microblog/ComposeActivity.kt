@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.microblog.BlogDrafts
 import am.cyberhayq.chat.microblog.BlogOperations.Phase
+import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.ActivityManager
 import android.content.Context
@@ -21,6 +22,7 @@ class ComposeActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!Blogs.enabled) return finish()
         savedInstanceState?.getString(SLOT)?.let { intent.putExtra(SLOT, it) }
         // Two composers on one draft would overwrite each other's text.
         val first = open.firstOrNull { it.slot == slot && !it.isFinishing && !it.isDestroyed }

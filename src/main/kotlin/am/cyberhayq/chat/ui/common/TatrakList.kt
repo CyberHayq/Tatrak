@@ -133,12 +133,17 @@ fun TatrakTopBar(
     @DrawableRes navigationIcon: Int = R.drawable.ic_arrow_back_24dp,
     /** A smaller second line under [title] (the contact chooser's selected count). */
     subtitle: String? = null,
+    /** A bar for the selected items instead of a page's title: one glass bar. */
+    selection: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val bar = TatrakTheme.chatColors
     val onBar = bar.onTopBar
     StatusBarIcons(dark = bar.topBar.luminance() > 0.5f)
     TatrakAppBar(
+        // a page's name and buttons stand plain; the search field and a selection have their glass
+        glass = search != null || selection,
+        selection = selection,
         // landscape: keep the actions clear of a side navigation bar or cutout
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         colors =

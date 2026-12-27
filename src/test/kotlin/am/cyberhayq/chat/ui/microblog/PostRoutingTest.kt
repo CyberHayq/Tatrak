@@ -18,6 +18,7 @@ import eu.siacs.conversations.ui.ConversationFragment
 import eu.siacs.conversations.ui.EditAccountActivity
 import eu.siacs.conversations.ui.ReviewFlowsTest
 import eu.siacs.conversations.ui.YuriLauncherActivity
+import eu.siacs.conversations.ui.withoutBlogs
 import eu.siacs.conversations.ui.text.FixedURLSpan
 import eu.siacs.conversations.xmpp.Jid
 import org.junit.After
@@ -154,6 +155,35 @@ class PostRoutingTest {
                 assertEquals(EditAccountActivity::class.java.name, launched?.component?.className)
             }
             assertEquals(source.uuid, ConversationFragment.getConversationReliable(host)?.uuid)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun withoutBlogsAPostLinkFromAnotherAppOpensNoViewer() = withoutBlogs {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(POST_LINK))
+        Robolectric.buildActivity(YuriLauncherActivity::class.java, intent).use { controller ->
+            val launched = shadowOf(controller.setup().get()).nextStartedActivity
+            assertEquals(EditAccountActivity::class.java.name, launched?.component?.className)
+        }
+    }
+
+    @Test
+    fun withoutBlogsAPostLinkInAChatTakesTheOrdinaryRoute() = withoutBlogs {
+        val app = ApplicationProvider.getApplicationContext<TestApp>()
+        FloatingBars.set(app, true)
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(AppSettings.SEND_CHAT_STATES, false).apply()
+        val service = ReviewFlowsTest.TestService(app)
+        ReviewFlowsTest.Host.service = service
+        val source = service.chat(service.a, Jid.of("friend@example.com"))
+        Robolectric.buildActivity(ReviewFlowsTest.Host::class.java).use { controller ->
+            val host = controller.setup().get()
+            host.supportFragmentManager.executePendingTransactions()
+            host.switchToConversation(source)
+            host.supportFragmentManager.executePendingTransactions()
+            while (shadowOf(host).nextStartedActivity != null) Unit
+            (host.supportFragmentManager.findFragmentById(R.id.main_fragment) as ChatFragment).openLink(POST_LINK)
+            assertEquals(YuriLauncherActivity::class.java.name, shadowOf(host).nextStartedActivity?.component?.className)
         }
         shadowOf(Looper.getMainLooper()).idle()
     }

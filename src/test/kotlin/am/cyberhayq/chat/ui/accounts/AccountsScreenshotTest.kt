@@ -6,6 +6,16 @@ import androidx.compose.ui.test.performTouchInput
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBlur
 import android.app.Application
+import android.graphics.Color
+import am.cyberhayq.chat.ui.common.TatrakScaffold
+import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.ui.common.TopBarSearch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import kotlin.math.abs
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -88,7 +98,7 @@ class AccountsScreenshotTest {
         assertTrue("row ${row.top} under the bar ${title.bottom}", row.top > title.bottom)
     }
 
-    /** Telegram 13's header pieces: the back button centred on its 46 dp glass, the title 76 dp from the side, as Telegram's. */
+    /** Telegram 13's header pieces: the back button's place as on its 46 dp glass; a page's title starts 70 dp from the side (owner, 2026-12-26). */
     @Test
     fun floatingHeaderPieces() {
         compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) { AccountsScreen(state, NoActions) } }
@@ -97,8 +107,37 @@ class AccountsScreenshotTest {
         val title = compose.onNodeWithText(context.getString(R.string.title_activity_manage_accounts)).getBoundsInRoot()
         // the button's centre on the 46 dp glass 6 dp from the side
         assertEquals(29f, ((back.left + back.right) / 2).value, 0.5f)
-        assertEquals(76f, title.left.value, 1f)
+        assertEquals(70f, title.left.value, 1f)
     }
+
+    /** The largest colour step down a column of the bar [at] this share of its width: a glass edge there, or only the soft fade. */
+    private fun barEdge(search: TopBarSearch?, at: Float = 0.8f): Int {
+        compose.setContent {
+            TatrakTheme(darkTheme = true, style = TatrakStyle.GLASS, barBlur = BarBlur.OFF) {
+                TatrakScaffold(topBar = { TatrakTopBar("Title", onBack = {}, search = search) }) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        val image = compose.onRoot().captureToImage().asAndroidBitmap()
+        val x = (image.width * at).toInt()
+        return (1 until image.height / 6).maxOf { y ->
+            val (a, b) = image.getPixel(x, y - 1) to image.getPixel(x, y)
+            maxOf(abs(Color.red(a) - Color.red(b)), abs(Color.green(a) - Color.green(b)), abs(Color.blue(a) - Color.blue(b)))
+        }
+    }
+
+    /** Floating bars: a page's name stands on the fade, without a capsule of its own (owner, 2026-12-26). */
+    @Test
+    fun floatingTitleHasNoCapsule() = barEdge(null).let { assertTrue("edge $it", it < 6) }
+
+    @Test
+    fun floatingSearchKeepsItsCapsule() = barEdge(TopBarSearch("", "Search", {}, {})).let { assertTrue("edge $it", it >= 6) }
+
+    /** Between the back circle's edge and its arrow. The button of a page has no circle, beside the search field it has. */
+    @Test
+    fun floatingPageButtonHasNoCircle() = barEdge(null, at = 0.035f).let { assertTrue("edge $it", it < 6) }
+
+    @Test
+    fun floatingSearchButtonKeepsItsCircle() = barEdge(TopBarSearch("", "Search", {}, {}), at = 0.035f).let { assertTrue("edge $it", it >= 6) }
 
     /** The account chooser: the same rows without switches or the add row; a tap picks that account. */
     @Test
