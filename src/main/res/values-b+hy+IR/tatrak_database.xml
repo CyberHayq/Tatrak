@@ -3,11 +3,11 @@
     <string name="tatrak_storage_title">Տեղային տուեալների պաշտպանութիւն</string>
     <string name="tatrak_storage_action">Բացէք Tatrak-ը՝ կարգաւորումն աւարտելու կամ տեղային տուեալները վերականգնելու համար։</string>
     <string name="tatrak_storage_working">Պատրաստւում է գաղտնագրուած պահոցը։ Հաղորդագրութիւնների աշխատանքը դադարեցուած է մինչեւ այն պատրաստ լինի։ Խնդրում ենք սպասել։</string>
-    <string name="tatrak_storage_failed">Չհաջողուեց բացել տեղային պահոցը։ Սկզբնական ֆայլերը պահպանուել են։ Կրկին փորձէք, վերականգնէք գաղտնագրուած պահուստաւորումը կամ հստակ ընտրէք սկսել զրոյից՝ պահելով հին ֆայլերը։</string>
-    <string name="tatrak_storage_cleanup">Գաղտնագրուած պահոցն ակտիւ է, սակայն հին ֆայլերի մի մասը դեռ պէտք է մաքրուի։</string>
+    <string name="tatrak_storage_failed">Չհաջողուեց բացել տեղային պահոցը։ Սկզբնական նիշերը պահպանուել են։ Կրկին փորձէք, վերականգնէք գաղտնագրուած պահուստաւորումը կամ հստակ ընտրէք սկսել զրոյից՝ պահելով հին նիշերը։</string>
+    <string name="tatrak_storage_cleanup">Գաղտնագրուած պահոցն ակտիւ է, սակայն հին նիշերի մի մասը դեռ պէտք է մաքրուի։</string>
     <string name="tatrak_storage_retry">Կրկին փորձել</string>
     <string name="tatrak_storage_fresh">Սկսել զրոյից</string>
-    <string name="tatrak_storage_fresh_warning">Սկսե՞լ դատարկ, գաղտնագրուած տուեալների բազաներով։ Հին ֆայլերն ու դրանց բանալիների տուեալները կպահպանուեն, սակայն առանց սկզբնական բանալու կամ պահուստաւորման՝ անընթեռնելի տուեալները հնարաւոր չի լինի վերականգնել։</string>
+    <string name="tatrak_storage_fresh_warning">Սկսե՞լ դատարկ, գաղտնագրուած տուեալների բազաներով։ Հին նիշերն ու դրանց բանալիների տուեալները կպահպանուեն, սակայն առանց սկզբնական բանալու կամ պահուստաւորման՝ անընթեռնելի տուեալները հնարաւոր չի լինի վերականգնել։</string>
     <string name="tatrak_backup_preview_title">Ստուգել պահուստաւորման ներմուծումը</string>
     <string name="tatrak_backup_preview_clean">Պահուստաւորումը ստուգուած է։ Ներմուծե՞լ այս հաշիւն ու դրա պատմութիւնը։</string>
     <string name="tatrak_backup_preview_omissions">Որոշ տուեալներ հնարաւոր չէ ներմուծել։ Ստորեւ ստուգէք բաց թողնուածները։ Շարունակէք միայն եթէ ընդունում էք կորուստները։\n\n%1$s</string>
@@ -27,7 +27,7 @@
     <string name="tatrak_backup_omit_bad_identity">Չընթեռնելի տուեալներով կամ վստահութեամբ OMEMO բանալին չի ներմուծուել</string>
     <string name="tatrak_backup_omit_private">Սեփական OMEMO բանալին, սարքի ID-ն, աշխատաշրջանը կամ նախնական բանալին չի ներմուծուել (այս սարքը նոր բանալի կստանա)</string>
     <string name="tatrak_backup_omit_disappearing">Անհետացող հաղորդագրութիւնը չի ներմուծուել (Tatrak-ը չի կարող այն ժամանակին ջնջել)</string>
-    <string name="tatrak_backup_omit_caption">Կցորդի նկարագրութիւնը բաց է թողնուել (ֆայլը պահպանուել է)</string>
+    <string name="tatrak_backup_omit_caption">Կցորդի նկարագրութիւնը բաց է թողնուել (նիշը պահպանուել է)</string>
     <string name="tatrak_backup_unsafe_omemo_keys">Այս պահուստաւորման սեփական OMEMO բանալին հնարաւոր չէ անվտանգ վերականգնել։ OMEMO-ի համար ընտրէք «Միայն կապի անձանց վստահութիւնը» կամ «Ոչինչ»։</string>
     <string name="tatrak_backup_omit_type">Tatrak-ին անհայտ տեսակի հաղորդագրութիւնը (%1$d, օրինակ՝ monocles-ի պատմութիւն) չի ներմուծուել</string>
     <string name="tatrak_backup_omit_conflict">Իրար հակասող տողեր / %1$s</string>

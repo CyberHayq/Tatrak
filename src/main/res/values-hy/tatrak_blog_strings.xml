@@ -76,7 +76,7 @@
     <string name="tatrak_blog_edit_newer">Խմբագրել ավելի նոր տարբերակը</string>
     <string name="tatrak_blog_formatting">Այս գրառումն ունի ձևավորում, որը Tatrak-ը դեռ չի կարող խմբագրել</string>
     <string name="tatrak_blog_too_large">Այս գրառումը չափազանց մեծ է Tatrak-ում խմբագրելու համար</string>
-    <string name="tatrak_blog_unsendable">Այս գրահյուսում կա նիշ, որը Tatrak-ը չի կարող ուղարկել</string>
+    <string name="tatrak_blog_unsendable">Այս գրահյուսում կա գրանշան, որը Tatrak-ը չի կարող ուղարկել</string>
     <string name="tatrak_blog_edited">խմբագրված</string>
     <string name="tatrak_blog_options">Գրառման ընտրանքներ</string>
     <string name="tatrak_blog_delete_question">Ջնջե՞լ այս գրառումը։</string>

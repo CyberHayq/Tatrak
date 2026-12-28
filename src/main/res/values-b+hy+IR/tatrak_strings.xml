@@ -80,7 +80,7 @@
     <string name="tatrak_style_slate_sea_summary">Սառը մոխրագոյն մակերեսներ, ծովի գոյնի շեշտադրում, կլորացուած պրոֆիլի նկարներ</string>
     <string name="tatrak_style_dynamic_note">Դինամիկ գոյների դեպքում գոյները համընկնում են համակարգի գոյներին․ պրոֆիլի նկարի ձեւը շարունակում է կիրառուել</string>
     <string name="tatrak_launcher_label">Տատրակ</string>
-    <string name="tatrak_attachments_saved_partly">Պահուեց %1$d մեդիաֆայլ %2$d-ից</string>
+    <string name="tatrak_attachments_saved_partly">Պահուեց %1$d մեդիանիշ %2$d-ից</string>
     <string name="tatrak_attachment_saved_as">Պահուեց որպես %1$s</string>
     <string name="tatrak_blocklist_empty">Արգելափակուած հասցէներ չկան</string>
     <string name="tatrak_avatar_back_to_default">Վերականգնել նախնական նկարը</string>

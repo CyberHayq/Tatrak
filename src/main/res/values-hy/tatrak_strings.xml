@@ -80,7 +80,7 @@
     <string name="tatrak_style_slate_sea_summary">Սառը մոխրագույն մակերեսներ, ծովի գույնի շեշտադրում, կլորացված պրոֆիլի նկարներ</string>
     <string name="tatrak_style_dynamic_note">Դինամիկ գույների դեպքում գույները համընկնում են համակարգի գույներին․ պրոֆիլի նկարի ձևը շարունակում է կիրառվել</string>
     <string name="tatrak_launcher_label">Տատրակ</string>
-    <string name="tatrak_attachments_saved_partly">Պահվեց %1$d մեդիաֆայլ %2$d-ից</string>
+    <string name="tatrak_attachments_saved_partly">Պահվեց %1$d մեդիանիշ %2$d-ից</string>
     <string name="tatrak_attachment_saved_as">Պահվեց որպես %1$s</string>
     <string name="tatrak_blocklist_empty">Արգելափակված հասցեներ չկան</string>
     <string name="tatrak_avatar_back_to_default">Վերականգնել նախնական նկարը</string>

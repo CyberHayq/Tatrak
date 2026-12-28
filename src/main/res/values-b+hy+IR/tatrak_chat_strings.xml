@@ -6,7 +6,7 @@
     <string name="tatrak_status_read">Կարդացուել է</string>
     <string name="tatrak_status_failed">Ուղարկումը ձախողուեց</string>
     <string name="tatrak_status_cancelled">Ուղարկումը չեղարկուեց</string>
-    <string name="tatrak_status_offered">Ֆայլն առաջարկուել է</string>
+    <string name="tatrak_status_offered">Նիշն առաջարկուել է</string>
     <string name="tatrak_chat_edited">խմբագրուած</string>
     <string name="tatrak_chat_unread_messages">Չկարդացուած հաղորդագրութիւններ</string>
     <string name="tatrak_chat_non_anonymous_room_warning">Սա բաց, ոչ անանուն ալիք է։ Մասնակիցները կը տեսնեն Ձեր XMPP հասցէն։</string>
@@ -23,12 +23,12 @@
     <string name="tatrak_chat_download">Ներբեռնել</string>
     <string name="tatrak_chat_more_reactions">Աւելի շատ արձագանքներ</string>
     <string name="tatrak_chat_gallery">Պատկերասրահ</string>
-    <string name="tatrak_chat_file">Ֆայլ</string>
+    <string name="tatrak_chat_file">Նիշ</string>
     <string name="tatrak_chat_classic_view">Դասական տեսք</string>
     <string name="tatrak_chat_pgp_notice">Այս զրոյցը գաղտնագրուած է OpenPGP-ով։ Հաղորդագրութիւններ ուղարկելու համար օգտագործէք դասական տեսքը։</string>
     <plurals name="tatrak_chat_send_files">
-        <item quantity="one">Ուղարկե՞լ %d ֆայլ։</item>
-        <item quantity="other">Ուղարկե՞լ %d ֆայլ։</item>
+        <item quantity="one">Ուղարկե՞լ %d նիշ։</item>
+        <item quantity="other">Ուղարկե՞լ %d նիշ։</item>
     </plurals>
     <string name="tatrak_chat_emoji">Էմոջի</string>
     <string name="tatrak_chat_keyboard">Ստեղնաշար</string>
@@ -58,7 +58,7 @@
     <string name="tatrak_stickers_pack_card">Sticker-ների փաթեթ</string>
     <string name="tatrak_stickers_pack_view">Դիտել եւ աւելացնել</string>
     <string name="tatrak_stickers_my_pack">%1$s-ի sticker-ները</string>
-    <string name="tatrak_stickers_link_temporary">Ձեր սպասարկիչը որոշ ժամանակ անց ջնջում է վերբեռնուած ֆայլերը, ուստի այս հղումը կդադարի գործել։ Անհրաժեշտութեան դեպքում աւելի ուշ կրկին կիսուէք։</string>
+    <string name="tatrak_stickers_link_temporary">Ձեր սպասարկիչը որոշ ժամանակ անց ջնջում է վերբեռնուած նիշերը, ուստի այս հղումը կդադարի գործել։ Անհրաժեշտութեան դեպքում աւելի ուշ կրկին կիսուէք։</string>
     <string name="tatrak_wallpaper">Պաստառ</string>
     <string name="tatrak_wallpaper_global">Ինչպէս միւս զրոյցներում</string>
     <string name="tatrak_wallpaper_photo">Պատկերասրահից</string>
@@ -81,7 +81,7 @@
     <string name="tatrak_new_chat_title">Նոր հաղորդագրութիւն</string>
     <string name="tatrak_new_chat_nothing_found">Ոչինչ չի գտնուել</string>
     <string name="tatrak_media_tab_media">Մեդիա</string>
-    <string name="tatrak_media_tab_files">Ֆայլեր</string>
+    <string name="tatrak_media_tab_files">Նիշեր</string>
     <string name="tatrak_media_tab_audio">Ձայն</string>
     <string name="tatrak_media_empty">Դեռ ոչինչ չկա</string>
     <string name="tatrak_search_in_chat">Որոնել %1$s-ում</string>
@@ -105,7 +105,7 @@
     <string name="tatrak_chat_info_sent">Ուղարկուել է</string>
     <string name="tatrak_chat_info_received">Ստացուել է</string>
     <string name="tatrak_chat_info_read_by">Կարդացել են</string>
-    <string name="tatrak_shared_file_kept">Ֆայլը չի ջնջուել․ այն Tatrak-ի պահոցից դուրս է։ Եթէ այն այլեւս պէտք չէ, ջնջէք ինքներդ․\n%1$s</string>
+    <string name="tatrak_shared_file_kept">Նիշը չի ջնջուել․ այն Tatrak-ի պահոցից դուրս է։ Եթէ այն այլեւս պէտք չէ, ջնջէք ինքներդ․\n%1$s</string>
     <string name="tatrak_chat_key_line">%1$s · %2$s</string>
     <string name="tatrak_chat_key_verified">ստուգուած ✓</string>
     <string name="tatrak_chat_key_trusted">վստահելի է, բայց ստուգուած չէ</string>
@@ -115,8 +115,8 @@
     <string name="tatrak_chat_key_unknown">անհայտ բանալի</string>
     <string name="tatrak_chat_key_open">Ցոյց տալ այս բանալին բանալիների ցանկում</string>
     <plurals name="tatrak_shared_files_kept">
-        <item quantity="one">%1$d ֆայլ չի ջնջուել․ այն Tatrak-ի պահոցից դուրս է։ Եթէ այն այլեւս պէտք չէ, ջնջէք ինքներդ․\n%2$s</item>
-        <item quantity="other">%1$d ֆայլ չի ջնջուել․ դրանք Tatrak-ի պահոցից դուրս են։ Եթէ այլեւս պէտք չեն, ջնջէք ինքներդ․\n%2$s</item>
+        <item quantity="one">%1$d նիշ չի ջնջուել․ այն Tatrak-ի պահոցից դուրս է։ Եթէ այն այլեւս պէտք չէ, ջնջէք ինքներդ․\n%2$s</item>
+        <item quantity="other">%1$d նիշ չի ջնջուել․ դրանք Tatrak-ի պահոցից դուրս են։ Եթէ այլեւս պէտք չեն, ջնջէք ինքներդ․\n%2$s</item>
     </plurals>
     <!-- Appearance: which call buttons the chat's top bar shows; the other call is in the three-dot menu -->
     <string name="tatrak_call_buttons">Զանգի կոճակները զրոյցում</string>
