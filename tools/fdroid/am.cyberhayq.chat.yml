@@ -31,7 +31,8 @@ Builds:
       - conversations
       - fdroid
     output: build/outputs/apk/conversationsFdroid/release/*-armeabi-v7a.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-armeabi-v7a.apk
+    binary:
+      https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-armeabi-v7a.apk
     scanignore:
       - src/test/resources/media-vectors
 
@@ -46,7 +47,8 @@ Builds:
       - conversations
       - fdroid
     output: build/outputs/apk/conversationsFdroid/release/*-x86.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-x86.apk
+    binary:
+      https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-x86.apk
     scanignore:
       - src/test/resources/media-vectors
 
@@ -61,7 +63,8 @@ Builds:
       - conversations
       - fdroid
     output: build/outputs/apk/conversationsFdroid/release/*-x86_64.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-x86_64.apk
+    binary:
+      https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-x86_64.apk
     scanignore:
       - src/test/resources/media-vectors
 
@@ -76,7 +79,8 @@ Builds:
       - conversations
       - fdroid
     output: build/outputs/apk/conversationsFdroid/release/*-arm64-v8a.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-arm64-v8a.apk
+    binary:
+      https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-arm64-v8a.apk
     scanignore:
       - src/test/resources/media-vectors
 
