@@ -2789,7 +2789,7 @@ class BlogHistoryTest {
 
     private val unread = hasContentDescription("Unread")
 
-    private fun list() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey) and hasAnyDescendant(card))
+    private fun list() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey) and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(card))
 
     /** The titles of the list's cards that match [filter], top to bottom; leaves the list at its end. */
     private fun cards(filter: SemanticsMatcher = card): List<String> {

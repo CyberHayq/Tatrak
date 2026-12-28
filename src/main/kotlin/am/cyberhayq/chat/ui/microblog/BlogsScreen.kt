@@ -6,6 +6,8 @@ import am.cyberhayq.chat.microblog.BlogMarkdown
 import am.cyberhayq.chat.microblog.BlogFeedCache
 import am.cyberhayq.chat.microblog.BlogOperations
 import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
+import am.cyberhayq.chat.ui.chatlist.SwipeGate
+import am.cyberhayq.chat.ui.chatlist.trackTouch
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.listBottom
@@ -29,6 +31,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,24 +41,25 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -66,8 +72,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import eu.siacs.conversations.R
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -116,7 +124,27 @@ internal fun BlogsScreen(
     dock: (@Composable (BarBackdrop?) -> Unit)? = null,
     contacts: ContactsFeedInput = ContactsFeedInput(),
 ) {
-    var feed by rememberSaveable { mutableStateOf(BlogFeed.SUBSCRIPTIONS) }
+    val pager = rememberPagerState { BlogFeed.entries.size }
+    val strip = rememberScrollState()
+    val onStrip = remember { booleanArrayOf(false) }
+    // as Calls: the main tabs' swipe only past the first and the last section, and not while the strip can scroll under the finger
+    SwipeGate { forward ->
+        !(if (forward) pager.canScrollForward else pager.canScrollBackward) &&
+            !(onStrip[0] && if (forward) strip.canScrollForward else strip.canScrollBackward)
+    }
+    val scope = rememberCoroutineScope()
+    val tabSwitching = LocalTabSwitching.current
+    // Under a pixel's rounding a section still counts as in place.
+    val between = remember(pager) { { abs(pager.currentPageOffsetFraction) > 0.01f } }
+    // The sections' own swipe hides the cards from the read timers too.
+    val moving = remember(pager, tabSwitching) { { tabSwitching() || between() } }
+    // The section the pager rests on; its settledPage also names one that a swipe flung back only passes.
+    var open by remember { mutableIntStateOf(pager.currentPage) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage.takeUnless { pager.isScrollInProgress || between() } }.collect { if (it != null) open = it }
+    }
+    // A restart in the middle of a swipe restores its offset, but nothing that would finish it.
+    LaunchedEffect(pager) { if (pager.currentPageOffsetFraction != 0f) pager.scrollToPage(pager.currentPage) }
     // One feed per view: each holds a bounded number of pages, which another view's must not push out.
     val feeds = remember { BlogFeed.entries.associateWith { ContactsFeed() } }
     // On every draw, so an unfollow hides the author's cards at once.
@@ -140,13 +168,21 @@ internal fun BlogsScreen(
             TatrakTopBar(stringResource(R.string.tatrak_blogs), onBack = if (dock == null) onBack else null)
         },
         tabs = {
-            // no line across the floating pill
-            PrimaryTabRow(selectedTabIndex = feed.ordinal, containerColor = tabColor, divider = { if (!floating) HorizontalDivider() }) {
+            // scrollable: "Subscriptions" does not fit a third of a narrow screen
+            PrimaryScrollableTabRow(
+                selectedTabIndex = pager.currentPage,
+                modifier = Modifier.trackTouch(onStrip),
+                scrollState = strip,
+                containerColor = tabColor,
+                edgePadding = 0.dp,
+                // no line across the floating pill
+                divider = { if (!floating) HorizontalDivider() },
+            ) {
                 BlogFeed.entries.forEach { option ->
                     Tab(
-                        selected = feed == option,
-                        onClick = { feed = option },
-                        text = { Text(stringResource(option.label)) },
+                        selected = option.ordinal == pager.currentPage,
+                        onClick = { scope.launch { pager.animateScrollToPage(option.ordinal) } },
+                        text = { Text(stringResource(option.label), maxLines = 1) },
                         selectedContentColor = colors.primary,
                         unselectedContentColor = colors.onSurfaceVariant,
                     )
@@ -155,13 +191,22 @@ internal fun BlogsScreen(
         },
         bottomBar = dock,
     ) { top ->
-        key(feed) {
+        HorizontalPager(state = pager, beyondViewportPageCount = 0) { page ->
+            val feed = BlogFeed.entries[page]
             val unloaded = feed == BlogFeed.SUBSCRIPTIONS && contacts.cache?.followsLoaded == false
-            FeedPage(
-                feed, feeds.getValue(feed), inputs.getValue(feed), top,
-                waiting = unloaded && !followsFailed, retry = unloaded && followsFailed,
-                loadFollows = if (feed == BlogFeed.SUBSCRIPTIONS) loadFollows else null,
-            )
+            // A section a swipe only shows beside the open one loads nothing and marks nothing read until the swipe has come to rest on it.
+            val lifecycle = rememberLifecycleOwner(if (page == open) Lifecycle.State.RESUMED else Lifecycle.State.STARTED)
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycle, LocalTabSwitching provides moving) {
+                // The pager keeps a neighbour composed off screen, and TalkBack would read it there (as in MainTabs).
+                val visible by remember(pager, page) { derivedStateOf { abs(pager.getOffsetDistanceInPages(page)) < 1f } }
+                Box(if (visible) Modifier else Modifier.clearAndSetSemantics {}) {
+                    FeedPage(
+                        feed, feeds.getValue(feed), inputs.getValue(feed), top,
+                        waiting = unloaded && !followsFailed, retry = unloaded && followsFailed,
+                        loadFollows = if (feed == BlogFeed.SUBSCRIPTIONS) loadFollows else null,
+                    )
+                }
+            }
         }
     }
 }

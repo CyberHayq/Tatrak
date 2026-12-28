@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Blogs: a sideways swipe turns Subscriptions, Contacts and My blog, and goes to the neighbour tab of
+  the bottom bar only past the first or the last of them. The names stay on one line, and the strip
+  scrolls when they do not fit.
+
 ## 0.9.0-beta.7
 
 ### XMPP blogs

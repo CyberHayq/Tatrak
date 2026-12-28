@@ -939,6 +939,68 @@ class BlogReadMarkersTest {
         assertTrue("Contacts does not mark automatically", eventually { !unreadInCache(1) })
     }
 
+    /** A section that a held swipe only shows beside the open one marks nothing; it does once the swipe has settled on it. */
+    @Test
+    fun aSectionMarksNothingWhileASwipeOnlyShowsIt() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        h.connectReaderDatabase { follow(it, service.a.uuid, publisher) }
+        h.automaticReply = { _, response -> response.set(page(publisher, "old" to "Old post")) }
+        openBlogs()
+        assertTrue(eventually { shown("Old post") })
+        settle()
+        compose.onNodeWithText("Contacts").performClick()
+        h.automaticReply = { _, response -> response.set(cards(1)) }
+        refresh("Card 01")
+        compose.onNodeWithText("My blog").performClick()
+        settle()
+        assertFalse("My blog shows the contact's post", shown(title(1)))
+        setMode(BlogReadMode.FEED)
+        settle()
+
+        val root = compose.onAllNodes(SemanticsMatcher("root") { it.isRoot })[0]
+        root.performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(width * 0.05f, 0f), delayMillis = 100) }
+        }
+        settle()
+        assertTrue("the swipe does not show Contacts beside My blog", shown(title(1)))
+        assertTrue("the post was read while the swipe only showed its section", unreadInCache(1))
+        root.performTouchInput {
+            repeat(8) { moveBy(Offset(width * 0.05f, 0f), delayMillis = 20) }
+            up()
+        }
+        assertTrue("the post is not read once Contacts is open", eventually { !unreadInCache(1) })
+        compose.onNodeWithText("Contacts").assertIsSelected()
+    }
+
+    /** A swipe that shows most of a section and is flung back opens nothing: that section marks nothing on the way. */
+    @Test
+    fun aSectionMarksNothingWhenTheSwipeToItIsFlungBack() {
+        service.b.setOption(Account.OPTION_DISABLED, true)
+        h.connectReaderDatabase { follow(it, service.a.uuid, publisher) }
+        h.automaticReply = { _, response -> response.set(page(publisher, "old" to "Old post")) }
+        openBlogs()
+        assertTrue(eventually { shown("Old post") })
+        settle()
+        compose.onNodeWithText("Contacts").performClick()
+        h.automaticReply = { _, response -> response.set(cards(1)) }
+        refresh("Card 01")
+        compose.onNodeWithText("My blog").performClick()
+        settle()
+        setMode(BlogReadMode.FEED)
+        settle()
+
+        compose.onAllNodes(SemanticsMatcher("root") { it.isRoot })[0].performTouchInput {
+            down(center.copy(x = width * 0.1f))
+            repeat(14) { moveBy(Offset(width * 0.05f, 0f), delayMillis = 50) }
+            repeat(3) { moveBy(Offset(-width * 0.03f, 0f), delayMillis = 8) }
+            up()
+        }
+        settle()
+        compose.onNodeWithText("My blog").assertIsSelected()
+        assertTrue("the post was read by a swipe that went back", unreadInCache(1))
+    }
+
     /** The visible part of the feed's list, between the top bar and the dock that float over it. */
     private data class Area(val top: Float, val bottom: Float)
 
@@ -1016,7 +1078,7 @@ class BlogReadMarkersTest {
     private fun bounds(title: String): Rect = compose.onNode(hasText(title) and hasClickAction()).fetchSemanticsNode().boundsInRoot
 
     private fun list() = compose.onNode(
-        SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey) and hasAnyDescendant(hasText("Card ", substring = true)),
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey) and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasText("Card ", substring = true)),
     )
 
     /** The feed's item key of [item] by [publisher], as `BlogsScreen` builds it. */

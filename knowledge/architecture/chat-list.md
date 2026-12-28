@@ -383,7 +383,9 @@ own.
   A page decides whether a swipe may leave it (`SwipeGate`, Telegram's
   `canParentTabsSlide`): Chats only forward and only from the last folder, with no search,
   archive, selection or open menu (back stays the menu's and the folders'); Calls only from its
-  first or last tab and not while its tab strip can scroll under the finger; Contacts unless
+  first or last tab and not while its tab strip can scroll under the finger; Blogs the same with its
+  sections (since 2026-12-28), where a section shown only by a swipe loads nothing and marks nothing
+  read until the swipe settles on it; Contacts unless
   searching; Media while no file is selected (its first Back clears the selection). A tap on the dock during a swipe aborts it before handling the tap, including when
   the current tab is tapped. Back on Chats aborts an active swipe and keeps Chats open.
   A cancelled touch springs back, and

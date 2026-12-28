@@ -4,8 +4,12 @@ import am.cyberhayq.chat.microblog.BlogDrafts
 import am.cyberhayq.chat.microblog.BlogPublisher
 import am.cyberhayq.chat.ui.microblog.AuthorPostsActivity
 import am.cyberhayq.chat.ui.microblog.MICROBLOG_NODE
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTouchInput
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.ui.BlogServer.Fault
 import eu.siacs.conversations.ui.BlogServer.Kind
@@ -858,6 +862,36 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertNoDraft(ITEM)
         confirmFresh()
         assertNoDraft(ITEM)
+    }
+
+    // A swipe composes the next section before it is open, and that section's question would open over the open one.
+    @Test
+    fun aFreshQuestionWaitsUntilItsSectionIsOpen() {
+        hold(ITEM to atomEntry(ITEM, more = mixed("By")))
+        openBlogs("My blog")
+        tap(OPTIONS)
+        tap("Delete")
+        server.next(Kind.ITEM, Fault.LOST)
+        confirm("Delete")
+        val read = server.sent(Kind.ITEM).last()
+        tap("Contacts")
+
+        compose.runOnIdle { read.release() }
+        settle()
+
+        val root = compose.onAllNodes(isRoot()).onFirst()
+        root.performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 100) }
+        }
+        settle()
+        assertTrue("the swipe does not show My blog beside Contacts", shown("Title of $ITEM"))
+        assertTrue("My blog asks over Contacts", nodes(isDialog()).isEmpty())
+        root.performTouchInput {
+            repeat(8) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 20) }
+            up()
+        }
+        assertDialog("Delete this post?")
     }
 
     // Review 5, finding 1: the second answer's read is sent before a reconnect that changes the post, and answered after it.

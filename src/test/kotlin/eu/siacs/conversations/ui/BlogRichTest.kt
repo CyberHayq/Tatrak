@@ -394,7 +394,7 @@ internal class BlogRichTest : BlogPublishFixture() {
         openBlogs("My blog")
         assertShown("Title of ${id(12)}")
         val target = id(3)
-        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey) and hasAnyDescendant(hasText("Title of", substring = true)))
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.IndexForKey) and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasText("Title of", substring = true)))
             .performScrollToKey("${service.a.jid.asBareJid().toString().length}:${service.a.jid.asBareJid()}$target")
         settle()
         val before = top("Title of $target")

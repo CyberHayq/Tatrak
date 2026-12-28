@@ -25,6 +25,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import eu.siacs.conversations.R
 import kotlinx.coroutines.launch
 
@@ -56,8 +59,10 @@ internal fun OwnPostMenu(operations: BlogOperations, account: String, item: Stri
             })
         }
     }
+    // A section of Blogs beside the open one is not resumed: its question waits until it is open.
+    val resumed = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
     val asked = operations.phase(key) as? BlogOperations.Phase.Confirm
-    (asked?.fresh ?: deleting)?.let { shown ->
+    (asked?.fresh ?: deleting)?.takeIf { resumed }?.let { shown ->
         // As drawn in the question: the answer covers no other draft.
         val draft = operations.draft(key)
         // A text without the version it edits is the author's too.
