@@ -67,24 +67,22 @@ Planned for the project goals (owner, 2026-11-23; listed as "Planned" in the REA
 - Plain words on the main screens ("address" instead of "JID").
 - A clear warning before a message goes out without end-to-end encryption.
 
-Blogs are switched off in release builds until they are ready; everything below about them is in
-development builds only.
+Blogs are on in every build since 0.9.0-beta.7.
 
-Development builds can open shared XMPP blog items as text. The reader uses the chat’s
-account for in-chat links and asks before opening links from other apps by default. The viewer
-is the first internal step toward the Blogs release. Development builds
-also open the Blogs destination from Profile and the bottom bar. The default
+Tatrak can open shared XMPP blog items as text. The reader uses the chat’s
+account for in-chat links and asks before opening links from other apps by default.
+The Blogs screen opens from the bottom bar or Profile. The default
 bar places Blogs in the third slot. Saved layouts keep their current order.
-The development Contacts feed can load recent text posts from visible roster
+The Contacts feed loads recent text posts from visible roster
 contacts and open them under the account that can read them.
-The cache and account-switch fixes passed the Contacts regression cases.
-Device and server verification remain open in the
-implementation review.
+Reading, publishing, editing and deleting were checked on an emulator with Prosody 13.0.1 and
+ejabberd 26.9.0, and posts were exchanged with Movim v0.35.5 and monocles chat 2.3.2, on 2026-12-27 and
+2026-12-28. Real keyboards, TalkBack and speed on long articles are not checked yet.
 The database has account-scoped reader tables. Contacts persists recent text
 pages through a service-owned cache and restores fresh copies while offline.
 When a contact publishes, edits or deletes a post, the account that holds a
 recent copy of that contact's page reads it again, and a reconnecting account
-rereads its recent pages. Device and real-server checks of these updates remain open.
+rereads its recent pages.
 A reader can follow or unfollow an author from the post viewer, per account and
 on the device only. The Blogs screen now opens on Subscriptions, which shows the
 followed authors' posts, including authors outside the roster. My blog shows the
@@ -101,17 +99,17 @@ author on or off, per account and on the device only.
 From the post viewer, readers can open all posts of one author, up to the newest
 100, 20 at a time; older posts stay only in memory while the list is open. Posts
 published while the account was offline count as unread.
-Authors can write, edit and delete text posts from My blog and the post viewer, for
+Authors can write, edit and delete posts with formatted text, and long articles, from My blog and the post viewer, for
 Everyone or for people who see their status. Drafts and unsent edits stay on the
 device. Tatrak reads the blog settings before each publication, warns when the
 server keeps only a few posts, and keeps an unconfirmed publication locked until it
 is checked again. Posts with formatting Tatrak cannot write back are not offered for
 editing.
 
-The first Blogs release will be a basic one (owner, 2026-12-27): reading and following, notifications,
-text posts with formatting, long articles, and photos. Video, files, blog profiles, choosing readers and sync
-between devices follow in later releases. The next beta is still without blogs. The rest of this
-section describes the full plan.
+The first Blogs release is a basic one (owner, 2026-12-27): reading and following, notifications,
+text posts with formatting, and long articles. Photos in posts and the check of the editor on real
+keyboards come after 0.9.0-beta.7. Video, files, blog profiles, choosing readers and sync
+between devices follow in later releases. The rest of this section describes the full plan.
 
 The **Blogs** feed opens on **Subscriptions**. Readers can switch to **Contacts**
 to discover accessible posts from contacts or **My blog** to view their own posts.

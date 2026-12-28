@@ -1,16 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.9.0-beta.7
 
 ### XMPP blogs
-Development builds only. Release builds have no blogs yet: no screens or settings, and
-nothing about them is requested or announced.
+The first beta with blogs. Posts can hold formatted text and links; photos, video and files,
+blog profiles, comments and reactions, and sync between your devices come later.
 - Open a shared XMPP blog post as text using the chat’s account. For links from other
   apps, Tatrak asks who should open the link before sending the XMPP request, unless
   automatic opening is enabled and exactly one account is enabled.
-- Add a Blogs destination to the development build. It is available from Profile
-  and takes the third slot in the default bottom bar. Existing saved layouts keep
-  their order.
+- Add a Blogs screen. It takes the third place in the default bottom bar, where Calls
+  was; Calls is in Profile and can be put back in Settings → Interface. A bottom bar you
+  arranged yourself stays as it is, and Blogs is then in Profile.
 - Read recent text posts from roster contacts on the Blogs screen. Each account
   reads with its own access, and a post opens under an eligible reader account.
 - Keep recently read contact posts on the device for five minutes after the server
