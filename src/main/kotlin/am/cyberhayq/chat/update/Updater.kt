@@ -248,8 +248,9 @@ object Updater {
     /** "Beta versions" changed: forget the stored release and the last check, so the next one runs in the new channel. */
     fun channelChanged(context: Context) = prefs(context).edit().remove(RELEASE).remove(CHECKED_AT).apply()
 
-    /** The automatic check: on, not under Tor, at most once a day; failures wait for the next day. */
+    /** The automatic check: on, not under Tor, at most once a day; failures wait for the next day. Never in the F-Droid build. */
     fun checkIfDue(context: Context) {
+        if (!BuildConfig.IN_APP_UPDATES) return
         val app = context.applicationContext
         val prefs = prefs(app)
         if (!prefs.getBoolean(CHECK, true) || AppSettings(app).isUseTor) return

@@ -47,6 +47,7 @@ configurations.named('implementation') {
 
 configurations {
     freeImplementation {}
+    fdroidImplementation {}
     conversationsPlaystoreImplementation {}
     quicksyImplementation {}
     quicksyPlaystoreImplementation {}
@@ -77,6 +78,7 @@ dependencies {
     implementation 'androidx.documentfile:documentfile:1.1.0'
     implementation 'androidx.emoji2:emoji2:1.6.0'
     freeImplementation 'androidx.emoji2:emoji2-bundled:1.6.0'
+    fdroidImplementation 'androidx.emoji2:emoji2-bundled:1.6.0'
     implementation 'androidx.emoji2:emoji2-emojipicker:1.6.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'androidx.heifwriter:heifwriter:1.1.0'
@@ -146,6 +148,7 @@ android {
         def appName = "Tatrak"
         resValue('string', 'app_name', appName)
         buildConfigField('String', 'APP_NAME', "\"${appName}\"")
+        buildConfigField('boolean', 'IN_APP_UPDATES', 'true')
     }
 
     splits {
@@ -199,6 +202,12 @@ android {
             dimension = 'distribution'
             // Tatrak: no '+free' suffix, so F-Droid's %v equals the release tag's version (v%v)
         }
+
+        // Tatrak: what F-Droid builds: 'free' without the in-app updater
+        fdroid {
+            dimension = 'distribution'
+            buildConfigField('boolean', 'IN_APP_UPDATES', 'false')
+        }
     }
 
     sourceSets {
@@ -206,6 +215,14 @@ android {
             java.srcDir('src/quicksyFree/java')
         }
         conversationsFree {
+            java.srcDir('src/conversationsFree/java')
+        }
+        fdroid {
+            manifest.srcFile('src/free/AndroidManifest.xml')
+            java.srcDir('src/free/java')
+            res.srcDir('src/free/res')
+        }
+        conversationsFdroid {
             java.srcDir('src/conversationsFree/java')
         }
     }
@@ -301,21 +318,25 @@ android {
 }
 
 androidComponents {
+    beforeVariants(selector().withFlavor(new kotlin.Pair('mode', 'quicksy')).withFlavor(new kotlin.Pair('distribution', 'fdroid'))) {
+        it.enable = false
+    }
     onVariants(selector().all()) { variant ->
         variant.outputs.each { output ->
             def abi = output.filters.find {
                 it.filterType == FilterConfiguration.FilterType.ABI
             }?.identifier
             def versionCode = android.defaultConfig.versionCode
-            // Tatrak: the file name carries the version alone (am.cyberhayq.chat-<version>-<abi>.apk),
-            // as F-Droid's binary: URL builds it from %v; each distribution has its own output folder
+            // Tatrak: the file name carries the version (am.cyberhayq.chat-<version>-<abi>.apk), as F-Droid's
+            // binary: URL builds it from %v; the F-Droid APKs, in the same GitHub release, add '-fdroid' before the ABI
             def versionName = android.defaultConfig.versionName
             def offset = abi != null ? abiCodes[abi] : null
             output.versionCode.set(offset != null
                     ? (100 * versionCode) + offset
                     : 100 * versionCode)
 
-            def qualifier = abi ?: 'universal'
+            def fdroid = variant.productFlavors.any { it.second == 'fdroid' }
+            def qualifier = (fdroid ? 'fdroid-' : '') + (abi ?: 'universal')
             output.outputFileName.set(variant.applicationId.map { appId ->
                 "${appId}-${versionName}-${qualifier}.apk".toString()
             })

@@ -129,6 +129,7 @@ unset ANDROID_SDK_ROOT   # the shell's /opt/android-sdk conflicts with ANDROID_H
 # the release APK carries no git data (vcsInfo off), so a worktree builds the same APK as a clone
 git -C ~/workspace/tatrak-public worktree add --detach ~/workspace/tatrak-build-v<version> v<version>
 cd ~/workspace/tatrak-build-v<version> && ./gradlew assembleConversationsFreeRelease
+./gradlew assembleConversationsFdroidRelease   # stable releases only: F-Droid takes no betas
 ~/tatrak-sign.sh ~/workspace/tatrak-build-v<version>/build/outputs/apk/conversationsFree/release
 git -C ~/workspace/tatrak-public worktree remove --force ~/workspace/tatrak-build-v<version>
 ```
@@ -147,6 +148,11 @@ release). It also copies them to `~/tatrak-apks` under names that cannot be conf
 clean release tag as `tatrak-v<version>-<abi>.apk` (every ABI), any other build as
 `tatrak-test-<commit>[-dirty]-<yyyymmdd-HHMM>-arm64-v8a.apk`. Send or install only from
 `~/tatrak-apks`.
+
+At a stable tag (`vX.Y.Z`) the script also signs the F-Droid build of the same worktree
+(`am.cyberhayq.chat-<version>-fdroid-<abi>.apk`) with the same password entry, and stops when it is
+missing: F-Droid compares its own build with these files, so without them in the GitHub release it
+cannot publish the version.
 
 The signed APKs go to the tag's GitHub release. The release certificate (`CN=Tatrak, O=CyberHayq`,
 RSA-2048, valid 2026-11-14 to 2054-04-01; public key SHA-256 `25087311…5b64`) has the SHA-256
@@ -214,26 +220,27 @@ normal.
 
 # F-Droid build test
 
-F-Droid declined the inclusion request because the project has less than three months of
-development (owner, reported 2026-11-20); a new request is due once the history is three months
-old (first Tatrak commit 2026-10-30, so not before the end of January 2027, as F-Droid counts it).
-Until then nobody installs Tatrak from F-Droid, and the recipe stays a draft.
+F-Droid closed the inclusion request on 2026-11-17 only for the project's age. Its policy has asked
+for six months of public development since 2026-12-10 (three before), with an exception for apps
+"proven to have some users"; the request is reopened after the stable 0.9.0
+(backlog). Until then nobody installs Tatrak from F-Droid, and the recipe stays
+a draft.
 
 `tools/fdroid/am.cyberhayq.chat.yml` is the draft of the fdroiddata recipe (per-ABI builds like
 fdroiddata's `eu.siacs.conversations.yml`: JDK 25 from Debian through `sudo`, flavour
-`conversations` + `free`, one `output` glob per ABI, `binary:` from the GitHub release,
+`conversations` + `fdroid` (no in-app updater), one `output` glob per ABI, `binary:` from the GitHub release,
 `AllowedAPKSigningKeys` = the release certificate). `tools/fdroid/test-build.sh <repo> <commit>
 [abi]` builds one ABI as F-Droid's CI does: fdroidserver from git in the official
 `registry.gitlab.com/fdroid/fdroidserver:buildserver` image (Debian 13, JDK 21 default, JDK 25
 installed by the recipe), `fdroid build --on-server`, the repository mounted read-only (so the
-still private public repository works), `binary:` left out. It prints the unsigned APK's SHA-256;
-compare it with a local unsigned `assembleConversationsFreeRelease` of the same commit (a worktree
+still private public repository works), `binary:` left out, version name and code read from the commit's `build.gradle`. It prints the unsigned APK's SHA-256;
+compare it with a local unsigned `assembleConversationsFdroidRelease` of the same commit (a worktree
 of `tatrak-public`, `ANDROID_HOME` = this machine's SDK, `~/Android` on the first dev machine).
 
 ```sh
 WORK=$(mktemp -d) tools/fdroid/test-build.sh ../tatrak-public <commit>   # about 6 min, needs podman
 # also check that F-Droid can publish our signed APK (copies its signature onto F-Droid's build):
-SIGNED=~/tatrak-apks/tatrak-v<version>-arm64-v8a.apk APKSIGNER=<build-tools>/apksigner \
+SIGNED=~/tatrak-apks/tatrak-v<version>-fdroid-arm64-v8a.apk APKSIGNER=<build-tools>/apksigner \
   WORK=$(mktemp -d) tools/fdroid/test-build.sh ../tatrak-public v<version>
 ```
 

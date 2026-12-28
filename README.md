@@ -284,9 +284,12 @@ Use the Gradle wrapper included in the repository:
 
 # Build release APKs; unsigned unless signing.properties is configured.
 ./gradlew assembleConversationsFreeRelease
+
+# The F-Droid variant: the same app without the in-app updater.
+./gradlew assembleConversationsFdroidRelease
 ```
 
-APKs are written to `build/outputs/apk/conversationsFree/`. The `conversationsFree` variant is
+APKs are written to `build/outputs/apk/<variant>/`. The `conversationsFree` variant is
 Tatrak; the upstream `quicksy` flavour is retained to simplify upstream merges and is not shipped.
 The upstream `playstore` flavour is switched off until Tatrak is published on Google Play (its
 sources stay in `src/*playstore*`; they need a `google-services.json`).

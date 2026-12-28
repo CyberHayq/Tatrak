@@ -111,7 +111,7 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
                 R.string.pref_connection_options -> ConnectionSettingsFragment()
                 R.string.backup_and_restore -> BackupSettingsFragment()
                 R.string.unified_push_distributor -> UpSettingsFragment()
-                R.string.tatrak_updates -> UpdatesSettingsFragment()
+                R.string.tatrak_updates -> if (BuildConfig.IN_APP_UPDATES) UpdatesSettingsFragment() else null
                 else -> null
             }
     }
@@ -163,15 +163,15 @@ internal fun settingsSections(context: Context, open: (Int) -> Unit): List<List<
             row(R.drawable.ic_archive_24dp, R.string.backup_and_restore, R.string.pref_backup_summary, 0xFFE57A3C),
             if (showPush) row(R.drawable.ic_cloud_sync_24dp, R.string.unified_push_distributor, R.string.unified_push_summary, 0xFF5E9BD6) else null,
         ),
-        listOf(
-            SettingsRow(
+        listOfNotNull(
+            if (BuildConfig.IN_APP_UPDATES) SettingsRow(
                 R.drawable.ic_new_releases_24dp,
                 context.getString(R.string.tatrak_updates),
                 context.getString(R.string.tatrak_update_current_version, BuildConfig.VERSION_NAME),
                 Color(0xFF34A853),
             ) {
                 open(R.string.tatrak_updates)
-            },
+            } else null,
             SettingsRow(R.drawable.ic_play_circle_24dp, context.getString(R.string.tatrak_onboarding), null, Color(0xFFA36CD9)) {
                 context.startActivity(OnboardingActivity.intent(context, OnboardingTour.SETTINGS))
             },

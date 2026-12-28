@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F-Droid updates the app itself: this build has no in-app updater (BuildConfig.IN_APP_UPDATES) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application>
+        <activity
+            android:name="am.cyberhayq.chat.update.UpdateActivity"
+            tools:node="remove" />
+        <receiver
+            android:name="am.cyberhayq.chat.update.UpdateStatusReceiver"
+            tools:node="remove" />
+    </application>
+</manifest>

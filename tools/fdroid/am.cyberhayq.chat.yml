@@ -3,6 +3,8 @@
 # off changes BuildConfig.VERSION_CODE (the main output becomes the first ABI split), so the
 # APK would differ from the one we sign. Test it with test-build.sh before a merge request; drop
 # this header there (fdroiddata wants `commit` as a full hash, not a tag).
+# 0.9.0 is not released yet: set its commit and check the versionCodes after the tag. Flavour
+# `fdroid` is Tatrak without the in-app updater; versions before 0.9.0 do not have it.
 Categories:
   - Internet
   - Messaging
@@ -19,123 +21,63 @@ RepoType: git
 Repo: https://github.com/CyberHayq/Tatrak.git
 
 Builds:
-  - versionName: 0.2.0
-    versionCode: 5000101
-    commit: 8199304e4d3c097393be317678149b492a106a63
+  - versionName: 0.9.0
+    versionCode: 5003701
+    commit: v0.9.0
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
       - update-java-alternatives -a
     gradle:
       - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-armeabi-v7a.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-armeabi-v7a.apk
+      - fdroid
+    output: build/outputs/apk/conversationsFdroid/release/*-armeabi-v7a.apk
+    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-armeabi-v7a.apk
     scanignore:
       - src/test/resources/media-vectors
 
-  - versionName: 0.2.0
-    versionCode: 5000102
-    commit: 8199304e4d3c097393be317678149b492a106a63
+  - versionName: 0.9.0
+    versionCode: 5003702
+    commit: v0.9.0
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
       - update-java-alternatives -a
     gradle:
       - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-x86.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-x86.apk
+      - fdroid
+    output: build/outputs/apk/conversationsFdroid/release/*-x86.apk
+    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-x86.apk
     scanignore:
       - src/test/resources/media-vectors
 
-  - versionName: 0.2.0
-    versionCode: 5000103
-    commit: 8199304e4d3c097393be317678149b492a106a63
+  - versionName: 0.9.0
+    versionCode: 5003703
+    commit: v0.9.0
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
       - update-java-alternatives -a
     gradle:
       - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-x86_64.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-x86_64.apk
+      - fdroid
+    output: build/outputs/apk/conversationsFdroid/release/*-x86_64.apk
+    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-x86_64.apk
     scanignore:
       - src/test/resources/media-vectors
 
-  - versionName: 0.2.0
-    versionCode: 5000104
-    commit: 8199304e4d3c097393be317678149b492a106a63
+  - versionName: 0.9.0
+    versionCode: 5003704
+    commit: v0.9.0
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
       - update-java-alternatives -a
     gradle:
       - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-arm64-v8a.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-arm64-v8a.apk
-    scanignore:
-      - src/test/resources/media-vectors
-
-  - versionName: 0.3.0
-    versionCode: 5000201
-    commit: 90172b763fd1eae86603e3b292c3d2a290da539e
-    sudo:
-      - apt-get update
-      - apt-get install -y openjdk-25-jdk-headless
-      - update-java-alternatives -a
-    gradle:
-      - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-armeabi-v7a.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-armeabi-v7a.apk
-    scanignore:
-      - src/test/resources/media-vectors
-
-  - versionName: 0.3.0
-    versionCode: 5000202
-    commit: 90172b763fd1eae86603e3b292c3d2a290da539e
-    sudo:
-      - apt-get update
-      - apt-get install -y openjdk-25-jdk-headless
-      - update-java-alternatives -a
-    gradle:
-      - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-x86.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-x86.apk
-    scanignore:
-      - src/test/resources/media-vectors
-
-  - versionName: 0.3.0
-    versionCode: 5000203
-    commit: 90172b763fd1eae86603e3b292c3d2a290da539e
-    sudo:
-      - apt-get update
-      - apt-get install -y openjdk-25-jdk-headless
-      - update-java-alternatives -a
-    gradle:
-      - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-x86_64.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-x86_64.apk
-    scanignore:
-      - src/test/resources/media-vectors
-
-  - versionName: 0.3.0
-    versionCode: 5000204
-    commit: 90172b763fd1eae86603e3b292c3d2a290da539e
-    sudo:
-      - apt-get update
-      - apt-get install -y openjdk-25-jdk-headless
-      - update-java-alternatives -a
-    gradle:
-      - conversations
-      - free
-    output: build/outputs/apk/conversationsFree/release/*-arm64-v8a.apk
-    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-arm64-v8a.apk
+      - fdroid
+    output: build/outputs/apk/conversationsFdroid/release/*-arm64-v8a.apk
+    binary: https://github.com/CyberHayq/Tatrak/releases/download/v%v/am.cyberhayq.chat-%v-fdroid-arm64-v8a.apk
     scanignore:
       - src/test/resources/media-vectors
 
@@ -148,5 +90,5 @@ VercodeOperation:
   - 100 * %c + 2
   - 100 * %c + 3
   - 100 * %c + 4
-CurrentVersion: 0.3.0
-CurrentVersionCode: 5000204
+CurrentVersion: 0.9.0
+CurrentVersionCode: 5003704

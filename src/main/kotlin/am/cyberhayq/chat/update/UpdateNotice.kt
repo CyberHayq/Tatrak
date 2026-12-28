@@ -22,11 +22,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.siacs.conversations.BuildConfig
 import eu.siacs.conversations.R
 
 /** The chat list's notice of a newer release; shows while [Updater.pending] has one. */
 @Composable
 fun UpdateNotice() {
+    if (!BuildConfig.IN_APP_UPDATES) return
     val context = LocalContext.current
     val release = rememberPendingRelease() ?: return
     UpdateNoticeRow(

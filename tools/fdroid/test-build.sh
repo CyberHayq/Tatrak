@@ -13,19 +13,23 @@ repo=$(realpath "$1"); commit=$2; abi=${3:-arm64-v8a}
 here=$(dirname "$(realpath "$0")")
 work=${WORK:-$(mktemp -d)}
 image=registry.gitlab.com/fdroid/fdroidserver:buildserver
-# the build entry of the chosen ABI: its versionCode ends in the ABI offset of build.gradle's abiCodes
+# version of the commit under test; an APK's versionCode is 100 * versionCode + the ABI offset of build.gradle's abiCodes
 declare -A offsets=([armeabi-v7a]=1 [x86]=2 [x86_64]=3 [arm64-v8a]=4)
-code=$(grep -oE "versionCode: [0-9]+${offsets[$abi]}\b" "$here/am.cyberhayq.chat.yml" | grep -oE '[0-9]+$')
+gradle=$(git -C "$repo" show "$commit:build.gradle")
+name=$(sed -n "s/^ *versionName = '\(.*\)'.*/\1/p" <<<"$gradle")
+code=$((100 * $(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' <<<"$gradle") + ${offsets[$abi]}))
 
 mkdir -p "$work/metadata"
 # keep only the build entry of the chosen ABI, without `binary:` (nothing published to compare with)
-python3 - "$here/am.cyberhayq.chat.yml" "$work/metadata/am.cyberhayq.chat.yml" "$commit" "$code" <<'EOF'
+python3 - "$here/am.cyberhayq.chat.yml" "$work/metadata/am.cyberhayq.chat.yml" "$commit" "$name" "$code" "$abi" <<'EOF'
 import re, sys
-src, dst, commit, code = sys.argv[1:]
+src, dst, commit, name, code, abi = sys.argv[1:]
 text = open(src).read()
 head, rest = text.split("Builds:\n", 1)
 builds, tail = rest.split("\n\nAllowedAPKSigningKeys", 1)
-entry = next(b for b in builds.split("\n\n") if f"versionCode: {code}\n" in b)
+entry = next(b for b in builds.split("\n\n") if f"-{abi}.apk\n" in b)
+entry = re.sub(r"versionName: .*", f"versionName: {name}", entry)
+entry = re.sub(r"versionCode: .*", f"versionCode: {code}", entry)
 entry = re.sub(r"\n    binary: .*", "", entry)
 entry = re.sub(r"commit: .*", f"commit: {commit}", entry)
 head = head.replace("Repo: https://github.com/CyberHayq/Tatrak.git", "Repo: /src")

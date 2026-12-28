@@ -2,7 +2,9 @@
 # Signs Tatrak's release APKs with the release key; the password is asked once and never stored.
 # Usage: tatrak-sign.sh [release-dir]
 #   default release-dir: the development repository's build (~/workspace/tatrak/build/outputs/apk/conversationsFree/release)
-# The signed APKs stay in <release-dir>/signed under Gradle's names (for a GitHub release), and copies with
+# At a stable release tag it also signs the F-Droid build next to it (conversationsFdroid/release), which F-Droid
+# compares with its own build; without that build it stops.
+# The signed APKs stay in <release-dir>/signed under Gradle's names (all of them go to the GitHub release), and copies with
 # names that cannot be confused go to ~/tatrak-apks: a build at a release tag as tatrak-<tag>-<abi>.apk (every ABI),
 # any other build as tatrak-test-<commit>[-dirty]-<yyyymmdd-HHMM>-arm64-v8a.apk. Send or install only from there.
 set -euo pipefail
@@ -31,13 +33,18 @@ if [ -n "$tag" ] && [ -z "$dirty" ]; then
 else
   label="test-$commit${dirty:+-dirty}-$(date -r "${apks[0]}" +%Y%m%d-%H%M)"
 fi
+if [[ $label =~ ^v[0-9.]+$ ]]; then
+  fdroid=(../../conversationsFdroid/release/am.cyberhayq.chat-*.apk)
+  [ ${#fdroid[@]} -gt 0 ] || { echo "no F-Droid APKs for $label: run assembleConversationsFdroidRelease too" >&2; exit 1; }
+  apks+=("${fdroid[@]}")
+fi
 echo "Built in $repo at $commit: $label"
 
 # refuse a stale build (2026-11-16: an old 0.1.0 build was signed as v0.2.0): the APKs must carry
 # HEAD's version and be newer than HEAD's commit
 version=$(git -C "$repo" show HEAD:build.gradle | sed -n "s/^ *versionName = '\(.*\)'.*/\1/p" | head -1)
 for apk in "${apks[@]}"; do
-  case $apk in am.cyberhayq.chat-"$version"-*.apk) ;;
+  case ${apk##*/} in am.cyberhayq.chat-"$version"-*.apk) ;;
     *) echo "$apk is not version $version of $commit: rebuild first" >&2; exit 1 ;; esac
   [ "$(date -r "$apk" +%s)" -ge "$(git -C "$repo" log -1 --format=%ct HEAD)" ] ||
     { echo "$apk is older than $commit: rebuild first" >&2; exit 1; }
@@ -48,11 +55,12 @@ read -rsp "Key password: " KSPASS; echo
 export KSPASS
 trap 'unset KSPASS' EXIT
 
-for apk in "${apks[@]}"; do
+for src in "${apks[@]}"; do
+  apk=${src##*/}
   # --alignment-preserved: keep Gradle's ZIP layout, so F-Droid can copy this signature onto its
   # own unsigned build (apksigcopier); apksigner's default realignment made the copy fail to verify
   "$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KSPASS \
-    --v1-signing-enabled false --alignment-preserved --out "signed/$apk" "$apk"
+    --v1-signing-enabled false --alignment-preserved --out "signed/$apk" "$src"
   "$BT/zipalign" -c 4 "signed/$apk"
   cert=$("$BT/apksigner" verify --print-certs "signed/$apk" | sed -n 's/.*certificate SHA-256 digest: //p')
   [ "$cert" = "$EXPECTED" ] || { echo "$apk: wrong certificate $cert" >&2; exit 1; }

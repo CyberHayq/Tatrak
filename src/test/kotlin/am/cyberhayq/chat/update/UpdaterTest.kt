@@ -44,6 +44,17 @@ class UpdaterTest {
         }
     }
 
+    /** A release also carries the APKs F-Droid compares its build with; the updater must never pick one. */
+    @Test
+    fun ignoresTheFdroidApks() {
+        fun asset(name: String) = JSONObject().put("name", name).put("size", 1).put("browser_download_url", Updater.DOWNLOAD_PREFIX + "v9.9.9/$name")
+        val ours = asset("am.cyberhayq.chat-9.9.9-arm64-v8a.apk")
+        val fdroid = asset("am.cyberhayq.chat-9.9.9-fdroid-arm64-v8a.apk")
+        fun release(vararg assets: JSONObject) = JSONObject().put("tag_name", "v9.9.9").put("assets", JSONArray(assets.toList())).toString()
+        assertTrue(Updater.parse(release(fdroid, ours), listOf("arm64-v8a")).url.endsWith("/am.cyberhayq.chat-9.9.9-arm64-v8a.apk"))
+        expect(R.string.tatrak_update_error_release) { Updater.parse(release(fdroid), listOf("arm64-v8a")) }
+    }
+
     @Test
     fun versionComparison() {
         assertTrue(Updater.isNewer("v0.4.0", "0.3.0"))
