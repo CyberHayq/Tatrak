@@ -35,7 +35,7 @@ sources:
 
 # Goal
 
-Project goals (owner, 2026-11-23; the same four points open the README):
+Project goals (owner, 2026-11-23; the README gives them in short):
 
 - **XMPP for everyone.** Messaging on the open XMPP network should feel as simple as any popular
   messenger: no jargon and no manual setup to get started, with Telegram-like UI and smoothness.

@@ -6,7 +6,24 @@ This document retains the source-based feature comparison and its evidence limit
 
 ✅ yes · ❌ no · ◐ partial or limited · ❔ not verified · N/A not applicable.
 “Not found” and “unresolved” entries describe limits of source inspection, not tested absence. Similar features on different networks do not
-imply interoperability. Both tables describe the inspected Android versions.
+imply interoperability. The two source-based tables describe the inspected Android versions; the short table with Telegram,
+WhatsApp and Signal only compares their published properties.
+
+### Tatrak and the big messengers
+
+|  | **Tatrak (XMPP)** | **Telegram** | **WhatsApp** | **Signal** |
+|---|:---:|:---:|:---:|:---:|
+| Sign up without a phone number | ✅ | ❌ | ❌ | ❌ |
+| Not run by a single company | ✅ | ❌ | ❌ | ❌ |
+| Run your own server or pick a provider | ✅ | ❌ | ❌ | ❌ |
+| End-to-end encryption by default | ✅ ¹ | ❌ ² | ✅ | ✅ |
+| Local message database encrypted by the app ³ | ✅ | ❌ | ❌ | ✅ |
+| Open-source app with verifiable security | ✅ | ✅ | ❌ | ✅ |
+
+¹ For one-to-one chats and private groups when the other person's app supports OMEMO; public group
+chats are not end-to-end encrypted.
+² Only "secret chats", which are one-to-one and not the default.
+³ In addition to Android's own storage encryption.
 
 ### General messenger comparison
 

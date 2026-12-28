@@ -14,8 +14,9 @@ and OpenPGP end-to-end encryption.
 Android 8.0 or newer. Choose the `arm64-v8a` APK for most modern phones.
 
 [All releases](https://github.com/CyberHayq/Tatrak/releases) ·
-[Get started](#-get-started) · [Features](#-features) · [Security](#-security) ·
-[Build](#-building-from-source) · [Report an issue](https://github.com/CyberHayq/Tatrak/issues)
+[Features](#-features) · [Security](#-security) · [Protocol support](#-protocol-support) ·
+[Architecture](#-architecture) · [Build](#-building-from-source) ·
+[Report an issue](https://github.com/CyberHayq/Tatrak/issues)
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.png" width="200" alt="Keep your chats in order: Tatrak chat list with folders, floating bars and a contact typing" />
@@ -28,117 +29,105 @@ Android 8.0 or newer. Choose the `arm64-v8a` APK for most modern phones.
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" width="200" alt="Conversations and monocles backups: the backup restore list" />
 </p>
 
-## 🎯 Our goals
-
-- 🙂 **XMPP for everyone.** Messaging on the open XMPP network should feel as simple as any
-  popular messenger: no jargon and no manual setup to get started.
-- 🧰 **Nothing taken from advanced users.** Power features stay, and it becomes easy to bring
-  friends and family over.
-- 🔐 **Secure by default.** End-to-end encryption and encrypted local storage are on from the
-  start, not options to find.
-- 🤝 **Compatible.** Standard XMPP, any server, and conversations with people on other clients,
-  as far as the protocol allows.
-
-These are the directions we work in; the [development status](#-development-status) shows how far
-each one has come.
-
-## 🤔 Why XMPP
+## 👋 What it is
 
 XMPP is an open standard for messaging, run by many independent providers that talk to each other,
-much like email. Pick a provider or run your own server, sign up without a phone number, and write
-to people who use other XMPP apps.
+much like email. Tatrak aims to make it as simple to use as any popular messenger, without taking
+anything from advanced users: encryption is on from the start, and any standard server and other XMPP
+apps work with it. Here is how it [compares with Telegram, WhatsApp and
+Signal](docs/messenger-comparison.md#tatrak-and-the-big-messengers).
 
-Tatrak brings the modern messenger experience to this ecosystem and keeps your chats encrypted on
-your phone.
-
-|  | **Tatrak (XMPP)** | **Telegram** | **WhatsApp** | **Signal** |
-|---|:---:|:---:|:---:|:---:|
-| Sign up without a phone number | ✅ | ❌ | ❌ | ❌ |
-| Not run by a single company | ✅ | ❌ | ❌ | ❌ |
-| Run your own server or pick a provider | ✅ | ❌ | ❌ | ❌ |
-| End-to-end encryption by default | ✅ ¹ | ❌ ² | ✅ | ✅ |
-| Local message database encrypted by the app ³ | ✅ | ❌ | ❌ | ✅ |
-| Open-source app with verifiable security | ✅ | ✅ | ❌ | ✅ |
-
-¹ For one-to-one chats and private groups when the other person's app supports OMEMO; public group
-chats are not end-to-end encrypted.
-² Only "secret chats", which are one-to-one and not the default.
-³ In addition to Android's own storage encryption.
-
-## 🧩 Tatrak and other XMPP apps
-
-Tatrak is built on Conversations and keeps its protocol and encryption code, with minimal changes
-and added hardening. On top of it, Tatrak adds:
-
-- **A Telegram-style interface:** chat folders, an archive, swipe to reply, swipe back to the chat
-  list, wallpapers and accent colours.
-- **Encryption on the phone:** the message database and every attachment, voice messages
-  included. Conversations stores both unencrypted.
-- **Replies, delete for everyone and sticker packs**, which Conversations does not offer.
-
-The [comparison with other XMPP apps](docs/messenger-comparison.md#xmpp-client-comparison) also
-covers Cheogram, monocles chat, Prav and Axichat.
+**To start,** install the APK and sign in with an XMPP address, or create one at a public provider
+([providers.xmpp.net](https://providers.xmpp.net) rates them); no phone number is needed. Friends can
+use any XMPP app, for example Monal on iPhone and Gajim or Dino on the desktop. If your provider
+supports invitations, "Invite to server" in Profile makes a link that sets up an account for them.
 
 ## ✨ Features
 
-- 🔒 **Encrypted local storage.** Message history is stored in a SQLCipher database. Attachments,
-  voice messages, camera captures, avatars, wallpapers and sticker packs are stored encrypted.
-- 🛡️ **End-to-end encryption.** OMEMO and OpenPGP.
-- 💬 **Organised conversations.** Built-in All, Personal, Groups and Unread folders and your own
-  folders of chosen chats, with archive, pin, mute and actions for several chats at once.
-- 🎙️ **Voice and media.** Hold-to-record voice messages, an attachment sheet, a choice of camera app and an emoji panel.
-  On Android 10 and newer, voice messages are encrypted during recording without being written
-  to disk in plaintext.
-- 🎨 **Personalisation.** Light and dark themes, accent colours and chat wallpapers. The default
-  style is Glass with floating bars, with a highlighted rim on Android 12 and later. Personal chats
-  can display the contact’s local time above the composer when available.
-- 🌐 **Multiple accounts and group chats.** Connect to a standard XMPP provider or host your own
-  server, and communicate with people on other servers.
-- 🔔 **UnifiedPush notifications.** Push notification support without a Google account; Tatrak
-  can also wake other apps as a UnifiedPush distributor and lists the apps registered with it.
-- 💬 **Everyday messaging.** Replies, reactions, read marks in groups, editing, delete for
-  everyone, sticker packs, scheduled messages, search across conversations, and encrypted audio
-  and video calls.
-- 💾 **Backups.** Back up your chats, or bring them over from a Conversations or monocles chat
-  backup.
-- **Activity.** Find contact requests, group invitations and account problems in
-  one filterable list. Joining from an invitation requires a tap, with an address disclosure
-  warning for open, non-anonymous rooms.
+- 🔒 **Encrypted on the phone.** The message database (SQLCipher) and the attachments, voice messages,
+  avatars, wallpapers and sticker packs. On Android 10 and newer a voice message is never written
+  to disk in plaintext, not even while you record it.
+- 🛡️ **End-to-end encryption.** OMEMO and OpenPGP; encrypted audio and video calls.
+- 💬 **Messaging.** Replies, reactions, editing, delete for everyone, read marks in groups, scheduled
+  messages, sticker packs, hold-to-record voice messages, albums, and search across all chats.
+- 🗂️ **Chat list.** Built-in and own folders, archive, pin, mute, actions on several chats at once, and
+  an Activity list for contact requests, group invitations and account problems.
+- 📝 **Blogs (XEP-0277), from 0.9.0.** Follow authors, read contacts' posts, and write your own with
+  formatted text. Unread counts, and notifications if you turn them on. Posts are text only for now
+  and are not end-to-end encrypted.
+- 👥 **Accounts and servers.** Several accounts at once, group chats, any standard XMPP server, ad-hoc
+  commands.
+- 🔔 **Push without Google.** Tatrak keeps its own connection and can wake other apps as a UnifiedPush
+  distributor.
+- 🎨 **Look.** Light and dark themes, accent colours, wallpapers, floating bars, an editable bottom bar.
+- 💾 **Backups.** Own encrypted backups, and import from Conversations and monocles chat.
 
-Some of these features are still being tested; the [development status](#-development-status)
-shows which. What works also depends on your XMPP server and on the apps the people you talk to
-use.
+Tatrak is under active development, and part of this is still being tested, mostly on emulators: see
+the [status of each feature](docs/feature-status.md). What works also depends on your server and on the
+apps your contacts use.
 
-## 🚀 Get started
+## 🧩 Tatrak, Conversations and monocles chat
 
-1. **Install Tatrak.** Download the APK from [GitHub Releases](#-download).
-2. **Get an XMPP address.** Sign in with an address you already have, or create one at a public
-   provider: [providers.xmpp.net](https://providers.xmpp.net) lists providers and rates how well
-   they suit new users. You can also run your own server.
-3. **Add your friends.** Share your address (it looks like an email address, `name@provider`) or an
-   invite link, see below.
+Tatrak is a fork of Conversations. It keeps the protocol and encryption code with minimal changes and
+added hardening, and replaces the interface. monocles chat is a separate fork, by way of Cheogram.
 
-## 👋 Bring your friends
+|  | **Tatrak** | **Conversations** | **monocles chat** |
+|---|---|---|---|
+| Interface | Jetpack Compose, Telegram-style | Views, Material 3 | Views, Material |
+| Message database encrypted by the app | ✅ | ❌ | ✅ |
+| Stored attachments encrypted by the app | ✅ | ❌ | ❌ |
+| Own password for the database | planned | ❌ | ✅ optional |
+| Replies, delete for everyone, stickers | ✅ | ❌ | ✅ |
+| Archive that keeps the chat active | ✅ | ❌ | ❌ |
+| Channel binding required by default | ✅ | ✅ | ❌ |
+| Stories | ❌ | ❌ | ✅ |
+| Post-quantum OMEMO | ❌ | ❌ | ✅ own variant, not interoperable |
+| Licence | GPLv3 | GPLv3 | AGPL-3.0 |
 
-- **Invite links.** If your provider supports invitations, the Profile page offers "Invite to
-  server": your friend gets a link that sets up an account and adds you as a contact.
-- **Any XMPP app works.** Your friends do not need Tatrak: other platforms have their own XMPP
-  apps, for example Monal on iPhone, and Gajim or Dino on the desktop.
-- **No phone number to share.** People reach you by your XMPP address only.
+This comes from reading the source of each app, not from a hands-on audit. The [full
+comparison](docs/messenger-comparison.md#xmpp-client-comparison) also covers Cheogram, Prav and Axichat.
 
 ## 📥 Download
 
-Download the [latest stable release](https://github.com/CyberHayq/Tatrak/releases/latest).
-Tatrak requires **Android 8.0 or newer**. Choose `arm64-v8a` for most modern phones or
-`universal` if you are unsure which APK your device needs.
-[Pre-releases](https://github.com/CyberHayq/Tatrak/releases) are available for testing.
-
-You will need an XMPP account to use Tatrak. Choose an XMPP provider or use your own server.
+Get the [latest stable release](https://github.com/CyberHayq/Tatrak/releases/latest) for **Android 8.0
+or newer**: `arm64-v8a` for most modern phones, `universal` if you are unsure.
+[Pre-releases](https://github.com/CyberHayq/Tatrak/releases) are there for testing. Tatrak is not on
+F-Droid yet.
 
 **Updates.** Tatrak checks its GitHub releases for a new version once a day and checks the
 release signature before it installs one. The check is on by default; turn it off, or opt in to
 beta versions, under Settings → Updates. GitHub sees your IP address and the app version; there
 is no check while Tor is on.
+
+## 🔐 Security
+
+### 🛡️ What Tatrak protects, and what it does not
+
+| Protected | Not protected |
+|---|---|
+| Message content from your provider and the network, in end-to-end encrypted chats | Your contact list, who you talk to and when: your provider sees this metadata |
+| Your history and media at rest, if someone gets the phone's storage | Anyone who uses your unlocked phone: there is no app lock yet |
+| Connections to your provider (TLS) | Public group chats and contacts whose apps do not support OMEMO |
+|  | Blog posts: the servers of the author and of the readers can read them |
+
+### How it works
+
+- **In transit.** OMEMO or OpenPGP end to end, over TLS with SASL channel binding. This code comes from
+  Conversations with minimal changes and added hardening.
+- **On the phone.** The database is encrypted with SQLCipher and media files are encrypted separately.
+  Keys are random and protected by the Android Keystore. Read more about [database
+  encryption](knowledge/build/local-db-encryption.md) and [attachment
+  encryption](knowledge/protocol/attachment-encryption.md).
+
+### Audits and supply chain
+
+- The encryption code Tatrak builds on was audited by Radically Open Security: an OMEMO analysis
+  in [2016](https://conversations.im/omemo/audit.pdf) and a penetration test of the app it comes
+  from in [2025](https://conversations.im/2025_audit_conversations.pdf). Tatrak's own code (local
+  encryption, the new interface) has not been independently audited.
+- No Google Play services and no known proprietary or tracking libraries: the source and the APK
+  pass F-Droid's scanner.
+- Release APKs build reproducibly from the public source.
 
 ### Verify an APK
 
@@ -156,114 +145,66 @@ apksigner verify --print-certs <apk>
 
 Compare the reported certificate SHA-256 digest with the fingerprint above. Release APKs are
 reproducible and signed with one key; the build process is documented in the
-[build setup](knowledge/build/build-setup.md). Tatrak is not on F-Droid yet.
+[build setup](knowledge/build/build-setup.md).
 
-## 🔐 Security
+## 📡 Protocol support
 
-### Messages in transit
+The main extensions, each checked against the code. ✅ supported · ◐ in part. A version is named where
+Tatrak follows an older one than the latest.
 
-End-to-end encryption uses OMEMO and OpenPGP; connections use TLS, SASL and DNSSEC. This
-protocol and encryption code comes from Conversations, a long-established XMPP client, with
-minimal changes and added hardening.
+| XEP | Status | Note |
+|---|:---:|---|
+| **Connection and login** | | |
+| [0198](https://xmpp.org/extensions/xep-0198.html) Stream Management, [0352](https://xmpp.org/extensions/xep-0352.html) Client State Indication | ✅ |  |
+| [0368](https://xmpp.org/extensions/xep-0368.html) Direct TLS | ✅ |  |
+| [0386](https://xmpp.org/extensions/xep-0386.html) Bind 2, [0388](https://xmpp.org/extensions/xep-0388.html) SASL2, [0484](https://xmpp.org/extensions/xep-0484.html) FAST | ✅ |  |
+| [0440](https://xmpp.org/extensions/xep-0440.html) Channel binding, [0474](https://xmpp.org/extensions/xep-0474.html) Downgrade protection | ✅ |  |
+| [0077](https://xmpp.org/extensions/xep-0077.html) In-Band Registration | ✅ |  |
+| [0379](https://xmpp.org/extensions/xep-0379.html), [0401](https://xmpp.org/extensions/xep-0401.html) Invitations | ◐ | the expiry of an invitation is not read |
+| **Messages** | | |
+| [0280](https://xmpp.org/extensions/xep-0280.html) Carbons, [0313](https://xmpp.org/extensions/xep-0313.html) Message Archive | ✅ | 0313 at version 0.6.3 |
+| [0085](https://xmpp.org/extensions/xep-0085.html) Typing, [0184](https://xmpp.org/extensions/xep-0184.html) Receipts, [0333](https://xmpp.org/extensions/xep-0333.html) Displayed markers | ✅ |  |
+| [0490](https://xmpp.org/extensions/xep-0490.html) Displayed Synchronization | ✅ | read state shared between your devices |
+| [0308](https://xmpp.org/extensions/xep-0308.html) Correction, [0393](https://xmpp.org/extensions/xep-0393.html) Styling, [0444](https://xmpp.org/extensions/xep-0444.html) Reactions, [0461](https://xmpp.org/extensions/xep-0461.html) Replies | ✅ |  |
+| [0424](https://xmpp.org/extensions/xep-0424.html) Retraction | ◐ | no reason shown, no age limit |
+| [0425](https://xmpp.org/extensions/xep-0425.html) Moderation | ✅ | version 0.3.0 |
+| [0191](https://xmpp.org/extensions/xep-0191.html) Blocking, [0377](https://xmpp.org/extensions/xep-0377.html) Spam reports | ✅ |  |
+| **Encryption** | | |
+| [0384](https://xmpp.org/extensions/xep-0384.html) OMEMO | ✅ | version 0.3.0, as in Conversations and monocles chat; OMEMO 2 is planned |
+| [0454](https://xmpp.org/extensions/xep-0454.html) OMEMO media sharing | ✅ |  |
+| [0027](https://xmpp.org/extensions/xep-0027.html) OpenPGP | ✅ | needs OpenKeychain |
+| **Files** | | |
+| [0363](https://xmpp.org/extensions/xep-0363.html) HTTP File Upload | ✅ |  |
+| [0234](https://xmpp.org/extensions/xep-0234.html) Jingle File Transfer | ✅ |  |
+| [0446](https://xmpp.org/extensions/xep-0446.html), [0447](https://xmpp.org/extensions/xep-0447.html) Stateless File Sharing | ◐ | unencrypted messages only; albums of up to ten files |
+| **Calls** | | |
+| [0166](https://xmpp.org/extensions/xep-0166.html), [0167](https://xmpp.org/extensions/xep-0167.html) Jingle audio and video, [0353](https://xmpp.org/extensions/xep-0353.html) Call invitations | ✅ | 0353 at version 0.3.0 |
+| [0215](https://xmpp.org/extensions/xep-0215.html) External services (STUN and TURN) | ✅ |  |
+| **Groups and profiles** | | |
+| [0045](https://xmpp.org/extensions/xep-0045.html) Group chats, [0249](https://xmpp.org/extensions/xep-0249.html) Invitations, [0402](https://xmpp.org/extensions/xep-0402.html) Bookmarks | ✅ |  |
+| [0410](https://xmpp.org/extensions/xep-0410.html) Self-ping, [0421](https://xmpp.org/extensions/xep-0421.html) Occupant ids | ✅ |  |
+| [0084](https://xmpp.org/extensions/xep-0084.html), [0153](https://xmpp.org/extensions/xep-0153.html) Avatars | ✅ | 0153 is read; the server converts what Tatrak publishes |
+| [0277](https://xmpp.org/extensions/xep-0277.html) Blogs | ◐ | text posts; no comments, photos or files |
+| [0050](https://xmpp.org/extensions/xep-0050.html) Ad-hoc commands | ◐ | from a chat, forms with several steps |
 
-### Data on your phone
+Not supported: 0357 Push Notifications (it needs a push service such as Google's) and group calls.
+All declared extensions are in [`tatrak.doap`](tatrak.doap); [XEP support](knowledge/protocol/xep-support.md)
+compares them with eight other clients.
 
-The message database is encrypted with SQLCipher, and local media is stored encrypted.
-Encryption keys are randomly generated and protected by the Android Keystore.
+## 🧱 Architecture
 
-### 🛡️ What Tatrak protects, and what it does not
-
-| Protected | Not protected |
-|---|---|
-| Message content from your provider and the network, in end-to-end encrypted chats | Your contact list, who you talk to and when: your provider sees this metadata |
-| Your history and media at rest, if someone gets the phone's storage | Anyone who uses your unlocked phone: there is no app lock yet |
-| Connections to your provider (TLS) | Public group chats and contacts whose apps do not support OMEMO |
-
-### Audits and supply chain
-
-- The encryption code Tatrak builds on was audited by Radically Open Security: an OMEMO analysis
-  in [2016](https://conversations.im/omemo/audit.pdf) and a penetration test of the app it comes
-  from in [2025](https://conversations.im/2025_audit_conversations.pdf). Tatrak's own code (local
-  encryption, the new interface) has not been independently audited.
-- No Google Play services and no known proprietary or tracking libraries: the source and the APK
-  pass F-Droid's scanner.
-- Release APKs build reproducibly from the public source.
-
-Read more about [database encryption](knowledge/build/local-db-encryption.md) and
-[attachment encryption](knowledge/protocol/attachment-encryption.md).
-
-## 📊 Development status
-
-Tatrak is under active development. **Verified** means implemented and checked on emulators;
-**In testing** means implemented with validation still open. Broad testing on physical devices
-is still pending. Planned features have no committed release dates.
-
-<details>
-<summary><b>Feature status: what is verified and what is in testing</b></summary>
-
-| Feature | Status |
-|---|---|
-| Encrypted message database on the device (SQLCipher) | ✅ Verified |
-| Encrypted storage for attachments, voice messages, avatars, wallpapers and sticker packs | ✅ Verified |
-| Voice messages encrypted while you record, never written to disk in the clear (Android 10+) | ✅ Verified |
-| Chat folders (All, Personal, Groups, Unread), archive, pin, mute, select several chats | ✅ Verified |
-| Own chat folders: tabs of chosen chats, built-in folders hidden or reordered | 🧪 In testing |
-| Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
-| A chosen action for a swipe on a chat in the list: folders, archive, pin, read, mute or delete | 🧪 In testing |
-| Drawing with a finger on an attached photo before sending it | 🧪 In testing |
-| Swipe back one level from Settings, folders, calls, details, search, media, About, Activity and Invite to server | 🧪 In testing |
-| Media, Files and Audio tabs in the chat list search, filtered by file name | 🧪 In testing |
-| Videos play in the app's own viewer and start at once when opened from the chat (a setting also starts the ones you swipe to): pinch to zoom, a list of speeds from 0.5× to 2×; unzoomed, a double tap on the left or right side jumps 10 seconds and one in the middle zooms in, and a double tap on a zoomed video goes back to fit | 🧪 In testing |
-| Optional time zone in each account's profile, used in one-to-one night-time hints | 🧪 In testing |
-| Hold-to-record voice messages, attachment sheet, emoji panel | ✅ Verified |
-| Replies, reactions, editing, delete for everyone, sticker packs, search across conversations | 🧪 In testing |
-| Encrypted audio and video calls, call list | 🧪 In testing |
-| Camera button next to the microphone during a voice call | 🧪 In testing |
-| Backups, including import of monocles chat backups | ✅ Verified |
-| Select several messages in a chat; chat preview on a long press of its avatar that opens into the chat as in Telegram | 🧪 In testing |
-| Account switcher: show the whole app for one account, disabled accounts included | 🧪 In testing |
-| Under "All accounts", each chat shows its account: avatar badge, name or both (Appearance) | 🧪 In testing |
-| Corner rounding of message bubbles and floating bars, from square to round (Appearance) | 🧪 In testing |
-| Frequently used reactions in the message menu; reactions show who reacted (avatars on the reaction, the full list on a long press) | 🧪 In testing |
-| Notifications for reactions to your messages, removed when the reaction is taken back (Settings → Notifications → Reactions) | 🧪 In testing |
-| Updates from GitHub releases inside the app (beta versions optional), release signature checked | 🧪 In testing |
-| Private messages to a group participant from the chat (text and replies) | 🧪 In testing |
-| App language chosen in the settings, on every Android version | ✅ Verified |
-| "Saved messages" on the Profile page, pinned for every new account | ✅ Verified |
-| Editable bottom bar (up to five items, Saved messages and Media included) and sideways swipes between its pages | 🧪 In testing |
-| Voice messages keep playing outside the chat and in the background: a mini bar, a notification and the system media controls | 🧪 In testing |
-| Waveform on voice messages, read from the audio file itself (the protocol carries none) | 🧪 In testing |
-| Ad-hoc commands (XEP-0050): a Commands button in chats that offer them, with a form screen | 🧪 In testing |
-| Calls to phone numbers through a gateway (JMP) from the system Phone app, incoming calls and dial pad tones included (beta) | 🧪 In testing |
-| Bluetooth headset microphone for voice messages in Attachment settings, with switching during recording | 🧪 In testing |
-| Media of all chats in one place (Profile → Media), each file with its chat | 🧪 In testing |
-| Albums of up to ten photos and videos in one-to-one OMEMO chats | 🧪 In testing |
-| Activity feed for contact requests, group invitations and account problems | 🧪 In testing |
-| Who has the app open (a filled dot) and who is only online (a ring) in the chat list, the new chat screen and the chat header; "Show last seen" on by default for new installs | 🧪 In testing |
-
-</details>
-
-### 🗺️ Roadmap
-
-<details>
-<summary><b>Planned: app lock, simple sign-up, OMEMO 2 and more</b></summary>
-
-| Feature | Status |
-|---|---|
-| Simple sign-up: a provider suggested for you, no jargon on the way | 🗓️ Planned |
-| "Invite a friend" where people look for it: contacts, not only the Profile page | 🗓️ Planned |
-| Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
-| A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
-| App lock (PIN or biometric) | 🗓️ Planned |
-| Personal XMPP blogs (XEP-0277) | Shared text post links, following, and Subscriptions, Contacts and My blog feeds with live updates, unread counts, new post notifications and an author's older posts, and writing, editing and deleting posts with formatted text and long articles, from 0.9.0-beta.7. Photos, video, files, blog profiles, comments and sync between devices are planned. |
-| Password mode for local encryption | 🗓️ Planned |
-| OMEMO 2 | 🗓️ Planned |
-| Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |
-| Post-quantum OMEMO | ❓ Under assessment |
-
-</details>
-
-For implementation notes and planned work, see the [roadmap](knowledge/project/roadmap.md).
+- **The core is Conversations** (Java, `src/main/java/eu/siacs/conversations/`): one service holds the
+  connections, and the protocol and encryption code stays [as close to upstream as
+  possible](knowledge/decisions/security-untouched.md).
+- **The new code is Kotlin and Jetpack Compose** in `src/main/kotlin/am/cyberhayq/chat/`. The main screens
+  are [fragments inside the existing activity](knowledge/decisions/ui-bridge-fragments.md), so navigation
+  and intents keep working.
+- **Drawing is kept apart from the service.** A background thread builds [immutable
+  snapshots](knowledge/architecture/snapshot-source.md) of its state, and the [chat
+  list](knowledge/architecture/chat-list.md) and [chat screen](knowledge/architecture/chat-screen.md) draw those.
+- **Upstream releases are merged regularly;** the [merge policy](knowledge/decisions/upstream-merge-policy.md)
+  keeps new code and resources in files of their own.
+- **No server part.** Tatrak talks standard XMPP and needs nothing special from the provider.
 
 ## 🔧 Building from source
 
@@ -313,6 +254,25 @@ A source-based [comparison with other messengers](docs/messenger-comparison.md) 
 
 Tatrak is available in English, Russian and Armenian (Soviet and traditional orthography); more
 languages are welcome.
+
+## 🧭 Roadmap
+
+Planned features have no release dates.
+
+| Feature | Status |
+|---|---|
+| Simple sign-up: a provider suggested for you, no jargon on the way | 🗓️ Planned |
+| "Invite a friend" where people look for it: contacts, not only the Profile page | 🗓️ Planned |
+| Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
+| A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
+| App lock (PIN or biometric) | 🗓️ Planned |
+| Blogs: photos, video and files, blog profiles, comments, sync between devices | 🗓️ Planned |
+| Password mode for local encryption | 🗓️ Planned |
+| OMEMO 2 | 🗓️ Planned |
+| Group calls | ❓ Under assessment ([design RFC](docs/designs/group-calls.md)) |
+| Post-quantum OMEMO | ❓ Under assessment |
+
+For implementation notes and planned work, see the [roadmap](knowledge/project/roadmap.md).
 
 ## 🙏 Credits and licence
 

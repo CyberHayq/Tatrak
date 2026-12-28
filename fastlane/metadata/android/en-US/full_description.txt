@@ -14,6 +14,7 @@ Also a familiar, Telegram-like interface:
 * Sticker packs, voice messages and attachment previews in the chat
 * Encrypted audio and video calls
 * Light and dark themes, accent colours and chat wallpapers
+* Blogs: follow authors, read contacts' posts and write your own; posts are text only for now and are not end-to-end encrypted
 * Several accounts, group chats and push notifications through UnifiedPush, no Google account needed
 
 Tatrak is built on Conversations and works with any standard XMPP server: pick a provider or run your own. Available features depend on the server.
