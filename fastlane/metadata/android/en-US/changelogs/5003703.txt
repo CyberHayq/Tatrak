@@ -1,0 +1,8 @@
+- Blogs: follow authors, read contacts' posts and write your own
+- Scheduled messages: hold the send button
+- Larger previews of attached photos and files, sent with the text in one tap
+- Choose what a swipe on a chat does: folders, archive, pin, read, mute or delete
+- Search media, files and audio across all chats
+- Video: playback speed, 10-second jumps, pinch to zoom
+- Settings, Media and Profile are pages of the bottom bar
+- Swipe right to go back on more screens
