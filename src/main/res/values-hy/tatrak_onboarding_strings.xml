@@ -6,7 +6,7 @@
     <string name="tatrak_onboarding_phone_text">Ընտրեք մատակարար կամ գործարկեք ձեր սեփական սպասարկիչը, ինչպես էլ. փոստի դեպքում։ Ընկերները կարող են օգտվել ցանկացած XMPP հավելվածից, իսկ եթե արդեն ունեք XMPP հաշիվ, այն նույնպես կաշխատի։</string>
     <string name="tatrak_onboarding_encrypted_title">Զրույցներն ու լուսանկարները գաղտնագրված են ձեր հեռախոսում</string>
     <string name="tatrak_onboarding_encrypted_text">Դուք դրանք կարդում եք սովորականի պես, իսկ Tatrak-ի տվյալների պատճենում միայն գաղտնագիր է։ Կա նաև ծայրից ծայր գաղտնագրում։</string>
-    <string name="tatrak_onboarding_order_title">Ժամանակակից մեսենջերների փորձառությունը XMPP էկոհամակարգում</string>
+    <string name="tatrak_onboarding_order_title">Ժամանակակից սուրհանդակների փորձառությունը XMPP էկոհամակարգում</string>
     <string name="tatrak_onboarding_order_text">Պանակներ անձնական, խմբային և չկարդացված զրույցների համար։ Խումբը կարելի է տեղափոխել արխիվ՝ առանց այն լքելու։ Ընտրեք ոճը, գույնը, ցերեկը կամ գիշերը։</string>
     <string name="tatrak_onboarding_backup_title">Անցնո՞ւմ եք Conversations-ից կամ monocles chat-ից։</string>
     <string name="tatrak_onboarding_backup_text">Տեղափոխեք ձեր զրույցները պահուստային ֆայլով․ «Վերականգնել պահուստային պատճենը» կոճակը մուտքի ցուցադրիչին է։ Անհրաժեշտ են ֆայլը և հաշվի գաղտնաբառը։</string>

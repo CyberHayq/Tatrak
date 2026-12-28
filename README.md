@@ -9,6 +9,8 @@ Tatrak brings a familiar, Telegram-style experience to the open XMPP network. Yo
 and media are stored encrypted on your phone, and your chats are protected by established OMEMO
 and OpenPGP end-to-end encryption.
 
+The name is Armenian: *tatrak* (տատրակ) means "turtle dove".
+
 [![Download for Android](https://img.shields.io/badge/Download_for_Android-146C43?style=for-the-badge&logo=android&logoColor=white)](https://github.com/CyberHayq/Tatrak/releases/latest)
 
 Android 8.0 or newer. Choose the `arm64-v8a` APK for most modern phones.
