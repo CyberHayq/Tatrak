@@ -325,4 +325,6 @@ podman rmi tatrak-movim-probe   # when done; then `podman images` for untagged l
 ```
 
 The script prints what Movim stored, rendered and republished; it fails only when
-the titled control post does not arrive.
+the titled control post does not arrive. To test real entries, save each `<entry>` to a file, mount
+their folder with `-v <dir>:/entries:ro` and pass the paths as arguments after the image name:
+each is published under the probe's account, shown, and republished unchanged by Movim.

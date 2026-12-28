@@ -14,6 +14,7 @@ import re
 import ssl
 import struct
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -328,6 +329,16 @@ async def main():
     control = await show(movim, publisher, "p1-titled", entry("p1-titled", text("body one")),
                          label="P1 titled (control)")
     assert control, "the titled control post did not reach Movim"
+    if sys.argv[1:]:  # Stored entries saved from an app: shown, then republished unchanged by Movim.
+        for path in sys.argv[1:]:
+            with open(path) as saved:
+                xml = re.sub(r"[\w.-]+@[\w.-]+(?=</[\w:]*uri>)", JID, saved.read())  # Movim wants the author to be the publisher.
+            item_id = os.path.basename(path).rsplit(".", 1)[0]
+            await show(movim, publisher, item_id, xml, label="saved entry")
+            await edit(movim, publisher, item_id)
+        publisher.disconnect()
+        movim.reader.cancel()
+        return
     for item_id, title in (("p1-no-title", None), ("p1-empty-text-title", "<title type='text'></title>"),
                            ("p1-empty-title", "<title/>")):
         await show(movim, publisher, item_id, entry(item_id, text("body of " + item_id), title),
