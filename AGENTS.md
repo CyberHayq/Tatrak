@@ -137,7 +137,9 @@ writes a change of more than a few lines. It holds the model table and the full 
   run every Gradle command and other heavy job through `tools/run-heavy.sh -- <command>`. It takes
   the machine-wide lock `~/.cache/tatrak-heavy.lock` (a `pgrep` wait lets two agents start
   together), then checks that free memory covers the job with 2 GB to spare (owner, 2026-12-14;
-  `--mem`, default 5000 MB for Gradle), and sets a time limit. When memory is short it refuses:
+  `--mem`, default 5000 MB for Gradle; pass `--mem 9000` for the full suite), and sets a time limit.
+  It measures load, memory and swap every 3 s (`~/.cache/tatrak-heavy-load.log`; owner, 2026-12-28)
+  and stops the job when memory runs out; report the peak it prints. When memory is short it refuses:
   stop the emulators you started yourself, or tell the owner what holds the memory. An emulator
   takes the same lock with `flock -o` and `setsid nohup` instead
   (`knowledge/ops/test-environment.md`; on 2026-11-28 a leftover emulator held the lock for half an
