@@ -92,6 +92,8 @@ binding. `AGENTS.md` keeps the short form; "Parallel work" there has the heavy-j
   kind (writing, emulator checks, docs), look at the table again; before running mechanical work
   such as emulator checks on the main session, ask the owner to hand it to Sonnet instead (the
   main session once ran three rounds of emulator checks itself on Opus and Fable).
+- Small tasks (one screen, one focused fix or wish) go to an Opus subagent at medium effort, not
+  high, whatever the table's row says (owner, 2026-12-28); high stays for large or very complex work.
 - Pass the model and effort explicitly: a Claude subagent started without them inherits the main
   session's model and effort.
 - Sonnet gets no Compose state or other logic changes; it missed a state bug in `DrawerHost`.
