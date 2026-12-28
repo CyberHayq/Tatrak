@@ -271,3 +271,6 @@ change. Leave demo mode and restore A's `auto_time` at the end.
   - "Restore backup" asks for the audio and photo permissions before the folder picker.
   - Card 4 shows Style, Corners, Glass tint and Floating bars; "Blur under bars" no longer fits on
     the same screen.
+- Card 1 re-captured 2026-12-28 (0.9.0) because the bottom bar now has Blogs. Its clock shows 2:02 and
+  the other cards 9:30, and the mobile signal is hidden (its icon was drawn white on the light theme). Ani's
+  last line was sent with `send.py`, unencrypted; the list does not show the difference. Captures 02 to 06 are those of 2026-12-18.

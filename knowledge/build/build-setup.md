@@ -244,6 +244,10 @@ SIGNED=~/tatrak-apks/tatrak-v<version>-fdroid-arm64-v8a.apk APKSIGNER=<build-too
   WORK=$(mktemp -d) tools/fdroid/test-build.sh ../tatrak-public v<version>
 ```
 
+Before a stable release is pushed (owner, 2026-12-28): with the tag made only locally in `../tatrak-public`, build all
+four ABIs this way, compare each with our unsigned F-Droid APK, and after signing run the `SIGNED` check for each.
+Push the tag and publish only when all four match, because a published tag is not moved.
+
 Do not add Conversations' `prebuild` that turns `universalApk` off: the main output then becomes
 the first ABI split, `BuildConfig.VERSION_CODE` changes (5000000 → 5000001, used in
 `LocationActivity`'s user agent) and the dex no longer matches the APK we sign (found 2026-11-16).

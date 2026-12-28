@@ -1,14 +1,64 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
-- Blogs: a sideways swipe turns Subscriptions, Contacts and My blog, and goes to the neighbour tab of
-  the bottom bar only past the first or the last of them. The names stay on one line, and the strip
-  scrolls when they do not fit.
-- Swipe right to go back from Activity and from "Invite to server" too (issue #28). In Activity the
-  swipe goes back from the first tab; on the other tabs it turns to the previous one.
-- The menu on the send button ("Schedule message", issue #31) opens right above the button and dims
-  the chat. A tap outside it or Back only closes the menu.
+What is new since 0.8.1. The beta sections below have the details.
+
+### XMPP blogs
+Posts hold formatted text and links for now; photos, video and files, blog profiles, comments and
+reactions, and sync between your devices come later.
+- A Blogs screen with three sections: Subscriptions (the authors you follow), Contacts and My blog. It
+  takes the third place in the default bottom bar, where Calls was; Calls is in Profile. A bottom bar you
+  arranged yourself stays as it is, and Blogs is then in Profile.
+- Write, edit and delete posts in your own blog, in a visual editor or as Markdown, for Everyone or for
+  People who see my status. Drafts survive a restart.
+- Follow authors, also outside your contacts. New posts are marked unread and counted on the Blogs tab,
+  and can give a notification (off by default). Follows and read marks stay on the device.
+- Links to XMPP blog posts open in Tatrak.
+- A sideways swipe turns the sections, and goes to the neighbour tab of the bottom bar only past the
+  first or the last of them.
+
+### Chats
+- Scheduled messages (issue #31): hold the send button and choose "Schedule message". The menu opens
+  right above the button and dims the chat. The phone sends the message at the chosen time, encrypted
+  as the chat is.
+- Attached photos and files have larger previews above the text field, and one tap on Send sends them
+  with the text. Tap a photo to draw on it before sending.
+- Choose what a swipe on a chat in the list does: switch folders, archive, pin, mark as read, mute or
+  delete.
+- Search in the chat list has tabs for media, files and audio of all chats.
+- See who has the app open right now, when both of you share your activity. New installs share it by
+  default; an update does not change your setting.
+- A reaction to your message gives a notification; Settings → Notifications → Reactions turns it off.
+- Tap a call record to call back.
+- Large chats and chat lists load faster. The first launch after updating may take longer while Tatrak
+  indexes existing chats.
+
+### Video
+- Playback speed, 10-second jumps by a double tap, pinch to zoom, and playback at once when a video is
+  opened from the chat (issue #30).
+- A video whose link has no file extension opens in Tatrak's own viewer when the sender named the file.
+
+### Interface
+- Swipe right to go back on the other screens too, Activity and "Invite to server" among them (issue #28).
+- Settings, Media and Profile in the bottom bar are pages you can swipe to. The side menu is gone where
+  there is a bottom bar; its entries are in Profile.
+- Appearance → Corners (issue #20): from square to the usual rounding, for bubbles and floating bars.
+- Floating bars have one clean outline, and page titles stand on the background.
+- Armenian: the screens that still showed English text are translated in both orthographies.
+
+### Privacy
+- If a chat stops using encryption while its key-trust screen is open, the message is not sent and stays
+  in the message field.
+- Copied text is marked sensitive, so Android 13 and later hide it in the clipboard preview.
+- A photo taken with the camera from a chat is compressed like a gallery photo, without its location.
+  With compression off, and for very long or wide pictures, the original is still sent as it is.
+- Choosing the Conversations backup format asks first: its backups protect the account password with a
+  much weaker key.
+- Choosing Advanced on first start also blocks screenshots and the preview in recent apps.
+
+### F-Droid
+- A separate build for F-Droid has no in-app updater; F-Droid delivers its updates.
 
 ## 0.9.0-beta.7
 
