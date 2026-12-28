@@ -37,17 +37,31 @@ if [[ $label =~ ^v[0-9.]+$ ]]; then
   fdroid=(../../conversationsFdroid/release/am.cyberhayq.chat-*.apk)
   [ ${#fdroid[@]} -gt 0 ] || { echo "no F-Droid APKs for $label: run assembleConversationsFdroidRelease too" >&2; exit 1; }
   apks+=("${fdroid[@]}")
+  # one APK per ABI and the universal one, of each build
+  for q in {,fdroid-}{arm64-v8a,armeabi-v7a,x86,x86_64,universal}; do
+    printf '%s\n' "${apks[@]##*/}" | grep -q "^am\.cyberhayq\.chat-[0-9.]*-$q\.apk$" || { echo "no $q APK for $label: rebuild first" >&2; exit 1; }
+  done
 fi
 echo "Built in $repo at $commit: $label"
 
 # refuse a stale build (2026-11-16: an old 0.1.0 build was signed as v0.2.0): the APKs must carry
-# HEAD's version and be newer than HEAD's commit
+# HEAD's version, inside as well as in the name, and be newer than HEAD's commit. The F-Droid build is told from the
+# normal one by the install permission, which only the in-app updater needs (Codex review of 0.9.0).
 version=$(git -C "$repo" show HEAD:build.gradle | sed -n "s/^ *versionName = '\(.*\)'.*/\1/p" | head -1)
+base=$(git -C "$repo" show HEAD:build.gradle | sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' | head -1)
+declare -A offsets=([universal]=0 [armeabi-v7a]=1 [x86]=2 [x86_64]=3 [arm64-v8a]=4)  # build.gradle's abiCodes
 for apk in "${apks[@]}"; do
   case ${apk##*/} in am.cyberhayq.chat-"$version"-*.apk) ;;
     *) echo "$apk is not version $version of $commit: rebuild first" >&2; exit 1 ;; esac
   [ "$(date -r "$apk" +%s)" -ge "$(git -C "$repo" log -1 --format=%ct HEAD)" ] ||
     { echo "$apk is older than $commit: rebuild first" >&2; exit 1; }
+  abi=${apk##*am.cyberhayq.chat-"$version"-}; abi=${abi%.apk}; abi=${abi#fdroid-}
+  info=$("$BT/aapt2" dump badging "$apk")
+  grep -q "^package: name='am.cyberhayq.chat' versionCode='$((100 * base + ${offsets[$abi]:?unknown ABI}))' versionName='$version'" <<<"$info" ||
+    { echo "$apk holds another version or ABI than its name says: rebuild first" >&2; exit 1; }
+  build=fdroid; grep -q "REQUEST_INSTALL_PACKAGES" <<<"$info" && build=free
+  case $apk in *conversationsFdroid/*-fdroid-*) expected=fdroid ;; *-fdroid-* | *conversationsFdroid/*) expected=misplaced ;; *) expected=free ;; esac
+  [ "$build" = "$expected" ] || { echo "$apk is the $build build, not where or what its name says: rebuild first" >&2; exit 1; }
 done
 
 rm -rf signed && mkdir signed

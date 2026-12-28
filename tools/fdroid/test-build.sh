@@ -37,6 +37,8 @@ open(dst, "w").write(head + "Builds:\n" + entry + "\n\nAllowedAPKSigningKeys" + 
 EOF
 echo "work dir: $work"
 
+# an earlier run's APK in the same WORK must not pass for this one's
+rm -f "$work"/unsigned/*.apk
 # a stopped run takes its container along (2026-12-28: one kept building and held 8 GB); bash runs a
 # trap at once only while it waits, so the build runs in the background
 box=tatrak-fdroid-build-$$
@@ -49,10 +51,10 @@ podman run --rm --name "$box" -v "$repo:/src:ro" -v "$work:/work" -w /work "$ima
   export PATH=/opt/fdroidserver:\$PATH ANDROID_HOME=/opt/android-sdk
   fdroid build --verbose --on-server --no-tarball am.cyberhayq.chat:$code
 " 2>&1 | tee "$work/build.log" | grep -E "^(ERROR|CRITICAL|WARNING|INFO)|BUILD (SUCCESSFUL|FAILED)" &
-wait $! || true
+wait $! || { echo "the build failed; see $work/build.log" >&2; exit 1; }
 
-apk=$(ls "$work"/unsigned/*.apk 2>/dev/null | head -1 || true)
-[ -n "$apk" ] || { echo "no APK; see $work/build.log" >&2; exit 1; }
+apk=$work/unsigned/am.cyberhayq.chat_$code.apk
+[ -f "$apk" ] || { echo "no APK; see $work/build.log" >&2; exit 1; }
 echo "$apk"; sha256sum "$apk"
 if [ -n "${SIGNED:-}" ]; then
   ~/.venvs/fdroidserver/bin/python -I -c 'import sys; from fdroidserver import apksigcopier as a

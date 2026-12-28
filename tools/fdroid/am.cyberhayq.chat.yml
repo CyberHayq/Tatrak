@@ -2,9 +2,8 @@
 # eu.siacs.conversations.yml, but without its universalApk prebuild: turning the universal APK
 # off changes BuildConfig.VERSION_CODE (the main output becomes the first ABI split), so the
 # APK would differ from the one we sign. Test it with test-build.sh before a merge request; drop
-# this header there (fdroiddata wants `commit` as a full hash, not a tag).
-# 0.9.0 is not released yet: set its commit and check the versionCodes after the tag. Flavour
-# `fdroid` is Tatrak without the in-app updater; versions before 0.9.0 do not have it.
+# this header there. `commit` is the tag's full hash, as fdroiddata wants it. Flavour `fdroid` is
+# Tatrak without the in-app updater; versions before 0.9.0 do not have it.
 Categories:
   - Internet
   - Messaging
@@ -23,7 +22,7 @@ Repo: https://github.com/CyberHayq/Tatrak.git
 Builds:
   - versionName: 0.9.0
     versionCode: 5003701
-    commit: v0.9.0
+    commit: e76cfc96147200bd7641787bd095ec34eb74cd77
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
@@ -38,7 +37,7 @@ Builds:
 
   - versionName: 0.9.0
     versionCode: 5003702
-    commit: v0.9.0
+    commit: e76cfc96147200bd7641787bd095ec34eb74cd77
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
@@ -53,7 +52,7 @@ Builds:
 
   - versionName: 0.9.0
     versionCode: 5003703
-    commit: v0.9.0
+    commit: e76cfc96147200bd7641787bd095ec34eb74cd77
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless
@@ -68,7 +67,7 @@ Builds:
 
   - versionName: 0.9.0
     versionCode: 5003704
-    commit: v0.9.0
+    commit: e76cfc96147200bd7641787bd095ec34eb74cd77
     sudo:
       - apt-get update
       - apt-get install -y openjdk-25-jdk-headless

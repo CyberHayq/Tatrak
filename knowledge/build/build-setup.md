@@ -222,11 +222,10 @@ normal.
 
 F-Droid closed the inclusion request on 2026-11-17 only for the project's age. Its policy has asked
 for six months of public development since 2026-12-10 (three before), with an exception for apps
-"proven to have some users"; the request is reopened after the stable 0.9.0
-(backlog). Until then nobody installs Tatrak from F-Droid, and the recipe stays
-a draft.
+"proven to have some users"; the request was reopened with 0.9.0 on 2026-12-28
+(backlog). Until it is merged nobody installs Tatrak from F-Droid.
 
-`tools/fdroid/am.cyberhayq.chat.yml` is the draft of the fdroiddata recipe (per-ABI builds like
+`tools/fdroid/am.cyberhayq.chat.yml` is our copy of the fdroiddata recipe (per-ABI builds like
 fdroiddata's `eu.siacs.conversations.yml`: JDK 25 from Debian through `sudo`, flavour
 `conversations` + `fdroid` (no in-app updater), one `output` glob per ABI, `binary:` from the GitHub release,
 `AllowedAPKSigningKeys` = the release certificate). `tools/fdroid/test-build.sh <repo> <commit>
@@ -268,7 +267,7 @@ Do not add Conversations' `prebuild` that turns `universalApk` off: the main out
 the first ABI split, `BuildConfig.VERSION_CODE` changes (5000000 → 5000001, used in
 `LocationActivity`'s user agent) and the dex no longer matches the APK we sign (found 2026-11-16).
 `fdroid lint` outside fdroiddata reports the categories as invalid (it lacks
-`config/categories.yml`); `fdroid rewritemeta` leaves the draft unchanged apart from its comment
+`config/categories.yml`); `fdroid rewritemeta` leaves the recipe unchanged apart from its comment
 header, which goes when the recipe is submitted.
 
 # Secret scan
