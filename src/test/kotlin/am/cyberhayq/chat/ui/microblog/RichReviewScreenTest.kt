@@ -252,6 +252,28 @@ class RichReviewScreenTest {
         assertEquals(paste.replace("\r", ""), editor.blocks[0].state.text.toString())
     }
 
+    // Review of 0.9.0, 3: a carriage return at the end of a paste took the block's own next line break with it.
+    @Test
+    fun aPasteEndingInACarriageReturnKeepsTheLineBreakAfterIt() {
+        for ((selected, paste, expected) in listOf(
+            Triple(TextRange(1), "X\r", "AX\n\nB"),
+            Triple(TextRange(1), "X\r\n", "AX\n\nB"),
+            Triple(TextRange(1), "X\r\nY\rZ", "AX\nY\nZ\nB"),
+            Triple(TextRange(1, 2), "X\r\n", "AX\nB"),
+            Triple(TextRange(0, 3), "X\r\nY", "X\nY"),
+        )) {
+            val editor = RichEditor("```\nA\nB\n```")
+            present { RichEditorView(editor, true) { true } }
+            compose.waitForIdle()
+            val field = compose.onAllNodes(hasSetTextAction())[0]
+            field.performTextInputSelection(selected)
+            field.performTextInput(paste)
+            compose.waitForIdle()
+
+            assertEquals("${paste.replace("\r", "\\r").replace("\n", "\\n")} over $selected", expected, editor.blocks[0].state.text.toString())
+        }
+    }
+
     private var shown by mutableStateOf<(@Composable () -> Unit)?>(null)
 
     /** As [show], again for each content in one test. */

@@ -9,6 +9,7 @@ import am.cyberhayq.chat.microblog.BlogMarkdown.Run
 import am.cyberhayq.chat.microblog.BlogMarkdown.Style
 import android.os.SystemClock
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -471,19 +472,24 @@ private val TRIGGERS = listOf(
  * A change that makes the block longer than the post can be is [refused] before the field takes it.
  */
 private class BlockInput(private val block: RichBlock, private val refused: () -> Unit) : InputTransformation {
+    @OptIn(ExperimentalFoundationApi::class)
     override fun TextFieldBuffer.transformInput() {
         val typed = toString()
+        // Where text put over the selection ends, or -1: a carriage return there is a break of its own, and the block's line
+        // break after it stays.
+        val end = (length - (originalText.length - originalSelection.max)).takeIf { changes.changeCount == 1 && changes.getRange(0).max == it } ?: -1
+        val windows = { i: Int -> typed[i] == '\r' && typed.getOrNull(i + 1) == '\n' && i + 1 != end }
         // Past POST_BYTES UTF-16 units, a Windows line break counted as the one it becomes, the post is over its UTF-8 limit: a
         // huge paste is refused here, before the field lays it out and the editor writes and parses it, which took gigabytes for
         // 3,000,000 characters.
-        val size = length - typed.indices.count { typed[it] == '\r' && typed.getOrNull(it + 1) == '\n' }
+        val size = length - typed.indices.count(windows)
         if (size > BlogFeedCache.POST_BYTES && size > originalText.length) {
             revertAllChanges()
             refused()
             return
         }
         // A pasted Windows line break becomes the one the Markdown reads back; as it is, the whole paste would be refused.
-        for (i in typed.indices.reversed()) if (typed[i] == '\r') replace(i, i + 1, if (typed.getOrNull(i + 1) == '\n') "" else "\n")
+        for (i in typed.indices.reversed()) if (typed[i] == '\r') replace(i, i + 1, if (windows(i)) "" else "\n")
         val text = asCharSequence()
         if (text.toString() == originalText.toString()) {
             if (getSpanStyles(TextRange(0, length)).isEmpty()) block.kept.forEach { (style, range) -> addStyle(style, range, style.expand()) }

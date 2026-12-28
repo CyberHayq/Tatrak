@@ -4,6 +4,7 @@
 
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;
   Tatrak leaves such a post alone.
+- Blog editor: a pasted text that ends in an old-style line break (a lone carriage return) stays on its own line.
 
 ## 0.9.0
 
