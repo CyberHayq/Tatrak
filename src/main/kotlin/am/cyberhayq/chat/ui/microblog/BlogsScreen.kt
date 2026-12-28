@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
@@ -40,6 +41,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -344,49 +346,52 @@ internal fun BlogCards(
             }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().listBottom(), state = list, contentPadding = listPadding(top)) {
-        header()
-        items(shownCards, key = ::cardKey) { card ->
-            val text = card.post.text
-            val unread = card.unread
-            val unreadLabel = stringResource(R.string.tatrak_blog_unread)
-            val account = card.readers.singleOrNull()?.id
-            ListItem(
-                headlineContent = {
-                    if (text.title != null) Text(
-                        text.title,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null,
-                    ) else PostPreview(text, account, if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null)
-                },
-                overlineContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (unread && style == BlogUnreadStyle.DOT) {
-                            Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+    // the page is no Surface, so its plain text would be black in the dark theme
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        LazyColumn(Modifier.fillMaxSize().listBottom(), state = list, contentPadding = listPadding(top)) {
+            header()
+            items(shownCards, key = ::cardKey) { card ->
+                val text = card.post.text
+                val unread = card.unread
+                val unreadLabel = stringResource(R.string.tatrak_blog_unread)
+                val account = card.readers.singleOrNull()?.id
+                ListItem(
+                    headlineContent = {
+                        if (text.title != null) Text(
+                            text.title,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null,
+                        ) else PostPreview(text, account, if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null)
+                    },
+                    overlineContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (unread && style == BlogUnreadStyle.DOT) {
+                                Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                            }
+                            Text(card.post.link.publisher.toString(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (text.edited) Text(stringResource(R.string.tatrak_blog_edited))
                         }
-                        Text(card.post.link.publisher.toString(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (text.edited) Text(stringResource(R.string.tatrak_blog_edited))
-                    }
-                },
-                supportingContent = if (text.title != null && text.body != null) {
-                    { PostPreview(text, account) }
-                } else null,
-                trailingContent = cache?.operations?.owner(card.post.link.publisher)?.let { owner ->
-                    { OwnPostMenu(cache.operations, owner.uuid, card.post.link.id, text) }
-                },
-                // The label in both styles: the bold line alone tells a screen reader nothing.
-                modifier = (if (unread) Modifier.semantics { contentDescription = unreadLabel } else Modifier).clickable {
-                    val latest = latestCards().firstOrNull { it.post.link == card.post.link }
-                    val reader = latest?.readers?.singleOrNull()
-                    if (reader != null) {
-                        markRead(latest)
-                        PostActivity.open(context, card.post.link, reader.id)
-                    } else if (latest != null) picking = card.post.link
-                },
-            )
+                    },
+                    supportingContent = if (text.title != null && text.body != null) {
+                        { PostPreview(text, account) }
+                    } else null,
+                    trailingContent = cache?.operations?.owner(card.post.link.publisher)?.let { owner ->
+                        { OwnPostMenu(cache.operations, owner.uuid, card.post.link.id, text) }
+                    },
+                    // The label in both styles: the bold line alone tells a screen reader nothing.
+                    modifier = (if (unread) Modifier.semantics { contentDescription = unreadLabel } else Modifier).clickable {
+                        val latest = latestCards().firstOrNull { it.post.link == card.post.link }
+                        val reader = latest?.readers?.singleOrNull()
+                        if (reader != null) {
+                            markRead(latest)
+                            PostActivity.open(context, card.post.link, reader.id)
+                        } else if (latest != null) picking = card.post.link
+                    },
+                )
+            }
+            footer()
         }
-        footer()
     }
     if (link != null && pickerOpen) ReaderPicker(choices, onDismiss = { picking = null }) { reader ->
         picking = null
