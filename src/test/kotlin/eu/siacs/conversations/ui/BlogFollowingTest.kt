@@ -352,6 +352,32 @@ class BlogFollowingTest {
         assertTrue("the account's own event was not reread", eventually { shown("Own reread") })
     }
 
+    // Prosody answers a request for the account's own node without a sender (RFC 6120, 8.1.2.1).
+    @Test
+    fun myBlogReadsAReplyWithoutASender() {
+        h.connectReaderDatabase()
+        h.automaticReply = { author, response -> response.set(postPage(title = "Post by ${author.local}", publisher = author).apply { removeAttribute("from") }) }
+
+        openBlogs()
+        compose.onNodeWithText("My blog").performClick()
+
+        assertTrue("My blog does not show both accounts' posts", eventually { shown("Post by alice") && shown("Post by bob") })
+        compose.onNodeWithText(service.getString(R.string.tatrak_blog_feed_retry)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aContactsReplyWithoutASenderIsRefused() {
+        h.connectReaderDatabase()
+        h.automaticReply = { author, response -> response.set(postPage(title = "Post by ${author.local}", publisher = author).apply { removeAttribute("from") }) }
+
+        openBlogs()
+        compose.onNodeWithText("Contacts").performClick()
+
+        val retry = service.getString(R.string.tatrak_blog_feed_retry)
+        assertTrue("the read did not fail", eventually { shown(retry) })
+        assertFalse(shown("Post by ${BLOG_PUBLISHER.local}"))
+    }
+
     // 12
     @Test
     fun myBlogDoesNotTakeContactPagesThatEventsReread() {

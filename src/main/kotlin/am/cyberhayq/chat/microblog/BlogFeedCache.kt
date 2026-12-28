@@ -1070,7 +1070,9 @@ class BlogFeedCache(
         val result = PostReader.send(connection, request)
         val items = result.getOnlyExtension(PubSub::class.java)
             ?.getOnlyExtension(PubSub.ItemsWrapper::class.java)
-        if (result.type != Iq.Type.RESULT || result.from != publisher || items?.node != MICROBLOG_NODE ||
+        // A stanza without a sender is from the user's own account (RFC 6120, 8.1.2.1).
+        val from = result.from ?: service.accounts.firstOrNull { it.xmppConnection === connection }?.jid?.asBareJid()
+        if (result.type != Iq.Type.RESULT || from != publisher || items?.node != MICROBLOG_NODE ||
             items.children.size > limit
         ) null else BlogMarkdown.reading(!PostReader.within(items, BlogMarkdown.SMALL)) { decodePage(publisher, items, sentAt, PAGE_BYTES * (limit / PAGE_SIZE)) }
     } catch (_: TimeoutCancellationException) {
