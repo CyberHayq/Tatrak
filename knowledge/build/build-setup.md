@@ -246,7 +246,23 @@ SIGNED=~/tatrak-apks/tatrak-v<version>-fdroid-arm64-v8a.apk APKSIGNER=<build-too
 
 Before a stable release is pushed (owner, 2026-12-28): with the tag made only locally in `../tatrak-public`, build all
 four ABIs this way, compare each with our unsigned F-Droid APK, and after signing run the `SIGNED` check for each.
+First run `podman pull registry.gitlab.com/fdroid/fdroidserver:buildserver`: podman keeps using an old local copy.
+Each run leaves 1.2 GB in `WORK`; where `/tmp` is in memory, delete its `build`, `srclibs` and `tmp` (`podman unshare rm -rf`).
 Push the tag and publish only when all four match, because a published tag is not moved.
+
+R8's output may change from run to run on the same code. One match proves little, so when an APK differs, or
+after an update of R8, AGP or a library, repeat the step alone and compare the dex files (about 40 s a run):
+
+```sh
+for i in $(seq 12); do
+  ./gradlew -q minifyConversationsFdroidReleaseWithR8 --rerun
+  find build/intermediates/dex/conversationsFdroidRelease -name '*.dex' | sort | xargs sha256sum
+done
+```
+
+When the hashes differ, compare `dexdump -d` of the two outputs. On 2026-12-28 they differed only in one parameter type of
+two coroutine methods; `proguard-rules.pro` keeps both signatures, and 12 runs of 12 were then the same. One R8
+thread (`android.r8.threadPoolSize=1`) did not help and took three times as long.
 
 Do not add Conversations' `prebuild` that turns `universalApk` off: the main output then becomes
 the first ABI split, `BuildConfig.VERSION_CODE` changes (5000000 → 5000001, used in

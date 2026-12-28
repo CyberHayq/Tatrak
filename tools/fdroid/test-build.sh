@@ -37,13 +37,19 @@ open(dst, "w").write(head + "Builds:\n" + entry + "\n\nAllowedAPKSigningKeys" + 
 EOF
 echo "work dir: $work"
 
-podman run --rm -v "$repo:/src:ro" -v "$work:/work" -w /work "$image" bash -euo pipefail -c "
+# a stopped run takes its container along (2026-12-28: one kept building and held 8 GB); bash runs a
+# trap at once only while it waits, so the build runs in the background
+box=tatrak-fdroid-build-$$
+trap 'podman rm -f -t 0 "$box" >/dev/null 2>&1 || true' EXIT
+trap 'exit 143' INT TERM
+podman run --rm --name "$box" -v "$repo:/src:ro" -v "$work:/work" -w /work "$image" bash -euo pipefail -c "
   git config --global --add safe.directory '*'
   command -v sudo >/dev/null || (apt-get update -qq && apt-get install -y -qq sudo >/dev/null)
   git clone -q --depth 1 https://gitlab.com/fdroid/fdroidserver.git /opt/fdroidserver
   export PATH=/opt/fdroidserver:\$PATH ANDROID_HOME=/opt/android-sdk
   fdroid build --verbose --on-server --no-tarball am.cyberhayq.chat:$code
-" 2>&1 | tee "$work/build.log" | grep -E "^(ERROR|CRITICAL|WARNING|INFO)|BUILD (SUCCESSFUL|FAILED)" || true
+" 2>&1 | tee "$work/build.log" | grep -E "^(ERROR|CRITICAL|WARNING|INFO)|BUILD (SUCCESSFUL|FAILED)" &
+wait $! || true
 
 apk=$(ls "$work"/unsigned/*.apk 2>/dev/null | head -1 || true)
 [ -n "$apk" ] || { echo "no APK; see $work/build.log" >&2; exit 1; }

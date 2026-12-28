@@ -46,6 +46,13 @@
 -keeppackagenames net.fellbaum.jemoji.**
 -keepdirectories jemoji
 
+# Tatrak: keeps the signatures of these two methods the same in every build, so that F-Droid's rebuild
+# matches the signed APK byte for byte (2026-12-28); see knowledge/build/build-setup.md
+-keepclassmembers,allowshrinking,allowobfuscation class kotlinx.coroutines.flow.FlowKt__LimitKt {
+  *** emitAbort$FlowKt__LimitKt(...);
+  *** access$emitAbort$FlowKt__LimitKt(...);
+}
+
 -dontwarn javax.mail.internet.MimeMessage
 -dontwarn javax.mail.internet.MimeBodyPart
 -dontwarn javax.mail.internet.SharedInputStream
