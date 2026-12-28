@@ -52,7 +52,7 @@ internal object PostReader {
      * The most a whole entry may hold, the namespace counted again in each element as it is hashed again in each: a long one
      * over thousands of empty elements turned a small post into hundreds of megabytes of work.
      */
-    private const val ENTRY_BYTES = 2 * 1024 * 1024
+    internal const val ENTRY_BYTES = 2 * 1024 * 1024
     /** The elements of an entry [content] takes its text and format from. */
     private val READ = setOf("title", "summary", "content", "blog")
     const val PUBSUB_ERRORS = "http://jabber.org/protocol/pubsub#errors"

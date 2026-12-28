@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;
+  Tatrak leaves such a post alone.
+
 ## 0.9.0
 
 What is new since 0.8.1. The beta sections below have the details.

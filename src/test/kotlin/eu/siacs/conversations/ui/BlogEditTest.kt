@@ -613,6 +613,24 @@ internal class BlogEditTest : BlogPublishFixture() {
         assertNoDraft(ITEM)
     }
 
+    // Review of 0.9.0, 1: a fresh answer was hashed whatever its size, on the main thread.
+    @Test
+    fun aDeleteOfAPostReplacedByAnOversizedOneStopsBeforeReadingIt() {
+        hold(ITEM to atomEntry(ITEM))
+        openViewer(ITEM)
+        tap(OPTIONS)
+        tap("Delete")
+        // Small on the wire: the namespace is counted again in each child, as it is hashed again in each.
+        val place = "<place xmlns='urn:example:${"x".repeat(32 * 1024)}'>${"<p/>".repeat(200)}</place>"
+        hold(ITEM to atomEntry(ITEM, more = place))
+
+        confirm("Delete")
+
+        assertSent(0, Kind.RETRACT)
+        assertTrue("asks about the oversized post", nodes(isDialog()).isEmpty())
+        assertNoDraft(ITEM)
+    }
+
     @Test
     fun aPostWithAPrefixedAttributeCanBeDeleted() {
         hold(ITEM to atomEntry(ITEM, more = PREFIXED))

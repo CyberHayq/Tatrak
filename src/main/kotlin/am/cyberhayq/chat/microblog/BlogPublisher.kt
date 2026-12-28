@@ -87,7 +87,9 @@ internal object BlogPublisher {
             items?.node != MICROBLOG_NODE -> Exact.Failed
             items.children.isEmpty() -> Exact.Absent
             else -> (items.children.singleOrNull() as? PubSub.Item)?.takeIf { it.id == item }?.children?.singleOrNull()
-                ?.takeIf { it.name == "entry" && it.namespace == PostReader.ATOM }?.let(Exact::Entry) ?: Exact.Failed
+                ?.takeIf { it.name == "entry" && it.namespace == PostReader.ATOM }
+                // The callers hash and parse the entry: one past the reader's bound is not taken.
+                ?.takeIf { PostReader.within(it, PostReader.ENTRY_BYTES, names = true) }?.let(Exact::Entry) ?: Exact.Failed
         }
     } catch (_: TimeoutCancellationException) {
         Exact.Failed

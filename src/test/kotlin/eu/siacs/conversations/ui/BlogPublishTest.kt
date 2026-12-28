@@ -925,6 +925,9 @@ internal class BlogPublishTest : BlogPublishFixture() {
         val held = read(id)
         assertTrue("a held entry: $held", held is BlogPublisher.Exact.Entry)
         assertEquals(parseElement(atomEntry(id)).xml(), (held as BlogPublisher.Exact.Entry).entry.xml())
+        // Review of 0.9.0, 1: 34 KiB on the wire, 6 MiB to hash, as each child carries the namespace.
+        server.node!!.items[id] = atomEntry(id, more = "<place xmlns='urn:example:${"x".repeat(32 * 1024)}'>${"<p/>".repeat(200)}</place>")
+        assertEquals("an oversized entry", BlogPublisher.Exact.Failed, read(id))
         server.refuse(Kind.ITEM, "forbidden")
         assertEquals("forbidden", BlogPublisher.Exact.Denied, read(id))
         server.refuse(Kind.ITEM, "internal-server-error")
