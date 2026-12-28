@@ -70,6 +70,9 @@ class SwipeBackLayout(
     /** Off with the Signal swipe method: only the system back gesture closes the chat. */
     var dragEnabled = true
 
+    /** A menu that leaves the keyboard open is on screen: the system's back closes it first. */
+    var backBeforeKeyboard = false
+
     /** Puts the activity's title back after a cancelled drag: preparing the pop starts the page below, which sets its own. */
     var keepTitle = false
     private var title: CharSequence? = null
@@ -137,7 +140,7 @@ class SwipeBackLayout(
             OnBackInvokedCallback {
                 // the keyboard's own back callback sits at PRIORITY_DEFAULT, below this one: close it here first
                 val ime = WindowInsetsCompat.Type.ime()
-                if (ViewCompat.getRootWindowInsets(this@SwipeBackLayout)?.isVisible(ime) == true) {
+                if (!backBeforeKeyboard && ViewCompat.getRootWindowInsets(this@SwipeBackLayout)?.isVisible(ime) == true) {
                     WindowCompat.getInsetsController(activity.window, this@SwipeBackLayout).hide(ime)
                 } else dispatcher.onBackPressed()
             }

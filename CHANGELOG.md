@@ -7,6 +7,8 @@
   scrolls when they do not fit.
 - Swipe right to go back from Activity and from "Invite to server" too (issue #28). In Activity the
   swipe goes back from the first tab; on the other tabs it turns to the previous one.
+- The menu on the send button ("Schedule message", issue #31) opens right above the button and dims
+  the chat. A tap outside it or Back only closes the menu.
 
 ## 0.9.0-beta.7
 

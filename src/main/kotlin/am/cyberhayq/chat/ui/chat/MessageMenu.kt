@@ -4,19 +4,27 @@ import android.content.Context
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.EaseOutQuint
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
@@ -26,6 +34,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
@@ -94,17 +105,9 @@ fun MessageMenu(
         onDismiss()
         action(item.key)
     }
-    val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(AppearMillis, easing = EaseOutQuint)) }
+    val appear = rememberAppear()
     val insets = WindowInsets.safeDrawing
-    val pop =
-        Modifier.graphicsLayer {
-            alpha = appear.value
-            val scale = 0.85f + 0.15f * appear.value
-            scaleX = scale
-            scaleY = scale
-            transformOrigin = TransformOrigin(if (item.isOutgoing) 1f else 0f, 0.5f)
-        }
+    val pop = Modifier.popIn(appear, TransformOrigin(if (item.isOutgoing) 1f else 0f, 0.5f))
     val hasStrip = item.actions.canReact || item.actions.canRemoveReaction
     Layout(
         contents =
@@ -117,15 +120,7 @@ fun MessageMenu(
                 },
                 { MenuActions(item, actions, ::run, onInfo, pop) },
             ),
-        modifier =
-            Modifier.fillMaxSize()
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.4f * appear.value)) }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = stringResource(R.string.cancel),
-                    onClick = onDismiss,
-                ),
+        modifier = Modifier.menuScrim(appear, onDismiss),
     ) { (stripMeasurables, bubbleMeasurables, actionMeasurables), constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
@@ -215,6 +210,92 @@ fun MessageMenu(
     }
 }
 
+@Composable
+private fun rememberAppear(): Animatable<Float, AnimationVector1D> {
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(AppearMillis, easing = EaseOutQuint)) }
+    return appear
+}
+
+private fun Modifier.popIn(appear: Animatable<Float, AnimationVector1D>, origin: TransformOrigin) =
+    graphicsLayer {
+        alpha = appear.value
+        val scale = 0.85f + 0.15f * appear.value
+        scaleX = scale
+        scaleY = scale
+        transformOrigin = origin
+    }
+
+/** Dims the whole screen and takes every touch on it: a tap only closes the menu. */
+@Composable
+private fun Modifier.menuScrim(appear: Animatable<Float, AnimationVector1D>, onDismiss: () -> Unit): Modifier {
+    // a finished swipe back would only close the menu and, below API 34, leave the chat where the finger let it go
+    BlockSwipeBack(true)
+    return fillMaxSize()
+        .drawBehind { drawRect(Color.Black.copy(alpha = 0.4f * appear.value)) }
+        .clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClickLabel = stringResource(R.string.cancel),
+            onClick = onDismiss,
+        )
+}
+
+/** The send button's long-press menu: the button reports itself here, and the chat screen draws [SendMenu] over everything. */
+@Stable
+class SendMenuState {
+    var open by mutableStateOf(false)
+    /** The button's 48 dp touch target. The same object is reported again after each move, hence the policy. */
+    var button by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
+}
+
+/**
+ * The send button's long-press menu, over the dimmed chat: just above the button, their end edges aligned. Drawn in the
+ * chat's own window, so the text field keeps focus and an open keyboard stays up. [anchor] is the button in this
+ * overlay's coordinates, read while placing: the menu follows the button when the keyboard moves it.
+ */
+@Composable
+fun SendMenu(anchor: () -> Rect, onSchedule: () -> Unit, onDismiss: () -> Unit) {
+    BackHandler(onBack = onDismiss)
+    val swipeBack = LocalSwipeBack.current
+    DisposableEffect(swipeBack) {
+        swipeBack?.backBeforeKeyboard = true
+        onDispose { swipeBack?.backBeforeKeyboard = false }
+    }
+    val appear = rememberAppear()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val insets = WindowInsets.safeDrawing
+    Layout(
+        content = {
+            // behind the menu, not around it: a tap on the menu's own padding does not close it
+            Spacer(Modifier.menuScrim(appear, onDismiss))
+            MenuSurface(Modifier.popIn(appear, TransformOrigin(if (rtl) 0f else 1f, 1f)).width(IntrinsicSize.Max)) {
+                MenuEntry(R.drawable.ic_schedule_24dp, R.string.tatrak_scheduled_menu) {
+                    onDismiss()
+                    onSchedule()
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { (scrimMeasurable, menuMeasurable), constraints ->
+        val scrim = scrimMeasurable.measure(constraints)
+        val menu = menuMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            scrim.place(0, 0)
+            val button = anchor()
+            val x = if (rtl) button.left.roundToInt() else button.right.roundToInt() - menu.width
+            val y = button.top.roundToInt() - SendMenuGap.roundToPx() - menu.height
+            menu.place(
+                x.coerceIn(0, constraints.maxWidth - menu.width),
+                y.coerceAtLeast(insets.getTop(this@Layout)),
+            )
+        }
+    }
+}
+
+/** Telegram's: 2 dp above the button plus the 8 dp of shadow around its popup (ChatActivityEnterView.onSendLongClick). */
+private val SendMenuGap = 10.dp
+
 /** Where the reactions and actions go around an unmoved message. */
 internal enum class MenuPlacement {
     /** Reactions above, actions below: the usual case. */
@@ -246,6 +327,19 @@ internal enum class MenuPlacement {
 }
 
 @Composable
+private fun MenuSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp,
+        modifier = modifier,
+    ) {
+        // scrolls when a long list does not fit a small window
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp), content = content)
+    }
+}
+
+@Composable
 private fun MenuActions(
     item: MessageItem,
     actions: ChatActions,
@@ -253,41 +347,33 @@ private fun MenuActions(
     onInfo: (String) -> Unit,
     modifier: Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 6.dp,
-        modifier = modifier.widthIn(min = 200.dp, max = 260.dp).padding(horizontal = TailWidth),
-    ) {
-        // scrolls when a long list does not fit a small window
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
-            val can = item.actions
-            // only filled in ReadMarks.MENU, on own sent messages someone has read
-            if (item.readByAvatars.isNotEmpty()) {
-                ReadByEntry(item, run(onInfo))
-                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            if (can.canReply) MenuEntry(R.drawable.ic_reply_24dp, R.string.reply, run(actions::reply))
-            if (can.canCopy) MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_to_clipboard, run(actions::copy))
-            if (can.canEdit) MenuEntry(R.drawable.ic_edit_24dp, R.string.correct_message, run(actions::edit))
-            if (can.canRetry) MenuEntry(R.drawable.ic_replay_24dp, R.string.send_again, run(actions::retry))
-            if (can.canDownload) MenuEntry(R.drawable.ic_download_24dp, R.string.tatrak_chat_download, run(actions::download))
-            can.copyLinkLabel?.let { MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, it, run(actions::copyLink)) }
-            if (can.canCopyUrl) MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_original_url, run(actions::copyUrl))
-            if (can.canViewHistory) MenuEntry(R.drawable.ic_schedule_24dp, R.string.view_edit_history, run(actions::viewEditHistory))
-            if (can.canShowError) MenuEntry(R.drawable.ic_error_24dp, R.string.show_error_message, run(actions::showError))
-            if (can.canOpenWith) MenuEntry(R.drawable.ic_open_with_24dp, R.string.open_with, run(actions::openWith))
-            if (can.canShare) {
-                MenuEntry(R.drawable.tatrak_chat_ic_forward_24dp, R.string.tatrak_chat_forward, run(actions::forward))
-                MenuEntry(R.drawable.ic_share_24dp, R.string.share, run(actions::share))
-            }
-            if (item.kind == MessageKind.STICKER) MenuEntry(R.drawable.ic_add_24dp, R.string.tatrak_sticker_add_mine, run(actions::addSticker))
-            if (can.canSave) MenuEntry(R.drawable.ic_save_24dp, R.string.save, run(actions::saveFile))
-            if (can.canDeleteFile) MenuEntry(R.drawable.ic_delete_24dp, R.string.delete_file_dialog, run(actions::deleteFile))
-            if (can.canDelete) MenuEntry(R.drawable.ic_delete_24dp, R.string.delete, run(actions::delete))
-            if (can.canCancel) MenuEntry(R.drawable.ic_close_24dp, R.string.cancel_transmission, run(actions::cancelTransfer))
-            if (item.receivedAt != null || item.encryptionKey != null) MenuEntry(R.drawable.tatrak_chat_ic_info_24dp, R.string.tatrak_chat_message_info, run(onInfo))
+    MenuSurface(modifier.widthIn(min = 200.dp, max = 260.dp).padding(horizontal = TailWidth)) {
+        val can = item.actions
+        // only filled in ReadMarks.MENU, on own sent messages someone has read
+        if (item.readByAvatars.isNotEmpty()) {
+            ReadByEntry(item, run(onInfo))
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
+        if (can.canReply) MenuEntry(R.drawable.ic_reply_24dp, R.string.reply, run(actions::reply))
+        if (can.canCopy) MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_to_clipboard, run(actions::copy))
+        if (can.canEdit) MenuEntry(R.drawable.ic_edit_24dp, R.string.correct_message, run(actions::edit))
+        if (can.canRetry) MenuEntry(R.drawable.ic_replay_24dp, R.string.send_again, run(actions::retry))
+        if (can.canDownload) MenuEntry(R.drawable.ic_download_24dp, R.string.tatrak_chat_download, run(actions::download))
+        can.copyLinkLabel?.let { MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, it, run(actions::copyLink)) }
+        if (can.canCopyUrl) MenuEntry(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_original_url, run(actions::copyUrl))
+        if (can.canViewHistory) MenuEntry(R.drawable.ic_schedule_24dp, R.string.view_edit_history, run(actions::viewEditHistory))
+        if (can.canShowError) MenuEntry(R.drawable.ic_error_24dp, R.string.show_error_message, run(actions::showError))
+        if (can.canOpenWith) MenuEntry(R.drawable.ic_open_with_24dp, R.string.open_with, run(actions::openWith))
+        if (can.canShare) {
+            MenuEntry(R.drawable.tatrak_chat_ic_forward_24dp, R.string.tatrak_chat_forward, run(actions::forward))
+            MenuEntry(R.drawable.ic_share_24dp, R.string.share, run(actions::share))
+        }
+        if (item.kind == MessageKind.STICKER) MenuEntry(R.drawable.ic_add_24dp, R.string.tatrak_sticker_add_mine, run(actions::addSticker))
+        if (can.canSave) MenuEntry(R.drawable.ic_save_24dp, R.string.save, run(actions::saveFile))
+        if (can.canDeleteFile) MenuEntry(R.drawable.ic_delete_24dp, R.string.delete_file_dialog, run(actions::deleteFile))
+        if (can.canDelete) MenuEntry(R.drawable.ic_delete_24dp, R.string.delete, run(actions::delete))
+        if (can.canCancel) MenuEntry(R.drawable.ic_close_24dp, R.string.cancel_transmission, run(actions::cancelTransfer))
+        if (item.receivedAt != null || item.encryptionKey != null) MenuEntry(R.drawable.tatrak_chat_ic_info_24dp, R.string.tatrak_chat_message_info, run(onInfo))
     }
 }
 

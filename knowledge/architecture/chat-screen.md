@@ -709,8 +709,16 @@ the Activity Result API and retries the send on `RESULT_OK`.
 
 A long press on the send button offers "Schedule message" for plain text (no reply, edit,
 attachments, recording or private message; `ComposerInfo.canSchedule` plus the composer's own
-conditions). The menu is not focusable (`PopupProperties(focusable = false)`), so the text
-field keeps focus and an open keyboard stays up, as in Telegram (issue #31, 2026-12-19).
+conditions). The menu (`SendMenu` in `MessageMenu.kt`, 2026-12-28) is drawn inside the chat's own
+window, last in `ChatScreen`'s root box, and shares the message menu's scrim (black at 0.4),
+animation and entries. The text field keeps focus, so an open keyboard stays up, as in Telegram.
+It sits 10 dp above the button's 48 dp touch target (Telegram: 2 dp plus its popup's 8 dp shadow
+padding, `ChatActivityEnterView.java:7128` at b96d8643b), its end edge on the button's, and
+follows the button when the keyboard moves it (`SendMenuState.button`). With a tall draft it may
+cover part of the text. The scrim takes every touch: a tap outside or Back only closes the menu,
+which also closes when scheduling stops being possible. While it or the message menu is open the
+chat's swipe back is off (`BlockSwipeBack` in the shared scrim). From Android 14 Back closes this menu
+before the keyboard (`SwipeBackLayout.backBeforeKeyboard`).
 `SchedulePicker.kt` shows a Material3 date picker, then a time picker. The rules for
 the default time, the bounds and daylight-saving changes are in `ScheduleTime`. `ChatFragment`
 passes the text through the same trust check as a send (`AfterTrust.Schedule`) and hands it to

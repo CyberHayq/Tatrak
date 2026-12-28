@@ -477,7 +477,8 @@ fun ChatScreen(
 ) {
     val menu = remember(state.conversationUuid) { mutableStateOf<Pair<String, Rect>?>(null) }
     val menuKey = remember(menu) { derivedStateOf { menu.value?.first } }
-    // the menu overlay fills this screen; the long-pressed bubble's bounds are taken relative to it
+    val sendMenu = remember(state.conversationUuid) { SendMenuState() }
+    // the menu overlays fill this screen; the bounds of the long-pressed bubble or send button are taken relative to it
     val screen = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // the message whose "more reactions" picker is open; dropped when the fragment shows another conversation
     var reactingTo by rememberSaveable(state.conversationUuid) { mutableStateOf<String?>(null) }
@@ -595,6 +596,7 @@ fun ChatScreen(
                             backdrop = backdrop,
                             scheduled = state.scheduled,
                             onScheduled = { scheduledOpen = true },
+                            sendMenu = sendMenu,
                         )
                     }
                 }
@@ -671,6 +673,9 @@ fun ChatScreen(
             val menuItem = open?.let { (key) -> state.items.firstOrNull { it.key == key } as? MessageItem }
             if (open != null && menuItem != null) {
                 MessageMenu(menuItem, state.header.isGroup, actions, voice, anchor = open.second, onMoreReactions = { reactingTo = it }, onInfo = { infoFor = it }) { menu.value = null }
+            }
+            if (sendMenu.open) {
+                SendMenu(anchor = { bounds(screen[0], sendMenu.button) }, onSchedule = actions::scheduleMessage) { sendMenu.open = false }
             }
         }
     }
@@ -1629,7 +1634,7 @@ private fun LoadMoreRow(actions: ChatActions, modifier: Modifier = Modifier) {
     }
 }
 
-/** [bubble]'s bounds in [screen]'s coordinates, unclipped; empty when either is gone. */
+/** The bounds of [bubble] (or the send button) in [screen]'s coordinates, unclipped; empty when either is gone. */
 private fun bounds(screen: LayoutCoordinates?, bubble: LayoutCoordinates?): Rect =
     if (screen != null && bubble != null && screen.isAttached && bubble.isAttached) {
         Rect(screen.localPositionOf(bubble, Offset.Zero), bubble.size.toSize())

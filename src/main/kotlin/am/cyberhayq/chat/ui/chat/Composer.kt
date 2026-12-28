@@ -103,8 +103,6 @@ import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
@@ -115,6 +113,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -138,7 +137,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.mutableFloatStateOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.focus.FocusRequester
@@ -158,6 +156,7 @@ import am.cyberhayq.chat.ui.theme.rememberPreference
 import eu.siacs.conversations.AppSettings
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -218,6 +217,8 @@ fun Composer(
     /** This chat's scheduled messages: the panel above the composer, which opens the sheet through [onScheduled]. */
     scheduled: List<ScheduledStore.Row> = emptyList(),
     onScheduled: () -> Unit = {},
+    /** Opened by a long press on the send button; the caller draws the [SendMenu]. */
+    sendMenu: SendMenuState,
 ) {
     val unencrypted = stringResource(R.string.send_unencrypted_message)
     @Suppress("NAME_SHADOWING")
@@ -296,7 +297,7 @@ fun Composer(
         )
     if (pills) {
         val fill = if (LocalFloatingBars.current) floatingPill(backdrop?.mode ?: BarBlur.OFF) else colors.surfaceContainer
-        SlateComposer(composer, input, onInputChange, contextPanels(composer, reply, privateTo, actions, scheduled, onScheduled), actions, recording, modifier, previews, panel, onPanel, panelShown, panelContent, insets, focus, mentions, newest, fill, backdrop, privateTo != null)
+        SlateComposer(composer, input, onInputChange, contextPanels(composer, reply, privateTo, actions, scheduled, onScheduled), actions, recording, modifier, previews, panel, onPanel, panelShown, panelContent, insets, focus, mentions, newest, fill, backdrop, privateTo != null, sendMenu)
         return
     }
     // glass bars: the same full-width panel, glass over the messages running under it (no rim, as Telegram's input panel)
@@ -322,7 +323,7 @@ fun Composer(
                     )
                 else -> {
                     val rec by recording.collectAsState()
-                    InputRow(composer, input, onInputChange, actions, rec, panel, previews, onPanel, focus, mentions, newest, privateTo != null)
+                    InputRow(composer, input, onInputChange, actions, rec, panel, previews, onPanel, focus, mentions, newest, privateTo != null, sendMenu)
                     // opaque also over glass, as Slate's panel
                     if (panelShown) Box(Modifier.background(panelFill)) { panelContent() }
                     BlockSwipeBack(panel != KeyboardPanel.NONE || rec.active)
@@ -378,6 +379,7 @@ private fun SlateComposer(
     fill: Color,
     backdrop: BarBackdrop?,
     textOnly: Boolean,
+    sendMenu: SendMenuState,
 ) {
     val colors = MaterialTheme.colorScheme
     // raised over the wallpaper (in the night style the plain surface equals it)
@@ -427,7 +429,7 @@ private fun SlateComposer(
                     )
                 else -> {
                     val rec by recording.collectAsState()
-                    InputRow(composer, input, onInputChange, actions, rec, panel, previews, onPanel, focus, mentions, newest, textOnly)
+                    InputRow(composer, input, onInputChange, actions, rec, panel, previews, onPanel, focus, mentions, newest, textOnly, sendMenu)
                     BlockSwipeBack(panel != KeyboardPanel.NONE || rec.active)
                 }
             }
@@ -458,6 +460,7 @@ private fun InputRow(
     newest: String?,
     /** A group private message: no attach button, no mic. */
     textOnly: Boolean,
+    sendMenu: SendMenuState,
 ) {
     val context = LocalContext.current
     val currentInput by rememberUpdatedState(input)
@@ -651,7 +654,7 @@ private fun InputRow(
             ) { send ->
                 if (send) {
                     val schedulable = composer.canSchedule && input.text.isNotBlank() && !locked && !recording.active && previews.isEmpty()
-                    SendButton(editing, schedulable, actions::scheduleMessage) { if (locked) actions.stopRecording(send = true) else send() }
+                    SendButton(editing, schedulable, sendMenu) { if (locked) actions.stopRecording(send = true) else send() }
                 } else if (!textOnly || recording.active) {
                     MicButton(recording, actions, onSlide = { slide = it }) { locked = true }
                 } else {
@@ -666,44 +669,29 @@ private fun InputRow(
 }
 
 /**
- * The send button: an IconButton's 48 dp target and 40 dp ripple, with Telegram's long-press menu holding "Schedule
- * message" while [schedulable].
+ * The send button: an IconButton's 48 dp target and 40 dp ripple; a long press opens [menu], which holds "Schedule
+ * message", while [schedulable].
  */
 @Composable
-private fun SendButton(editing: Boolean, schedulable: Boolean, onSchedule: () -> Unit, onSend: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).combinedClickable(
+private fun SendButton(editing: Boolean, schedulable: Boolean, menu: SendMenuState, onSend: () -> Unit) {
+    // the menu closes when scheduling stops being possible or the button goes
+    DisposableEffect(schedulable, menu) { onDispose { menu.open = false } }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier.onGloballyPositioned { menu.button = it }
+                .minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).combinedClickable(
                     role = Role.Button,
                     onLongClickLabel = if (schedulable) stringResource(R.string.tatrak_scheduled_menu) else null,
-                    onLongClick = if (schedulable) { { menu = true } } else null,
+                    onLongClick = if (schedulable) { { menu.open = true } } else null,
                     onClick = onSend,
                 ),
-        ) {
-            Icon(
-                painterResource(if (editing) R.drawable.ic_check_24dp else R.drawable.ic_send_24dp),
-                contentDescription = stringResource(R.string.tatrak_chat_send),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        // not focusable: the text field keeps focus, so an open keyboard stays up (as Telegram; issue #31)
-        DropdownMenu(
-            expanded = menu && schedulable,
-            onDismissRequest = { menu = false },
-            properties = PopupProperties(focusable = false),
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.tatrak_scheduled_menu)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_schedule_24dp), contentDescription = null) },
-                onClick = {
-                    menu = false
-                    onSchedule()
-                },
-            )
-        }
+    ) {
+        Icon(
+            painterResource(if (editing) R.drawable.ic_check_24dp else R.drawable.ic_send_24dp),
+            contentDescription = stringResource(R.string.tatrak_chat_send),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
