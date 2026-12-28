@@ -19,15 +19,23 @@ import android.os.Looper
 import android.os.Parcel
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.PreferenceManager
@@ -280,6 +288,74 @@ class PhotoDrawingTest {
         assertNotEquals(photos[1], model.previews[1])
         assertEquals(photos[2], model.previews[2])
         assertEquals("look here", model.input.text)
+    }
+
+    // --- the strip above the input field ------------------------------------------------------------
+
+    private fun photo(name: String) = Attachment.of(UUID.randomUUID(), file(name, picture(400, 300)), "image/jpeg")
+
+    private fun other(name: String, mime: String) =
+        Attachment.of(UUID.randomUUID(), File(app.cacheDir, name).apply { writeBytes(ByteArray(64)) }, mime)
+
+    private fun tagged(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test
+    fun thePencilIsOnlyOnPhotosThatCanBeDrawnOn() {
+        for (attachment in listOf(other("moving.gif", "image/gif"), other("clip.mp4", "video/mp4"), other("notes.pdf", "application/pdf"))) {
+            attach(attachment)
+            assertEquals("a pencil on ${attachment.mime}", 0, tagged(PENCIL))
+        }
+        attach(photo("photo.jpg"))
+        assertEquals("no pencil on the photo", 1, tagged(PENCIL))
+    }
+
+    @Test
+    fun aTapOnThePencilOpensTheDrawing() {
+        attach(photo("photo.jpg"))
+        compose.onNodeWithTag(PENCIL, useUnmergedTree = true).performTouchInput { click() }
+        settle()
+        assertEquals(1, count(AREA))
+        assertEquals(1, model.previews.size)
+    }
+
+    @Test
+    fun thePlayMarkIsOnlyOnVideos() {
+        for (attachment in listOf(photo("photo.jpg"), other("moving.gif", "image/gif"), other("notes.pdf", "application/pdf"))) {
+            attach(attachment)
+            assertEquals("a play mark on ${attachment.mime}", 0, tagged(PLAY))
+        }
+        attach(other("clip.mp4", "video/mp4"))
+        assertEquals("no play mark on the video", 1, tagged(PLAY))
+    }
+
+    /** The preview is 80 dp and its top right 36 dp remove it; the middle still opens the drawing. */
+    @Test
+    fun aTapNearTheCrossRemovesOnlyThatPhotoAndTheMiddleDraws() {
+        val photos = listOf(photo("photo1.jpg"), photo("photo2.jpg"))
+        attach(*photos.toTypedArray())
+        val preview = compose.onAllNodesWithContentDescription(DRAW)[0]
+        preview.assertWidthIsEqualTo(80.dp).assertHeightIsEqualTo(80.dp)
+        preview.performTouchInput { click(Offset(width - 33.dp.toPx(), 33.dp.toPx())) }
+        settle()
+        assertEquals("the tap opened the drawing", 0, count(AREA))
+        assertEquals(listOf(photos[1]), model.previews)
+        openDrawing()
+    }
+
+    @Test
+    fun theStripScrollsToANewPhotoButNotOnRemoval() {
+        val photos = (1..9).map { photo("photo$it.jpg") }
+        attach(*photos.take(8).toTypedArray())
+        attach(*photos.toTypedArray())
+        val removes = compose.onAllNodesWithContentDescription(app.getString(R.string.tatrak_chat_remove_attachment))
+        removes.onLast().assertIsDisplayed()
+        compose.runOnIdle { assertEquals(9, model.previews.size) }
+        removes.onLast().performClick()
+        settle()
+        assertEquals("the last photo was not in view", photos.take(8), model.previews)
+        removes.onFirst().performClick()
+        settle()
+        assertNotEquals("removing a photo scrolled to the start", photos[1], model.previews.first())
     }
 
     // --- leaving ----------------------------------------------------------------------------------
@@ -691,6 +767,9 @@ class PhotoDrawingTest {
 
     private companion object {
         const val DRAW = "Draw on the photo"
+        /** Test tags: the marks only repeat what the photo and its description say, so screen readers skip them. */
+        const val PENCIL = "preview_pencil"
+        const val PLAY = "preview_play"
         const val AREA = "Drawing area"
         const val UNDO = "Undo"
         const val DONE = "Done"

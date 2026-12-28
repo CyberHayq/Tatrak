@@ -1,5 +1,11 @@
 package am.cyberhayq.chat.ui.chat
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.lazy.rememberLazyListState
 import am.cyberhayq.chat.scheduled.ScheduledStore
 import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.ui.theme.TatrakStyle
@@ -967,11 +973,24 @@ private fun KeyboardHeight(ime: WindowInsets, target: WindowInsets, nav: WindowI
     SideEffect { if (keyboardSettled(bottom, targetBottom, navBottom)) onHeight(bottom - navBottom) }
 }
 
-/** Picked attachments waiting for Send: square previews with a remove button, file icon otherwise; a tap on a photo draws on it. */
+/**
+ * Picked attachments waiting for Send: square previews with a remove button, file icon otherwise. A tap on a photo draws on
+ * it, which its pencil shows; a video has a play mark. An attachment that was just added scrolls into view.
+ */
 @Composable
 private fun PreviewStrip(previews: List<String>, actions: ChatActions, modifier: Modifier) {
     val sizePx = with(LocalDensity.current) { PreviewSize.roundToPx() }
+    val view = LocalViewConfiguration.current
+    val touch = remember(view) { object : ViewConfiguration by view { override val minimumTouchTargetSize = DpSize(RemoveArea, RemoveArea) } }
+    val list = rememberLazyListState()
+    var count by remember { mutableIntStateOf(previews.size) }
+    LaunchedEffect(previews.size) {
+        val added = previews.size > count
+        count = previews.size
+        if (added) list.animateScrollToItem(previews.lastIndex)
+    }
     LazyRow(
+        state = list,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(start = 10.dp, end = 4.dp),
         modifier = modifier.padding(vertical = 6.dp),
@@ -999,29 +1018,38 @@ private fun PreviewStrip(previews: List<String>, actions: ChatActions, modifier:
                     val draw = stringResource(R.string.tatrak_drawing_photo)
                     // beside the remove button, not around it: that one's enlarged touch target would take the middle too
                     Box(Modifier.matchParentSize().clickable(role = Role.Button) { actions.drawOn(key) }.semantics { contentDescription = draw })
+                    PreviewMark(R.drawable.ic_edit_24dp, 26.dp, Modifier.align(Alignment.BottomStart).padding(4.dp).testTag("preview_pencil"))
                 }
-                Box(
-                    Modifier.align(Alignment.TopEnd)
-                        .padding(3.dp)
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f))
-                        .clickable(onClickLabel = stringResource(R.string.tatrak_chat_remove_attachment)) { actions.removePreview(key) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_close_24dp),
-                        contentDescription = stringResource(R.string.tatrak_chat_remove_attachment),
-                        tint = Color.White,
-                        modifier = Modifier.size(14.dp),
-                    )
+                if (remember(key) { actions.isVideo(key) }) {
+                    PreviewMark(R.drawable.ic_play_arrow_24dp, 32.dp, Modifier.align(Alignment.Center).testTag("preview_play"))
+                }
+                CompositionLocalProvider(LocalViewConfiguration provides touch) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd)
+                            .size(RemoveArea)
+                            .clickable(onClickLabel = stringResource(R.string.tatrak_chat_remove_attachment)) { actions.removePreview(key) },
+                        contentAlignment = Alignment.TopEnd,
+                    ) {
+                        PreviewMark(R.drawable.ic_close_24dp, 26.dp, Modifier.padding(4.dp), stringResource(R.string.tatrak_chat_remove_attachment))
+                    }
                 }
             }
         }
     }
 }
 
-private val PreviewSize = 56.dp
+/** A white icon on a dark circle, readable on any picture. */
+@Composable
+private fun PreviewMark(icon: Int, size: Dp, modifier: Modifier, description: String? = null) {
+    Box(modifier.size(size).background(Color.Black.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = description, tint = Color.White, modifier = Modifier.size(size * 0.6f))
+    }
+}
+
+private val PreviewSize = 80.dp
+
+/** Telegram's corner that removes a photo in its album preview; Compose's own 48 dp would reach the middle, which draws. */
+private val RemoveArea = 36.dp
 
 /** Holds the emoji picker between openings of the panel. */
 internal class EmojiPickerSlot {

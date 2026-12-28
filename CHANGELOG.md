@@ -55,6 +55,9 @@ nothing about them is requested or announced.
 - With floating bars the capsules have one clean outline. A second line used to show inside the tabs,
   the search field, the chat header, the selection bar and the profile's round buttons, and a line
   crossed the tabs in Media.
+- Previews of attached photos and files above the text field are larger. A pencil marks the photos you
+  can draw on, a triangle marks videos, and the cross is easier to hit. A newly added photo scrolls
+  into view.
 
 ## 0.9.0-beta.6
 

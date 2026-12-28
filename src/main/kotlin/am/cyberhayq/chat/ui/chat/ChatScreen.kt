@@ -300,6 +300,9 @@ interface ChatActions {
     /** Opens [PhotoDrawingScreen] for a picked photo. */
     fun drawOn(key: String) {}
 
+    /** Whether the picked attachment is a video, which gets a play mark. */
+    fun isVideo(key: String): Boolean = false
+
     /** Header call button; the classic audio / video call flow with its permission checks. */
     fun call(video: Boolean) {}
 

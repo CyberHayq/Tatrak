@@ -2688,6 +2688,9 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         viewModel.drawing = PhotoDrawing(photo.uuid)
     }
 
+    override fun isVideo(key: String): Boolean =
+        viewModel.previews.any { it.uuid.toString() == key && it.mime?.startsWith("video/") == true }
+
     /**
      * Picked files wait in the strip above the keyboard until Send, like the classic screen; only in the composer of
      * [chat], the chat they were picked in (see endPrivate). Before that chat is bound again (a recreation) they are

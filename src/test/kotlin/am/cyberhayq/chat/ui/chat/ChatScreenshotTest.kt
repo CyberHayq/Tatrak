@@ -1669,6 +1669,16 @@ class ChatScreenshotTest {
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
+    /** A photo (blue, white) has a pencil, a video a play mark, a file neither. */
+    private fun previewStrip(name: String, dark: Boolean) =
+        capture(name, darkTheme = dark, previews = listOf("p1", "w1", "v1", "f1", "p2")) { privateChat(it) }
+
+    @Test fun chatPreviewStrip() = previewStrip("chat_preview_strip", dark = false)
+
+    @Test @Config(qualifiers = "+night") fun chatPreviewStripNight() = previewStrip("chat_preview_strip_night", dark = true)
+
+    @Test @Config(qualifiers = "w360dp-h800dp-xxhdpi") fun chatPreviewStripNarrow() = previewStrip("chat_preview_strip_narrow", dark = false)
+
     /** A search result opened: the chat jumps to the message and flashes it. */
     @Test
     fun chatJumpToMessage() {
@@ -2612,7 +2622,16 @@ class ChatScreenshotTest {
             gradient(sizePx, if (uuid == "i1") 0xFF4A90C2.toInt() else 0xFFC27A4A.toInt())
 
         override suspend fun previewThumbnail(key: String, sizePx: Int): Bitmap? =
-            if (key == "p1") gradient(sizePx, 0xFF4A90C2.toInt()) else null
+            when (key.first()) {
+                'p' -> gradient(sizePx, 0xFF4A90C2.toInt())
+                'w' -> gradient(sizePx, 0xFFFFFFFF.toInt())
+                'v' -> gradient(sizePx, 0xFFC27A4A.toInt())
+                else -> null
+            }
+
+        override fun canDrawOn(key: String) = key.first() in "pw"
+
+        override fun isVideo(key: String) = key.first() == 'v'
 
         // voice-1 has its bars, voice-2 keeps the plain bar of a file that cannot be decoded
         override suspend fun loadWaveform(uuid: String): ByteArray =

@@ -273,6 +273,11 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   key-trust screen was open stays in the composer. If the chat no longer uses OMEMO when that screen
   returns, and the user did not turn it off there, nothing is sent and the files go back to the strip; so they do
   after Back on that screen, unless another chat was opened meanwhile. In an edit, a group private message, PGP or scheduling the files go alone.
+- The strip (`PreviewStrip` in `Composer.kt`; owner, 2026-12-28): previews of 80 dp. A pencil stands on
+  photos `PhotoDrawing.canDraw` accepts, a play mark on videos; both are only signs, the whole photo
+  opens the drawing. The top right 36 dp remove it: Telegram's corner in its album preview. A larger area,
+  Compose's default 48 dp included, covers the middle of the photo. When the number of
+  attachments grows, the strip scrolls to the last one.
 - A tap on a photo in the preview strip opens it for drawing with a finger (`PhotoDrawing`,
   `PhotoDrawingScreen`; owner, 2026-12-27): five colours, undo, done. The photo is decoded upright (all
   eight EXIF orientations) with a long side of at most 1920 px; beyond 21:9 (a long screenshot, sent
