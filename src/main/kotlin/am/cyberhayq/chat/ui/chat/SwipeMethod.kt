@@ -28,11 +28,12 @@ enum class SwipeMethod(
     companion object {
         const val KEY = "tatrak_swipe_method"
 
-        fun of(key: String?): SwipeMethod = entries.firstOrNull { it.key == key } ?: TELEGRAM
+        /** Signal until the user picks one; `preferences_interface.xml` holds the same default. */
+        fun of(key: String?): SwipeMethod = entries.firstOrNull { it.key == key } ?: SIGNAL
 
         @Composable fun remember(): SwipeMethod = of(rememberStringPreference(KEY))
     }
 }
 
 /** The method in force in a chat, provided by `ChatFragment` (one preference listener per screen). */
-val LocalSwipeMethod = staticCompositionLocalOf { SwipeMethod.TELEGRAM }
+val LocalSwipeMethod = staticCompositionLocalOf { SwipeMethod.of(null) }

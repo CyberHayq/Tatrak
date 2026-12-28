@@ -641,7 +641,7 @@ slop (up to about 45°) and so turned slightly diagonal scrolls into replies. Th
 `SwipeMethod` (`ui/chat/SwipeMethod.kt`, preference `tatrak_swipe_method` in Interface settings),
 read once per chat in `ChatFragment` and passed down as `LocalSwipeMethod`:
 
-| | Telegram (default) | Signal |
+| | Telegram | Signal (default since 2026-12-28) |
 |---|---|---|
 | Source | `ChatActivity.java` (`21f7d10`) | `ConversationItemSwipeCallback`, `ConversationSwipeAnimationHelper` (`515db93`) |
 | Direction | left | right |
@@ -656,7 +656,11 @@ it first (voice seek bar). In the Signal method the system back callback stays r
 edge gesture still plays the normal pop on release. Simplified: Signal's resistance curve past the
 trigger (`BubblePositionInterpolator`) is linear here, and neither method checks that the list is
 not still flinging (Telegram requires `SCROLL_STATE_IDLE`). Tests: `ChatScreenshotTest`
-`telegram*` / `signal*` swipe cases.
+`telegram*` / `signal*` swipe cases; the default in `SwipeMethodTest`.
+
+The owner made Signal the default on 2026-12-28; until 0.9.0 it was Telegram. An install that never stored a
+method changes with the update. Opening the Interface settings stores the value shown there, so such an install
+keeps Telegram, picked or not.
 
 ## Banners and status rows (2026-11-19)
 
