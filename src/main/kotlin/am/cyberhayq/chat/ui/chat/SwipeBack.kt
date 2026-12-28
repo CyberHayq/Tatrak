@@ -186,7 +186,8 @@ class SwipeBackLayout(
                 val dx = ev.rawX - downX
                 val dy = ev.rawY - downY
                 if (dx >= startSlop && abs(dx) / 3 > abs(dy)) {
-                    if (overChild?.invoke() == false) {
+                    // back may have got an owner since the finger came down (an edit from a hardware keyboard)
+                    if (levelAbove() || overChild?.invoke() == false) {
                         tracking = false
                         return false
                     }
@@ -218,9 +219,16 @@ class SwipeBackLayout(
         }
     }
 
-    /** The rest of the gesture arrives through the window (see [start]); this only keeps it. */
+    /**
+     * The rest of a started drag arrives through the window (see [start]); this only keeps it. A whole window also takes
+     * the touch no child took: without a touched child [onInterceptTouchEvent] sees only its first event, so the rest goes there.
+     */
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(ev: MotionEvent): Boolean = ev.actionMasked != MotionEvent.ACTION_DOWN
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) return !fragmentTransition && tracking
+        if (!fragmentTransition) onInterceptTouchEvent(ev)
+        return true
+    }
 
     /**
      * Starting back makes the FragmentManager take this view out of its container (it keeps
@@ -303,7 +311,7 @@ class SwipeBackLayout(
             }
             MotionEvent.ACTION_UP -> {
                 val vx = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
-                finish(shouldFinish(ev.rawX - downX, vx, swipeWidth))
+                finish(shouldFinish(ev.rawX - downX, vx, swipeWidth) && !levelAbove())
             }
             MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_CANCEL -> finish(false)

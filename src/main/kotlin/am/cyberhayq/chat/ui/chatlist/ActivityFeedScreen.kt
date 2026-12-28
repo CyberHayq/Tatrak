@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.activity.ActivityStore
+import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
@@ -28,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -45,7 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.siacs.conversations.R
 import kotlinx.coroutines.launch
@@ -82,16 +88,32 @@ internal fun ActivityFeedScreen(
     BackHandler(onBack = onBack)
     SwipeGate { false }
     val pager = rememberPagerState { ActivityFilter.entries.size }
+    val strip = rememberScrollState()
+    val onStrip = remember { booleanArrayOf(false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current.density
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
     TatrakScaffold(
         topBar = { TatrakTopBar(stringResource(R.string.tatrak_activity_title), onBack) },
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        // drawn in place of the chat list or Profile, so no SwipeBackLayout is around it: the swipe back is its own
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).claimHorizontalDrag(
+            canClaim = { dx ->
+                // right to left, the next page is on the left
+                dx > 0 && !(if (rtl) pager.canScrollForward else pager.canScrollBackward) &&
+                    !(onStrip[0] && if (rtl) strip.canScrollForward else strip.canScrollBackward)
+            },
+            onEnd = { velocity, dx -> if (SwipeBackLayout.shouldFinish(dx, velocity * density, view.width)) onBack() },
+            // the system's edge back took the finger and goes back itself
+            onCancel = {},
+        ),
         tabs = {
             PrimaryScrollableTabRow(
                 selectedTabIndex = pager.currentPage,
-                modifier = Modifier.windowInsetsPadding(sideInsets),
+                modifier = Modifier.windowInsetsPadding(sideInsets).trackTouch(onStrip),
+                scrollState = strip,
                 containerColor = tabFill,
                 edgePadding = 0.dp,
                 divider = {},

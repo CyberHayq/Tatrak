@@ -83,12 +83,19 @@ sources:
   The style card carousel keeps its own horizontal gesture.
 - The other separate activities use the same whole-activity mode (2026-12-17): `swipeBackWindow()`
   (`SwipeBack.kt`) puts the layout around the content that is already set. `composeOver` calls it for
-  its screens; folders, calls, profile, About, change password, contact and group details and channel
-  discovery call it themselves. An enabled back callback (unsaved folder, open search) stops the
+  its screens; folders, calls, profile, About, change password, contact and group details, channel
+  discovery and "Invite to server" (2026-12-28) call it themselves. An enabled back callback (unsaved folder, open search) stops the
   swipe, as does the open group name editor.
 - A child that claims the drag keeps it, so text fields and carousels work. The exception is a pager
   on its first page: it takes a rightward drag too, though it has nowhere to go. `SwipeGate` therefore
   also tells the layout (`overChild`) when the page may be left to the right.
+- Where no child takes the first touch (plain text, a picture, empty space), a whole-window layout takes
+  it and follows the drag by the same rules (`onTouchEvent`, 2026-12-28). The chat's layout does not.
+- Activity is not a window: `ChatListFragment` draws it in place of the chat list or Profile. Its swipe
+  back (2026-12-28) is `claimHorizontalDrag` over the whole page in `ActivityFeedScreen`: rightward only,
+  and only when neither the pager nor a touched tab strip can scroll that way. The page does not follow the
+  finger; on release `SwipeBackLayout.shouldFinish` decides (a third of the width or 3500 px/s). A
+  touch the system cancels, as its edge back does, closes nothing.
 - No swipe back on purpose: account editing (unsaved form), trust and certificate screens, the call,
   scanner, recorder, media viewer, maps, onboarding, backup import, update and storage screens.
 - Every translucent floating surface (composer, reply block, banner, voice bar, tabs pill, header pieces,

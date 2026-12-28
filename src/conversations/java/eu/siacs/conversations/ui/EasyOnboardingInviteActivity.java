@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.ui.chat.SwipeBackKt;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -36,6 +37,7 @@ public class EasyOnboardingInviteActivity extends XmppActivity {
     public void onCreate(final Bundle bundle) {
         super.onCreate(bundle);
         this.binding = DataBindingUtil.setContentView(this, R.layout.activity_easy_invite);
+        SwipeBackKt.swipeBackWindow(this); // Tatrak
         setSupportActionBar(binding.toolbar);
         configureActionBar(getSupportActionBar(), true);
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());

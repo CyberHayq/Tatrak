@@ -211,7 +211,7 @@ is still pending. Planned features have no committed release dates.
 | Chat screen, light and dark themes, accent colours and chat wallpapers | ✅ Verified |
 | A chosen action for a swipe on a chat in the list: folders, archive, pin, read, mute or delete | 🧪 In testing |
 | Drawing with a finger on an attached photo before sending it | 🧪 In testing |
-| Swipe back one level from Settings, folders, calls, details, search, media and About | 🧪 In testing |
+| Swipe back one level from Settings, folders, calls, details, search, media, About, Activity and Invite to server | 🧪 In testing |
 | Media, Files and Audio tabs in the chat list search, filtered by file name | 🧪 In testing |
 | Videos play in the app's own viewer and start at once when opened from the chat (a setting also starts the ones you swipe to): pinch to zoom, a list of speeds from 0.5× to 2×; unzoomed, a double tap on the left or right side jumps 10 seconds and one in the middle zooms in, and a double tap on a zoomed video goes back to fit | 🧪 In testing |
 | Optional time zone in each account's profile, used in one-to-one night-time hints | 🧪 In testing |

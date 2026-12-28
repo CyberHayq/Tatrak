@@ -10,6 +10,8 @@ import am.cyberhayq.chat.ui.theme.TatrakStyle
 import android.Manifest
 import android.os.Looper
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.PreferenceManager
@@ -33,6 +36,7 @@ import eu.siacs.conversations.xmpp.Jid
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -296,6 +300,121 @@ class MainMenuTest {
         compose.onRoot().performTouchInput { swipeRight() }
         settle()
         assertEquals("still on Profile", 0, count(R.string.tatrak_my_profile))
+    }
+
+    private fun openActivityFromProfile() {
+        start(dock = arrayOf(MainTab.CHATS, MainTab.PROFILE))
+        openProfile()
+        tap(R.string.tatrak_activity_title)
+        assertActivityPage(R.string.tatrak_tab_all)
+    }
+
+    /** Its tabs tell Activity from the Profile page, which has an entry of the same name. */
+    private fun assertActivityPage(tab: Int) {
+        assertEquals("Activity is closed", 1, count(R.string.tatrak_activity_invitations))
+        compose.onNodeWithText(text(tab)).assertIsSelected()
+    }
+
+    private fun assertBackOnProfile() {
+        assertEquals("Activity is still open", 0, count(R.string.tatrak_activity_invitations))
+        assertOffered(R.string.scan_qr_code)
+    }
+
+    /** A drag across the window at [y] of its height, from and to parts of its width. */
+    private fun drag(from: Float, to: Float, y: Float = 0.5f, toY: Float = y, millis: Long = 200) {
+        compose.onRoot().performTouchInput { swipe(Offset(width * from, height * y), Offset(width * to, height * toY), millis) }
+        settle()
+    }
+
+    /** The main tabs stay where they were: the swipe is not theirs too. */
+    @Test
+    fun aSwipeOnActivitysFirstPageGoesBackToProfile() {
+        openActivityFromProfile()
+        drag(0.2f, 0.8f)
+        assertBackOnProfile()
+    }
+
+    /** Nothing but Activity itself is under the finger there: its pager begins below the tabs. */
+    @Test
+    fun aSwipeOnActivitysTitleGoesBackToo() {
+        openActivityFromProfile()
+        val title = compose.onNodeWithText(text(R.string.tatrak_activity_title)).fetchSemanticsNode().boundsInRoot.center.y
+        val height = compose.onRoot().fetchSemanticsNode().size.height
+        drag(0.3f, 0.9f, y = title / height)
+        assertBackOnProfile()
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun aSwipeOnActivitysFirstPageGoesBackOnAndroid11() = aSwipeOnActivitysFirstPageGoesBackToProfile()
+
+    /** Without a bottom bar Activity opens over the chat list. */
+    @Test
+    fun aSwipeOutOfActivityReturnsToTheChatList() {
+        val service = checkNotNull(ReviewFlowsTest.Host.service)
+        service.chat(service.a, Jid.of("friend@example.com"))
+        start(TatrakStyle.TELEGRAM, floating = false)
+        compose.onNodeWithContentDescription(text(R.string.tatrak_open_menu)).performClick()
+        settle()
+        tap(R.string.tatrak_activity_title)
+        assertActivityPage(R.string.tatrak_tab_all)
+        drag(0.2f, 0.8f)
+        assertEquals("Activity is still open", 0, count(R.string.tatrak_activity_invitations))
+        compose.onNodeWithText("friend", substring = true, ignoreCase = true).assertExists()
+    }
+
+    @Test
+    fun onALaterPageOfActivityTheSwipeTurnsToThePreviousOne() {
+        openActivityFromProfile()
+        tap(R.string.tatrak_activity_contact_requests)
+        assertActivityPage(R.string.tatrak_activity_contact_requests)
+        drag(0.2f, 0.8f)
+        assertActivityPage(R.string.tatrak_activity_invitations)
+        drag(0.2f, 0.8f)
+        assertActivityPage(R.string.tatrak_tab_all)
+    }
+
+    @Test
+    fun aLeftwardSwipeTurnsActivitysPageOnly() {
+        openActivityFromProfile()
+        drag(0.8f, 0.2f)
+        assertActivityPage(R.string.tatrak_activity_invitations)
+    }
+
+    @Test
+    fun aShortOrVerticalDragLeavesActivityOpen() {
+        openActivityFromProfile()
+        drag(0.2f, 0.4f, millis = 2_000)
+        assertActivityPage(R.string.tatrak_tab_all)
+        drag(0.4f, 0.5f, y = 0.3f, toY = 0.8f)
+        assertActivityPage(R.string.tatrak_tab_all)
+    }
+
+    /** As the system does when its own back gesture takes the finger: that back must stay the only one. */
+    @Test
+    fun aCancelledSwipeLeavesActivityOpen() {
+        openActivityFromProfile()
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.2f, centerY))
+            repeat(12) { moveBy(Offset(width * 0.05f, 0f)) }
+            cancel()
+        }
+        settle()
+        assertActivityPage(R.string.tatrak_tab_all)
+    }
+
+    /** The four tabs are wider than a phone: a drag on them scrolls them back first. */
+    @Test
+    fun aSwipeOnActivitysScrolledTabsScrollsThem() {
+        openActivityFromProfile()
+        fun allTab() = compose.onNodeWithText(text(R.string.tatrak_tab_all)).fetchSemanticsNode()
+        val tabs = allTab().boundsInRoot.center.y / compose.onRoot().fetchSemanticsNode().size.height
+        val start = allTab().positionInRoot.x
+        drag(0.8f, 0.2f, y = tabs)
+        assertTrue("the tabs do not scroll", allTab().positionInRoot.x < start)
+        drag(0.2f, 0.8f, y = tabs)
+        assertActivityPage(R.string.tatrak_tab_all)
+        assertEquals(start, allTab().positionInRoot.x, 1f)
     }
 
     @Test

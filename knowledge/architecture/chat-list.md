@@ -152,7 +152,8 @@ keep their initials without requesting a photo.
   version line when the window is too short for them (2026-12-08).[^screen]
 - Activity opens from the menu entry or the pending-events row. It filters invitation, contact request
   and current account problem rows across all accounts. Back restores the chat list's saved state.
-  Its tabs support horizontal swipes and use the same bar styles as Calls.
+  Its tabs support horizontal swipes and use the same bar styles as Calls; a rightward swipe on the first
+  tab goes back (2026-12-28, see [theming](theming.md)).
   A contact request waiting for server redelivery can be dismissed locally. Room-mediated
   invitations show the reported inviter's address and initials.
   Activity feed.

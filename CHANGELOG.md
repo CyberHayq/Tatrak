@@ -5,6 +5,8 @@
 - Blogs: a sideways swipe turns Subscriptions, Contacts and My blog, and goes to the neighbour tab of
   the bottom bar only past the first or the last of them. The names stay on one line, and the strip
   scrolls when they do not fit.
+- Swipe right to go back from Activity and from "Invite to server" too (issue #28). In Activity the
+  swipe goes back from the first tab; on the other tabs it turns to the previous one.
 
 ## 0.9.0-beta.7
 

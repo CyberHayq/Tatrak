@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,11 @@ class SwipeBackWindowTest {
     /** Unsaved changes, an open search: back is theirs, so is the swipe. */
     @Test fun aScreenThatOwnsBackStays() = swipe(page = 0, closes = false, ownsBack = true)
 
+    /** An edit made while the finger is already down (a hardware keyboard): its question must not be skipped. */
+    @Test fun aScreenThatStartsToOwnBackBeforeTheDragStays() = swipe(page = 0, closes = false, ownsBackAt = 1)
+
+    @Test fun aScreenThatStartsToOwnBackDuringTheDragStays() = swipe(page = 0, closes = false, ownsBackAt = 25)
+
     /** A fast drag whose first move is past the swipe's slop: the pager has not claimed it yet. */
     @Test fun fastDragOnTheSecondPageStays() = swipe(page = 1, closes = false, steps = 3)
 
@@ -55,7 +61,7 @@ class SwipeBackWindowTest {
 
     @Test fun rightToLeftLastPageCloses() = swipe(page = 1, closes = true, rtl = true, endPage = 1)
 
-    private fun swipe(page: Int, closes: Boolean, ownsBack: Boolean = false, steps: Int = 30, rtl: Boolean = false, endPage: Int = 0) {
+    private fun swipe(page: Int, closes: Boolean, ownsBack: Boolean = false, ownsBackAt: Int? = null, steps: Int = 30, rtl: Boolean = false, endPage: Int = 0) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         try {
@@ -74,7 +80,10 @@ class SwipeBackWindowTest {
             val width = window.width
             send(activity, MotionEvent.ACTION_DOWN, width * 0.2f)
             // in small steps the pager passes its own, smaller slop and claims the drag first
-            for (step in 1..steps) send(activity, MotionEvent.ACTION_MOVE, width * (0.2f + step * 0.6f / steps))
+            for (step in 1..steps) {
+                if (step == ownsBackAt) activity.onBackPressedDispatcher.addCallback(activity) {}
+                send(activity, MotionEvent.ACTION_MOVE, width * (0.2f + step * 0.6f / steps))
+            }
             send(activity, MotionEvent.ACTION_UP, width * 0.8f)
             frames()
             assertEquals(closes, activity.isFinishing)
