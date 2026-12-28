@@ -95,6 +95,10 @@ pointer here. When every rule earns its place, the owner raises the limit.
   log of the files, their issue tracker), so Tatrak does not repeat bugs they already fixed (owner,
   2026-11-24). The plan or report says what was read and what was taken from it. The
   `../telegram-ref` clone is shallow: read Telegram's history on GitHub (`gh api`).
+- Where to look first (owner, 2026-12-29): for anything in the interface, Telegram; for anything about
+  security (locks, keys, passwords, backups, what notifications reveal), Molly and Signal, then SimpleX,
+  Element X, Wire, Threema, Briar and monocles, Telegram last. The report names each one read and each one
+  skipped (clones and revisions: `knowledge/project/reference-sources.md`).
 - Any change to the UI, a gesture or an animation starts from Telegram's own values (owner,
   2026-12-27): read them in its code (distances, thresholds, velocities, durations, easing, haptics,
   and what happens in which order), and propose them to the owner next to Tatrak's current ones, with
