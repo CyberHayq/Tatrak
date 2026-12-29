@@ -107,6 +107,8 @@ binding. `AGENTS.md` keeps the short form; "Parallel work" there has the heavy-j
 - When Codex is out of limits, do not start an Opus instance in its place: run the Claude
   reviewers that are due, mark the Codex one "deferred (Codex limit)" and tell the owner. A Claude
   review runs instead only when the owner asks for it, and is recorded as a Claude review.
+- Work that Codex has not reviewed, for whatever reason, goes on the list "Not checked by Codex yet" in the backlog in the
+  same commit (owner, 2026-12-29); look at the list whenever Codex is available again.
 - The `Outcome:` lines (next rule) are the data for this table. Record in `knowledge/log.md` when
   a choice fails, and change the table.
 - To check the table against data, every `knowledge/log.md` entry for a piece of work ends with
