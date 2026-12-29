@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.lock
 
 import am.cyberhayq.chat.microblog.BlogAlerts
+import am.cyberhayq.chat.notifications.NotificationContent
 import am.cyberhayq.chat.storage.DatabaseStorage
 import am.cyberhayq.chat.storage.DatabaseStorageActivity
 import am.cyberhayq.chat.ui.chat.VoiceSession
@@ -109,8 +110,12 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
         }
         main.removeCallbacks(timeUp)
         alarmSet = false
-        // what an earlier process left is redrawn by the service, or removed by the alarm that process set
         drawnLocked = locked()
+        // an earlier process may have ended unlocked and without an alarm; the service posts the unread messages again
+        if (drawnLocked) {
+            NotificationContent.removeStale(app, NotificationService.NOTIFICATION_ID)
+            BlogAlerts.redraw(app)
+        }
     }
 
     // What may be shown

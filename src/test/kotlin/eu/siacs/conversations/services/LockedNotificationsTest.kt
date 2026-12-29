@@ -458,13 +458,41 @@ class LockedNotificationsTest {
 
     /** The new process has no message for it, so it cannot be redrawn without its text. */
     @Test fun aNotificationLeftFromAnEarlierProcessGoesWithTheLock() {
-        react()
+        unlockedWithService()
+        lockComes()
+        react() // drawn without its text, so the start of the next process leaves it
+        PlannedAppLock.serviceStopped(service)
         assertEquals(1, chats().size)
         service = Service(app)
         unlockedWithService()
         assertEquals("not by unlocking", 1, chats().size)
         lockComes()
         assertEquals(0, chats().size)
+    }
+
+    /** It ended with Tatrak on screen, so no alarm was set; the new one starts locked. */
+    @Test fun textsOfAProcessThatEndedUnlockedGoAsTheNextOneStarts() {
+        unlockedWithService()
+        receive()
+        react()
+        blogPost()
+        PlannedAppLock.serviceStopped(service)
+        assertShows("secret", chats() + blogs())
+        PlannedAppLock.start(app)
+        idle()
+        assertHides(Regex("secret"), all())
+        assertEquals("buttons", emptyList<String>(), chats().flatMap(::buttons))
+        later()
+        assertHides(Regex("secret"), all())
+        assertShows("friend", blogs())
+    }
+
+    @Test fun aRestartWithoutAPinTakesNothingAway() {
+        receive()
+        blogPost()
+        PlannedAppLock.start(app)
+        later()
+        assertShows("secret", chats() + blogs())
     }
 
     @Test fun changingTheChoiceRedrawsInSilence() {

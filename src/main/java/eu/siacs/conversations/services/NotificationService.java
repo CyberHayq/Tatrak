@@ -110,7 +110,7 @@ public class NotificationService {
     private static final String MISSED_CALLS_GROUP = "eu.siacs.conversations.missed_calls";
     private static final int NOTIFICATION_ID_MULTIPLIER = 1024 * 1024;
     static final int FOREGROUND_NOTIFICATION_ID = NOTIFICATION_ID_MULTIPLIER * 4;
-    private static final int NOTIFICATION_ID = NOTIFICATION_ID_MULTIPLIER * 2;
+    public static final int NOTIFICATION_ID = NOTIFICATION_ID_MULTIPLIER * 2; // Tatrak: public
     private static final int ERROR_NOTIFICATION_ID = NOTIFICATION_ID_MULTIPLIER * 6;
     private static final int INCOMING_CALL_NOTIFICATION_ID = NOTIFICATION_ID_MULTIPLIER * 8;
     public static final int ONGOING_CALL_NOTIFICATION_ID = NOTIFICATION_ID_MULTIPLIER * 10;
@@ -1072,10 +1072,11 @@ public class NotificationService {
             } else {
                 refusedReplies.clear();
             }
-            // with none, it would take away what an earlier process left
+            // with none, unlocking would take away what an earlier process left
             if (!notifications.isEmpty()) updateNotification(false);
-            if (!NotificationContent.removeStale(mXmppConnectionService, NOTIFICATION_ID)
-                    .isEmpty()) {
+            if ((choice || !notifications.isEmpty())
+                    && !NotificationContent.removeStale(mXmppConnectionService, NOTIFICATION_ID)
+                            .isEmpty()) {
                 new Handler(Looper.getMainLooper())
                         .postDelayed(this::updateNotification, NotificationContent.RETURN_MS);
             }
