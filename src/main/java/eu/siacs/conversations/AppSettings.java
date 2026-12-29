@@ -56,7 +56,12 @@ public class AppSettings {
     public static final String OMEMO = "omemo";
     public static final String ALLOW_SCREENSHOTS = "allow_screenshots";
     public static final String HISTORY_NOTICES = "tatrak_history_notices";
+    // Tatrak: the switch NOTIFICATION_CONTENT replaced; it counts until there is a choice
     public static final String HIDE_NOTIFICATION_TEXT = "tatrak_hide_notification_text";
+    public static final String NOTIFICATION_CONTENT = "tatrak_notification_content";
+    public static final String NOTIFICATION_CONTENT_ALL = "all";
+    public static final String NOTIFICATION_CONTENT_NAME = "name";
+    public static final String NOTIFICATION_CONTENT_NONE = "none";
     // Tatrak: notifications for reactions to our own messages
     public static final String REACTION_NOTIFICATIONS = "tatrak_reaction_notifications";
     public static final String RINGTONE = "call_ringtone";
@@ -172,8 +177,16 @@ public class AppSettings {
         return getBooleanPreference(HISTORY_NOTICES, R.bool.tatrak_history_notices);
     }
 
-    public boolean isHideNotificationText() {
-        return getBooleanPreference(HIDE_NOTIFICATION_TEXT, R.bool.tatrak_hide_notification_text);
+    // Tatrak: what a notification may show: name and message, only the name, or neither
+    public String getNotificationContent() {
+        final var preferences = PreferenceManager.getDefaultSharedPreferences(context);
+        final String choice = preferences.getString(NOTIFICATION_CONTENT, null);
+        if (choice != null) {
+            return choice;
+        }
+        return preferences.getBoolean(HIDE_NOTIFICATION_TEXT, false)
+                ? NOTIFICATION_CONTENT_NAME
+                : NOTIFICATION_CONTENT_ALL;
     }
 
     // Tatrak: notifications for reactions to our own messages

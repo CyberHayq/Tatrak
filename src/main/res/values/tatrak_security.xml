@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <bool name="tatrak_hide_notification_text">false</bool>
-    <string name="tatrak_hide_notification_text">Hide message text in notifications</string>
-    <string name="tatrak_hide_notification_text_summary">Notifications show only the chat name and the number of new messages. Reply and mark-as-read buttons are not shown.</string>
+    <string name="tatrak_notification_content">Show in notifications</string>
+    <string name="tatrak_notification_content_summary">%1$s. The call screen always shows who is calling.</string>
+    <string name="tatrak_notification_content_all">Name and message</string>
+    <string name="tatrak_notification_content_name">Name only</string>
+    <string name="tatrak_notification_content_none">No name or message</string>
     <bool name="tatrak_scheduled_ask_new_keys">false</bool>
     <string name="tatrak_scheduled_ask_new_keys">Ask before sending scheduled messages to new keys</string>
     <string name="tatrak_scheduled_ask_new_keys_summary">When a chat has a key you have not decided on, a scheduled message is not sent on its own. When off, it goes to trusted devices only and you get a notification.</string>
+    <string-array name="tatrak_notification_content_entries">
+        <item>@string/tatrak_notification_content_all</item>
+        <item>@string/tatrak_notification_content_name</item>
+        <item>@string/tatrak_notification_content_none</item>
+    </string-array>
+    <string-array name="tatrak_notification_content_values" translatable="false">
+        <item>all</item>
+        <item>name</item>
+        <item>none</item>
+    </string-array>
 </resources>

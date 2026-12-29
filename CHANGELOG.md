@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Notifications: choose what they show in Settings, Notifications: name and message, only the name, or neither. With
+  neither, incoming calls show no name either; the call screen still does. This replaces "Hide message text in
+  notifications", and your setting carries over. "Name only" now has the reply and mark-as-read buttons.
 - Activity can be a tab of the bottom bar: add it in the bar's editor. Its icon shows how many invitations and contact
   requests wait. A sideways swipe turns its sections first, then goes to the neighbour tab.
 - Swipe to reply now works as in Signal by default: swipe a message right to reply, and leave the chat with the system

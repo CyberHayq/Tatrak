@@ -13,6 +13,7 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import com.google.common.base.Optional;
 import eu.siacs.conversations.AppSettings;
@@ -58,6 +59,11 @@ public class NotificationsSettingsFragment extends XmppPreferenceFragment {
             @Nullable final Bundle savedInstanceState, final @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences_notifications, rootKey);
         findPreference("tatrak_blog_alerts").setVisible(am.cyberhayq.chat.microblog.Blogs.getEnabled()); // Tatrak
+        // Tatrak: shows the choice in force without storing it
+        final ListPreference notificationContent = findPreference(AppSettings.NOTIFICATION_CONTENT);
+        notificationContent.setPersistent(false);
+        notificationContent.setValue(appSettings().getNotificationContent());
+        notificationContent.setPersistent(true);
         final var messageNotificationSettings = findPreference("message_notification_settings");
         final var fullscreenNotification = findPreference("fullscreen_notification");
         final var notificationRingtone = findPreference(AppSettings.NOTIFICATION_RINGTONE);

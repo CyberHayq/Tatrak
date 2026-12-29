@@ -2,6 +2,8 @@ package eu.siacs.conversations.services;
 
 import static eu.siacs.conversations.utils.Compatibility.s;
 
+import am.cyberhayq.chat.lock.AppLock;
+import am.cyberhayq.chat.notifications.NotificationContent;
 import am.cyberhayq.chat.notifications.ReactionNotifications;
 import am.cyberhayq.chat.ui.settings.LanguageSettingsKt;
 import android.Manifest;
@@ -23,8 +25,11 @@ import android.media.AudioManager;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.PreferenceManager;
 import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.text.SpannableString;
 import android.text.style.StyleSpan;
 import android.util.DisplayMetrics;
@@ -80,6 +85,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -131,6 +137,8 @@ public class NotificationService {
     private volatile Context tatrakLanguage;
     // Tatrak: the in-app language tatrakLanguage was made for (empty: the system's)
     private LocaleListCompat tatrakLocales = LocaleListCompat.getEmptyLocaleList();
+    // Tatrak: chats whose reply from the notification the app lock refused; guarded by notifications
+    private final Set<String> refusedReplies = new HashSet<>();
 
     NotificationService(final XmppConnectionService service) {
         this.mXmppConnectionService = service;
@@ -633,7 +641,10 @@ public class NotificationService {
         final int failedDeliveries = conversation.countFailedDeliveries();
         final Notification notification =
                 new Builder(mXmppConnectionService, "delivery_failed")
-                        .setContentTitle(conversation.getName())
+                        .setContentTitle(
+                                NotificationContent.showsName(mXmppConnectionService)
+                                        ? conversation.getName()
+                                        : tatrakLanguage().getString(R.string.app_name))
                         .setAutoCancel(true)
                         .setSmallIcon(R.drawable.ic_error_24dp)
                         .setContentText(
@@ -711,14 +722,19 @@ public class NotificationService {
             builder.setContentTitle(
                     tatrakLanguage().getString(R.string.rtp_state_incoming_call));
         }
-        final Contact contact = id.getContact();
-        builder.setLargeIcon(
-                mXmppConnectionService
-                        .getAvatarService()
-                        .get(contact, AvatarService.getSystemUiAvatarSize(mXmppConnectionService)));
-        final Uri systemAccount = contact.getSystemAccount();
-        if (systemAccount != null) {
-            builder.addPerson(systemAccount.toString());
+        if (NotificationContent.showsName(mXmppConnectionService)) { // Tatrak: only the condition
+            final Contact contact = id.getContact();
+            builder.setLargeIcon(
+                    mXmppConnectionService
+                            .getAvatarService()
+                            .get(
+                                    contact,
+                                    AvatarService.getSystemUiAvatarSize(mXmppConnectionService)));
+            final Uri systemAccount = contact.getSystemAccount();
+            if (systemAccount != null) {
+                builder.addPerson(systemAccount.toString());
+            }
+            builder.setContentText(id.account.getRoster().getContact(id.with).getDisplayName());
         }
         if (!onlyAlertOnce) {
             final var appSettings = new AppSettings(mXmppConnectionService);
@@ -729,7 +745,6 @@ public class NotificationService {
             builder.setVibrate(CALL_PATTERN);
         }
         builder.setOnlyAlertOnce(onlyAlertOnce);
-        builder.setContentText(id.account.getRoster().getContact(id.with).getDisplayName());
         builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
         builder.setPriority(NotificationCompat.PRIORITY_HIGH);
         builder.setCategory(NotificationCompat.CATEGORY_CALL);
@@ -787,7 +802,9 @@ public class NotificationService {
                 builder.setContentTitle(tatrakLanguage().getString(R.string.ongoing_call));
             }
         }
-        builder.setContentText(id.account.getRoster().getContact(id.with).getDisplayName());
+        if (NotificationContent.showsName(mXmppConnectionService)) { // Tatrak: only the condition
+            builder.setContentText(id.account.getRoster().getContact(id.with).getDisplayName());
+        }
         builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
         builder.setPriority(NotificationCompat.PRIORITY_HIGH);
         builder.setCategory(NotificationCompat.CATEGORY_CALL);
@@ -1011,6 +1028,9 @@ public class NotificationService {
     }
 
     private void markAsReadIfHasDirectReply(final ArrayList<Message> messages) {
+        if (AppLock.locked()) { // Tatrak: whoever dismisses it may not be the user
+            return;
+        }
         if (messages != null && !messages.isEmpty()) {
             Message last = messages.get(messages.size() - 1);
             if (last.getStatus() != Message.STATUS_RECEIVED) {
@@ -1036,6 +1056,60 @@ public class NotificationService {
     public void updateNotification(final Runnable change) {
         synchronized (notifications) {
             change.run();
+            updateNotification(false);
+        }
+    }
+
+    /**
+     * Tatrak: draws everything again without a sound, after Tatrak locked or unlocked and after another choice of what
+     * notifications show. With the lock a chat's notification that is not on the stack (left by an earlier process)
+     * goes: its text cannot be taken out.
+     */
+    public void redraw(final boolean locked, final boolean choice) {
+        synchronized (notifications) {
+            if (locked) {
+                removeMessages(mXmppConnectionService, notifications.keySet());
+            } else {
+                refusedReplies.clear();
+            }
+            // with none, it would take away what an earlier process left
+            if (!notifications.isEmpty()) updateNotification(false);
+            if (!NotificationContent.removeStale(mXmppConnectionService, NOTIFICATION_ID)
+                    .isEmpty()) {
+                new Handler(Looper.getMainLooper())
+                        .postDelayed(this::updateNotification, NotificationContent.RETURN_MS);
+            }
+        }
+        if (choice) {
+            synchronized (mMissedCalls) {
+                updateMissedCallNotifications(mMissedCalls.keySet(), true);
+            }
+        }
+    }
+
+    /** Tatrak: removes the messages' notifications except those of the chats in keep; needs no service. */
+    public static void removeMessages(final Context context, final Set<String> keep) {
+        final var notificationManager = context.getSystemService(NotificationManager.class);
+        try {
+            for (final StatusBarNotification shown : notificationManager.getActiveNotifications()) {
+                // the group's summary has no tag, and removing it takes the whole group along
+                final boolean keeps =
+                        shown.getTag() == null ? !keep.isEmpty() : keep.contains(shown.getTag());
+                if (shown.getId() == NOTIFICATION_ID && !keeps) {
+                    notificationManager.cancel(shown.getTag(), NOTIFICATION_ID);
+                }
+            }
+        } catch (final RuntimeException e) {
+            Log.d(Config.LOGTAG, "unable to remove notifications", e);
+        }
+    }
+
+    /** Tatrak: the app lock refused a reply; its notification says so, which also ends the reply field's spinner. */
+    void replyRefused(final String conversation) {
+        synchronized (notifications) {
+            if (AppLock.locked()) { // else the next lock would show it
+                refusedReplies.add(conversation);
+            }
             updateNotification(false);
         }
     }
@@ -1089,15 +1163,24 @@ public class NotificationService {
                         modifyForSoundVibrationAndLight(singleBuilder, notifyThis, preferences);
                         singleBuilder.setGroup(MESSAGES_GROUP);
                         setNotificationColor(singleBuilder);
+                        NotificationContent.mark( // Tatrak
+                                mXmppConnectionService, singleBuilder.getExtras());
                         notify(entry.getKey(), NOTIFICATION_ID, singleBuilder.build());
                     }
                 }
+                NotificationContent.mark(mXmppConnectionService, mBuilder.getExtras()); // Tatrak
                 notify(NOTIFICATION_ID, mBuilder.build());
             }
         }
     }
 
     private void updateMissedCallNotifications(final Set<Conversational> update) {
+        updateMissedCallNotifications(update, false);
+    }
+
+    // Tatrak: silent for a redraw
+    private void updateMissedCallNotifications(
+            final Set<Conversational> update, final boolean silent) {
         if (mMissedCalls.isEmpty()) {
             cancel(MISSED_CALL_NOTIFICATION_ID);
             return;
@@ -1115,6 +1198,9 @@ public class NotificationService {
                     final MissedCallsInfo info = mMissedCalls.get(conversation);
                     if (info != null) {
                         final Notification notification = missedCall(conversation, info);
+                        if (silent) {
+                            notification.flags |= Notification.FLAG_ONLY_ALERT_ONCE;
+                        }
                         notify(conversation.getUuid(), MISSED_CALL_NOTIFICATION_ID, notification);
                     }
                 }
@@ -1187,6 +1273,9 @@ public class NotificationService {
 
     private Notification missedCallsSummary() {
         final Builder publicBuilder = buildMissedCallsSummary(true);
+        if (!NotificationContent.showsName(mXmppConnectionService)) { // Tatrak
+            return publicBuilder.build();
+        }
         final Builder builder = buildMissedCallsSummary(false);
         builder.setPublicVersion(publicBuilder.build());
         return builder.build();
@@ -1242,6 +1331,9 @@ public class NotificationService {
 
     private Notification missedCall(final Conversational conversation, final MissedCallsInfo info) {
         final Builder publicBuilder = buildMissedCall(conversation, info, true);
+        if (!NotificationContent.showsName(mXmppConnectionService)) { // Tatrak
+            return publicBuilder.build();
+        }
         final Builder builder = buildMissedCall(conversation, info, false);
         builder.setPublicVersion(publicBuilder.build());
         return builder.build();
@@ -1306,13 +1398,34 @@ public class NotificationService {
         setNotificationColor(builder);
     }
 
-    // Tatrak: Config's compile-time switch, or the user's setting
+    // Tatrak: Config's compile-time switch, the user's choice, or the app lock
     private boolean hideMessageText() {
-        return Config.HIDE_MESSAGE_TEXT_IN_NOTIFICATION
-                || new AppSettings(mXmppConnectionService).isHideNotificationText();
+        return !NotificationContent.showsText(mXmppConnectionService);
+    }
+
+    // Tatrak: the group's summary when notifications show no names
+    private Builder buildNamelessSummary(final boolean notify) {
+        final int count = notifications.values().stream().mapToInt(List::size).sum();
+        final String text =
+                tatrakLanguage()
+                        .getResources()
+                        .getQuantityString(R.plurals.x_messages, count, count);
+        return new NotificationCompat.Builder(
+                        mXmppConnectionService,
+                        notify ? MESSAGES_NOTIFICATION_CHANNEL : "silent_messages")
+                .setContentTitle(tatrakLanguage().getString(R.string.app_name))
+                .setContentText(text)
+                .setContentIntent(createOpenConversationsIntent())
+                .setGroupSummary(true)
+                .setGroup(MESSAGES_GROUP)
+                .setDeleteIntent(createDeleteIntent(null))
+                .setSmallIcon(R.drawable.ic_app_icon_notification);
     }
 
     private Builder buildMultipleConversation(final boolean notify) {
+        if (!NotificationContent.showsName(mXmppConnectionService)) { // Tatrak
+            return buildNamelessSummary(notify);
+        }
         final Builder mBuilder =
                 new NotificationCompat.Builder(
                         mXmppConnectionService,
@@ -1389,14 +1502,23 @@ public class NotificationService {
             return notificationBuilder;
         }
         final Conversation conversation = (Conversation) messages.get(0).getConversation();
-        notificationBuilder.setLargeIcon(
-                mXmppConnectionService
-                        .getAvatarService()
-                        .get(
-                                conversation,
-                                AvatarService.getSystemUiAvatarSize(mXmppConnectionService)));
-        notificationBuilder.setContentTitle(conversation.getName());
-        if (hideMessageText()) {
+        // Tatrak: what the user chose to show and what the app lock lets through
+        final boolean showsName = NotificationContent.showsName(mXmppConnectionService);
+        final boolean hidesText = hideMessageText();
+        if (showsName) {
+            notificationBuilder.setLargeIcon(
+                    mXmppConnectionService
+                            .getAvatarService()
+                            .get(
+                                    conversation,
+                                    AvatarService.getSystemUiAvatarSize(mXmppConnectionService)));
+        }
+        notificationBuilder.setContentTitle(
+                showsName ? conversation.getName() : tatrakLanguage().getString(R.string.app_name));
+        if (AppLock.locked() && refusedReplies.contains(conversation.getUuid())) {
+            notificationBuilder.setSubText(tatrakLanguage().getString(R.string.tatrak_lock_not_sent));
+        }
+        if (hidesText) {
             int count = messages.size();
             notificationBuilder.setContentText(
                     tatrakLanguage()
@@ -1410,6 +1532,8 @@ public class NotificationService {
             } else {
                 modifyForTextOnly(notificationBuilder, messages);
             }
+        }
+        if (NotificationContent.hasButtons(mXmppConnectionService)) { // Tatrak
             RemoteInput remoteInput =
                     new RemoteInput.Builder("text_reply")
                             .setLabel(UIHelper.getMessageHint(tatrakLanguage(), conversation))
@@ -1468,7 +1592,7 @@ public class NotificationService {
                 notificationBuilder.addAction(snoozeAction);
                 ++addedActionsCount;
             }
-            if (addedActionsCount < 3) {
+            if (addedActionsCount < 3 && !hidesText) { // Tatrak: the button tells what was sent
                 final Message firstLocationMessage = getFirstLocationMessage(messages);
                 if (firstLocationMessage != null) {
                     final PendingIntent pendingShowLocationIntent =
@@ -1489,7 +1613,7 @@ public class NotificationService {
                     }
                 }
             }
-            if (addedActionsCount < 3) {
+            if (addedActionsCount < 3 && !hidesText) { // Tatrak: as above
                 Message firstDownloadableMessage = getFirstDownloadableMessage(messages);
                 if (firstDownloadableMessage != null) {
                     String label =
@@ -1514,7 +1638,9 @@ public class NotificationService {
             }
         }
         final ShortcutInfoCompat info;
-        if (conversation.getMode() == Conversation.MODE_SINGLE) {
+        if (!showsName) { // Tatrak
+            info = null;
+        } else if (conversation.getMode() == Conversation.MODE_SINGLE) {
             final Contact contact = conversation.getContact();
             if (contact.isSelf()) {
                 info = null;
@@ -1970,13 +2096,15 @@ public class NotificationService {
 
         if (Compatibility.twentySix()) {
             mBuilder.setChannelId("foreground");
-            mBuilder.addAction(
-                    R.drawable.ic_logout_24dp,
-                    tatrakLanguage().getString(R.string.log_out),
-                    pendingServiceIntent(
-                            mXmppConnectionService,
-                            XmppConnectionService.ACTION_TEMPORARILY_DISABLE,
-                            87));
+            if (!AppLock.locked()) { // Tatrak: only the condition
+                mBuilder.addAction(
+                        R.drawable.ic_logout_24dp,
+                        tatrakLanguage().getString(R.string.log_out),
+                        pendingServiceIntent(
+                                mXmppConnectionService,
+                                XmppConnectionService.ACTION_TEMPORARILY_DISABLE,
+                                87));
+            }
             mBuilder.addAction(
                     R.drawable.ic_notifications_off_24dp,
                     tatrakLanguage().getString(R.string.hide_notification),

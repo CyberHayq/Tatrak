@@ -21,4 +21,5 @@
     <string name="tatrak_lock_change">Изменить PIN-код</string>
     <string name="tatrak_lock_turn_off">Отключить блокировку</string>
     <string name="tatrak_lock_turn_off_question">Tatrak будет открываться без PIN-кода.</string>
+    <string name="tatrak_lock_not_sent">Не отправлено: Tatrak заблокирован</string>
 </resources>

@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.lock.PlannedAppLock
+import am.cyberhayq.chat.lock.TestPin
 import am.cyberhayq.chat.storage.JvmDurable
 import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.storage.media.MediaKeyTable
@@ -115,6 +117,7 @@ class VoicePlaybackServiceTest {
     @After
     fun tearDown() {
         VoiceSession.release()
+        TestPin.remove(app)
         EncryptedMediaStore.install(null)
         JvmDurable.uninstall()
     }
@@ -434,6 +437,64 @@ class VoicePlaybackServiceTest {
         assertTrue(player.released)
         assertTrue(shadowOf(controller.get()).isForegroundStopped)
         assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+    }
+
+    // --- step 2 of the app lock plan
+
+    /** A message that plays as the lock comes; the lock's own time is a minute, so the clip stands still meanwhile. */
+    private fun playAndLock(): ServiceController<VoicePlaybackService> {
+        TestPin.locked(app)
+        PlannedAppLock.serviceStarted(service)
+        TestPin.unlock()
+        val controller = playInService()
+        player.position = 4_000
+        idle(61_000)
+        return controller
+    }
+
+    private fun buttons() = notification!!.actions.map { shadowOf(it.actionIntent).savedIntent.action }
+
+    private fun compact() = notification!!.extras.getIntArray(Notification.EXTRA_COMPACT_ACTIONS)!!.toList()
+
+    @Test
+    fun aPlayingMessageGoesOnAfterTheLockAndCanBePausedAndClosed() {
+        val controller = playAndLock()
+        assertTrue("plays on", player.playing)
+        assertTrue("pause is offered", VoicePlaybackService.ACTION_TOGGLE in buttons())
+        assertEquals("no seeking", 0L, state(controller).actions and PlaybackState.ACTION_SEEK_TO)
+        controller.get().callback.onSeekTo(9_000)
+        assertEquals("not moved", 4_000, player.position)
+        command(controller, VoicePlaybackService.ACTION_TOGGLE)
+        assertFalse("paused", player.playing)
+        command(controller, VoicePlaybackService.ACTION_CLOSE)
+        assertTrue(released())
+    }
+
+    @Test
+    fun aPausedMessageStaysPausedWhileLockedAndResumesAtTheSamePlaceAfterwards() {
+        val controller = playAndLock()
+        controller.get().callback.onPause()
+        assertFalse(player.playing)
+        idle()
+        assertEquals("only close is left", listOf(VoicePlaybackService.ACTION_CLOSE), buttons())
+        assertEquals("the small view", listOf(0), compact())
+        val offered = state(controller).actions
+        assertEquals("no play, no seek", 0L,
+            offered and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SEEK_TO))
+        command(controller, VoicePlaybackService.ACTION_TOGGLE)
+        command(controller, VoicePlaybackService.ACTION_PLAY)
+        controller.get().callback.onPlay()
+        startRequested()?.let { deliver(it, controller) }
+        controller.get().callback.onSeekTo(9_000)
+        assertFalse("resumed while locked", player.playing)
+        assertEquals("moved while locked", 4_000, player.position)
+        TestPin.unlock()
+        idle()
+        assertEquals("both are back", listOf(VoicePlaybackService.ACTION_TOGGLE, VoicePlaybackService.ACTION_CLOSE), buttons())
+        assertEquals(listOf(0, 1), compact())
+        command(controller, VoicePlaybackService.ACTION_TOGGLE)
+        assertTrue(player.playing)
+        assertEquals(4_000, player.position)
     }
 
     @Test

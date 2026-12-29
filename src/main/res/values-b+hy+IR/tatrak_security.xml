@@ -1,7 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="tatrak_hide_notification_text">Թաքցնել հաղորդագրութեան գրահիւսը ծանուցումներում</string>
-    <string name="tatrak_hide_notification_text_summary">Ծանուցումներում ցուցադրւում են միայն զրոյցի անունը եւ նոր հաղորդագրութիւնների թիւը։ Պատասխանելու եւ կարդացուած նշելու կոճակները չեն ցուցադրւում։</string>
+    <string name="tatrak_notification_content">Ցուցադրել ծանուցումներում</string>
+    <string name="tatrak_notification_content_summary">%1$s։ Զանգի էկրանին միշտ երեւում է, թէ ով է զանգում։</string>
+    <string name="tatrak_notification_content_all">Անունը եւ հաղորդագրութիւնը</string>
+    <string name="tatrak_notification_content_name">Միայն անունը</string>
+    <string name="tatrak_notification_content_none">Ո՛չ անունը, ո՛չ հաղորդագրութիւնը</string>
     <string name="tatrak_scheduled_ask_new_keys">Հարցնել նախքան ծրագրուած հաղորդագրութիւնները նոր բանալիներին ուղարկելը</string>
     <string name="tatrak_scheduled_ask_new_keys_summary">Եթէ զրոյցում կայ բանալի, որի վերաբերյալ դեռ որոշում չէք կայացրել, ծրագրուած հաղորդագրութիւնն ինքնըստինքեան չի ուղարկուի։ Անջատուած լինելու դեպքում այն կուղարկուի միայն վստահելի սարքերին, եւ դուք ծանուցում կստանաք։</string>
 </resources>

@@ -45,9 +45,10 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
     /** Null without a PIN, "damaged" when there is a file that cannot be used. */
     val kind: String? get() = data?.kind
 
-    /** These two only look at what was read already, so the main thread may ask. */
+    /** These three only look at what was read already, so the main thread may ask. */
     val autoLockSeconds: Int get() = data?.autoLockSeconds ?: 60
     val pickerReturn: String get() = data?.pickerReturn ?: "minute"
+    val showText: Boolean get() = data?.showText ?: false
 
     /** [pinPauseMs] at a glance for the first frame: writes nothing, so a pause of an earlier boot may show wrong. */
     val pinPauseShownMs: Long

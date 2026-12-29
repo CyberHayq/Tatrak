@@ -1,9 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="tatrak_scheduled_not_sent">%1$s-ին ծրագրուած հաղորդագրութիւնը չի ուղարկուել</string>
+    <string name="tatrak_scheduled_not_sent_nameless">Ծրագրուած հաղորդագրութիւնը չի ուղարկուել</string>
     <string name="tatrak_scheduled_not_sent_text">Բացէք զրոյցը՝ այն հիմա ուղարկելու կամ ջնջելու համար։</string>
     <string name="tatrak_scheduled_sent">%1$s-ին ծրագրուած հաղորդագրութիւնն ուղարկուել է</string>
+    <string name="tatrak_scheduled_sent_nameless">Ծրագրուած հաղորդագրութիւնն ուղարկուել է</string>
     <string name="tatrak_scheduled_new_key_contact">%1$s-ը նոր բանալի ունի։ Հաղորդագրութիւնը կարող են կարդալ միայն վստահելի սարքերը։ Սեղմէք՝ բանալիները ստուգելու համար։</string>
+    <string name="tatrak_scheduled_new_key_nameless">Զրուցակիցը նոր բանալի ունի։ Հաղորդագրութիւնը կարող են կարդալ միայն վստահելի սարքերը։ Սեղմէք՝ բանալիները ստուգելու համար։</string>
     <string name="tatrak_scheduled_new_key_own">Այս հաշիւը նոր բանալի ունի։ Հաղորդագրութիւնը կարող են կարդալ միայն վստահելի սարքերը։ Սեղմէք՝ բանալիները ստուգելու համար։</string>
     <string name="tatrak_scheduled_menu">Ծրագրել ուղարկումը</string>
     <string name="tatrak_scheduled_next">Հաջորդը</string>

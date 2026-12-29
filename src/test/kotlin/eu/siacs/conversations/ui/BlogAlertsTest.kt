@@ -1,5 +1,9 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.lock.PlannedAppLock
+import am.cyberhayq.chat.lock.TestPin
+import am.cyberhayq.chat.storage.JvmDurable
+import java.time.Duration
 import am.cyberhayq.chat.microblog.BlogAlerts
 import am.cyberhayq.chat.microblog.TATRAK_BLOG
 import am.cyberhayq.chat.scheduled.PlatformDatabase
@@ -770,6 +774,31 @@ class BlogAlertsTest {
                 if (value is Array<*>) value.joinToString() else value.toString()
             } + "${notification.tickerText}"
             assertEquals("the notification holds post text", emptyList<String>(), texts.filter { "Secret" in it || "Body" in it })
+        }
+    }
+
+    /** Step 2 of the app lock plan: the shown posts lose their text with the lock and get it back, without a sound. */
+    @Test
+    fun lockingHidesTheShownPostsAndUnlockingBringsThemBack() {
+        val hidden = app.getString(R.string.tatrak_blog_alerts_hidden)
+        following()
+        JvmDurable.install()
+        try {
+            TestPin.locked(app)
+            PlannedAppLock.serviceStarted(service)
+            TestPin.unlock()
+            publish("n1", "Post one")
+            publish("n2", "Post two")
+            assertAlerts("Post one", "Post two")
+            val summaries = RecordedNotifications.calls.count { it.first == null }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(61))
+            assertAlerts(hidden, hidden)
+            TestPin.unlock()
+            assertAlerts("Post one", "Post two")
+            assertEquals("only the summary sounds", summaries, RecordedNotifications.calls.count { it.first == null })
+        } finally {
+            TestPin.remove(app)
+            JvmDurable.uninstall()
         }
     }
 

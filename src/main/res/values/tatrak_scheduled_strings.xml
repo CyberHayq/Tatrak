@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tatrak_scheduled_not_sent">Scheduled message to %1$s not sent</string>
+    <string name="tatrak_scheduled_not_sent_nameless">A scheduled message was not sent</string>
     <string name="tatrak_scheduled_not_sent_text">Open the chat to send it now or delete it.</string>
     <string name="tatrak_scheduled_sent">Scheduled message to %1$s sent</string>
+    <string name="tatrak_scheduled_sent_nameless">A scheduled message was sent</string>
     <string name="tatrak_scheduled_new_key_contact">%1$s has a new key. Only trusted devices can read the message. Tap to review the keys.</string>
+    <string name="tatrak_scheduled_new_key_nameless">A contact has a new key. Only trusted devices can read the message. Tap to review the keys.</string>
     <string name="tatrak_scheduled_new_key_own">This account has a new key. Only trusted devices can read the message. Tap to review the keys.</string>
     <string name="tatrak_scheduled_menu">Schedule message</string>
     <string name="tatrak_scheduled_next">Next</string>

@@ -16,6 +16,10 @@ internal class AutoLock(private val elapsed: () -> Long, private val seconds: ()
             return isLocked
         }
 
+    /** When it will lock if no screen opens before; null while locked or with a screen open. */
+    val locksAt: Long?
+        @Synchronized get() = if (locked) null else leftAt?.let { it + seconds() * 1000L }
+
     @Synchronized fun unlocked() {
         isLocked = false
         leftAt = if (screens == 0) elapsed() else null

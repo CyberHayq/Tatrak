@@ -1,12 +1,16 @@
 package am.cyberhayq.chat.microblog
 
+import am.cyberhayq.chat.notifications.NotificationContent
 import am.cyberhayq.chat.ui.microblog.PostActivity
 import am.cyberhayq.chat.ui.microblog.PostLink
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import android.Manifest
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationChannelCompat
@@ -15,11 +19,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
-import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.xmpp.Jid
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Notifications for new posts of followed authors: one per post, by tag, in one group whose summary
@@ -36,6 +40,16 @@ internal object BlogAlerts {
     /** How many Blogs pages are resumed; a post found meanwhile raises nothing. Written on the main thread. */
     @Volatile var openPages = 0
 
+    /**
+     * By tag, the author's name and the text of a shown notification that may have to hide them for a while.
+     * shortcut: only in memory, so after the process ends such a notification stays without its text; read it from
+     * [BlogFeedCache] if that matters.
+     */
+    private val shownTexts = ConcurrentHashMap<String, Pair<String, String?>>()
+
+    /** By tag, how to post again the ones [redraw] had to remove for a moment. */
+    private val returning = ConcurrentHashMap<String, () -> Notification>()
+
     fun enabled(context: Context): Boolean = PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
 
     fun tag(publisher: String, item: String): String = "$publisher\n$item"
@@ -44,7 +58,7 @@ internal object BlogAlerts {
      * Notifies of [rows], [publisher]'s new posts of one read, newest first, which open under [account].
      * With [shown] they replace, in silence, the notifications another account raised. Any thread.
      */
-    fun post(context: Context, account: Account, publisher: String, rows: List<BlogFeedCache.Row>, shown: Boolean = false) {
+    @Synchronized fun post(context: Context, account: Account, publisher: String, rows: List<BlogFeedCache.Row>, shown: Boolean = false) {
         if (openPages > 0 && !shown) return
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         try {
@@ -58,21 +72,15 @@ internal object BlogAlerts {
                 NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                     .setName(texts.getString(R.string.tatrak_blog_alerts_channel)).setGroup(CHATS).build(),
             )
-            val hidden = texts.getString(R.string.tatrak_blog_alerts_hidden)
-            val hide = AppSettings(context).isHideNotificationText
             val author = Jid.of(publisher)
             val name = account.roster.getContact(author).displayName
             for (row in rows.asReversed()) {
                 val tag = tag(publisher, row.itemId)
                 // The action tells the pending intents apart, which extras do not.
                 val open = PostActivity.intent(context, PostLink.Item(author, row.itemId), account.uuid).setAction("${account.uuid}\n$tag")
-                val notification = builder(context)
-                    .setContentTitle(name)
-                    .setContentText(if (hide) hidden else row.title ?: row.body?.lineSequence()?.first() ?: hidden)
-                    .setAutoCancel(true)
-                    .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                    .build()
-                manager.notify(tag, ID, notification)
+                shownTexts[tag] = name to (row.title ?: row.body?.lineSequence()?.first())
+                val tap = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                manager.notify(tag, ID, alert(context, tag, tap, System.currentTimeMillis()))
             }
             // Only the summary sounds.
             if (!shown) manager.notify(ID, builder(context).setGroupSummary(true).build())
@@ -81,16 +89,60 @@ internal object BlogAlerts {
         }
     }
 
+    private fun alert(context: Context, tag: String, tap: PendingIntent?, time: Long, title: CharSequence? = null): Notification {
+        val texts = appLanguageContext(context)
+        val (name, text) = shownTexts[tag] ?: (null to null)
+        return builder(context)
+            .setContentTitle((name ?: title).takeIf { NotificationContent.showsName(context) } ?: texts.getString(R.string.app_name))
+            .setContentText(text.takeIf { NotificationContent.showsText(context) } ?: texts.getString(R.string.tatrak_blog_alerts_hidden))
+            .setAutoCancel(true)
+            .setContentIntent(tap)
+            .setWhen(time)
+            .apply { NotificationContent.mark(context, extras) }
+            .build()
+    }
+
+    /** Draws the shown ones again, in silence, after what they may show has changed. */
+    @Synchronized fun redraw(context: Context) {
+        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            val manager = NotificationManagerCompat.from(context)
+            val active = manager.activeNotifications.filter { it.id == ID && it.tag != null }
+            shownTexts.keys.retainAll(active.mapTo(HashSet()) { it.tag } + returning.keys)
+            val drawn = active.associate { shown ->
+                val old = shown.notification
+                shown.tag to {
+                    alert(context, shown.tag, old.contentIntent, old.`when`, old.extras.getCharSequence(Notification.EXTRA_TITLE))
+                }
+            }
+            for ((tag, draw) in drawn) manager.notify(tag, ID, draw())
+            val removed = NotificationContent.removeStale(context, ID)
+            if (removed.isEmpty()) return
+            returning += drawn.filterKeys { it in removed }
+            Handler(Looper.getMainLooper()).postDelayed({ postReturning(context) }, NotificationContent.RETURN_MS)
+        } catch (e: RuntimeException) {
+            Log.w(Config.LOGTAG, "could not redraw blog post notifications", e)
+        }
+    }
+
+    @Synchronized private fun postReturning(context: Context) {
+        try {
+            for (tag in returning.keys) returning.remove(tag)?.let { NotificationManagerCompat.from(context).notify(tag, ID, it()) }
+        } catch (e: RuntimeException) { // the permission may be gone by now, too
+            Log.w(Config.LOGTAG, "could not post blog notifications again", e)
+        }
+    }
+
     /** Removes the notifications whose [tag] is not among those [wanted] returns of the shown ones, asked only when there are any, and the summary with the last one. */
     fun retain(context: Context, wanted: (List<String>) -> Set<String>) {
         try {
             val manager = NotificationManagerCompat.from(context)
             val active = manager.activeNotifications.filter { it.id == ID }
-            if (active.isEmpty()) return
-            val shown = active.mapNotNull { it.tag }
+            val shown = (active.mapNotNull { it.tag } + returning.keys).distinct()
+            if (active.isEmpty() && shown.isEmpty()) return
             val tags = wanted(shown)
             val (kept, gone) = shown.partition { it in tags }
-            gone.forEach { manager.cancel(it, ID) }
+            gone.forEach { returning.remove(it); manager.cancel(it, ID) }
             if (kept.isEmpty()) manager.cancel(ID)
         } catch (e: RuntimeException) {
             Log.w(Config.LOGTAG, "could not remove blog post notifications", e)

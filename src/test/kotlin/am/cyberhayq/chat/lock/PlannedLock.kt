@@ -2,10 +2,17 @@ package am.cyberhayq.chat.lock
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.os.SystemClock
+import eu.siacs.conversations.services.XmppConnectionService
 import java.io.File
 import java.lang.reflect.Constructor
 import java.lang.reflect.InvocationTargetException
+import java.security.MessageDigest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 
 /*
  * What step 1a of the app lock plan will add, called by name so that the
@@ -40,6 +47,17 @@ import java.lang.reflect.InvocationTargetException
  *       fun tryCode(code: String): Attempt        // as LockFile.tryCode, and RIGHT unlocks. It takes as long as the
  *   }                                             // hash, so LockActivity calls it off the main thread
  *   class LockActivity : AppCompatActivity()      // no extras needed; its time is SystemClock.elapsedRealtime
+ *
+ * What step 2 will add, called the same way:
+ *
+ *   object AppLock {
+ *       fun serviceStarted(service: XmppConnectionService)    // from its onCreate: told of every lock and unlock, and
+ *       fun serviceStopped(service: XmppConnectionService)    // from its onDestroy. A newer service is not detached
+ *   }
+ *   class LockAlarm : BroadcastReceiver()     // not exported; the alarm for a phone that sleeps as the time ends
+ *
+ * The notification choice is the text preference `tatrak_notification_content`: "all", "name" or "none".
+ * A refused reply says `tatrak_lock_not_sent` in the chat's notification.
  *
  * The cover lies inside the activity's own window (its decor view), so drawing that window shows what the user sees.
  * On the lock screen a key is a clickable node with its digit as text or label, delete is one labelled
@@ -84,6 +102,9 @@ internal object PlannedAppLock {
     fun setCode(kind: String, code: String) = real.call("setCode", kind, code) as Boolean
     fun turnOff() = real.call("turnOff") as Boolean
     fun tryCode(code: String) = real.call("tryCode", code).toString()
+    fun serviceStarted(service: XmppConnectionService) { real.call("serviceStarted", service) }
+    fun serviceStopped(service: XmppConnectionService) { real.call("serviceStopped", service) }
+    val alarm: Class<out BroadcastReceiver> get() = planned("LockAlarm").asSubclass(BroadcastReceiver::class.java)
 }
 
 private fun planned(name: String): Class<*> = try {
@@ -113,4 +134,31 @@ private fun unwrapped(run: () -> Any?): Any? = try {
     run()
 } catch (e: InvocationTargetException) {
     throw e.targetException
+}
+
+/** A PIN for the tests outside [LockScreensTest], which has its own. */
+internal object TestPin {
+    const val CODE = "482615"
+
+    private fun file(app: Application) = File(app.noBackupFilesDir, "tatrak-app-lock")
+
+    /** A PIN in the file, with other values in the named fields, and a new process that reads it: locked. */
+    fun locked(app: Application, vararg fields: Pair<String, Any>) {
+        val file = PlannedLockFile(PlannedLockFile.folder(app), { SystemClock.elapsedRealtime() }, { 1 })
+        assertTrue(file.setCode("digits6", CODE))
+        val json = JSONObject(file(app).readText().substringAfter("\n"))
+        fields.forEach { (name, value) -> json.put(name, value) }
+        val hash = MessageDigest.getInstance("SHA-256").digest(json.toString().toByteArray())
+        file(app).writeText(hash.joinToString("") { "%02x".format(it) } + "\n" + json)
+        PlannedAppLock.start(app)
+    }
+
+    /** With no screen open it locks again when the auto-lock time, a minute here, has passed. */
+    fun unlock() = assertEquals("RIGHT", PlannedAppLock.tryCode(CODE))
+
+    /** The lock is static: the next test must find none. */
+    fun remove(app: Application) {
+        file(app).delete()
+        PlannedAppLock.start(app)
+    }
 }

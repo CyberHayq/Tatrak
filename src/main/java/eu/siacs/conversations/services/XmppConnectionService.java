@@ -2,6 +2,7 @@ package eu.siacs.conversations.services;
 
 import static eu.siacs.conversations.utils.Compatibility.s;
 
+import am.cyberhayq.chat.lock.AppLock;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.AlarmManager;
@@ -608,9 +609,14 @@ public class XmppConnectionService extends Service {
                 if (body == null || body.length() <= 0) {
                     break;
                 }
+                final boolean refusedReply = AppLock.locked(); // Tatrak: and again when its turn comes
                 mNotificationExecutor.execute(() -> {
                     try {
                         restoredFromDatabaseLatch.await();
+                        if (refusedReply || AppLock.locked()) {
+                            mNotificationService.replyRefused(uuid);
+                            return;
+                        }
                         final Conversation c = findConversationByUuid(uuid);
                         if (c != null) {
                             directReply(c, body.toString(), lastMessageUuid, dismissNotification);
@@ -621,6 +627,7 @@ public class XmppConnectionService extends Service {
                 });
                 break;
             case ACTION_MARK_AS_READ:
+                final boolean refusedRead = AppLock.locked(); // Tatrak
                 mNotificationExecutor.execute(() -> {
                     final Conversation c = findConversationByUuid(uuid);
                     if (c == null) {
@@ -633,6 +640,9 @@ public class XmppConnectionService extends Service {
                     }
                     try {
                         restoredFromDatabaseLatch.await();
+                        if (refusedRead || AppLock.locked()) { // Tatrak
+                            return;
+                        }
                         sendReadMarker(c, null);
                     } catch (InterruptedException e) {
                         Log.d(
@@ -644,12 +654,16 @@ public class XmppConnectionService extends Service {
                 });
                 break;
             case ACTION_SNOOZE:
+                final boolean refusedSnooze = AppLock.locked(); // Tatrak
                 mNotificationExecutor.execute(() -> {
                     final Conversation c = findConversationByUuid(uuid);
                     if (c == null) {
                         Log.d(
                                 Config.LOGTAG,
                                 "received snooze intent for unknown conversation (" + uuid + ")");
+                        return;
+                    }
+                    if (refusedSnooze || AppLock.locked()) { // Tatrak
                         return;
                     }
                     c.setMutedTill(Instant.now().plus(Duration.ofMinutes(30)));
@@ -712,6 +726,9 @@ public class XmppConnectionService extends Service {
                 }
                 return START_STICKY;
             case ACTION_TEMPORARILY_DISABLE:
+                if (AppLock.locked()) { // Tatrak
+                    return START_STICKY;
+                }
                 toggleSoftDisabled(true);
                 if (checkListeners()) {
                     stopSelf();
@@ -1328,6 +1345,7 @@ public class XmppConnectionService extends Service {
                 toggleForegroundService();
             }
         });
+        AppLock.serviceStarted(this); // Tatrak: told of every lock and unlock
     }
 
     private void checkForDeletedFiles() {
@@ -1408,6 +1426,7 @@ public class XmppConnectionService extends Service {
 
     @Override
     public void onDestroy() {
+        AppLock.serviceStopped(this); // Tatrak
         try {
             unregisterReceiver(this.mInternalEventReceiver);
             unregisterReceiver(this.mInternalRestrictedEventReceiver);

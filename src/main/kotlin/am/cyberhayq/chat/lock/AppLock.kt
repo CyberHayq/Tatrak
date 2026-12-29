@@ -1,11 +1,16 @@
 package am.cyberhayq.chat.lock
 
+import am.cyberhayq.chat.microblog.BlogAlerts
 import am.cyberhayq.chat.storage.DatabaseStorage
 import am.cyberhayq.chat.storage.DatabaseStorageActivity
+import am.cyberhayq.chat.ui.chat.VoiceSession
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.Application
+import android.app.PendingIntent
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -21,8 +26,12 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.core.content.IntentCompat
+import androidx.preference.PreferenceManager
 import com.google.android.material.color.MaterialColors
+import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.Config
+import eu.siacs.conversations.services.NotificationService
+import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.ImportBackupActivity
 import eu.siacs.conversations.ui.OAuthRedirectActivity
 import eu.siacs.conversations.ui.RtpSessionActivity
@@ -64,7 +73,20 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
     // main thread only
     private val screens = LinkedHashMap<Activity, Screen>()
     private val waitingForStorage = LinkedHashSet<Activity>()
+    /** What a free screen asked the code for; dropped when the user goes elsewhere without it. */
+    private var wanted: Pair<Activity, Runnable>? = null
     private var picker: Picker? = null
+
+    private var service: XmppConnectionService? = null
+    /** Whether the notifications were last drawn for a locked Tatrak. */
+    private var drawnLocked = false
+    /** By this process: one that an earlier process set has its notifications to hide and stays. */
+    private var alarmSet = false
+    private val timeUp = Runnable(::follow)
+    // held here: the preferences keep only a weak reference
+    private val choiceChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == AppSettings.NOTIFICATION_CONTENT) main.post { redraw(choice = true) }
+    }
 
     /** The restore screen was reached from storage recovery: it stays usable until it is left. */
     private var restoreFree = false
@@ -72,6 +94,7 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
     /** Reads the lock file on the calling thread: it must be known before the first screen. */
     @JvmStatic fun start(app: Application) {
         screens.clear()
+        wanted = null
         waitingForStorage.clear()
         picker = null
         restoreFree = false
@@ -84,6 +107,10 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
             app.registerActivityLifecycleCallbacks(this)
             registered = app
         }
+        main.removeCallbacks(timeUp)
+        alarmSet = false
+        // what an earlier process left is redrawn by the service, or removed by the alarm that process set
+        drawnLocked = locked()
     }
 
     // What may be shown
@@ -95,6 +122,12 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
     fun pinPauseMs(): Long = file?.pinPauseMs ?: 0
 
     private fun isOpen() = kind == null || !auto.locked
+
+    /** Any thread. */
+    @JvmStatic fun locked() = !isOpen()
+
+    /** Whether notifications may show message text now. */
+    @JvmStatic fun admitsText() = isOpen() || file?.showText == true
 
     private fun alwaysFree(activity: Activity) =
         activity is LockActivity || activity is DatabaseStorageActivity || activity is RtpSessionActivity ||
@@ -136,6 +169,10 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
             // the lock came and went before this one was stopped: only a new start gives it its content
             else if (screen.started && screen.heldBack) activity.recreate()
         }
+        val then = wanted?.second
+        wanted = null
+        then?.run()
+        follow()
     }
 
     private fun pinChanged() {
@@ -143,6 +180,64 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
             protect(activity, screen)
             if (screen.started) update(activity) else if (kind != null && !alwaysFree(activity)) cover(activity, screen)
         }
+        follow()
+    }
+
+    // Notifications, the service and voice messages follow the lock
+
+    @JvmStatic fun serviceStarted(service: XmppConnectionService) {
+        this.service = service
+        PreferenceManager.getDefaultSharedPreferences(service).registerOnSharedPreferenceChangeListener(choiceChanged)
+    }
+
+    @JvmStatic fun serviceStopped(service: XmppConnectionService) {
+        if (this.service !== service) return // a newer one is there already
+        this.service = null
+        PreferenceManager.getDefaultSharedPreferences(service).unregisterOnSharedPreferenceChangeListener(choiceChanged)
+    }
+
+    /** From [LockAlarm]: the phone slept as the time ended, or the process that set the alarm is gone. */
+    fun alarm() {
+        if (locked()) redraw()
+        follow()
+    }
+
+    /** After everything that may lock or unlock: sets the clock for the next lock and redraws after a change. */
+    private fun follow() {
+        val app = registered ?: return
+        main.removeCallbacks(timeUp)
+        val locksAt = if (kind == null) null else auto.locksAt
+        // stands still while the phone sleeps, so there is the alarm too
+        if (locksAt != null) main.postDelayed(timeUp, maxOf(0, locksAt - SystemClock.elapsedRealtime()))
+        if (locksAt == null && !alarmSet) return changed()
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        val alarm = PendingIntent.getBroadcast(
+            app, 0, Intent(app, LockAlarm::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        alarmSet = locksAt != null
+        if (locksAt != null) alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, locksAt, alarm)
+        else alarms.cancel(alarm)
+        changed()
+    }
+
+    private fun changed() {
+        if (locked() != drawnLocked) redraw()
+    }
+
+    private fun redraw(choice: Boolean = false) {
+        val locked = locked()
+        drawnLocked = locked
+        val app = registered ?: return
+        val service = service
+        if (service != null) {
+            service.toggleForegroundService() // first: Android drops the updates beyond a few a second
+            service.notificationService.redraw(locked, choice)
+            BlogAlerts.redraw(service)
+        } else if (locked) { // nobody can draw them again without their text
+            NotificationService.removeMessages(app, emptySet())
+            BlogAlerts.retain(app) { emptySet() }
+        }
+        VoiceSession.lockChanged()
     }
 
     // Links and the restore screen opened before the storage is ready
@@ -235,11 +330,13 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
             if (activity is ImportBackupActivity && storage != DatabaseStorage.State.READY) waitingForStorage += activity
         }
         update(activity)
+        follow()
     }
 
     override fun onActivityResumed(activity: Activity) {
         val screen = screenOf(activity)
         screen.resumed = true
+        if (wanted?.first === activity) wanted = null
         judgePicker()
         if (kind != null) protect(activity, screen)
         update(activity)
@@ -255,6 +352,7 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
         } else if (DatabaseStorage.isReady()) {
             openLock(activity, screen)
         }
+        follow()
     }
 
     override fun onActivityPaused(activity: Activity) {
@@ -267,11 +365,13 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
         val screen = screenOf(activity)
         screen.started = false
         screen.heldBack = false
+        if (activity is LockActivity && !activity.isChangingConfigurations) wanted = null
         auto.stopped(call = activity is RtpSessionActivity, rotating = activity.isChangingConfigurations)
         if (activity is ImportBackupActivity && !activity.isChangingConfigurations) restoreFree = false
         picker?.let { if (it.leftAt == null) it.leftAt = SystemClock.elapsedRealtime() }
         // now and not at the return: Android may draw the first frame before onStart
         if (kind != null && !alwaysFree(activity)) cover(activity, screen)
+        follow()
     }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
@@ -279,14 +379,26 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
     override fun onActivityDestroyed(activity: Activity) {
         screens.remove(activity)
         waitingForStorage.remove(activity)
+        if (wanted?.first === activity) wanted = null
     }
 
     private fun screenOf(activity: Activity) = screens.getOrPut(activity) { Screen() }
 
+    /**
+     * For a screen that is free itself but starts something that is not: [then] runs once the code is in. The screen may
+     * be stopped by then; the call screen is in a task of its own, which does not come back when the lock closes.
+     */
+    @JvmStatic fun openLock(activity: Activity, then: Runnable) {
+        wanted = activity to then
+        openLock(activity, screenOf(activity))
+    }
+
     private fun openLock(activity: Activity, screen: Screen) {
         if (screen.lockOpened || activity.isFinishing) return
         screen.lockOpened = true
-        activity.startActivity(Intent(activity, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        activity.startActivity(Intent(activity, LockActivity::class.java).addFlags(
+            // the user does not leave: the call screen ends a call then
+            Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
     }
 
     // The cover, the dialogs and the recent apps list

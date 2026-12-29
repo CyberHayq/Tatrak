@@ -96,12 +96,14 @@
         android:key="tatrak_blog_alerts"
         android:summary="@string/tatrak_blog_alerts_summary"
         android:title="@string/tatrak_blog_alerts" />
-    <SwitchPreferenceCompat
-        android:defaultValue="@bool/tatrak_hide_notification_text"
+    <!-- Tatrak: no default here, the fragment shows what the old switch says -->
+    <ListPreference
+        android:entries="@array/tatrak_notification_content_entries"
+        android:entryValues="@array/tatrak_notification_content_values"
         android:icon="@drawable/ic_visibility_24dp"
-        android:key="tatrak_hide_notification_text"
-        android:summary="@string/tatrak_hide_notification_text_summary"
-        android:title="@string/tatrak_hide_notification_text" />
+        android:key="tatrak_notification_content"
+        android:summary="@string/tatrak_notification_content_summary"
+        android:title="@string/tatrak_notification_content" />
 
     <SwitchPreferenceCompat
         android:defaultValue="@bool/enable_foreground_service"

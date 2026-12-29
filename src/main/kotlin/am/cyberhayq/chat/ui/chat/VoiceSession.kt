@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.lock.AppLock
 import android.app.Activity
 import android.app.Application
 import android.content.BroadcastReceiver
@@ -260,6 +261,7 @@ object VoiceSession {
 
     /** The media session's seek, clamped to the clip. */
     fun seekTo(ms: Long) {
+        if (AppLock.locked()) return
         player?.seekTo(messageUuid ?: return, ms)
     }
 
@@ -273,7 +275,7 @@ object VoiceSession {
      * denied leaves the message paused instead of releasing it; a file that cannot play is still released.
      */
     fun resume() {
-        if (playing()) return
+        if (playing() || AppLock.locked()) return
         player?.toggle(messageUuid ?: return, file ?: return)
     }
 
@@ -281,10 +283,14 @@ object VoiceSession {
     fun togglePlaying() {
         val uuid = messageUuid ?: return
         val clip = file ?: return
+        if (AppLock.locked() && !playing()) return
         if (player?.toggle(uuid, clip) != true) release()
     }
 
     fun close() = release()
+
+    /** What the notification and the media session offer depends on the lock. */
+    internal fun lockChanged() = changed()
 
     fun cycleSpeed() {
         speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.size]

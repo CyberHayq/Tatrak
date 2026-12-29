@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.lock.AppLock
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -33,8 +34,8 @@ class VoicePlaybackService : Service() {
     internal lateinit var session: MediaSession
     private var lastStartId = 0
     private var foreground = false
-    /** What the posted notification shows: playing and the message its content intent opens. */
-    private var shown: Pair<Boolean, String?>? = null
+    /** What the posted notification shows: playing, the message its content intent opens, and whether Tatrak is locked. */
+    private var shown: Triple<Boolean, String?, Boolean>? = null
 
     // other apps that control the session (lock screen, Bluetooth, the headset button) get transport actions only
     internal val callback =
@@ -122,12 +123,13 @@ class VoicePlaybackService : Service() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(bar))
     }
 
-    private fun key(bar: VoiceBarState?) = (bar?.playing == true) to bar?.messageUuid
+    private fun key(bar: VoiceBarState?) = Triple(bar?.playing == true, bar?.messageUuid, AppLock.locked())
 
     /** Sets the session's state and metadata from the bar; returns the bar. */
     private fun updateSession(): VoiceBarState? {
         val bar = VoiceSession.bar.value
         val playing = bar?.playing == true
+        val locked = AppLock.locked()
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setState(
@@ -138,8 +140,10 @@ class VoicePlaybackService : Service() {
                 )
                 // Android 13+ builds the media controls from these; the headset button needs PLAY_PAUSE
                 .setActions(
-                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                        PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO
+                    PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP or
+                        // locked: pause and close, but no start and no seeking
+                        (if (locked) 0 else PlaybackState.ACTION_PLAY or PlaybackState.ACTION_SEEK_TO) or
+                        (if (locked && !playing) 0 else PlaybackState.ACTION_PLAY_PAUSE)
                 )
                 .addCustomAction(
                     PlaybackState.CustomAction.Builder(ACTION_CLOSE, getString(R.string.tatrak_voice_close), R.drawable.ic_close_24dp).build()
@@ -158,6 +162,9 @@ class VoicePlaybackService : Service() {
 
     private fun notification(bar: VoiceBarState?): Notification {
         val playing = bar?.playing == true
+        val toggles = playing || !AppLock.locked()
+        val style = Notification.MediaStyle().setMediaSession(session.sessionToken)
+        if (toggles) style.setShowActionsInCompactView(0, 1) else style.setShowActionsInCompactView(0)
         val title = getString(R.string.tatrak_voice_message)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val builder =
@@ -166,9 +173,11 @@ class VoicePlaybackService : Service() {
                 .setContentTitle(title)
                 .setCategory(Notification.CATEGORY_TRANSPORT)
                 .setVisibility(Notification.VISIBILITY_PUBLIC) // nothing in it names the chat or the sender
-                .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1))
-                .addAction(action(if (playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp, if (playing) R.string.pause_audio else R.string.play_audio, ACTION_TOGGLE))
-                .addAction(action(R.drawable.ic_close_24dp, R.string.tatrak_voice_close, ACTION_CLOSE))
+                .setStyle(style)
+        if (toggles) {
+            builder.addAction(action(if (playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp, if (playing) R.string.pause_audio else R.string.play_audio, ACTION_TOGGLE))
+        }
+        builder.addAction(action(R.drawable.ic_close_24dp, R.string.tatrak_voice_close, ACTION_CLOSE))
         // FLAG_UPDATE_CURRENT: the intent follows the playing message
         if (bar != null) {
             builder.setContentIntent(

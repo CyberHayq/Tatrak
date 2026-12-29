@@ -3,6 +3,7 @@ package eu.siacs.conversations.ui;
 import static eu.siacs.conversations.utils.PermissionUtils.getFirstDenied;
 import static java.util.Arrays.asList;
 
+import am.cyberhayq.chat.lock.AppLock;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.PictureInPictureParams;
@@ -1576,6 +1577,11 @@ public class RtpSessionActivity extends XmppActivity
     }
 
     private void retry(final View view) {
+        // Tatrak: this screen shows over the lock, a new call needs the code
+        if (AppLock.locked()) {
+            AppLock.openLock(this, () -> retry(null));
+            return;
+        }
         final Intent intent = getIntent();
         final Account account = extractAccount(intent);
         final Jid with = Jid.of(intent.getStringExtra(EXTRA_WITH));

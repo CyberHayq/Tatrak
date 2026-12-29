@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tatrak_scheduled_not_sent">%1$s: отложенное сообщение не отправлено</string>
+    <string name="tatrak_scheduled_not_sent_nameless">Отложенное сообщение не отправлено</string>
     <string name="tatrak_scheduled_not_sent_text">Откройте чат, чтобы отправить его сейчас или удалить.</string>
     <string name="tatrak_scheduled_sent">%1$s: отложенное сообщение отправлено</string>
+    <string name="tatrak_scheduled_sent_nameless">Отложенное сообщение отправлено</string>
     <string name="tatrak_scheduled_new_key_contact">%1$s: появился новый ключ. Сообщение смогут прочитать только доверенные устройства. Нажмите, чтобы проверить ключи.</string>
+    <string name="tatrak_scheduled_new_key_nameless">У собеседника появился новый ключ. Сообщение смогут прочитать только доверенные устройства. Нажмите, чтобы проверить ключи.</string>
     <string name="tatrak_scheduled_new_key_own">У этого аккаунта появился новый ключ. Сообщение смогут прочитать только доверенные устройства. Нажмите, чтобы проверить ключи.</string>
     <string name="tatrak_scheduled_menu">Отложить сообщение</string>
     <string name="tatrak_scheduled_next">Далее</string>

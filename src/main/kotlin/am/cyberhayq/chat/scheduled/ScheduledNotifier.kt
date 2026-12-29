@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.scheduled
 
+import am.cyberhayq.chat.notifications.NotificationContent
 import am.cyberhayq.chat.ui.settings.appLanguageContext
 import android.Manifest
 import android.app.PendingIntent
@@ -31,7 +32,8 @@ internal object ScheduledNotifier {
             .putExtra(ConversationsActivity.EXTRA_CONVERSATION, row.conversation)
         post(
             context, row.uuid,
-            text.getString(R.string.tatrak_scheduled_not_sent, name),
+            if (NotificationContent.showsName(context)) text.getString(R.string.tatrak_scheduled_not_sent, name)
+            else text.getString(R.string.tatrak_scheduled_not_sent_nameless),
             text.getString(R.string.tatrak_scheduled_not_sent_text),
             PendingIntent.getActivity(context, row.uuid.hashCode(), open, FLAGS),
         )
@@ -45,11 +47,14 @@ internal object ScheduledNotifier {
             .putExtra(XmppActivity.EXTRA_ACCOUNT, conversation.account.jid.asBareJid().toString())
             .putExtra("conversation", conversation.uuid)
         val name = conversation.name
+        val named = NotificationContent.showsName(context)
         post(
             context, row.uuid,
-            text.getString(R.string.tatrak_scheduled_sent, name),
+            if (named) text.getString(R.string.tatrak_scheduled_sent, name)
+            else text.getString(R.string.tatrak_scheduled_sent_nameless),
             if (ownKey) text.getString(R.string.tatrak_scheduled_new_key_own)
-            else text.getString(R.string.tatrak_scheduled_new_key_contact, name),
+            else if (named) text.getString(R.string.tatrak_scheduled_new_key_contact, name)
+            else text.getString(R.string.tatrak_scheduled_new_key_nameless),
             PendingIntent.getActivity(context, row.uuid.hashCode(), trust, FLAGS),
         )
     }
