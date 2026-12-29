@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="tatrak_activity_title">Իրադարձություններ</string>
+    <string name="tatrak_activity_tab">Անցուդարձ</string>
     <string name="tatrak_activity_empty">Դեռ իրադարձություններ չկան</string>
     <string name="tatrak_activity_invitations">Հրավերներ</string>
     <string name="tatrak_activity_contact_requests">Կապ հաստատելու հարցումներ</string>

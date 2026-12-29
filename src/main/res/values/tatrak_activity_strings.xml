@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tatrak_activity_title">Activity</string>
+    <!-- the bottom bar's item: a word short enough for five tabs -->
+    <string name="tatrak_activity_tab">Activity</string>
     <string name="tatrak_activity_empty">No activity yet</string>
     <string name="tatrak_activity_invitations">Invitations</string>
     <string name="tatrak_activity_contact_requests">Contact requests</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tatrak_activity_title">Активность</string>
+    <string name="tatrak_activity_tab">Активность</string>
     <string name="tatrak_activity_empty">Событий пока нет</string>
     <string name="tatrak_activity_invitations">Приглашения</string>
     <string name="tatrak_activity_contact_requests">Запросы в контакты</string>
