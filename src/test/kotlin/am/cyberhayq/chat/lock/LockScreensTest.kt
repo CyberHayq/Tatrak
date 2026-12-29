@@ -368,13 +368,13 @@ class LockScreensTest {
     }
 
     /** Saves the screen, ends it with its process and restores it in the next one, up to before its resume. */
-    private fun <T : Activity> killed(screen: ActivityController<T>, cls: Class<T>): ActivityController<T> {
+    private fun <T : Activity> killed(screen: ActivityController<T>, cls: Class<T>, intent: Intent? = null): ActivityController<T> {
         val state = Bundle()
         screen.saveInstanceState(state).destroy()
         controllers -= screen
         idle()
         newProcess()
-        return build(cls).also { it.create(state).start().restoreInstanceState(state).postCreate(state) }
+        return build(cls, intent).also { it.create(state).start().restoreInstanceState(state).postCreate(state) }
     }
 
     private fun chat(name: String): Conversation = service.chat(service.a, Jid.of("$name@example.com")).also { received(it) }
@@ -610,10 +610,11 @@ class LockScreensTest {
         assertEquals(Uri.parse(link), next.data)
         val reached = open(target, next)
         val lock = lockOver(reached)
-        // the contact screen moves the link out of its intent and saves it until the service connects
+        // both screens move the link out of their intent and save it until the service connects
         val state = Bundle().also { reached.saveInstanceState(it) }
-        val kept = BundleCompat.getParcelable(state, "intent", Intent::class.java) ?: reached.get().intent
-        assertEquals("the link is used up under the lock", Uri.parse(link), kept.data)
+        val kept = BundleCompat.getParcelable(state, "intent", Intent::class.java)?.data
+            ?: BundleCompat.getParcelable(state, "tatrak_pending_oauth", Uri::class.java) ?: reached.get().intent.data
+        assertEquals("the link is used up under the lock", Uri.parse(link), kept)
         assertEquals("used under the lock", emptyList<String>(), used(reached.get()))
         unlock(lock, reached)
         settle()
@@ -960,6 +961,22 @@ class LockScreensTest {
         screen.recreate()
         val kept = ReflectionHelpers.getField<PendingItem<MiniUri.Application>>(screen.get(), "pendingOauth").peek()
         assertEquals(Uri.parse(REDIRECT), kept?.asUri())
+    }
+
+    @Test fun aLoginRedirectIsNotUsedAgainWhenTheScreenComesBack() {
+        val redirect = Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT).setData(Uri.parse(REDIRECT))
+        var screen = open(EditAccountActivity::class.java, Intent(redirect))
+        settle()
+        assertEquals("opened", 1, Redirects.taken.size)
+        leave(screen)
+        back(screen)
+        settle()
+        assertEquals("came back", 1, Redirects.taken.size)
+        leave(screen)
+        screen = killed(screen, EditAccountActivity::class.java, Intent(redirect)) // Android hands over the first intent again
+        screen.resume()
+        settle()
+        assertEquals("came back in a new process", 1, Redirects.taken.size)
     }
 
     // --- the classic chat is laid out before the service is back

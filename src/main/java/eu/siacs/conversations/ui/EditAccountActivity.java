@@ -832,6 +832,12 @@ public class EditAccountActivity extends OmemoActivity
         if (savedInstanceState != null) {
             this.mSavedInstanceAccount = savedInstanceState.getString("account");
             this.mSavedInstanceInit = savedInstanceState.getBoolean("initMode", false);
+            // Tatrak: Android hands over the first intent again; a redirect still waiting is in the saved state
+            final var intent = getIntent();
+            if (intent != null
+                    && MiniUri.getInternalOrNull(intent.getData()) instanceof MiniUri.Application) {
+                intent.setData(null);
+            }
         }
         this.binding = DataBindingUtil.setContentView(this, R.layout.activity_edit_account);
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
@@ -962,6 +968,8 @@ public class EditAccountActivity extends OmemoActivity
                     displayVerificationWarningDialog(xmppUri);
                 }
             } else if (jidToEdit != null && miniUri instanceof MiniUri.Application application) {
+                // Tatrak: a login redirect works once, and onStart() runs at every return
+                intent.setData(null);
                 if (xmppConnectionServiceBound) {
                     processOAuthRedirect(application);
                 } else {
