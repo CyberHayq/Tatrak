@@ -453,6 +453,11 @@ own.
     with several, or with no account, the page shows the "All accounts" header and a "Choose account" row
     that opens the account list (`manageAccounts()`). The classic bar's Profile is the Settings page while the bar has no
     Settings item (`profileIsSettings`), else My profile.
+  - **Activity** (`ActivityFeedScreen` with a dock, 2026-12-29; optional, not in the default bar): the feed as a tab, with
+    Calls' swipe rule (its own filters first) and no back button. While it is in the bar the "Activity · N" row selects the
+    tab and Profile has no Activity entry; otherwise the feed opens over Chats or Profile (`activityOn`). The item's badge
+    (`LocalActivityCount`) is that row's number: pending invitations and contact requests, not account problems.
+    Labels in the floating bar keep 8 dp to each side (Telegram's `GlassTabView`), so the selection's round ends cut none.
   - **Saved messages** stays the chat itself; a tap opens it as the drawer does.
 - Without tabs the drawer's Contacts opens
   `StartConversationActivity` in contacts-only mode (`EXTRA_CONTACTS`), as Telegram's

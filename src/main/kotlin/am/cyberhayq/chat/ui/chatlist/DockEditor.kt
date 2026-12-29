@@ -97,7 +97,7 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
         return true
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        // seven items and the switch are taller than a small landscape screen
+        // all the items and the switch are taller than a small landscape screen
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Text(
                 stringResource(R.string.tatrak_dock_editor),

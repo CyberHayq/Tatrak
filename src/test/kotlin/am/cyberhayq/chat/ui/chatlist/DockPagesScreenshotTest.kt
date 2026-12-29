@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.activity.ActivityStore
 import am.cyberhayq.chat.ui.accounts.AccountEntry
 import am.cyberhayq.chat.ui.accounts.AccountStatus
 import am.cyberhayq.chat.ui.theme.BarBackdrop
@@ -8,6 +9,7 @@ import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -33,6 +36,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import eu.siacs.conversations.R
+import eu.siacs.conversations.xmpp.Jid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -82,6 +86,39 @@ class DockPagesScreenshotTest {
             }
         }
     }
+
+    /** Activity as a main tab: no back arrow, its last row clear of the dock, the count on its item. */
+    private fun activity(floating: Boolean, dark: Boolean, name: String) {
+        val entries = (1..9).map { n ->
+            val sender = Jid.of("contact$n@example.org")
+            ActivityItem(ActivityStore.Entry("$n", "a", sender, false, sender, null, null, n.toLong()), "", null, canAct = true)
+        }
+        show(floating, dark, MainTab.ACTIVITY, listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.ACTIVITY, MainTab.PROFILE)) { dock ->
+            CompositionLocalProvider(LocalActivityCount provides entries.size) {
+                ActivityFeedScreen(emptyList(), loaded = true, onBack = {}, onAccount = {}, entries = entries, dock = dock)
+            }
+        }
+        compose.onNodeWithContentDescription(ApplicationProvider.getApplicationContext<Application>().getString(R.string.tatrak_chat_back)).assertDoesNotExist()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test
+    fun activityFloating() = activity(floating = true, dark = false, "dock_activity_floating")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun activityFloatingDark() = activity(floating = true, dark = true, "dock_activity_floating_dark")
+
+    @Test
+    fun activityClassic() = activity(floating = false, dark = false, "dock_activity_classic")
+
+    @Test
+    @Config(qualifiers = "+ru")
+    fun activityFloatingRussian() = activity(floating = true, dark = false, "dock_activity_floating_ru")
+
+    @Test
+    @Config(qualifiers = "+hy")
+    fun activityFloatingArmenian() = activity(floating = true, dark = false, "dock_activity_floating_hy")
 
     @Composable
     private fun Settings(dock: @Composable (BarBackdrop?) -> Unit) {

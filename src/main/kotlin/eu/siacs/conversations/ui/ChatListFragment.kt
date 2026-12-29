@@ -21,6 +21,7 @@ import am.cyberhayq.chat.ui.chatlist.ActivityFeedScreen
 import am.cyberhayq.chat.ui.chatlist.LocalAccountSwitcher
 import am.cyberhayq.chat.ui.chatlist.LocalSwitcherSlide
 import am.cyberhayq.chat.ui.chatlist.SwitcherSlide
+import am.cyberhayq.chat.ui.chatlist.LocalActivityCount
 import am.cyberhayq.chat.ui.chatlist.LocalDockEditor
 import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
 import am.cyberhayq.chat.ui.chatlist.DockItems
@@ -242,7 +243,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                     var editingDock by remember { mutableStateOf(false) }
                     // the tab Activity was opened from, which it covers and Back returns to
                     var activityOn by rememberSaveable { mutableStateOf<MainTab?>(null) }
-                    val activityFeed = @Composable {
+                    val activityFeed = @Composable { dock: (@Composable (BarBackdrop?) -> Unit)? ->
                         ActivityFeedScreen(
                             state.connections,
                             state.loaded,
@@ -252,6 +253,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                             onAccept = ::acceptActivity,
                             onReject = ::rejectActivity,
                             onDismiss = ::dismissActivity,
+                            dock = dock,
+                            scrollToTop = scrollToTop,
                         )
                     }
                     val archiveOpen = rememberSaveable { mutableStateOf(false) }
@@ -266,6 +269,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                         LocalSwitcherSlide provides remember { SwitcherSlide() },
                         LocalAccountMark provides AccountMark.remember(),
                         LocalDockEditor provides { editingDock = true },
+                        LocalActivityCount provides state.activity.size,
                     ) {
                         PreviewCovered(previewing != null) {
                             // blur(0) would still add a clipping layer
@@ -286,7 +290,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                 ) { page ->
                                     when (page) {
                                         MainTab.CHATS -> if (activityOn == page) {
-                                            activityFeed()
+                                            activityFeed(null)
                                         } else {
                                             chatListStateHolder.SaveableStateProvider("chat-list") {
                                                 ChatListScreen(
@@ -300,7 +304,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                     canPreview = !ConversationsActivity.isTabletView(requireActivity()),
                                                     voiceBar = voiceBar,
                                                     voiceBarActions = voiceBarActions,
-                                                    onOpenActivity = { activityOn = MainTab.CHATS },
+                                                    onOpenActivity = { if (docked && MainTab.ACTIVITY in order) selectTab(MainTab.ACTIVITY) else activityOn = MainTab.CHATS },
                                                     media = media,
                                                     blogUnread = blogUnread,
                                                     archiveOpen = archiveOpen,
@@ -322,7 +326,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                         MainTab.SETTINGS -> settingsPage(state, dock(page))
                                         // the classic bar's Profile is the Settings page while the bar has no Settings item
                                         MainTab.PROFILE -> if (activityOn == page) {
-                                            activityFeed()
+                                            activityFeed(null)
                                         } else {
                                             chatListStateHolder.SaveableStateProvider("profile") {
                                                 val menu = menuSections(
@@ -358,6 +362,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                             dock = if (docked && page in order) dock(page) else null,
                                             contacts = blogContacts ?: ContactsFeedInput(),
                                         )
+                                        MainTab.ACTIVITY -> activityFeed(dock(page))
                                         // a chat, opened as a row tap does (selectTab)
                                         MainTab.SAVED -> Unit
                                     }
@@ -462,7 +467,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             MainTab.CHATS -> Unit
             MainTab.CONTACTS -> contactsTab.filter()
             MainTab.CALLS -> callList.invalidate()
-            MainTab.BLOGS, MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA -> Unit
+            MainTab.BLOGS, MainTab.PROFILE, MainTab.SETTINGS, MainTab.SAVED, MainTab.MEDIA, MainTab.ACTIVITY -> Unit
         }
     }
 

@@ -132,7 +132,7 @@ internal fun menuSections(
             // without the new chat button the menu is the way to groups and channels
             if (!NewChatFab.remember()) row(R.drawable.ic_edit_24dp, R.string.tatrak_new_chat, 0xFF3E88F7, onClick = actions::newChat) else null,
             if (MainTab.CONTACTS !in docked) row(R.drawable.ic_contacts_24dp, R.string.contacts, 0xFFF0A030, onClick = actions::openContacts) else null,
-            if (onOpenActivity != null) row(R.drawable.ic_notifications_none_24dp, R.string.tatrak_activity_title, 0xFFEB5545, onClick = onOpenActivity) else null,
+            if (onOpenActivity != null && MainTab.ACTIVITY !in docked) row(R.drawable.ic_notifications_none_24dp, R.string.tatrak_activity_title, 0xFFEB5545, onClick = onOpenActivity) else null,
             if (onArchive != null) row(R.drawable.ic_archive_24dp, R.string.tatrak_archive, 0xFF8E8E93, onClick = onArchive) else null,
             if (MainTab.CALLS !in docked) row(R.drawable.ic_call_24dp, R.string.tatrak_calls, 0xFF5BB45B, onClick = actions::openCalls) else null,
             if (MainTab.MEDIA !in docked) row(R.drawable.ic_image_24dp, R.string.tatrak_media_tab_media, 0xFF2CB4C5, onClick = actions::openMedia) else null,

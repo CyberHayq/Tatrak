@@ -22,6 +22,10 @@ class DockItemsTest {
         assertEquals(listOf(CHATS, CALLS, MEDIA, SAVED, PROFILE), DockItems.parse("CHATS,CALLS,MEDIA,SAVED,PROFILE"))
 
     @Test
+    fun activityCanBeInTheBar() =
+        assertEquals("CHATS,ACTIVITY,PROFILE", DockItems.parse("CHATS,ACTIVITY,PROFILE").joinToString(",") { it.name })
+
+    @Test
     fun unknownAndRepeatedNamesGo() = assertEquals(listOf(CHATS, SAVED, PROFILE), DockItems.parse("CHATS,STORIES,SAVED,SAVED,PROFILE"))
 
     @Test

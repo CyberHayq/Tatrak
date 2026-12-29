@@ -21,6 +21,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -358,6 +359,7 @@ internal fun dockIcon(tab: MainTab, profileIsSettings: Boolean): Pair<Int, Int> 
         MainTab.SAVED -> R.drawable.tatrak_ic_bookmark_24dp to R.string.tatrak_saved_messages
         MainTab.MEDIA -> R.drawable.ic_image_24dp to R.string.tatrak_media_tab_media
         MainTab.BLOGS -> R.drawable.ic_description_24dp to R.string.tatrak_blogs
+        MainTab.ACTIVITY -> R.drawable.ic_notifications_none_24dp to R.string.tatrak_activity_title
     }
 
 @Composable
@@ -392,7 +394,11 @@ internal fun RowScope.TabItem(
         onLongClick = onLongClick,
         longClickLabel = stringResource(if (switcher != null) R.string.tatrak_switch_account else R.string.tatrak_dock_customize),
         slide = if (switcher != null) LocalSwitcherSlide.current else null,
-        badge = if (tab == MainTab.BLOGS) blogUnread else 0,
+        badge = when (tab) {
+            MainTab.BLOGS -> blogUnread
+            MainTab.ACTIVITY -> LocalActivityCount.current
+            else -> 0
+        },
     ) {
         if (editor != null) DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             MenuItem(R.string.tatrak_dock_remove, R.drawable.ic_close_24dp) {
@@ -432,6 +438,9 @@ private fun Modifier.slideToMenu(slide: SwitcherSlide, origin: () -> Offset): Mo
             }
         }
     }
+
+/** Pending invitations and contact requests ([MainTab.ACTIVITY]'s badge), the number of the chat list's "Activity · N". */
+internal val LocalActivityCount = compositionLocalOf { 0 }
 
 /** Opens the account switcher over the dock's Profile item, given the item's bounds in the root; null: no switcher. */
 internal val LocalAccountSwitcher = staticCompositionLocalOf<((Rect) -> Unit)?> { null }
@@ -507,6 +516,8 @@ private fun RowScope.DockItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = size, stepSize = 0.5.sp),
+                // Telegram's GlassTabView: 8 dp each side, so the capsule's round ends do not cut a long label
+                modifier = if (capsule) Modifier.padding(horizontal = 8.dp) else Modifier,
             )
         }
         menu()

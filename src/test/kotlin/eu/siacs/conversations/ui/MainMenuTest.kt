@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.activity.ActivityStore
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.ChatListViewModel
 import am.cyberhayq.chat.ui.chatlist.DockItems
@@ -11,6 +12,7 @@ import android.Manifest
 import android.os.Looper
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -19,6 +21,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -32,6 +37,7 @@ import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
+import eu.siacs.conversations.services.ChatListCacheTest
 import eu.siacs.conversations.xmpp.Jid
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,6 +54,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 
@@ -415,6 +422,152 @@ class MainMenuTest {
         drag(0.2f, 0.8f, y = tabs)
         assertActivityPage(R.string.tatrak_tab_all)
         assertEquals(start, allTab().positionInRoot.x, 1f)
+    }
+
+    /** Activity in the bar, between Calls and Profile, stored as the editor stores it. */
+    private fun startWithActivityInTheBar(style: TatrakStyle = TatrakStyle.GLASS, floating: Boolean = true) {
+        start(style, floating)
+        compose.runOnIdle { preferences.edit().putString(DockItems.KEY, "CHATS,CALLS,ACTIVITY,PROFILE").commit() }
+        settle()
+    }
+
+    /** A dock item: clickable and selectable, unlike a page title or a menu entry of the same text. */
+    private fun dockItem(id: Int) =
+        compose.onNode(hasText(text(id)) and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+
+    private fun openActivityTab() {
+        dockItem(R.string.tatrak_activity_title).performClick()
+        settle()
+        dockItem(R.string.tatrak_activity_title).assertIsSelected()
+        assertActivityPage(R.string.tatrak_tab_all)
+    }
+
+    @Test
+    fun activityInTheBarIsATabAndBackGoesToChats() {
+        startWithActivityInTheBar()
+        openActivityTab()
+        back()
+        dockItem(R.string.tatrak_dock_chats).assertIsSelected()
+        assertEquals("Activity is still shown", 0, count(R.string.tatrak_activity_invitations))
+    }
+
+    @Test
+    fun activityIsATabOfTheClassicBarToo() {
+        startWithActivityInTheBar(TatrakStyle.SLATE_SEA, floating = false)
+        openActivityTab()
+        back()
+        dockItem(R.string.tatrak_dock_chats).assertIsSelected()
+    }
+
+    /** As Calls and Blogs: its own filters first, the next tab only past the last one. */
+    @Test
+    fun aSwipePastActivitysLastFilterGoesToTheNextTab() {
+        startWithActivityInTheBar()
+        openActivityTab()
+        for (filter in listOf(R.string.tatrak_activity_invitations, R.string.tatrak_activity_contact_requests, R.string.tatrak_activity_accounts)) {
+            drag(0.8f, 0.2f)
+            assertActivityPage(filter)
+            dockItem(R.string.tatrak_activity_title).assertIsSelected()
+        }
+        drag(0.8f, 0.2f)
+        dockItem(R.string.tatrak_tab_profile).assertIsSelected()
+    }
+
+    /** To the previous tab, not to Chats or Profile as the screen opened from the menu goes back. */
+    @Test
+    fun aSwipeBackOnActivitysFirstFilterGoesToThePreviousTab() {
+        startWithActivityInTheBar()
+        openActivityTab()
+        drag(0.2f, 0.8f)
+        dockItem(R.string.tatrak_calls).assertIsSelected()
+    }
+
+    @Test
+    fun activityInTheBarIsNotRepeatedOnProfile() {
+        startWithActivityInTheBar()
+        dockItem(R.string.tatrak_activity_title).assertExists()
+        openProfile()
+        assertOffered(R.string.contacts)
+        assertEquals(1, count(R.string.tatrak_activity_title))
+    }
+
+    private fun pendingRequests(vararg senders: String) {
+        val service = checkNotNull(ReviewFlowsTest.Host.service)
+        Shadow.extract<ChatListCacheTest.Feed>(service.activityStore).entries = senders.map { address ->
+            val sender = Jid.of(address)
+            ActivityStore.Entry(address, service.a.uuid, sender, false, sender, null, null, 1)
+        }
+    }
+
+    /** The same number as "Activity · N", on Chats and on the other tabs' bars. */
+    @Test
+    @Config(shadows = [ChatListCacheTest.Feed::class])
+    fun activitysItemCountsWhatIsPending() {
+        pendingRequests("one@example.com", "two@example.com")
+        startWithActivityInTheBar()
+        dockItem(R.string.tatrak_activity_title).assert(hasText("2"))
+        openProfile()
+        dockItem(R.string.tatrak_activity_title).assert(hasText("2"))
+        dockItem(R.string.tatrak_calls).assert(!hasText("2"))
+    }
+
+    @Test
+    fun activitysItemHasNoCountWhenNothingIsPending() {
+        startWithActivityInTheBar()
+        dockItem(R.string.tatrak_activity_title).assert(!hasText("0"))
+    }
+
+    /** The row above the chats goes to the tab: a second Activity over Chats would hide the bar. */
+    @Test
+    @Config(shadows = [ChatListCacheTest.Feed::class])
+    fun thePendingRowOpensTheActivityTab() {
+        pendingRequests("stranger@example.com")
+        startWithActivityInTheBar()
+        compose.onNodeWithText(app.getString(R.string.tatrak_activity_pending, 1)).performClick()
+        settle()
+        assertActivityPage(R.string.tatrak_tab_all)
+        dockItem(R.string.tatrak_activity_title).assertIsSelected()
+    }
+
+    @Test
+    fun theActivityTabAndItsFilterSurviveARestart() {
+        startWithActivityInTheBar()
+        openActivityTab()
+        tap(R.string.tatrak_activity_contact_requests)
+        controller.recreate()
+        controller.get().supportFragmentManager.executePendingTransactions()
+        awaitList()
+        dockItem(R.string.tatrak_activity_title).assertIsSelected()
+        assertActivityPage(R.string.tatrak_activity_contact_requests)
+    }
+
+    /** A chat opened meanwhile (a notification) covers the tab; Back returns to it as it was. */
+    @Test
+    fun backFromAChatReturnsToTheActivityTab() {
+        val service = checkNotNull(ReviewFlowsTest.Host.service)
+        val chat = service.chat(service.a, Jid.of("friend@example.com"))
+        startWithActivityInTheBar()
+        openActivityTab()
+        tap(R.string.tatrak_activity_contact_requests)
+        compose.runOnIdle { controller.get().switchToConversation(chat) }
+        controller.get().supportFragmentManager.executePendingTransactions()
+        settle()
+        back()
+        controller.get().supportFragmentManager.executePendingTransactions()
+        settle()
+        dockItem(R.string.tatrak_activity_title).assertIsSelected()
+        assertActivityPage(R.string.tatrak_activity_contact_requests)
+    }
+
+    @Test
+    fun activityTakenOffTheBarLeavesForChatsAndComesBackToProfile() {
+        startWithActivityInTheBar()
+        openActivityTab()
+        compose.runOnIdle { DockItems.set(app, listOf(MainTab.CHATS, MainTab.CALLS, MainTab.PROFILE)) }
+        settle()
+        dockItem(R.string.tatrak_dock_chats).assertIsSelected()
+        openProfile()
+        assertOffered(R.string.tatrak_activity_title)
     }
 
     @Test

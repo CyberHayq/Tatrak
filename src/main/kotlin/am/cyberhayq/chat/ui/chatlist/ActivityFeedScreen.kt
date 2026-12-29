@@ -3,10 +3,12 @@ package am.cyberhayq.chat.ui.chatlist
 import am.cyberhayq.chat.activity.ActivityStore
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import am.cyberhayq.chat.ui.common.EmptyText
+import am.cyberhayq.chat.ui.common.ScrollToTopOn
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.listBottom
 import am.cyberhayq.chat.ui.common.listPadding
+import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import android.graphics.Bitmap
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -74,6 +77,7 @@ private enum class ActivityFilter(@StringRes val title: Int) {
     ACCOUNTS(R.string.tatrak_activity_accounts),
 }
 
+/** With a [dock] it is a main tab: no back button and no swipe back of its own, [scrollToTop] from a tap on the current tab. */
 @Composable
 internal fun ActivityFeedScreen(
     connections: List<AccountConnection>,
@@ -84,12 +88,18 @@ internal fun ActivityFeedScreen(
     onAccept: (ActivityStore.Entry) -> Unit = {},
     onReject: (ActivityStore.Entry) -> Unit = {},
     onDismiss: (ActivityStore.Entry) -> Unit = {},
+    dock: (@Composable (BarBackdrop?) -> Unit)? = null,
+    scrollToTop: Int = 0,
 ) {
-    BackHandler(onBack = onBack)
-    SwipeGate { false }
+    if (dock == null) BackHandler(onBack = onBack)
     val pager = rememberPagerState { ActivityFilter.entries.size }
     val strip = rememberScrollState()
     val onStrip = remember { booleanArrayOf(false) }
+    // a main tab: the tabs' swipe only past the first and the last filter, and not while the strip can scroll under the finger
+    SwipeGate { forward ->
+        dock != null && !(if (forward) pager.canScrollForward else pager.canScrollBackward) &&
+            !(onStrip[0] && if (forward) strip.canScrollForward else strip.canScrollBackward)
+    }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current.density
     val view = LocalView.current
@@ -97,12 +107,13 @@ internal fun ActivityFeedScreen(
     val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
     TatrakScaffold(
-        topBar = { TatrakTopBar(stringResource(R.string.tatrak_activity_title), onBack) },
-        // drawn in place of the chat list or Profile, so no SwipeBackLayout is around it: the swipe back is its own
+        topBar = { TatrakTopBar(stringResource(R.string.tatrak_activity_title), if (dock == null) onBack else null) },
+        bottomBar = dock,
+        // without a dock drawn in place of the chat list or Profile, so no SwipeBackLayout is around it: the swipe back is its own
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).claimHorizontalDrag(
             canClaim = { dx ->
                 // right to left, the next page is on the left
-                dx > 0 && !(if (rtl) pager.canScrollForward else pager.canScrollBackward) &&
+                dock == null && dx > 0 && !(if (rtl) pager.canScrollForward else pager.canScrollBackward) &&
                     !(onStrip[0] && if (rtl) strip.canScrollForward else strip.canScrollBackward)
             },
             onEnd = { velocity, dx -> if (SwipeBackLayout.shouldFinish(dx, velocity * density, view.width)) onBack() },
@@ -136,6 +147,8 @@ internal fun ActivityFeedScreen(
             key = { ActivityFilter.entries[it] },
         ) { page ->
             val filter = ActivityFilter.entries[page]
+            val list = rememberLazyListState()
+            ScrollToTopOn(scrollToTop, list)
             val events = remember(entries, filter) {
                 when (filter) {
                     ActivityFilter.ALL -> entries
@@ -152,6 +165,7 @@ internal fun ActivityFeedScreen(
                 )
             } else LazyColumn(
                 modifier = Modifier.fillMaxSize().listBottom(),
+                state = list,
                 contentPadding = listPadding(top),
             ) {
                 items(events, key = { it.entry.token() }) { item ->

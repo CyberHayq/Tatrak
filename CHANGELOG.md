@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Activity can be a tab of the bottom bar: add it in the bar's editor. Its icon shows how many invitations and contact
+  requests wait. A sideways swipe turns its sections first, then goes to the neighbour tab.
 - Swipe to reply now works as in Signal by default: swipe a message right to reply, and leave the chat with the system
   back gesture. Telegram's way (left to reply, right to close the chat) is in Interface settings, Swipe to reply. If you
   have opened those settings before, your current way stays.

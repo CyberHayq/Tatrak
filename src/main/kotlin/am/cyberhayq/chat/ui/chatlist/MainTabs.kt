@@ -63,6 +63,7 @@ enum class MainTab {
     SAVED,
     MEDIA,
     BLOGS,
+    ACTIVITY,
 }
 
 /**
