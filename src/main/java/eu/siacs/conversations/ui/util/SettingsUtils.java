@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui.util;
 
+import am.cyberhayq.chat.lock.AppLock;
 import android.app.Activity;
 import android.app.Application;
 import android.view.Window;
@@ -13,7 +14,8 @@ public class SettingsUtils {
     public static void applyScreenshotSetting(final Activity activity) {
         final var appSettings = new AppSettings(activity);
         final Window activityWindow = activity.getWindow();
-        if (appSettings.isAllowScreenshots()) {
+        // Tatrak: with a PIN, Android before 13 needs the flag to keep the screen out of recent apps
+        if (appSettings.isAllowScreenshots() && !AppLock.hidesScreens()) {
             activityWindow.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         } else {
             activityWindow.addFlags(WindowManager.LayoutParams.FLAG_SECURE);

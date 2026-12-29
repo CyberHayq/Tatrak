@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.lock.AppLock;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.NotificationManager;
@@ -109,6 +110,8 @@ public abstract class XmppActivity extends ActionBarActivity {
     protected static final int REQUEST_POST_NOTIFICATION = 0x50ff;
     public XmppConnectionService xmppConnectionService;
     public boolean xmppConnectionServiceBound = false;
+    // Tatrak: from bindService on, also while the service has not answered yet
+    private boolean serviceRequested = false;
 
     protected static final String FRAGMENT_TAG_DIALOG = "dialog";
 
@@ -128,6 +131,11 @@ public abstract class XmppActivity extends ActionBarActivity {
 
                 @Override
                 public void onServiceConnected(ComponentName className, IBinder service) {
+                    // Tatrak: the app lock closed while the service was starting
+                    if (!AppLock.admits(XmppActivity.this)) {
+                        disconnectFromBackend();
+                        return;
+                    }
                     XmppConnectionBinder binder = (XmppConnectionBinder) service;
                     xmppConnectionService = binder.getService();
                     xmppConnectionServiceBound = true;
@@ -145,6 +153,8 @@ public abstract class XmppActivity extends ActionBarActivity {
     private final Handler mRefreshUiHandler = new Handler();
     private final Runnable mRefreshUiRunnable =
             () -> {
+                // Tatrak: a delayed refresh can come after the app lock took the service away
+                if (!AppLock.admits(this)) return;
                 mLastUiRefresh = SystemClock.elapsedRealtime();
                 refreshUiReal();
             };
@@ -239,6 +249,8 @@ public abstract class XmppActivity extends ActionBarActivity {
     public void connectToBackend() {
         // Tatrak: binding must not create the service before storage becomes READY.
         if (am.cyberhayq.chat.storage.DatabaseStorage.showGate(this)) return;
+        // Tatrak: no service while the app lock is closed
+        if (!AppLock.admits(this)) return;
         Intent intent = new Intent(this, XmppConnectionService.class);
         intent.setAction("ui");
         try {
@@ -246,7 +258,17 @@ public abstract class XmppActivity extends ActionBarActivity {
         } catch (IllegalStateException e) {
             Log.w(Config.LOGTAG, "unable to start service from " + getClass().getSimpleName());
         }
+        serviceRequested = true;
         bindService(intent, mConnection, Context.BIND_AUTO_CREATE);
+    }
+
+    // Tatrak: also takes back a connection that has not arrived yet
+    private void disconnectFromBackend() {
+        if (serviceRequested) {
+            serviceRequested = false;
+            unbindService(mConnection);
+        }
+        xmppConnectionServiceBound = false;
     }
 
     @Override
@@ -254,9 +276,8 @@ public abstract class XmppActivity extends ActionBarActivity {
         super.onStop();
         if (xmppConnectionServiceBound) {
             this.unregisterListeners();
-            unbindService(mConnection);
-            xmppConnectionServiceBound = false;
         }
+        disconnectFromBackend();
     }
 
     @RequiresApi(api = Build.VERSION_CODES.R)
@@ -312,10 +333,7 @@ public abstract class XmppActivity extends ActionBarActivity {
         builder.setNeutralButton(
                 getString(R.string.restart),
                 (dialog, which) -> {
-                    if (xmppConnectionServiceBound) {
-                        unbindService(mConnection);
-                        xmppConnectionServiceBound = false;
-                    }
+                    disconnectFromBackend();
                     stopService(new Intent(XmppActivity.this, XmppConnectionService.class));
                     finish();
                 });
@@ -1157,6 +1175,8 @@ public abstract class XmppActivity extends ActionBarActivity {
     }
 
     public void loadBitmap(Message message, ImageView imageView) {
+        // Tatrak: no service behind the app lock; the rows are bound again once it is open
+        if (xmppConnectionService == null) return;
         Bitmap bm;
         try {
             bm =
@@ -1244,9 +1264,10 @@ public abstract class XmppActivity extends ActionBarActivity {
             message = params[0];
             try {
                 final XmppActivity activity = find(imageViewReference);
-                if (activity != null && activity.xmppConnectionService != null) {
-                    return activity.xmppConnectionService
-                            .getFileBackend()
+                // Tatrak: read once, the app lock can take the service away meanwhile
+                final var service = activity == null ? null : activity.xmppConnectionService;
+                if (service != null) {
+                    return service.getFileBackend()
                             .getThumbnail(message, (int) (activity.metrics.density * 288), false);
                 } else {
                     return null;

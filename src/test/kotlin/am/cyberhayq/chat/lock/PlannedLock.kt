@@ -1,5 +1,7 @@
 package am.cyberhayq.chat.lock
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import java.io.File
 import java.lang.reflect.Constructor
@@ -25,6 +27,24 @@ import java.lang.reflect.InvocationTargetException
  *       fun started(call: Boolean)                             // a screen, or the call screen
  *       fun stopped(call: Boolean, rotating: Boolean)
  *   }
+ *
+ * What step 1b will add, called the same way:
+ *
+ *   object AppLock {                      // before the first start, and without a PIN, everything is admitted
+ *       fun start(application: Application)       // from Conversations.onCreate. A second call is a new process: it
+ *                                                 // forgets everything, reads the files again and registers once
+ *       fun admits(activity: Activity): Boolean
+ *       fun storageChanged()                      // from DatabaseStorage, on any thread
+ *       fun setCode(kind: String, code: String): Boolean      // as LockFile.setCode; open screens change at once
+ *       fun turnOff(): Boolean                    // removes the PIN; false: not saved
+ *       fun tryCode(code: String): Attempt        // as LockFile.tryCode, and RIGHT unlocks. It takes as long as the
+ *   }                                             // hash, so LockActivity calls it off the main thread
+ *   class LockActivity : AppCompatActivity()      // no extras needed; its time is SystemClock.elapsedRealtime
+ *
+ * The cover lies inside the activity's own window (its decor view), so drawing that window shows what the user sees.
+ * On the lock screen a key is a clickable node with its digit as text or label, delete is one labelled
+ * `tatrak_lock_delete`, an own code is a text field sent with the keyboard's Done, and a damaged file shows
+ * `tatrak_lock_damaged`.
  */
 
 internal class PlannedLockFile(folder: File, elapsed: () -> Long, bootCount: () -> Int?) {
@@ -53,6 +73,17 @@ internal class PlannedAutoLock(elapsed: () -> Long, seconds: () -> Int) {
     fun unlocked() { real.call("unlocked") }
     fun started(call: Boolean = false) { real.call("started", call) }
     fun stopped(call: Boolean = false, rotating: Boolean = false) { real.call("stopped", call, rotating) }
+}
+
+internal object PlannedAppLock {
+    private val real get() = runCatching { planned("AppLock").getField("INSTANCE").get(null) }.getOrNull()
+        ?: throw AssertionError("not implemented: AppLock")
+    val lockActivity: Class<out Activity> get() = planned("LockActivity").asSubclass(Activity::class.java)
+    fun start(application: Application) { real.call("start", application) }
+    fun admits(activity: Activity) = real.call("admits", activity) as Boolean
+    fun setCode(kind: String, code: String) = real.call("setCode", kind, code) as Boolean
+    fun turnOff() = real.call("turnOff") as Boolean
+    fun tryCode(code: String) = real.call("tryCode", code).toString()
 }
 
 private fun planned(name: String): Class<*> = try {

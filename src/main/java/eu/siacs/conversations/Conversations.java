@@ -108,6 +108,8 @@ public class Conversations extends Application {
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit().remove("use_shared_storage").apply();
         // Tatrak: the app-wide voice player, here so it counts every started activity from the first
         am.cyberhayq.chat.ui.chat.VoiceSession.init(this);
+        // Tatrak: the app lock knows whether there is a PIN before the first screen
+        am.cyberhayq.chat.lock.AppLock.start(this);
     }
 
     private static void installSecurityProvider() {

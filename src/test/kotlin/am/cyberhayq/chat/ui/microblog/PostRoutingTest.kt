@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.storage.DatabaseStorage
 import am.cyberhayq.chat.ui.theme.FloatingBars
 import android.content.Intent
 import android.net.Uri
@@ -24,6 +25,7 @@ import eu.siacs.conversations.xmpp.Jid
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -54,9 +56,17 @@ class PostRoutingTest {
         const val POST_LINK = "xmpp:alice@example.com?;node=urn:xmpp:microblog:0;item=trip-17"
     }
 
+    /** [TestApp] has accounts but opens no storage, and a link screen waits until the storage is ready. */
+    private val storageState = DatabaseStorage::class.java.getDeclaredField("state").apply { isAccessible = true }
+    private val stateBefore = storageState.get(null)
+
+    @Before
+    fun storageIsReady() = storageState.set(null, DatabaseStorage.State.READY)
+
     @After
     fun clearBackend() {
         ReviewFlowsTest.Host.service = null
+        storageState.set(null, stateBefore)
     }
 
     @Test

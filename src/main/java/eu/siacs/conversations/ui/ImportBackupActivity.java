@@ -58,6 +58,7 @@ public class ImportBackupActivity extends ActionBarActivity
     // Tatrak: the dialog's OMEMO choice, kept across recreation
     private ImportBackupWorker.OmemoImport currentRestoreOmemo = ImportBackupWorker.OmemoImport.FULL;
     private UUID currentWorkRequest;
+    private boolean reopenRestoreDialog;
 
     private final ActivityResultLauncher<String[]> requestPermissions =
             registerForActivityResult(
@@ -108,15 +109,18 @@ public class ImportBackupActivity extends ActionBarActivity
             }
             this.currentRestoreOmemo = ImportBackupWorker.OmemoImport.of(
                     savedInstanceState.getString("current-restore-omemo"));
+            // Tatrak: a new process gets the first intent again, also when its file was already opened
+            if (savedInstanceState.getBoolean("tatrak_intent_used")) {
+                setIntent(new Intent(Intent.ACTION_MAIN));
+            }
         }
         monitorWorkRequest(this.currentWorkRequest);
 
         this.backupFileAdapter = new BackupFileAdapter();
         this.binding.list.setAdapter(this.backupFileAdapter);
         this.backupFileAdapter.setOnItemClickedListener(this);
-        if (this.currentRestoreDialog != null) {
-            openBackupFileFromUri(this.currentRestoreDialog, false, this.currentRestoreOmemo);
-        }
+        // Tatrak: opened again in onStart, once the app lock is open
+        this.reopenRestoreDialog = this.currentRestoreDialog != null;
     }
 
     @Override
@@ -138,12 +142,22 @@ public class ImportBackupActivity extends ActionBarActivity
             bundle.putString("current-restore-dialog", this.currentRestoreDialog.toString());
             bundle.putString("current-restore-omemo", this.currentRestoreOmemo.name());
         }
+        final var intent = getIntent();
+        bundle.putBoolean(
+                "tatrak_intent_used",
+                intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()));
         super.onSaveInstanceState(bundle);
     }
 
     @Override
     public void onStart() {
         super.onStart();
+        // Tatrak: the backup to open stays in the intent until the app lock is open
+        if (!am.cyberhayq.chat.lock.AppLock.admits(this)) return;
+        if (this.reopenRestoreDialog) {
+            this.reopenRestoreDialog = false;
+            openBackupFileFromUri(this.currentRestoreDialog, false, this.currentRestoreOmemo);
+        }
 
         final var intent = getIntent();
         final var action = intent == null ? null : intent.getAction();

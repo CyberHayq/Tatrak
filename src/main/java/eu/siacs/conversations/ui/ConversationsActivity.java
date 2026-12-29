@@ -31,6 +31,7 @@ package eu.siacs.conversations.ui;
 
 import static eu.siacs.conversations.ui.ConversationFragment.REQUEST_DECRYPT_PGP;
 
+import am.cyberhayq.chat.lock.AppLock;
 import am.cyberhayq.chat.ui.chatlist.ChatSuggestions;
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -637,7 +638,8 @@ public class ConversationsActivity extends QrCodeProcessingActivity
     protected void onNewIntent(@NonNull final Intent intent) {
         super.onNewIntent(intent);
         if (isViewOrShareIntent(intent)) {
-            if (xmppConnectionService != null) {
+            // Tatrak: behind the app lock the chat waits like without a service
+            if (xmppConnectionService != null && AppLock.admits(this)) {
                 clearPendingViewIntent();
                 processViewIntent(intent);
             } else {
@@ -772,7 +774,8 @@ public class ConversationsActivity extends QrCodeProcessingActivity
 
     @Override
     public void onConversationRead(Conversation conversation, String upToUuid) {
-        if (!mActivityPaused && pendingViewIntent.peek() == null) {
+        // Tatrak: no service behind the app lock
+        if (!mActivityPaused && pendingViewIntent.peek() == null && xmppConnectionService != null) {
             xmppConnectionService.sendReadMarker(conversation, upToUuid);
         } else {
             Log.d(Config.LOGTAG, "ignoring read callback. mActivityPaused=" + mActivityPaused);

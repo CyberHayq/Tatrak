@@ -30,6 +30,8 @@ public class SecuritySettingsFragment extends XmppPreferenceFragment {
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
         setPreferencesFromResource(R.xml.preferences_security, rootKey);
+        // Tatrak: the app lock is not complete yet
+        findPreference("tatrak_app_lock").setVisible(eu.siacs.conversations.BuildConfig.DEBUG);
         final ListPreference omemo = findPreference(AppSettings.OMEMO);
         final ListPreference automaticMessageDeletion =
                 findPreference(AppSettings.AUTOMATIC_MESSAGE_DELETION);

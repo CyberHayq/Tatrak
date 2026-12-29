@@ -19,6 +19,8 @@ public class ConversationActivity extends AppCompatActivity {
         super.onStart();
         // Tatrak: do not mistake a gated database for a new installation.
         if (am.cyberhayq.chat.storage.DatabaseStorage.showGate(this)) return;
+        // Tatrak: which screen comes next is decided after the app lock
+        if (!am.cyberhayq.chat.lock.AppLock.admits(this)) return;
         startActivity(SignupUtils.getRedirectionIntent(this));
         new Handler(Looper.getMainLooper()).post(this::finish);
     }

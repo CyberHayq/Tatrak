@@ -20,6 +20,7 @@ private val KEY_SCREENS = setOf(
     "profile_floating_light", "profile_floating_dark",
     "settings_home", "appearance_dark",
     "settings_language_light", "settings_language_dark",
+    "lock_digits6", "lock_digits6_dark",
 )
 
 /**

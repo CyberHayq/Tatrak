@@ -177,6 +177,7 @@ public class EditAccountActivity extends OmemoActivity
     private boolean mSavedInstanceInit = false;
     private MiniUri.Xmpp pendingUri = null;
     private final PendingItem<MiniUri.Application> pendingOauth = new PendingItem<>();
+    private static final String STATE_OAUTH = "tatrak_pending_oauth";
     private boolean mUseTor;
     private ActivityEditAccountBinding binding;
     private final OnClickListener mSaveButtonClickListener =
@@ -1065,7 +1066,22 @@ public class EditAccountActivity extends OmemoActivity
             savedInstanceState.putBoolean(
                     "showMoreTable", binding.serverInfoMore.getVisibility() == View.VISIBLE);
         }
+        // Tatrak: a login redirect that still waits for the service, e.g. behind the app lock
+        final var oauth = this.pendingOauth.peek();
+        if (oauth != null) {
+            savedInstanceState.putParcelable(STATE_OAUTH, oauth.asUri());
+        }
         super.onSaveInstanceState(savedInstanceState);
+    }
+
+    // Tatrak: after onStart(), which takes the redirect the screen was first opened with
+    @Override
+    protected void onRestoreInstanceState(@NonNull final Bundle savedInstanceState) {
+        super.onRestoreInstanceState(savedInstanceState);
+        final Uri oauth = savedInstanceState.getParcelable(STATE_OAUTH);
+        if (MiniUri.getInternalOrNull(oauth) instanceof MiniUri.Application application) {
+            this.pendingOauth.push(application);
+        }
     }
 
     protected void onBackendConnected() {

@@ -30,10 +30,12 @@ public class AvatarWorkerTask extends AsyncTask<AvatarService.Avatar, Void, Bitm
     protected Bitmap doInBackground(AvatarService.Avatar... params) {
         this.avatar = params[0];
         final XmppActivity activity = XmppActivity.find(imageViewReference);
-        if (activity == null) {
+        final var service = activity == null ? null : activity.xmppConnectionService;
+        // Tatrak: no service behind the app lock
+        if (service == null) {
             return null;
         }
-        return activity.avatarService()
+        return service.getAvatarService()
                 .get(avatar, (int) activity.getResources().getDimension(size), isCancelled());
     }
 
@@ -78,7 +80,8 @@ public class AvatarWorkerTask extends AsyncTask<AvatarService.Avatar, Void, Bitm
             final @DimenRes int size) {
         if (cancelPotentialWork(avatar, imageView)) {
             final XmppActivity activity = XmppActivity.find(imageView);
-            if (activity == null) {
+            // Tatrak: no service behind the app lock; the rows are bound again once it is open
+            if (activity == null || activity.xmppConnectionService == null) {
                 return;
             }
             final Bitmap bm =

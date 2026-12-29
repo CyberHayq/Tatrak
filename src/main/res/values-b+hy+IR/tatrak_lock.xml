@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_lock_title">Յաւելուածի կողպում</string>
+    <string name="tatrak_lock_summary">Tatrak-ը բացելիս հարցնել PIN-ը</string>
+    <string name="tatrak_lock_on">PIN-ը սահմանուած է</string>
+    <string name="tatrak_lock_enter_pin">Մուտքագրէք PIN-ը</string>
+    <string name="tatrak_lock_enter_own">Մուտքագրէք ծածկագիրը</string>
+    <string name="tatrak_lock_delete">Ջնջել</string>
+    <string name="tatrak_lock_pause">Չափազանց շատ փորձեր։ Կրկին փորձէք %1$s յետոյ</string>
+    <string name="tatrak_lock_not_saved">Չհաջողուեց պահպանել։ Ոչինչ չի փոխուել, կրկին փորձէք</string>
+    <string name="tatrak_lock_damaged">PIN-ը պարունակող նիշը վնասուած է, ուստի Tatrak-ը մնում է կողպուած։ Միակ ելքը յաւելուածի տուեալները Android-ի կարգաւորումներում ջնջելն է․ այս սարքի հաշիւներն ու հաղորդագրութիւնները կջնջուեն։</string>
+    <string name="tatrak_lock_app_info">Յաւելուածի մասին</string>
+    <string name="tatrak_lock_digits6">6 թուանշան</string>
+    <string name="tatrak_lock_digits4">4 թուանշան</string>
+    <string name="tatrak_lock_own">Սեփական ծածկագիր</string>
+    <string name="tatrak_lock_own_summary">Առնուազն 6 տառ կամ թուանշան</string>
+    <string name="tatrak_lock_new_pin">Նոր PIN</string>
+    <string name="tatrak_lock_new_own">Նոր ծածկագիր</string>
+    <string name="tatrak_lock_repeat">Կրկնէք</string>
+    <string name="tatrak_lock_mismatch">Չեն համընկնում։ Սկսէք նորից</string>
+    <string name="tatrak_lock_change">Փոխել PIN-ը</string>
+    <string name="tatrak_lock_turn_off">Անջատել կողպումը</string>
+    <string name="tatrak_lock_turn_off_question">Tatrak-ը կբացուի առանց PIN-ի։</string>
+</resources>

@@ -20,8 +20,8 @@ internal enum class Attempt { RIGHT, WRONG, PAUSED, NOT_SAVED }
 
 /**
  * The PIN, its counters and pauses, in one file outside the Android backup: the SHA-256 of the rest in hex, a line
- * break, JSON. One instance per process owns the file. Everything but [kind] may write to the disk, and an attempt
- * takes up to a second: call it off the main thread.
+ * break, JSON. One instance per process owns the file. An attempt takes up to a second and most calls may write to
+ * the disk: use them off the main thread, except [kind] and the three below it.
  */
 internal class LockFile(folder: File, private val elapsed: () -> Long, private val bootCount: () -> Int?) {
     private val file = File(folder, "tatrak-app-lock")
@@ -45,6 +45,18 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
     /** Null without a PIN, "damaged" when there is a file that cannot be used. */
     val kind: String? get() = data?.kind
 
+    /** These two only look at what was read already, so the main thread may ask. */
+    val autoLockSeconds: Int get() = data?.autoLockSeconds ?: 60
+    val pickerReturn: String get() = data?.pickerReturn ?: "minute"
+
+    /** [pinPauseMs] at a glance for the first frame: writes nothing, so a pause of an earlier boot may show wrong. */
+    val pinPauseShownMs: Long
+        get() {
+            val pin = data?.pin ?: return 0
+            val whole = pin.pauseSeconds * 1000L
+            return if (whole == 0L) 0 else (whole - (elapsed() - pin.pauseStartMs)).coerceIn(0, whole)
+        }
+
     /** Whether the password of an account may open the lock. */
     val passwordAllowed: Boolean
         @Synchronized get() = data?.let { if (it.kind == DAMAGED) !exists(marker) else it.recovery == ACCOUNT } ?: false
@@ -55,18 +67,31 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
 
     /** Stores a new code and clears the counters; the other settings stay. False: it does not fit [kind] or was not saved. */
     @Synchronized fun setCode(kind: String, code: String): Boolean {
-        val fits = when (kind) {
-            "digits4" -> code.length == 4 && code.all { it in '0'..'9' }
-            "digits6" -> code.length == 6 && code.all { it in '0'..'9' }
-            "own" -> code.codePointCount(0, code.length) >= 6 && code.codePoints().allMatch(Character::isLetterOrDigit)
-            else -> false
-        }
-        if (!fits) return false
+        if (!fits(kind, code)) return false
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
         val next = (data ?: Data()).copy(
             kind = kind, salt = salt, memoryKb = MEMORY_KB, passes = PASSES, lanes = LANES, pin = Counter(), password = Counter(),
         )
         return change(next.copy(hash = next.hashOf(code)))
+    }
+
+    /** Turns the lock off. False: the file is still there and the lock stays. */
+    @Synchronized fun remove(): Boolean {
+        try {
+            Files.deleteIfExists(file.toPath())
+        } catch (e: Exception) {
+            Log.w(Config.LOGTAG, "app lock not removed", e)
+            return false
+        }
+        data = null
+        startedHere.clear()
+        try {
+            Durable.syncDirectory(checkNotNull(file.parentFile))
+            removeMarker()
+        } catch (e: Exception) { // after a crash the lock may be back: closed, not open
+            Log.w(Config.LOGTAG, "app lock removal not synced", e)
+        }
+        return true
     }
 
     /** "account" or "none"; false: not saved. */
@@ -213,8 +238,15 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
     }
 
     companion object {
+        fun fits(kind: String, code: String) = when (kind) {
+            "digits4" -> code.length == 4 && code.all { it in '0'..'9' }
+            "digits6" -> code.length == 6 && code.all { it in '0'..'9' }
+            "own" -> code.codePointCount(0, code.length) >= 6 && code.codePoints().allMatch(Character::isLetterOrDigit)
+            else -> false
+        }
+
         private const val VERSION = 1
-        private const val DAMAGED = "damaged"
+        const val DAMAGED = "damaged"
         private const val ACCOUNT = "account"
         private const val NONE = "none"
         private const val UNKNOWN_BOOT = 0

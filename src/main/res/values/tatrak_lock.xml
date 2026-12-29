@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_lock_title">App lock</string>
+    <string name="tatrak_lock_summary">Ask for a PIN when Tatrak is opened</string>
+    <string name="tatrak_lock_on">The PIN is set</string>
+    <string name="tatrak_lock_enter_pin">Enter your PIN</string>
+    <string name="tatrak_lock_enter_own">Enter your code</string>
+    <string name="tatrak_lock_delete">Delete</string>
+    <string name="tatrak_lock_pause">Too many attempts. Try again in %1$s</string>
+    <string name="tatrak_lock_not_saved">Could not save. Nothing was changed, try again</string>
+    <string name="tatrak_lock_damaged">The file with your PIN is damaged, so Tatrak stays locked. The only way out is to clear the app\'s data in the Android settings: this deletes the accounts and messages on this device.</string>
+    <string name="tatrak_lock_app_info">App info</string>
+    <string name="tatrak_lock_digits6">6 digits</string>
+    <string name="tatrak_lock_digits4">4 digits</string>
+    <string name="tatrak_lock_own">Own code</string>
+    <string name="tatrak_lock_own_summary">At least 6 letters or digits</string>
+    <string name="tatrak_lock_new_pin">New PIN</string>
+    <string name="tatrak_lock_new_own">New code</string>
+    <string name="tatrak_lock_repeat">Repeat it</string>
+    <string name="tatrak_lock_mismatch">The entries do not match. Start again</string>
+    <string name="tatrak_lock_change">Change the PIN</string>
+    <string name="tatrak_lock_turn_off">Turn off the lock</string>
+    <string name="tatrak_lock_turn_off_question">Tatrak will open without a PIN.</string>
+</resources>

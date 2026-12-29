@@ -26,6 +26,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import eu.siacs.conversations.R;
 import eu.siacs.conversations.databinding.ItemMediaBinding;
+import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.ui.XmppActivity;
 import eu.siacs.conversations.ui.util.Attachment;
 import eu.siacs.conversations.ui.util.ViewUtil;
@@ -327,10 +328,12 @@ public class MediaAdapter extends ListAdapter<Attachment, MediaAdapter.MediaView
     }
 
     private void loadPreview(Attachment attachment, ImageView imageView) {
+        // Tatrak: no service behind the app lock
+        final var service = activity.xmppConnectionService;
+        if (service == null) return;
         if (cancelPotentialWork(attachment, imageView)) {
             final Bitmap bm =
-                    activity.xmppConnectionService
-                            .getFileBackend()
+                    service.getFileBackend()
                             .getPreviewForUri(attachment, mediaSize, true);
             if (bm != null) {
                 cancelPotentialWork(attachment, imageView);
@@ -339,7 +342,7 @@ public class MediaAdapter extends ListAdapter<Attachment, MediaAdapter.MediaView
                 // TODO consider if this is still a good, general purpose loading color
                 imageView.setBackgroundColor(0xff333333);
                 imageView.setImageDrawable(null);
-                final BitmapWorkerTask task = new BitmapWorkerTask(mediaSize, imageView);
+                final BitmapWorkerTask task = new BitmapWorkerTask(service.getFileBackend(), mediaSize, imageView);
                 final AsyncDrawable asyncDrawable =
                         new AsyncDrawable(activity.getResources(), null, task);
                 imageView.setImageDrawable(asyncDrawable);
@@ -401,11 +404,15 @@ public class MediaAdapter extends ListAdapter<Attachment, MediaAdapter.MediaView
     }
 
     private static class BitmapWorkerTask extends AsyncTask<Attachment, Void, Bitmap> {
+        // Tatrak: its own, the app lock can take the activity's service away meanwhile
+        private final FileBackend fileBackend;
         private final WeakReference<ImageView> imageViewReference;
         private Attachment attachment = null;
         private final int mediaSize;
 
-        BitmapWorkerTask(int mediaSize, ImageView imageView) {
+        BitmapWorkerTask(
+                final FileBackend fileBackend, int mediaSize, ImageView imageView) {
+            this.fileBackend = fileBackend;
             this.mediaSize = mediaSize;
             imageViewReference = new WeakReference<>(imageView);
         }
@@ -417,9 +424,7 @@ public class MediaAdapter extends ListAdapter<Attachment, MediaAdapter.MediaView
             if (activity == null) {
                 return null;
             }
-            return activity.xmppConnectionService
-                    .getFileBackend()
-                    .getPreviewForUri(this.attachment, mediaSize, false);
+            return fileBackend.getPreviewForUri(this.attachment, mediaSize, false);
         }
 
         @Override

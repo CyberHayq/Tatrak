@@ -203,6 +203,11 @@
         <!-- Tatrak: local database migration/recovery, not an exported entry point. -->
         <activity android:name="am.cyberhayq.chat.storage.DatabaseStorageActivity"
             android:exported="false" />
+        <!-- Tatrak: the app lock, opened over a locked screen only -->
+        <activity android:name="am.cyberhayq.chat.lock.LockActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
         <!-- Tatrak: update dialogs over the calling screen -->
         <activity android:name="am.cyberhayq.chat.update.UpdateActivity"
             android:exported="false"

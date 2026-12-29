@@ -106,11 +106,13 @@ public class MediaPreviewAdapter
     }
 
     private void loadPreview(Attachment attachment, ImageView imageView) {
+        final XmppActivity activity = (XmppActivity) conversationFragment.getActivity();
+        // Tatrak: no service behind the app lock; the previews are bound again once it is open
+        final var service = activity.xmppConnectionService;
+        if (service == null) return;
         if (cancelPotentialWork(attachment, imageView)) {
-            XmppActivity activity = (XmppActivity) conversationFragment.getActivity();
             final Bitmap bm =
-                    activity.xmppConnectionService
-                            .getFileBackend()
+                    service.getFileBackend()
                             .getPreviewForUri(
                                     attachment,
                                     Math.round(
@@ -124,7 +126,7 @@ public class MediaPreviewAdapter
                 imageView.setBackgroundColor(
                         ContextCompat.getColor(imageView.getContext(), R.color.gray_800));
                 imageView.setImageDrawable(null);
-                final BitmapWorkerTask task = new BitmapWorkerTask(imageView);
+                final BitmapWorkerTask task = new BitmapWorkerTask(service.getFileBackend(), imageView);
                 final AsyncDrawable asyncDrawable =
                         new AsyncDrawable(
                                 conversationFragment.getActivity().getResources(), null, task);
@@ -202,10 +204,13 @@ public class MediaPreviewAdapter
     }
 
     private static class BitmapWorkerTask extends AsyncTask<Attachment, Void, Bitmap> {
+        // Tatrak: its own, the app lock can take the activity's service away meanwhile
+        private final FileBackend fileBackend;
         private final WeakReference<ImageView> imageViewReference;
         private Attachment attachment = null;
 
-        BitmapWorkerTask(ImageView imageView) {
+        BitmapWorkerTask(final FileBackend fileBackend, ImageView imageView) {
+            this.fileBackend = fileBackend;
             imageViewReference = new WeakReference<>(imageView);
         }
 
@@ -216,9 +221,7 @@ public class MediaPreviewAdapter
             if (activity == null) {
                 return null;
             }
-            return activity.xmppConnectionService
-                    .getFileBackend()
-                    .getPreviewForUri(
+            return fileBackend.getPreviewForUri(
                             this.attachment,
                             Math.round(
                                     activity.getResources()

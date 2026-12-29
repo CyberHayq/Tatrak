@@ -1,7 +1,9 @@
 package eu.siacs.conversations.ui;
 
+import am.cyberhayq.chat.lock.AppLock;
 import am.cyberhayq.chat.ui.theme.NightBackground;
 import am.cyberhayq.chat.ui.theme.TatrakStyle;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import androidx.annotation.Nullable;
@@ -64,6 +66,27 @@ public abstract class BaseActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         SettingsUtils.applyScreenshotSetting(this);
+    }
+
+    // Tatrak: the app lock lets the user back in from a camera or file picker opened here
+    @Override
+    public void startActivityForResult(
+            final Intent intent, final int requestCode, @Nullable final Bundle options) {
+        AppLock.launching(intent);
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
+    @Override
+    protected void onActivityResult(
+            final int requestCode, final int resultCode, @Nullable final Intent data) {
+        AppLock.pickerReturned();
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    protected void onNewIntent(final Intent intent) {
+        AppLock.newIntent();
+        super.onNewIntent(intent);
     }
 
     public void setDynamicColors(final boolean isDynamicColors) {

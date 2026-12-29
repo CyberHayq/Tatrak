@@ -487,6 +487,8 @@ public class ConferenceDetailsActivity extends XmppActivity
     @Override
     public void onMediaLoaded(final List<Attachment> attachments) {
         runOnUiThread(() -> {
+            // Tatrak: loaded again after the app lock, with a service to draw the previews
+            if (xmppConnectionService == null) return;
             final int limit = GridManager.getCurrentColumnCount(binding.media);
             mMediaAdapter.submitList(attachments.subList(0, Math.min(limit, attachments.size())));
             binding.mediaWrapper.setVisibility(attachments.isEmpty() ? View.GONE : View.VISIBLE);

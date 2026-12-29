@@ -272,6 +272,11 @@ public class ConversationFragment extends XmppFragment
     // Tatrak: previews that are camera captures encrypted into the store, deleted when discarded
     private final HashSet<UUID> cameraDrafts = new HashSet<>();
     private static final String STATE_CAMERA_DRAFTS = "tatrak_classic_camera_drafts";
+    // Tatrak: a picked file that waits for the service, over a recreation and into a new process
+    private static final String STATE_RESULT = "tatrak_classic_result";
+    private static final String STATE_RESULT_DATA = "tatrak_classic_result_data";
+    // Tatrak: what a recreation behind the app lock has to pass on
+    private Bundle restoredState;
     private final MediaPreviewAdapter mediaPreviewAdapter =
             new MediaPreviewAdapter(
                     this,
@@ -478,6 +483,8 @@ public class ConversationFragment extends XmppFragment
                     synchronized (ConversationFragment.this.messageList) {
                         if (firstVisibleItem < 5
                                 && conversation != null
+                                // Tatrak: no service behind the app lock
+                                && requireXmppActivity().xmppConnectionService != null
                                 && conversation.messagesLoaded.compareAndSet(true, false)
                                 && !messageList.isEmpty()) {
                             long timestamp;
@@ -2707,7 +2714,18 @@ public class ConversationFragment extends XmppFragment
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
+        // Tatrak: created again before the service found the chat
+        if (conversation == null
+                && restoredState != null
+                && pendingConversationsUuid.peek() != null) {
+            outState.putAll(restoredState);
+        }
         super.onSaveInstanceState(outState);
+        final ActivityResult result = postponedActivityResult.peek();
+        if (result != null) {
+            outState.putIntArray(STATE_RESULT, new int[] {result.requestCode, result.resultCode});
+            outState.putParcelable(STATE_RESULT_DATA, result.data);
+        }
         if (conversation != null) {
             outState.putString(STATE_CONVERSATION_UUID, conversation.getUuid());
             outState.putString(STATE_LAST_MESSAGE_UUID, lastMessageUuid);
@@ -2745,6 +2763,16 @@ public class ConversationFragment extends XmppFragment
         }
         QuickLoader.set(uuid);
         this.pendingConversationsUuid.push(uuid);
+        // Tatrak
+        this.restoredState = savedInstanceState;
+        final int[] result = savedInstanceState.getIntArray(STATE_RESULT);
+        if (result != null) {
+            postponedActivityResult.push(
+                    ActivityResult.of(
+                            result[0],
+                            result[1],
+                            savedInstanceState.getParcelable(STATE_RESULT_DATA)));
+        }
         if (attachments != null && !attachments.isEmpty()) {
             this.pendingMediaPreviews.push(attachments);
             // Tatrak
@@ -2768,6 +2796,11 @@ public class ConversationFragment extends XmppFragment
     @Override
     public void onStart() {
         super.onStart();
+        // Tatrak: behind the app lock there is no service; onBackendConnected opens the chat again
+        if (this.conversation != null && requireXmppActivity().xmppConnectionService == null) {
+            pendingConversationsUuid.push(this.conversation.getUuid());
+            return;
+        }
         if (this.reInitRequiredOnStart && this.conversation != null) {
             final Bundle extras = pendingExtras.pop();
             reInit(this.conversation, extras != null);
@@ -2796,7 +2829,8 @@ public class ConversationFragment extends XmppFragment
             hideSoftKeyboard(activity);
             messageListAdapter.stopAudioPlayer();
         }
-        if (this.conversation != null) {
+        // Tatrak: without a service the app lock was closed and nothing can have been typed
+        if (this.conversation != null && requireXmppActivity().xmppConnectionService != null) {
             final String msg = CharSequences.nullToEmpty(this.binding.textInput.getText());
             storeNextMessage(msg);
             updateChatState(this.conversation, msg);
@@ -2830,6 +2864,12 @@ public class ConversationFragment extends XmppFragment
 
     public void reInit(final Conversation conversation, final Bundle extras) {
         QuickLoader.set(conversation.getUuid());
+        // Tatrak: a notification for the chat that waits for the service: first give it back what
+        // it kept (a picked file, previews), or clearPending() below drops that
+        if (this.binding != null
+                && conversation.getUuid().equals(pendingConversationsUuid.peek())) {
+            onBackendConnected();
+        }
         final boolean changedConversation = this.conversation != conversation;
         if (changedConversation) {
             this.saveMessageDraftStopAudioPlayer();
@@ -4021,6 +4061,8 @@ public class ConversationFragment extends XmppFragment
             handleActivityResult(activityResult);
         }
         clearPending();
+        // Tatrak: previews first drawn behind the app lock have no picture yet
+        mediaPreviewAdapter.notifyDataSetChanged();
     }
 
     private boolean findAndReInitByUuidOrArchive(@NonNull final String uuid) {

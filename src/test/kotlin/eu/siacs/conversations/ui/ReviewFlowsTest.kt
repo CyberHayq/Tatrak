@@ -157,7 +157,7 @@ class ReviewFlowsTest {
         override fun getRoster() = fakeRoster
     }
 
-    class TestService(context: Context) : XmppConnectionService() {
+    open class TestService(context: Context) : XmppConnectionService() {
         val a = TestAccount("alice@example.com")
         val b = TestAccount("bob@example.com")
         val chats = ArrayList<Conversation>()

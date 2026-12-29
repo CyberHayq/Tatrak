@@ -1,0 +1,1319 @@
+package am.cyberhayq.chat.lock
+
+import am.cyberhayq.chat.storage.DatabaseStorage
+import am.cyberhayq.chat.storage.DatabaseStorageActivity
+import am.cyberhayq.chat.storage.JvmDurable
+import am.cyberhayq.chat.ui.chat.ChatViewModel
+import am.cyberhayq.chat.ui.theme.FloatingBars
+import android.Manifest
+import android.app.Activity
+import android.app.Dialog
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.ContactsContract
+import android.provider.MediaStore
+import android.provider.Settings
+import android.util.LruCache
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AlertDialog
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.preference.PreferenceManager
+import androidx.core.os.BundleCompat
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import androidx.work.impl.WorkManagerImpl
+import de.gultsch.common.MiniUri
+import eu.siacs.conversations.AppSettings
+import eu.siacs.conversations.BuildConfig
+import eu.siacs.conversations.R
+import eu.siacs.conversations.entities.Account
+import eu.siacs.conversations.entities.Conversation
+import eu.siacs.conversations.entities.Message
+import eu.siacs.conversations.persistance.DatabaseBackend
+import eu.siacs.conversations.services.XmppConnectionService
+import eu.siacs.conversations.ui.ChatFragment
+import eu.siacs.conversations.ui.ConversationActivity
+import eu.siacs.conversations.ui.ConversationFragment
+import eu.siacs.conversations.ui.ConversationsActivity
+import eu.siacs.conversations.ui.EditAccountActivity
+import eu.siacs.conversations.ui.EnterJidDialog
+import eu.siacs.conversations.ui.ImportBackupActivity
+import eu.siacs.conversations.ui.MemorizingActivity
+import eu.siacs.conversations.ui.OAuthRedirectActivity
+import eu.siacs.conversations.ui.ReviewFlowsTest
+import eu.siacs.conversations.ui.RtpSessionActivity
+import eu.siacs.conversations.ui.ScanQrCodeActivity
+import eu.siacs.conversations.ui.SetupModeActivity
+import eu.siacs.conversations.ui.ShareWithActivity
+import eu.siacs.conversations.ui.StartConversationActivity
+import eu.siacs.conversations.ui.UnifiedPushDistributor
+import eu.siacs.conversations.ui.YuriLauncherActivity
+import eu.siacs.conversations.ui.activity.SettingsActivity
+import eu.siacs.conversations.ui.XmppActivity
+import eu.siacs.conversations.ui.adapter.MediaPreviewAdapter
+import eu.siacs.conversations.ui.util.Attachment
+import eu.siacs.conversations.ui.util.PendingItem
+import eu.siacs.conversations.ui.util.SettingsUtils
+import eu.siacs.conversations.utils.BackupFileHeader
+import eu.siacs.conversations.xmpp.Jid
+import eu.siacs.conversations.xmpp.XmppConnection
+import eu.siacs.conversations.xmpp.manager.OAuthManager
+import eu.siacs.conversations.utils.SignupUtils
+import java.io.DataOutputStream
+import java.io.File
+import java.security.MessageDigest
+import java.time.Duration
+import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowActivity
+import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
+
+/** The lock over Tatrak's real screens: what is seen, what opens, what connects and what goes out. */
+@RunWith(RobolectricTestRunner::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(
+    application = ReviewFlowsTest.TestApp::class, sdk = [35], qualifiers = "w411dp-h891dp",
+    shadows = [
+        LockScreensTest.SavedAccounts::class, LockScreensTest.RecentsShadow::class, ReviewFlowsTest.NoAxolotlStore::class,
+        ReviewFlowsTest.NoPushRenewal::class, ReviewFlowsTest.SearchTaskShadow::class, ReviewFlowsTest.UploadSizeChecks::class,
+        LockScreensTest.Redirects::class,
+    ],
+)
+class LockScreensTest {
+
+    /** The accounts a link is checked against, without SQLCipher (it does not run on the JVM). */
+    @Implements(value = DatabaseBackend::class, isInAndroidSdk = false)
+    class SavedAccounts {
+        @Implementation
+        fun getAccountWithOptions() = setOf(DatabaseBackend.AccountWithOptions(Jid.of(ACCOUNT), 0))
+
+        companion object {
+            @JvmStatic @Implementation
+            fun getInstance(context: Context): DatabaseBackend = DatabaseBackend.isolated(context, "unused", ByteArray(0))
+        }
+    }
+
+    /** The login redirects given to a connection, which would exchange them over the network. */
+    @Implements(value = XmppConnection::class, isInAndroidSdk = false)
+    class Redirects {
+        @RealObject lateinit var connection: XmppConnection
+
+        @Implementation
+        fun processOauthRedirect(uri: MiniUri.Application) { taken += connection to uri.asUri() }
+
+        companion object { val taken = ArrayList<Pair<XmppConnection, Uri>>() }
+    }
+
+    /** Android keeps no getter for this. */
+    @Implements(Activity::class)
+    class RecentsShadow : ShadowActivity() {
+        var preview = true
+
+        @Implementation(minSdk = 33)
+        fun setRecentsScreenshotEnabled(enabled: Boolean) { preview = enabled }
+    }
+
+    /** The real chat screen with the real connection; a test may only hold the service's answer back. */
+    class Host : ConversationsActivity() {
+        companion object {
+            var holdAnswer = false
+            var held: ServiceConnection? = null
+        }
+
+        override fun isOptimizingBattery() = false
+
+        override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean {
+            if (holdAnswer) held = conn
+            return holdAnswer || super.bindService(service, conn, flags)
+        }
+
+        override fun unbindService(conn: ServiceConnection) {
+            if (conn === held) held = null else super.unbindService(conn)
+        }
+    }
+
+    class Service(context: Context) : ReviewFlowsTest.TestService(context) {
+        val readMarkers = ArrayList<String>()
+
+        init {
+            a.setOption(Account.OPTION_HTTP_UPLOAD_AVAILABLE, true) // a file leaves without a contact that is online
+            // what the service's own onCreate would set
+            ReflectionHelpers.setField(XmppConnectionService::class.java, this, "accounts", CopyOnWriteArrayList(accounts))
+            ReflectionHelpers.setField(XmppConnectionService::class.java, this, "mBitmapCache", LruCache<String, Bitmap>(1))
+        }
+
+        override fun sendReadMarker(conversation: Conversation, upToUuid: String?) { readMarkers += conversation.uuid }
+    }
+
+    @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val temporary = TemporaryFolder()
+
+    private val app get() = ApplicationProvider.getApplicationContext<ReviewFlowsTest.TestApp>()
+    private lateinit var service: Service
+    private val controllers = ArrayList<ActivityController<out Activity>>()
+
+    @Before fun start() {
+        JvmDurable.install()
+        storage(DatabaseStorage.State.READY)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_CONTACTS)
+        FloatingBars.set(app, true)
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(AppSettings.SEND_CHAT_STATES, false).apply()
+        SettingsUtils.applyThemeSettings(app) // as Conversations.onCreate does: else the first screen is created twice
+        Robolectric.setupContentProvider(ReviewFlowsTest.NamedShare::class.java, "test.share")
+        service = Service(app)
+        shadowOf(app).setComponentNameAndServiceForBindService(ComponentName(app, XmppConnectionService::class.java), service.XmppConnectionBinder())
+    }
+
+    /** The lock, the storage and WorkManager are static: the next test class must find them as before. */
+    @After fun stop() {
+        try {
+            idle()
+            controllers.forEach { runCatching { it.close() } }
+            idle()
+        } finally {
+            lockFile.delete()
+            runCatching { PlannedAppLock.start(app) }
+            storage(DatabaseStorage.State.STARTING)
+            ReflectionHelpers.getField<MutableMap<*, *>>(DatabaseStorage, "gatedActivities").clear()
+            WorkManagerImpl.setDelegate(null)
+            JvmDurable.uninstall()
+            Host.holdAnswer = false
+            Host.held = null
+            Redirects.taken.clear()
+        }
+    }
+
+    // --- helpers
+
+    private val lockFile get() = File(app.noBackupFilesDir, "tatrak-app-lock")
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** For work on another thread; real time, because the clock of the test stands still. */
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 15_000_000_000
+        idle()
+        while (!condition()) {
+            if (System.nanoTime() > end) throw AssertionError("not in 15 s: $what")
+            Thread.sleep(10)
+            idle()
+        }
+    }
+
+    private fun storage(state: DatabaseStorage.State) =
+        ReflectionHelpers.setStaticField(DatabaseStorage::class.java, "state", state)
+
+    /** The end of the real start, with everything it does on the main thread. */
+    private fun storageOpens() {
+        ReflectionHelpers.callInstanceMethod<Unit>(DatabaseStorage, "ready", ClassParameter.from(Context::class.java, app))
+        idle()
+    }
+
+    private fun storageFails() {
+        val task: () -> Unit = { throw java.io.IOException("the test's broken storage") }
+        ReflectionHelpers.callInstanceMethod<Unit>(DatabaseStorage, "execute",
+            ClassParameter.from(Context::class.java, app), ClassParameter.from(Function0::class.java, task))
+        // the storage thread tells the screens after it has set the state
+        ReflectionHelpers.getField<ExecutorService>(DatabaseStorage, "executor").submit {}.get(15, TimeUnit.SECONDS)
+        waitFor("the storage needs recovery") { DatabaseStorage.state() == DatabaseStorage.State.RECOVERY_REQUIRED }
+        idle()
+    }
+
+    private fun newProcess() = PlannedAppLock.start(app)
+
+    /** A PIN in the file, with other values in the named fields, and a new process that reads it. */
+    private fun pin(vararg fields: Pair<String, Any>, kind: String = "digits6", code: String = CODE) {
+        assertTrue(PlannedLockFile(PlannedLockFile.folder(app), { SystemClock.elapsedRealtime() }, { 1 }).setCode(kind, code))
+        val json = JSONObject(lockFile.readText().substringAfter("\n"))
+        fields.forEach { (name, value) -> json.put(name, value) }
+        lockFile.writeText(MessageDigest.getInstance("SHA-256").digest(json.toString().toByteArray())
+            .joinToString("") { "%02x".format(it) } + "\n" + json)
+        newProcess()
+    }
+
+    /** As [pin], already opened with the code; with "at once" that lasts only while a screen is open. */
+    private fun openPin(vararg fields: Pair<String, Any>) {
+        pin(*fields)
+        assertEquals("RIGHT", PlannedAppLock.tryCode(CODE))
+    }
+
+    private fun later(seconds: Int) = ShadowSystemClock.advanceBy(Duration.ofSeconds(seconds.toLong()))
+
+    private fun <T : Activity> build(cls: Class<T>, intent: Intent? = null): ActivityController<T> =
+        Robolectric.buildActivity(cls, intent).also { controllers += it }
+
+    private fun <T : Activity> open(cls: Class<T>, intent: Intent? = null): ActivityController<T> =
+        build(cls, intent).also { it.setup(); idle() }
+
+    /** What was started since the last call, oldest first. */
+    private fun launched(from: Activity): List<ShadowActivity.IntentForResult> {
+        idle()
+        return generateSequence { shadowOf(from).nextStartedActivityForResult }.toList()
+    }
+
+    private fun List<ShadowActivity.IntentForResult>.locks() = filter { it.intent.component?.className == LOCK }
+
+    /** Whether the user would see the screen's own content: a mark laid over all of it shows in the drawn window. */
+    private fun shows(activity: Activity): Boolean {
+        val mark = View(activity).apply { setBackgroundColor(Color.MAGENTA) }
+        activity.addContentView(mark, ViewGroup.LayoutParams(400, 800))
+        val decor = activity.window.decorView
+        decor.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY))
+        decor.layout(0, 0, 400, 800)
+        val bitmap = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)
+        decor.draw(Canvas(bitmap))
+        (mark.parent as ViewGroup).removeView(mark)
+        return (50 until 800 step 50).any { y -> bitmap.getPixel(200, y) == Color.MAGENTA }
+    }
+
+    private fun assertLocked(activity: Activity) {
+        assertFalse("admitted", PlannedAppLock.admits(activity))
+        assertFalse("its content is seen", shows(activity))
+        assertFalse("closed instead of kept", activity.isFinishing)
+    }
+
+    private fun assertOpen(activity: Activity) {
+        assertTrue("not admitted", PlannedAppLock.admits(activity))
+        assertTrue("its content is not seen", shows(activity))
+    }
+
+    /** [below] came to the front and exactly one lock opened over it; the lock takes its place as Android does it. */
+    private fun lockOver(below: ActivityController<out Activity>): ActivityController<out Activity> {
+        val locks = launched(below.get()).locks()
+        assertEquals("locks opened", 1, locks.size)
+        assertLocked(below.get())
+        below.pause()
+        val lock = open(PlannedAppLock.lockActivity, locks.single().intent)
+        below.stop()
+        idle()
+        return lock
+    }
+
+    /** The right code: the lock closes and [below], stopped under it, starts again. */
+    private fun unlock(lock: ActivityController<out Activity>, below: ActivityController<out Activity>) {
+        assertEquals("RIGHT", PlannedAppLock.tryCode(CODE))
+        waitFor("the lock closes") { lock.get().isFinishing }
+        lock.pause()
+        below.restart().resume()
+        lock.stop().destroy()
+        idle()
+        assertOpen(below.get())
+        assertEquals("locks opened", 0, launched(below.get()).locks().size)
+    }
+
+    private fun leave(screen: ActivityController<out Activity>) {
+        screen.pause().stop()
+        idle()
+    }
+
+    private fun back(screen: ActivityController<out Activity>) {
+        screen.restart().resume()
+        idle()
+    }
+
+    /** Saves the screen, ends it with its process and restores it in the next one, up to before its resume. */
+    private fun <T : Activity> killed(screen: ActivityController<T>, cls: Class<T>): ActivityController<T> {
+        val state = Bundle()
+        screen.saveInstanceState(state).destroy()
+        controllers -= screen
+        idle()
+        newProcess()
+        return build(cls).also { it.create(state).start().restoreInstanceState(state).postCreate(state) }
+    }
+
+    private fun chat(name: String): Conversation = service.chat(service.a, Jid.of("$name@example.com")).also { received(it) }
+
+    private fun received(chat: Conversation) {
+        chat.add(Message(chat, "hello", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply { markUnread() })
+    }
+
+    private fun view(chat: Conversation) = Intent(app, Host::class.java)
+        .setAction(ConversationsActivity.ACTION_VIEW_CONVERSATION).putExtra(ConversationsActivity.EXTRA_CONVERSATION, chat.uuid)
+
+    private val ActivityController<Host>.fragment get() = get().supportFragmentManager.findFragmentById(R.id.main_fragment)
+
+    private val ActivityController<Host>.shownChat get() = when (val fragment = fragment) {
+        is ChatFragment -> fragment.getConversation()
+        is ConversationFragment -> fragment.conversation
+        else -> null
+    }
+
+    /** [chat] open in the new or the classic screen, with everything it draws and reports done. */
+    private fun openChat(chat: Conversation, classic: Boolean): ActivityController<Host> {
+        val screen = open(Host::class.java, view(chat))
+        if (!PlannedAppLock.admits(screen.get())) unlock(lockOver(screen), screen)
+        if (classic) screen.get().openClassicConversation(chat)
+        settle()
+        assertSame(if (classic) ConversationFragment::class.java else ChatFragment::class.java, screen.fragment?.javaClass)
+        assertSame(chat, screen.shownChat)
+        return screen
+    }
+
+    /** Some frames: the messages are laid out and the chat slides in. */
+    private fun settle() {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        compose.waitForIdle()
+        idle()
+    }
+
+    /** The screens connected to the service. */
+    private val bound get() = shadowOf(app).boundServiceConnections.count { it.javaClass.name.startsWith("${XmppActivity::class.java.name}$") }
+
+    /** The read marker leaves once the messages are laid out, some frames later. */
+    private fun assertRead(chat: Conversation) {
+        waitFor("a read marker") { settle(); service.readMarkers.isNotEmpty() }
+        assertEquals("read markers", listOf(chat.uuid), service.readMarkers.distinct())
+    }
+
+    /** Long enough for a read marker that must not leave. */
+    private fun assertNotRead() {
+        repeat(30) { Thread.sleep(10); settle() }
+        assertEquals("read markers", emptyList<String>(), service.readMarkers)
+    }
+
+    private fun answer(screen: Activity, request: Int, result: Int, data: Intent?) =
+        ReflectionHelpers.callInstanceMethod<Unit>(Activity::class.java, screen, "dispatchActivityResult",
+            ClassParameter.from(String::class.java, null), ClassParameter.from(Int::class.java, request),
+            ClassParameter.from(Int::class.java, result), ClassParameter.from(Intent::class.java, data),
+            ClassParameter.from(String::class.java, "the test"))
+
+    private fun string(name: String): String {
+        val id = app.resources.getIdentifier(name, "string", app.packageName)
+        if (id == 0) throw AssertionError("not implemented: R.string.$name")
+        return app.getString(id)
+    }
+
+    // --- one gate for every screen
+
+    @Test fun everyScreenOfTheManifestLocksExceptTheListedOnes() {
+        val all = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES or PackageManager.MATCH_DISABLED_COMPONENTS).activities!!.map { it.name }
+        fun admitted() = all.filter { name ->
+            PlannedAppLock.admits(Robolectric.buildActivity(Class.forName(name).asSubclass(Activity::class.java)).get())
+        }.toSet()
+        val always = setOf(LOCK, DatabaseStorageActivity::class.java.name, RtpSessionActivity::class.java.name,
+            YuriLauncherActivity::class.java.name, OAuthRedirectActivity::class.java.name,
+            UnifiedPushDistributor::class.java.name)
+        pin()
+        assertEquals(always, admitted())
+        storage(DatabaseStorage.State.RECOVERY_REQUIRED)
+        assertEquals(always + ImportBackupActivity::class.java.name, admitted())
+        storage(DatabaseStorage.State.READY)
+        assertEquals("RIGHT", PlannedAppLock.tryCode(CODE))
+        assertEquals(all.toSet(), admitted())
+    }
+
+    @Test fun theChatListLocks() = locks(Host::class.java)
+
+    @Test fun theSettingsLock() = locks(SettingsActivity::class.java)
+
+    @Test fun aPlainActivityLocks() = locks(SetupModeActivity::class.java)
+
+    private fun locks(cls: Class<out Activity>) {
+        pin()
+        val screen = build(cls)
+        screen.create().visible()
+        assertFalse("seen after create", shows(screen.get()))
+        screen.start().postCreate(null)
+        assertFalse("seen after start", shows(screen.get()))
+        assertEquals("before the resume, when a picker's result may still come", 0, launched(screen.get()).locks().size)
+        screen.resume()
+        unlock(lockOver(screen), screen)
+    }
+
+    @Test fun withoutAPinNothingChanges() {
+        newProcess()
+        val chat = chat("friend")
+        val screen = openChat(chat, classic = false)
+        val dialog = dialog(screen.get())
+        assertEquals(1, bound)
+        assertRead(chat)
+        leave(screen)
+        assertTrue(shows(screen.get()))
+        assertTrue(dialog.seen)
+        later(3600)
+        back(screen)
+        assertOpen(screen.get())
+        assertTrue(dialog.seen)
+        assertEquals(0, launched(screen.get()).locks().size)
+        assertFalse(screen.get().secure)
+        assertTrue(screen.get().preview)
+    }
+
+    // --- the storage opens first
+
+    @Test fun nothingLocksBeforeTheStorageIsOpen() {
+        pin()
+        storage(DatabaseStorage.State.STARTING)
+        val screen = open(Host::class.java)
+        assertEquals(listOf(DatabaseStorageActivity::class.java.name), launched(screen.get()).map { it.intent.component?.className })
+        assertFalse(shows(screen.get()))
+        assertEquals(0, bound)
+        storageOpens()
+        unlock(lockOver(screen), screen)
+    }
+
+    @Test fun aRestoreWaitsForTheStorageAndLocksWhenItIsOpen() {
+        pin()
+        val screen = restoreWhileStarting()
+        storageOpens()
+        val lock = lockOver(screen)
+        assertNull(ShadowDialog.getLatestDialog())
+        unlock(lock, screen)
+        waitFor("the file's password question") { ShadowDialog.getLatestDialog()?.seen == true }
+    }
+
+    @Test fun aRestoreIsFreeUntilItIsLeftWhenTheStorageNeedsRecovery() {
+        pin()
+        val screen = restoreWhileStarting()
+        storageFails()
+        waitFor("the file's password question") { ShadowDialog.getLatestDialog()?.seen == true }
+        assertOpen(screen.get())
+        // the restore repaired the storage: its screen stays until the user leaves it
+        val same = screen.get()
+        storageOpens()
+        assertSame(same, screen.get())
+        assertOpen(screen.get())
+        assertEquals(0, launched(screen.get()).locks().size)
+        leave(screen)
+        later(61)
+        back(screen)
+        lockOver(screen)
+    }
+
+    @Test fun anOpenPasswordQuestionOfARestoreComesBackAfterUnlocking() = passwordQuestion(Then.SAME)
+
+    @Test fun anOpenPasswordQuestionOfARestoreComesBackAfterARecreation() = passwordQuestion(Then.RECREATED)
+
+    @Test fun anOpenPasswordQuestionOfARestoreComesBackInANewProcess() = passwordQuestion(Then.KILLED)
+
+    private fun passwordQuestion(then: Then) {
+        openPin()
+        val first = open(ImportBackupActivity::class.java, backup())
+        waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
+        leave(first)
+        later(61)
+        back(first)
+        assertEquals("seen under the lock", 0, passwordQuestions().size)
+        lockedThrough(first, ImportBackupActivity::class.java, then) {
+            repeat(30) { Thread.sleep(10); idle() } // the file is read on another thread
+            assertEquals("seen under the lock", 0, passwordQuestions().size)
+        }
+        waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
+        repeat(30) { Thread.sleep(10); idle() }
+        val question = passwordQuestions().single()
+        assertTrue(question.findViewById<TextView>(R.id.explain).text.contains(ACCOUNT))
+    }
+
+    private fun passwordQuestions() = ShadowDialog.getShownDialogs().filter { it.seen && it.findViewById<View>(R.id.account_password) != null }
+
+    /** Opens a backup file of [ACCOUNT] as a file manager does. */
+    private fun backup(): Intent {
+        WorkManager.initialize(app, Configuration.Builder().build())
+        val file = temporary.newFile("test.ceb")
+        DataOutputStream(file.outputStream()).use {
+            BackupFileHeader("Tatrak", Jid.of(ACCOUNT), 1L, ByteArray(12), ByteArray(16)).write(it)
+        }
+        return Intent(Intent.ACTION_VIEW, Uri.fromFile(file))
+    }
+
+    private fun restoreWhileStarting(): ActivityController<ImportBackupActivity> {
+        val file = backup()
+        storage(DatabaseStorage.State.STARTING)
+        val screen = open(ImportBackupActivity::class.java, file)
+        assertFalse(shows(screen.get()))
+        assertEquals(emptyList<Any>(), launched(screen.get()))
+        assertEquals("the file is used up", Intent.ACTION_VIEW, screen.get().intent.action)
+        assertNull(ShadowDialog.getLatestDialog())
+        return screen
+    }
+
+    @Test fun aLinkTappedBeforeTheStorageIsOpenReachesItsScreen() =
+        reaches(YuriLauncherActivity::class.java, LINK, StartConversationActivity::class.java) { screen ->
+            (screen as StartConversationActivity).supportFragmentManager.fragments.filterIsInstance<EnterJidDialog>()
+                .map { it.requireDialog().findViewById<TextView>(R.id.jid).text.toString() }
+        }
+
+    @Test fun aLoginRedirectTappedBeforeTheStorageIsOpenReachesItsScreen() =
+        reaches(OAuthRedirectActivity::class.java, REDIRECT, EditAccountActivity::class.java) {
+            Redirects.taken.map { (connection, uri) ->
+                assertSame("another account's connection", service.a.xmppConnection, connection)
+                uri.toString()
+            }
+        }
+
+    /** [used]: the address the screen asks to add, or the redirect the account's connection was given; each time it was. */
+    private fun reaches(cls: Class<out Activity>, link: String, target: Class<out Activity>, used: (Activity) -> List<String>) {
+        pin()
+        storage(DatabaseStorage.State.STARTING)
+        val screen = open(cls, Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        assertEquals(emptyList<Any>(), launched(screen.get()))
+        assertFalse(screen.get().isFinishing)
+        storageOpens()
+        val next = launched(screen.get()).single().intent
+        assertEquals(target.name, next.component?.className)
+        assertEquals(Uri.parse(link), next.data)
+        val reached = open(target, next)
+        val lock = lockOver(reached)
+        // the contact screen moves the link out of its intent and saves it until the service connects
+        val state = Bundle().also { reached.saveInstanceState(it) }
+        val kept = BundleCompat.getParcelable(state, "intent", Intent::class.java) ?: reached.get().intent
+        assertEquals("the link is used up under the lock", Uri.parse(link), kept.data)
+        assertEquals("used under the lock", emptyList<String>(), used(reached.get()))
+        unlock(lock, reached)
+        settle()
+        assertEquals(listOf(link.removePrefix("xmpp:")), used(reached.get()))
+    }
+
+    @Test fun aLinkOpensTheStorageScreenWhenTheStorageNeedsRecovery() = opensTheStorageScreen(YuriLauncherActivity::class.java, LINK)
+
+    @Test fun aLoginRedirectOpensTheStorageScreenWhenTheStorageNeedsRecovery() =
+        opensTheStorageScreen(OAuthRedirectActivity::class.java, REDIRECT)
+
+    private fun opensTheStorageScreen(cls: Class<out Activity>, link: String) {
+        pin()
+        storage(DatabaseStorage.State.STARTING)
+        val screen = open(cls, Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        assertEquals(emptyList<Any>(), launched(screen.get()))
+        storageFails()
+        assertEquals(listOf(DatabaseStorageActivity::class.java.name), launched(screen.get()).map { it.intent.component?.className })
+        assertTrue(screen.get().isFinishing)
+    }
+
+    @Test fun aRestoredLockWorksBeforeTheStorageIsOpen() {
+        pin()
+        storage(DatabaseStorage.State.STARTING)
+        val lock = open(PlannedAppLock.lockActivity)
+        assertEquals(emptyList<Any>(), launched(lock.get()))
+        type(CODE)
+        waitFor("the lock closes") { lock.get().isFinishing }
+    }
+
+    // --- locked chat screens do not connect
+
+    @Test fun aColdNewChatStaysOffTheService() = coldChat(classic = false)
+
+    @Test fun aColdClassicChatStaysOffTheService() = coldChat(classic = true)
+
+    private fun coldChat(classic: Boolean) {
+        openPin()
+        val chat = chat("friend")
+        val before = openChat(chat, classic)
+        assertRead(chat)
+        leave(before)
+        val screen = killed(before, Host::class.java)
+        service.readMarkers.clear()
+        screen.resume().visible()
+        settle()
+        staysOffUntilUnlocked(screen, chat)
+    }
+
+    @Test fun aNewChatOpenBeforeStaysOffTheService() = openBefore(classic = false)
+
+    @Test fun aClassicChatOpenBeforeStaysOffTheService() = openBefore(classic = true)
+
+    private fun openBefore(classic: Boolean) {
+        openPin()
+        val chat = chat("friend")
+        val screen = openChat(chat, classic)
+        leave(screen)
+        received(chat)
+        service.readMarkers.clear()
+        later(61)
+        back(screen)
+        staysOffUntilUnlocked(screen, chat)
+    }
+
+    @Test fun unsentTextInAClassicChatIsThereAfterUnlocking() = unsentText(Then.SAME)
+
+    @Test fun unsentTextInAClassicChatIsThereAfterARecreation() = unsentText(Then.RECREATED)
+
+    @Test fun unsentTextInAClassicChatIsThereInANewProcess() = unsentText(Then.KILLED)
+
+    private fun unsentText(then: Then) {
+        openPin()
+        val chat = chat("friend")
+        val first = openChat(chat, classic = true)
+        composer(first).append("unfinished")
+        leave(first)
+        assertEquals("saved", listOf(chat.uuid), service.saved.distinct())
+        later(61)
+        back(first)
+        val screen = lockedThrough(first, Host::class.java, then)
+        settle()
+        assertSame(chat, screen.shownChat)
+        assertEquals("unfinished", composer(screen).text.toString())
+        assertEquals("unfinished", chat.draft?.message)
+    }
+
+    private fun composer(screen: ActivityController<Host>) =
+        checkNotNull((screen.fragment as ConversationFragment).view).findViewById<TextView>(R.id.text_input)
+
+    /** Also leaves the locked screen once more: the classic one used the service there. */
+    private fun staysOffUntilUnlocked(screen: ActivityController<Host>, chat: Conversation) {
+        settle()
+        assertEquals("connections", 0, bound)
+        val lock = lockOver(screen)
+        settle()
+        assertEquals("connections", 0, bound)
+        assertNotRead()
+        unlock(lock, screen)
+        settle()
+        assertEquals("connections", 1, bound)
+        assertSame(chat, screen.shownChat)
+        assertRead(chat)
+    }
+
+    @Test fun aNotificationForAnotherChatWaitsUnderTheLockOfANewChat() = notificationTap(classic = false, started = true)
+
+    @Test fun aNotificationForAnotherChatWaitsUnderTheLockOfAClassicChat() = notificationTap(classic = true, started = true)
+
+    @Test fun aNotificationComingBeforeTheStartWaitsUnderTheLockOfANewChat() = notificationTap(classic = false, started = false)
+
+    @Test fun aNotificationComingBeforeTheStartWaitsUnderTheLockOfAClassicChat() = notificationTap(classic = true, started = false)
+
+    private fun notificationTap(classic: Boolean, started: Boolean) {
+        openPin()
+        val other = chat("other")
+        val screen = openChat(chat("friend"), classic)
+        leave(screen)
+        service.readMarkers.clear()
+        later(61)
+        if (started) screen.restart().newIntent(view(other)) else { screen.newIntent(view(other)); screen.restart() }
+        screen.resume()
+        staysOffUntilUnlocked(screen, other)
+    }
+
+    @Test fun aServiceThatHasNotAnsweredIsLetGoByANewChat() = lateService(classic = false)
+
+    @Test fun aServiceThatHasNotAnsweredIsLetGoByAClassicChat() = lateService(classic = true)
+
+    /** Once let go, Android gives a connection no answer any more; one that was kept would get it under the lock. */
+    private fun lateService(classic: Boolean) {
+        openPin()
+        val chat = chat("friend")
+        val before = openChat(chat, classic)
+        leave(before)
+        val state = Bundle()
+        before.saveInstanceState(state).destroy()
+        controllers -= before
+        Host.holdAnswer = true
+        val screen = build(Host::class.java).also { it.setup(state) }
+        idle()
+        assertOpen(screen.get())
+        checkNotNull(Host.held)
+        leave(screen)
+        assertNull("still waiting for the service", Host.held)
+        service.readMarkers.clear()
+        later(61)
+        back(screen)
+        settle()
+        assertNull("asked for the service under the lock", Host.held)
+        Host.holdAnswer = false
+        staysOffUntilUnlocked(screen, chat)
+    }
+
+    @Test fun theStartScreenOpensNothingUnderTheLock() {
+        pin()
+        val screen = open(ConversationActivity::class.java)
+        val lock = launched(screen.get()).single()
+        assertEquals(LOCK, lock.intent.component?.className)
+        assertLocked(screen.get())
+        screen.pause()
+        val shown = open(PlannedAppLock.lockActivity, lock.intent)
+        screen.stop()
+        assertEquals("RIGHT", PlannedAppLock.tryCode(CODE))
+        waitFor("the lock closes") { shown.get().isFinishing }
+        screen.restart()
+        assertEquals(listOf(SignupUtils.getRedirectionIntent(app).component), launched(screen.get()).map { it.intent.component })
+    }
+
+    @Test fun aCallWorksWhileLocked() {
+        pin()
+        val call = open(RtpSessionActivity::class.java, Intent(RtpSessionActivity.ACTION_MAKE_VOICE_CALL)
+            .putExtra(RtpSessionActivity.EXTRA_ACCOUNT, ACCOUNT).putExtra(RtpSessionActivity.EXTRA_WITH, "friend@example.com"))
+        // not [bound]: the call screen recreates itself for its dark theme before the service answers the first one
+        assertTrue("not connected", call.get().xmppConnectionServiceBound)
+        assertEquals(0, launched(call.get()).locks().size)
+        assertOpen(call.get())
+        val dialog = dialog(call.get())
+        leave(call)
+        later(3600)
+        back(call)
+        assertEquals(0, launched(call.get()).locks().size)
+        assertOpen(call.get())
+        assertTrue("not connected", call.get().xmppConnectionServiceBound)
+        assertTrue(dialog.seen)
+        // Tatrak itself is still locked
+        call.pause()
+        lockOver(open(Host::class.java))
+        assertTrue("the call's dialog", dialog.seen)
+    }
+
+    // --- shared and picked files
+
+    private enum class Then { SAME, RECREATED, KILLED }
+
+    @Test fun aSharedFileIsThereAfterUnlocking() = sharedFile(Then.SAME)
+
+    @Test fun aSharedFileIsThereAfterARecreation() = sharedFile(Then.RECREATED)
+
+    @Test fun aSharedFileIsThereInANewProcess() = sharedFile(Then.KILLED)
+
+    private fun sharedFile(then: Then) {
+        pin()
+        val chat = chat("friend")
+        val first = open(Host::class.java, Intent(app, Host::class.java).setAction(Intent.ACTION_SEND_MULTIPLE)
+            .putExtra(ConversationsActivity.EXTRA_CONVERSATION, chat.uuid).putExtra(ConversationsActivity.EXTRA_TYPE, "image/png")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(FILE)))
+        val screen = lockedThrough(first, Host::class.java, then)
+        waitFor("the question about the file") { questions().isNotEmpty() }
+        questions().single().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertSame(chat, screen.shownChat)
+        waitFor("the file is sent") { service.sent.isNotEmpty() }
+        settle()
+        assertEquals("asked again", 0, questions().size)
+        assertEquals(listOf(FILE), service.attached)
+        assertEquals(listOf(chat.uuid to FILE.lastPathSegment), service.sent.map { it.conversation.uuid to it.body })
+    }
+
+    @Test fun aFileSharedWithTatrakReachesTheChosenChat() = shareScreen(Then.SAME)
+
+    @Test fun aFileSharedWithTatrakReachesTheChosenChatInANewProcess() = shareScreen(Then.KILLED)
+
+    private fun shareScreen(then: Then) {
+        pin()
+        val chat = chat("friend")
+        val first = open(ShareWithActivity::class.java, Intent(Intent.ACTION_SEND).setClass(app, ShareWithActivity::class.java)
+            .setType("image/png").putExtra(Intent.EXTRA_STREAM, FILE))
+        assertEquals("connections", 0, bound)
+        val screen = lockedThrough(first, ShareWithActivity::class.java, then)
+        ReflectionHelpers.callInstanceMethod<Unit>(ShareWithActivity::class.java, screen.get(), "share", ClassParameter.from(Conversation::class.java, chat))
+        val sent = launched(screen.get()).single().intent
+        assertEquals(arrayListOf(FILE), sent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
+        assertEquals(chat.uuid, sent.getStringExtra(ConversationsActivity.EXTRA_CONVERSATION))
+    }
+
+    /** [screen] just came up under the lock: what happens to it there, then the right code. */
+    private fun <T : Activity> lockedThrough(
+        screen: ActivityController<T>, cls: Class<T>, then: Then, underTheLock: () -> Unit = {},
+    ): ActivityController<T> {
+        val lock = lockOver(screen)
+        if (then == Then.RECREATED) {
+            val intent = screen.get().intent
+            screen.recreate()
+            screen.get().intent = intent // Android keeps what setIntent() set, Robolectric does not
+            launched(screen.get()) // Robolectric resumes the new screen for a moment, Android does not
+        }
+        if (then != Then.KILLED) return screen.also { underTheLock(); unlock(lock, it) }
+        lock.pause().stop().destroy()
+        controllers -= lock
+        // Android starts it again with the intent it was opened with, whatever setIntent() put in its place
+        val intent = ReflectionHelpers.getField<Intent?>(screen, "intent")
+        val state = Bundle()
+        screen.saveInstanceState(state).destroy()
+        controllers -= screen
+        idle()
+        newProcess()
+        val restored = build(cls, intent).also { it.setup(state) }
+        val next = lockOver(restored)
+        underTheLock()
+        unlock(next, restored)
+        return restored
+    }
+
+    private fun questions() = ShadowDialog.getShownDialogs().filterIsInstance<AlertDialog>().filter {
+        it.seen && it.findViewById<TextView>(android.R.id.message)?.text?.contains("1") == true
+    }
+
+    @Test fun aFilePickedInANewChatIsThereAfterUnlocking() = pickedFile(classic = false, Then.SAME)
+
+    @Test fun aFilePickedInANewChatIsThereAfterARecreation() = pickedFile(classic = false, Then.RECREATED)
+
+    @Test fun aFilePickedInANewChatIsThereInANewProcess() = pickedFile(classic = false, Then.KILLED)
+
+    @Test fun aFilePickedInANewChatThatDiedMeanwhileIsThere() = pickedFile(classic = false, Then.SAME, diedMeanwhile = true)
+
+    @Test fun aFilePickedInAClassicChatIsThereAfterUnlocking() = pickedFile(classic = true, Then.SAME)
+
+    @Test fun aFilePickedInAClassicChatIsThereAfterARecreation() = pickedFile(classic = true, Then.RECREATED)
+
+    @Test fun aFilePickedInAClassicChatIsThereInANewProcess() = pickedFile(classic = true, Then.KILLED)
+
+    @Test fun aFilePickedInAClassicChatThatDiedMeanwhileIsThere() = pickedFile(classic = true, Then.SAME, diedMeanwhile = true)
+
+    @Test fun aFilePickedInAClassicChatThatDiedMeanwhileIsThereAfterARecreation() = pickedFile(classic = true, Then.RECREATED, diedMeanwhile = true)
+
+    private fun pickedFile(classic: Boolean, then: Then, diedMeanwhile: Boolean = false) {
+        pin("autoLockSeconds" to 0, "pickerReturn" to "always")
+        val chat = chat("friend")
+        var screen = openChat(chat, classic)
+        launched(screen.get())
+        when (val fragment = screen.fragment) {
+            is ChatFragment -> fragment.attachFile()
+            is ConversationFragment -> ReflectionHelpers.callInstanceMethod<Unit>(ConversationFragment::class.java, fragment,
+                "invokeAttachFileIntent", ClassParameter.from(Int::class.java, ConversationFragment.ATTACHMENT_CHOICE_CHOOSE_FILE))
+        }
+        val request = launched(screen.get()).single().requestCode
+        leave(screen)
+        later(1)
+        if (diedMeanwhile) screen = killed(screen, Host::class.java) else screen.restart()
+        answer(screen.get(), request, Activity.RESULT_OK, Intent().setData(FILE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        screen.resume()
+        if (diedMeanwhile) screen.visible()
+        idle()
+        screen = lockedThrough(screen, Host::class.java, then)
+        settle()
+        assertSame(chat, screen.shownChat)
+        val picked = when (val fragment = screen.fragment) {
+            is ChatFragment -> ReflectionHelpers.callInstanceMethod<ChatViewModel>(fragment, "getViewModel").previews
+            else -> ReflectionHelpers.getField<MediaPreviewAdapter>(fragment, "mediaPreviewAdapter").attachments
+        }
+        assertEquals(listOf(FILE), picked.map(Attachment::getUri))
+    }
+
+    @Test fun aFilePickedInAClassicChatSurvivesANotificationForThatChat() {
+        pin("autoLockSeconds" to 0, "pickerReturn" to "always")
+        val chat = chat("friend")
+        val screen = openChat(chat, classic = true)
+        launched(screen.get())
+        ReflectionHelpers.callInstanceMethod<Unit>(ConversationFragment::class.java, screen.fragment,
+            "invokeAttachFileIntent", ClassParameter.from(Int::class.java, ConversationFragment.ATTACHMENT_CHOICE_CHOOSE_FILE))
+        val request = launched(screen.get()).single().requestCode
+        leave(screen)
+        later(1)
+        screen.restart()
+        answer(screen.get(), request, Activity.RESULT_OK, Intent().setData(FILE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        screen.resume()
+        idle()
+        val lock = lockOver(screen)
+        screen.newIntent(view(chat))
+        unlock(lock, screen)
+        settle()
+        assertSame(chat, screen.shownChat)
+        assertEquals(listOf(FILE), ReflectionHelpers.getField<MediaPreviewAdapter>(screen.fragment, "mediaPreviewAdapter").attachments.map(Attachment::getUri))
+    }
+
+    @Test fun aLoginRedirectToAnOpenEditorSurvivesARecreationUnderTheLock() {
+        openPin()
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT))
+        leave(screen)
+        later(61)
+        screen.newIntent(Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT).setData(Uri.parse(REDIRECT)))
+        back(screen)
+        lockOver(screen)
+        screen.recreate()
+        val kept = ReflectionHelpers.getField<PendingItem<MiniUri.Application>>(screen.get(), "pendingOauth").peek()
+        assertEquals(Uri.parse(REDIRECT), kept?.asUri())
+    }
+
+    // --- the classic chat is laid out before the service is back
+
+    @Test fun aClassicChatAtItsOldestMessagesIsLaidOutUnderTheLock() = laidOut(photos = false, moreToLoad = true)
+
+    @Test fun aClassicChatShowsAPhotoRowUnderTheLock() = laidOut(photos = true, moreToLoad = false)
+
+    /** The keyboard was open: the list gets taller under the lock and binds the rows above. */
+    private fun laidOut(photos: Boolean, moreToLoad: Boolean) {
+        openPin()
+        val chat = service.chat(service.a, Jid.of("friend@example.com"))
+        repeat(if (photos) 20 else 3) { n ->
+            chat.add(Message(chat, "hello $n", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+                if (photos && n % 2 == 0) {
+                    type = Message.TYPE_IMAGE
+                    body = "1000|100|100"
+                    setRelativeFilePath(Message.StorageLocation(File("photo$n.jpg"), false))
+                }
+            })
+        }
+        val screen = openChat(chat, classic = true)
+        val decor = screen.get().window.decorView
+        decor.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY))
+        decor.layout(0, 0, 400, 400)
+        leave(screen)
+        later(61)
+        chat.messagesLoaded.set(moreToLoad)
+        back(screen)
+        unlock(lockOver(screen), screen) // looks at the locked screen at 400 x 800
+        assertSame(chat, screen.shownChat)
+    }
+
+    // --- the cover and the dialogs
+
+    private val Dialog.seen get() = isShowing && window!!.decorView.isShown
+
+    private fun dialog(on: Context, text: String = "dialog") =
+        Dialog(on).apply { setContentView(TextView(on).also { it.text = text }) }.also { it.show(); idle() }
+
+    @Test @Config(sdk = [26, 35])
+    fun leavingCoversTheScreenAndHidesItsDialogsBeforeTheNextStart() {
+        openPin()
+        val screen = open(Host::class.java)
+        val first = dialog(screen.get())
+        val second = dialog(first.context)
+        val hidden = dialog(screen.get()).also { it.hide() }
+        assertOpen(screen.get())
+        leave(screen)
+        assertFalse(shows(screen.get()))
+        assertEquals(listOf(false, false, false), listOf(first, second, hidden).map { it.seen })
+        later(59)
+        screen.restart()
+        idle()
+        assertTrue(shows(screen.get()))
+        assertEquals(listOf(true, true, false), listOf(first, second, hidden).map { it.seen })
+        screen.resume()
+        assertEquals(0, launched(screen.get()).locks().size)
+    }
+
+    @Test @Config(sdk = [26, 35])
+    fun openDialogsStayHiddenUnderTheLockAndComeBack() {
+        openPin()
+        val screen = open(Host::class.java)
+        val first = dialog(screen.get())
+        val second = dialog(first.context)
+        val hidden = dialog(screen.get()).also { it.hide() }
+        leave(screen)
+        later(61)
+        screen.restart()
+        idle()
+        assertEquals("started", listOf(false, false, false), listOf(first, second, hidden).map { it.seen })
+        screen.resume()
+        idle()
+        assertEquals("resumed", listOf(false, false, false), listOf(first, second, hidden).map { it.seen })
+        unlock(lockOver(screen), screen)
+        assertEquals("unlocked", listOf(true, true, false), listOf(first, second, hidden).map { it.seen })
+    }
+
+    @Test @Config(sdk = [26, 35])
+    fun aDialogOpenedInOnResumeIsHiddenUnderTheLock() {
+        pin()
+        val screen = open(MemorizingActivity::class.java)
+        val opened = checkNotNull(ShadowDialog.getLatestDialog())
+        assertFalse(opened.seen)
+        unlock(lockOver(screen), screen)
+        assertTrue(ShadowDialog.getLatestDialog().seen)
+    }
+
+    // --- return from the camera or a file picker
+
+    private val camera get() = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+
+    private lateinit var screen: ActivityController<Host>
+
+    private fun openWith(vararg fields: Pair<String, Any>) {
+        pin(*fields)
+        screen = open(Host::class.java)
+        unlock(lockOver(screen), screen)
+    }
+
+    /** Whether Tatrak is locked after [seconds] in what [intent] opened. Unlocks it again for the next try. */
+    private fun locksAfter(seconds: Int, intent: Intent = camera, result: Int = Activity.RESULT_OK): Boolean {
+        screen.get().startActivityForResult(intent, 77)
+        launched(screen.get())
+        leave(screen)
+        later(seconds)
+        screen.restart()
+        answer(screen.get(), 77, result, if (result == Activity.RESULT_OK) Intent() else null)
+        screen.resume()
+        return lockedNow()
+    }
+
+    private fun lockedNow(): Boolean {
+        idle()
+        if (!PlannedAppLock.admits(screen.get())) {
+            unlock(lockOver(screen), screen)
+            return true
+        }
+        assertOpen(screen.get())
+        assertEquals("locks opened", 0, launched(screen.get()).locks().size)
+        return false
+    }
+
+    @Test fun aMinuteInTheCameraIsFree() {
+        openWith("autoLockSeconds" to 0)
+        assertFalse(locksAfter(59))
+        assertTrue(locksAfter(61))
+    }
+
+    @Test fun theCameraGetsNothingWithAlwaysAsk() {
+        openWith("autoLockSeconds" to 0, "pickerReturn" to "always")
+        assertTrue(locksAfter(1))
+        assertTrue(locksAfter(61))
+    }
+
+    @Test fun theCameraHasNoLimitWithNeverAsk() {
+        openWith("autoLockSeconds" to 0, "pickerReturn" to "never")
+        assertFalse(locksAfter(59))
+        assertFalse(locksAfter(3600))
+    }
+
+    @Test fun aLongerAutoLockTimeAlsoHoldsForTheCamera() {
+        openWith("autoLockSeconds" to 300)
+        assertFalse(locksAfter(299))
+        assertTrue(locksAfter(301))
+    }
+
+    @Test fun aCancelledPickerCountsTheSame() {
+        openWith("autoLockSeconds" to 0)
+        assertFalse(locksAfter(59, result = Activity.RESULT_CANCELED))
+        assertTrue(locksAfter(61, result = Activity.RESULT_CANCELED))
+    }
+
+    @Test fun everyPickerCountsAlsoInsideAChooser() {
+        openWith("autoLockSeconds" to 0)
+        val content = Intent(Intent.ACTION_GET_CONTENT).setType("*/*")
+        val pickers = listOf(
+            Intent(MediaStore.ACTION_VIDEO_CAPTURE), content, Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"),
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), Intent(Intent.ACTION_PICK).setType("image/*"),
+            Intent(Intent.ACTION_PICK).setType("video/*"), Intent(MediaStore.ACTION_PICK_IMAGES), Intent.createChooser(content, "Choose"),
+        )
+        assertEquals(emptyList<Intent>(), pickers.filter { locksAfter(59, it) })
+    }
+
+    @Test fun nothingElseGetsTheException() {
+        openWith("autoLockSeconds" to 0)
+        val others = listOf(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${app.packageName}")),
+            Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), Intent(RingtoneManager.ACTION_RINGTONE_PICKER),
+            Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain"), "Send"),
+        )
+        assertEquals(emptyList<Intent>(), others.filterNot { locksAfter(1, it) })
+        screen.get().startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")))
+        launched(screen.get())
+        leave(screen)
+        later(1)
+        back(screen)
+        assertTrue("a link in a browser", lockedNow())
+    }
+
+    @Test fun aSecondAbsenceAfterTheCameraLocks() {
+        openWith("autoLockSeconds" to 0)
+        assertFalse(locksAfter(59))
+        leave(screen)
+        later(1)
+        back(screen)
+        assertTrue(lockedNow())
+    }
+
+    @Test fun aNotificationTapWhileTheCameraIsOpenLocks() {
+        openWith("autoLockSeconds" to 0, "pickerReturn" to "never")
+        screen.get().startActivityForResult(camera, 77)
+        launched(screen.get())
+        leave(screen)
+        later(1)
+        screen.restart().newIntent(view(chat("friend"))).resume()
+        assertTrue(lockedNow())
+    }
+
+    @Test fun aNewProcessLocksWhenTheCameraReturns() {
+        openWith("autoLockSeconds" to 0, "pickerReturn" to "never")
+        screen.get().startActivityForResult(camera, 77)
+        launched(screen.get())
+        leave(screen)
+        screen = killed(screen, Host::class.java)
+        answer(screen.get(), 77, Activity.RESULT_OK, Intent())
+        screen.resume().visible()
+        assertTrue(lockedNow())
+    }
+
+    // --- the recent apps list and screenshots
+
+    private val Activity.secure get() = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+    private val Activity.preview get() = Shadow.extract<RecentsShadow>(this).preview
+
+    private fun allowScreenshots(allow: Boolean) =
+        PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(AppSettings.ALLOW_SCREENSHOTS, allow).apply()
+
+    @Test @Config(sdk = [33, 35])
+    fun fromAndroid13OnlyThePreviewIsOff() {
+        openPin()
+        for (allow in listOf(true, false)) {
+            allowScreenshots(allow)
+            val screen = open(Host::class.java)
+            assertFalse("preview", screen.get().preview)
+            assertEquals("screenshots allowed: $allow", !allow, screen.get().secure)
+        }
+        assertFalse(open(SetupModeActivity::class.java).get().preview)
+    }
+
+    @Test @Config(sdk = [26, 31])
+    fun untilAndroid12EveryWindowIsSecure() {
+        openPin()
+        allowScreenshots(true)
+        for (cls in listOf(Host::class.java, SettingsActivity::class.java, SetupModeActivity::class.java, ScanQrCodeActivity::class.java)) {
+            val screen = open(cls)
+            assertTrue(cls.simpleName, screen.get().secure)
+            leave(screen)
+            back(screen)
+            assertTrue("${cls.simpleName} after a return", screen.get().secure)
+        }
+    }
+
+    @Test @Config(sdk = [31, 35])
+    fun turningThePinOnAndOffChangesTheOpenScreens() {
+        newProcess()
+        val old = RuntimeEnvironment.getApiLevel() < 33
+        for (allow in listOf(true, false)) {
+            allowScreenshots(allow)
+            val screen = open(Host::class.java)
+            val dialog = dialog(screen.get())
+            fun dialogSecure() = dialog.window!!.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+            assertEquals("before", !allow, screen.get().secure)
+            assertTrue(PlannedAppLock.setCode("digits6", CODE))
+            idle()
+            assertTrue("the one who sets it is not locked out", PlannedAppLock.admits(screen.get()))
+            assertEquals("on", old || !allow, screen.get().secure)
+            if (old) assertTrue("the open dialog", dialogSecure()) else assertFalse(screen.get().preview)
+            assertTrue(PlannedAppLock.turnOff())
+            idle()
+            assertEquals("off", !allow, screen.get().secure)
+            if (!old) assertTrue(screen.get().preview)
+            leave(screen)
+            later(3600)
+            back(screen)
+            assertEquals(0, launched(screen.get()).locks().size)
+        }
+    }
+
+    // --- the lock screen
+
+    private fun key(name: String) = compose.onNode((hasText(name) or hasContentDescription(name)) and hasClickAction())
+
+    private fun type(code: String) = code.forEach { key(it.toString()).performClick(); settle() }
+
+    @Test fun sixDigitsOpenWithoutDone() = opensWithoutDone("digits6", CODE)
+
+    @Test fun fourDigitsOpenWithoutDone() = opensWithoutDone("digits4", "4826")
+
+    private fun opensWithoutDone(kind: String, code: String) {
+        pin(kind = kind, code = code)
+        val screen = open(Host::class.java)
+        val lock = lockOver(screen)
+        type(code.reversed())
+        assertStaysLocked(lock, screen)
+        type(code.dropLast(1))
+        assertStaysLocked(lock, screen)
+        key(string("tatrak_lock_delete")).performClick()
+        type(code.takeLast(2))
+        waitFor("the lock closes") { lock.get().isFinishing }
+        assertTrue(PlannedAppLock.admits(screen.get()))
+    }
+
+    /** An attempt runs on another thread, so it gets a moment in which it could wrongly open the lock. */
+    private fun assertStaysLocked(lock: ActivityController<out Activity>, screen: ActivityController<out Activity>) {
+        repeat(100) { Thread.sleep(10); idle() }
+        settle()
+        assertFalse(lock.get().isFinishing)
+        assertFalse(PlannedAppLock.admits(screen.get()))
+    }
+
+    @Test fun anOwnCodeOpensWithDone() {
+        pin(kind = "own", code = "horse7battery")
+        val screen = open(Host::class.java)
+        val lock = lockOver(screen)
+        compose.onNode(hasSetTextAction()).performTextInput("horse7battery")
+        assertStaysLocked(lock, screen)
+        compose.onNode(hasSetTextAction()).performImeAction()
+        waitFor("the lock closes") { lock.get().isFinishing }
+        assertTrue(PlannedAppLock.admits(screen.get()))
+    }
+
+    @Test fun backLeavesTatrakAndKeepsTheLock() {
+        pin()
+        val screen = open(Host::class.java)
+        val lock = lockOver(screen)
+        (lock.get() as ComponentActivity).onBackPressedDispatcher.onBackPressed()
+        idle()
+        assertTrue(shadowOf(lock.get()).isTaskMovedToBack)
+        assertFalse(lock.get().isFinishing)
+        assertLocked(screen.get())
+    }
+
+    @Test fun aDestroyedLockComesBackOnlyWithAScreen() {
+        pin()
+        val screen = open(Host::class.java)
+        val lock = lockOver(screen)
+        lock.pause().stop().destroy()
+        controllers -= lock
+        assertEquals(emptyList<Any>(), launched(screen.get()))
+        back(screen)
+        unlock(lockOver(screen), screen)
+    }
+
+    @Test fun aDamagedFileKeepsTatrakLockedAndSaysSo() {
+        lockFile.writeText("damaged")
+        newProcess()
+        val screen = open(Host::class.java)
+        val lock = lockOver(screen)
+        settle()
+        compose.onNodeWithText(string("tatrak_lock_damaged")).assertIsDisplayed()
+        key("1").assertDoesNotExist()
+        assertNotEquals("RIGHT", PlannedAppLock.tryCode(CODE))
+        assertStaysLocked(lock, screen)
+    }
+
+    private companion object {
+        const val LOCK = "am.cyberhayq.chat.lock.LockActivity"
+        const val CODE = "482615"
+        const val ACCOUNT = "alice@example.com"
+        const val LINK = "xmpp:friend@example.com"
+        val REDIRECT = "${BuildConfig.APPLICATION_ID}://${OAuthManager.OAUTH_REDIRECT_HOST}?code=1&state=" +
+            Base64.getUrlEncoder().withoutPadding().encodeToString("$ACCOUNT\u0000random".toByteArray())
+        val FILE: Uri = Uri.parse("content://test.share/screenshot.png")
+    }
+}

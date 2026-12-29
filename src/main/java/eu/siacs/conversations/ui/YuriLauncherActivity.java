@@ -16,6 +16,8 @@ public class YuriLauncherActivity extends AppCompatActivity {
     @Override
     public void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Tatrak: the link is passed on once the storage is ready
+        if (am.cyberhayq.chat.lock.AppLock.waitsForStorage(this)) return;
         final var intent = getIntent();
         final var data = intent == null ? null : intent.getData();
         if (data == null) {

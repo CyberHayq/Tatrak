@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.storage
 
+import am.cyberhayq.chat.lock.AppLock
 import am.cyberhayq.chat.storage.Durable.durableWrite
 import am.cyberhayq.chat.storage.Durable.syncDirectory
 import am.cyberhayq.chat.storage.Durable.syncFile
@@ -89,6 +90,7 @@ object DatabaseStorage {
                 // Exception messages from SQLite can contain SQL/key text; never log them.
                 error = context.getString(R.string.tatrak_storage_failed)
                 state = State.RECOVERY_REQUIRED
+                AppLock.storageChanged()
                 notifyRequired(context)
             }
         }
@@ -254,7 +256,10 @@ object DatabaseStorage {
             // Also for a refused call: a second commit of a stage that is already active must
             // not look like a rollback case.
             val past = isPastCommit(context, generation)
-            if (admitted) state = State.RECOVERY_REQUIRED
+            if (admitted) {
+                state = State.RECOVERY_REQUIRED
+                AppLock.storageChanged()
+            }
             throw if (past) PastCommitException(failure) else failure
         }
     }
@@ -332,6 +337,7 @@ object DatabaseStorage {
             // A gated activity gets no second onStart when the gate screen closes before the activity
             // stops (a cold start where storage opens within milliseconds): it would stay blank. Start it over.
             recreateGated()
+            AppLock.storageChanged()
         }
     }
 

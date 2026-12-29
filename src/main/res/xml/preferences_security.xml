@@ -53,6 +53,13 @@
             android:title="@string/detect_mim" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/pref_category_on_this_device">
+        <!-- Tatrak: hidden in release builds until its settings are complete -->
+        <Preference
+            android:fragment="eu.siacs.conversations.ui.fragment.settings.LockSettingsFragment"
+            android:icon="@drawable/ic_lock_24dp"
+            android:key="tatrak_app_lock"
+            android:summary="@string/tatrak_lock_summary"
+            android:title="@string/tatrak_lock_title" />
         <!-- Tatrak: moved here from Interface -->
         <SwitchPreferenceCompat
             android:defaultValue="@bool/allow_screenshots"

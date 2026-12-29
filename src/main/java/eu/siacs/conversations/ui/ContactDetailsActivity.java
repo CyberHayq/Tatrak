@@ -696,6 +696,8 @@ public class ContactDetailsActivity extends OmemoActivity
     @Override
     public void onMediaLoaded(List<Attachment> attachments) {
         runOnUiThread(() -> {
+            // Tatrak: loaded again after the app lock, with a service to draw the previews
+            if (xmppConnectionService == null) return;
             int limit = GridManager.getCurrentColumnCount(binding.media);
             mMediaAdapter.submitList(attachments.subList(0, Math.min(limit, attachments.size())));
             binding.mediaWrapper.setVisibility(attachments.size() > 0 ? View.VISIBLE : View.GONE);

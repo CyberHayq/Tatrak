@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tatrak_lock_title">Блокировка приложения</string>
+    <string name="tatrak_lock_summary">Спрашивать PIN-код при открытии Tatrak</string>
+    <string name="tatrak_lock_on">PIN-код установлен</string>
+    <string name="tatrak_lock_enter_pin">Введите PIN-код</string>
+    <string name="tatrak_lock_enter_own">Введите код</string>
+    <string name="tatrak_lock_delete">Удалить</string>
+    <string name="tatrak_lock_pause">Слишком много попыток. Повторите через %1$s</string>
+    <string name="tatrak_lock_not_saved">Не удалось сохранить. Ничего не изменилось, попробуйте ещё раз</string>
+    <string name="tatrak_lock_damaged">Файл с PIN-кодом повреждён, поэтому Tatrak остаётся заблокированным. Выход один: стереть данные приложения в настройках Android. Аккаунты и сообщения на этом устройстве будут удалены.</string>
+    <string name="tatrak_lock_app_info">О приложении</string>
+    <string name="tatrak_lock_digits6">6 цифр</string>
+    <string name="tatrak_lock_digits4">4 цифры</string>
+    <string name="tatrak_lock_own">Свой код</string>
+    <string name="tatrak_lock_own_summary">Не меньше 6 букв или цифр</string>
+    <string name="tatrak_lock_new_pin">Новый PIN-код</string>
+    <string name="tatrak_lock_new_own">Новый код</string>
+    <string name="tatrak_lock_repeat">Повторите</string>
+    <string name="tatrak_lock_mismatch">Не совпало. Начните заново</string>
+    <string name="tatrak_lock_change">Изменить PIN-код</string>
+    <string name="tatrak_lock_turn_off">Отключить блокировку</string>
+    <string name="tatrak_lock_turn_off_question">Tatrak будет открываться без PIN-кода.</string>
+</resources>
