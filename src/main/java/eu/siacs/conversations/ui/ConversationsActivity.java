@@ -312,7 +312,7 @@ public class ConversationsActivity extends QrCodeProcessingActivity
         } else if (requestCode == REQUEST_POST_NOTIFICATION && main instanceof ChatListFragment list) {
             list.requestContactsPermissionIfVisible();
         }
-        if (grantResults.length > 0) {
+        if (grantResults.length > 0 && AppLock.admits(this)) {
             if (grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 switch (requestCode) {
                     case REQUEST_OPEN_MESSAGE:

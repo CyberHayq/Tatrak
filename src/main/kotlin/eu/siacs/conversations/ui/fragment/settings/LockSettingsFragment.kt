@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Sets, changes and turns off the PIN. With a PIN it asks for it first, each time the page is opened. */
+/** Sets, changes and turns off the PIN. With a PIN it asks for it first, each time the page is opened or the app was left. */
 class LockSettingsFragment : Fragment() {
 
     private sealed interface Step {
@@ -54,10 +56,19 @@ class LockSettingsFragment : Fragment() {
         data class New(val kind: String, val first: String? = null, @param:StringRes val message: Int? = null) : Step
     }
 
+    private var visit by mutableIntStateOf(0)
+    private var question: AlertDialog? = null
+
+    override fun onStop() {
+        super.onStop()
+        visit++
+        question?.dismiss()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
         settingsPage(this, ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { SettingsContent { Page() } }
+            setContent { SettingsContent { key(visit) { Page() } } }
         })
 
     @Composable
@@ -98,7 +109,7 @@ class LockSettingsFragment : Fragment() {
     }
 
     private fun askTurnOff(done: () -> Unit) {
-        confirmAction(requireContext(), getString(R.string.tatrak_lock_turn_off), getString(R.string.tatrak_lock_turn_off_question), R.string.disable) {
+        question = confirmAction(requireContext(), getString(R.string.tatrak_lock_turn_off), getString(R.string.tatrak_lock_turn_off_question), R.string.disable) {
             lifecycleScope.launch {
                 if (withContext(Dispatchers.IO) { AppLock.turnOff() }) done()
                 else context?.let { Toast.makeText(it, R.string.tatrak_lock_not_saved, Toast.LENGTH_LONG).show() }

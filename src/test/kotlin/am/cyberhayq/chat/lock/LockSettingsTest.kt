@@ -20,6 +20,7 @@ import eu.siacs.conversations.ui.fragment.settings.LockSettingsFragment
 import eu.siacs.conversations.ui.util.SettingsUtils
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -135,5 +136,44 @@ class LockSettingsTest {
         (ShadowDialog.getLatestDialog() as AlertDialog).getButton(DialogInterface.BUTTON_POSITIVE).performClick()
         waitForText(R.string.tatrak_lock_digits4)
         assertNull(AppLock.kind)
+    }
+
+    private fun comeBack() {
+        screen.pause().stop()
+        idle()
+        screen.restart().resume()
+        idle()
+    }
+
+    private fun assertAsksForThePin() {
+        waitForText(R.string.tatrak_lock_enter_pin)
+        compose.onNodeWithText(app.getString(R.string.tatrak_lock_turn_off)).assertDoesNotExist()
+    }
+
+    @Test fun asksForThePinAgainAfterTheAppWasLeft() {
+        set("482615")
+        comeBack()
+        assertAsksForThePin()
+        type("482615")
+        waitForText(R.string.tatrak_lock_change)
+        tap(R.string.tatrak_lock_change)
+        comeBack()
+        assertAsksForThePin()
+        type("482615")
+        waitForText(R.string.tatrak_lock_change)
+        tap(R.string.tatrak_lock_change)
+        tap(R.string.tatrak_lock_digits6)
+        comeBack()
+        assertAsksForThePin()
+    }
+
+    @Test fun aQuestionToTurnTheLockOffDoesNotStayOpenWhenTheAppIsLeft() {
+        set("482615")
+        tap(R.string.tatrak_lock_turn_off)
+        val question = ShadowDialog.getLatestDialog()
+        comeBack()
+        assertFalse("still open", question.isShowing)
+        assertAsksForThePin()
+        assertEquals("digits6", AppLock.kind)
     }
 }

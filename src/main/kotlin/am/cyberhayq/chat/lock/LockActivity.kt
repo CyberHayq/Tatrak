@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import eu.siacs.conversations.R
 
@@ -23,6 +27,8 @@ import eu.siacs.conversations.R
  * works in every state of both.
  */
 class LockActivity : AppCompatActivity() {
+    /** Each time it is left the entry starts anew: a code sent before that may have found it locked again. */
+    private var visit by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,12 +38,19 @@ class LockActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
         setContent {
             TatrakTheme {
-                LockScreen(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                        .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-                )
+                key(visit) {
+                    LockScreen(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+                    )
+                }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        visit++
     }
 
     override fun finish() {

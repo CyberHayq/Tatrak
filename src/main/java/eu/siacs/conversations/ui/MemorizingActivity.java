@@ -79,8 +79,7 @@ public class MemorizingActivity extends AppCompatActivity implements OnClickList
 
 	@Override
 	protected void onPause() {
-		if (dialog.isShowing())
-			dialog.dismiss();
+		dialog.dismiss(); // Tatrak: also while the app lock hides it, when isShowing() is false
 		super.onPause();
 	}
 

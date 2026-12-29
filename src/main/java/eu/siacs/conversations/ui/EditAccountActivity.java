@@ -128,6 +128,7 @@ public class EditAccountActivity extends OmemoActivity
     private static final int REQUEST_ORBOT = 0xff22;
     private static final int REQUEST_LOCAL_NETWORK = 0xff33;
     private final PendingItem<PresenceTemplate> mPendingPresenceTemplate = new PendingItem<>();
+    private Intent mPendingSignature;
     private AlertDialog mCaptchaDialog = null;
     private Jid jidToEdit;
     private boolean mInitMode = false;
@@ -674,6 +675,11 @@ public class EditAccountActivity extends OmemoActivity
             XmppConnectionService.toggleForegroundService(xmppConnectionService);
         }
         if (requestCode == REQUEST_CHANGE_STATUS) {
+            // Tatrak: under the app lock there is no service, so the signed status waits for it
+            if (xmppConnectionService == null && resultCode == Activity.RESULT_OK) {
+                mPendingSignature = data;
+                return;
+            }
             PresenceTemplate template = mPendingPresenceTemplate.pop();
             if (template != null && resultCode == Activity.RESULT_OK) {
                 generateSignature(data, template);
@@ -1118,6 +1124,11 @@ public class EditAccountActivity extends OmemoActivity
                 mPendingFingerprintVerificationUri = null;
             }
             updateAccountInformation(init);
+            final var status = mPendingSignature == null ? null : mPendingPresenceTemplate.pop();
+            if (status != null) {
+                generateSignature(mPendingSignature, status);
+            }
+            mPendingSignature = null;
             final var connection = mAccount.getXmppConnection();
             final var pendingOauth = this.pendingOauth.pop();
             if (connection != null && pendingOauth != null) {
@@ -1901,7 +1912,7 @@ public class EditAccountActivity extends OmemoActivity
     @Override
     public void onCaptchaRequested(final Account account, final Data data, final Bitmap captcha) {
         runOnUiThread(() -> {
-            if (mCaptchaDialog != null && mCaptchaDialog.isShowing()) {
+            if (mCaptchaDialog != null) { // Tatrak: also while the app lock hides it
                 mCaptchaDialog.dismiss();
             }
             if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {

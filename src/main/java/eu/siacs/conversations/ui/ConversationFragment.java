@@ -9,6 +9,7 @@ import static eu.siacs.conversations.utils.PermissionUtils.cameraGranted;
 import static eu.siacs.conversations.utils.PermissionUtils.getFirstDenied;
 import static eu.siacs.conversations.utils.PermissionUtils.writeGranted;
 
+import am.cyberhayq.chat.lock.AppLock;
 import am.cyberhayq.chat.storage.media.TemporaryMedia;
 import am.cyberhayq.chat.ui.chat.CameraApps;
 import am.cyberhayq.chat.ui.chat.ContactLocalTime;
@@ -1893,6 +1894,10 @@ public class ConversationFragment extends XmppFragment
     }
 
     private void triggerRtpSession(final String action) {
+        // Tatrak: a call starts only with the service and the chat there
+        if (requireXmppActivity().xmppConnectionService == null || conversation == null) {
+            return;
+        }
         if (JingleManager.isBusy(requireXmppActivity().xmppConnectionService.getAccounts())) {
             Toast.makeText(getActivity(), R.string.only_one_call_at_a_time, Toast.LENGTH_LONG)
                     .show();
@@ -2053,7 +2058,11 @@ public class ConversationFragment extends XmppFragment
         if (grantResults.length == 0) {
             return;
         }
-        if (allGranted(permissionResult.grantResults())) {
+        final boolean granted = allGranted(permissionResult.grantResults());
+        if (granted && !AppLock.admits(requireActivity())) {
+            // Tatrak: there is no service yet, and nothing starts under the app lock
+            Log.d(Config.LOGTAG, "permission granted under the app lock, nothing started");
+        } else if (granted) {
             switch (requestCode) {
                 case REQUEST_START_DOWNLOAD:
                     if (this.mPendingDownloadableMessage != null) {

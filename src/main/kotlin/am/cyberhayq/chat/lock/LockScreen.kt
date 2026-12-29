@@ -128,6 +128,7 @@ internal fun LockScreen(modifier: Modifier = Modifier, onRight: () -> Unit = {})
             delay(100)
             pauseMs = AppLock.pinPauseShownMs
         }
+        withContext(Dispatchers.IO) { AppLock.pinPauseMs() } // stores the end, so a restart does not bring the pause back
     }
     if (pauseMs > 0) return Pause(pauseMs, modifier)
     CodeEntry(

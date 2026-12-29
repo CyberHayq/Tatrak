@@ -129,7 +129,7 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
         }
         val wrong = before.with(which, counted.copy(mistakes = counted.mistakes + 1))
         val reached = which == Which.PIN && wrong.action != NONE && wrong.pin.mistakes >= wrong.actionAt
-        save(if (reached) wrong.copy(pending = wrong.action) else wrong)
+        keep(if (reached) wrong.copy(pending = wrong.action) else wrong)
         return Attempt.WRONG
     }
 

@@ -284,6 +284,17 @@ class LockFileTest {
         assertEquals("one typo erases nothing", "none", saved().getString("pending"))
     }
 
+    @Test fun aMistakeCountsEvenWhenOnlyItsOwnWriteFails() {
+        write(example(pin = counters(tries = 8, mistakes = 8)).put("action", "erase").put("pausesFrom", 0))
+        val lock = process()
+        afterEachWrite({ durable.stopBefore = "rename" }) { assertEquals("WRONG", lock.tryCode("271829")) }
+        assertCounters(tries = 9, mistakes = 8)
+        durable.stopBefore = null
+        assertEquals("WRONG", lock.tryCode("271829"))
+        assertCounters(tries = 10, mistakes = 10)
+        assertEquals("erase", saved().getString("pending"))
+    }
+
     @Test fun aChangeThatIsInPlaceIsReportedAsDone() {
         write(example().put("recovery", "none"))
         val lock = process()

@@ -47,9 +47,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import de.gultsch.common.MiniUri
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.BuildConfig
+import eu.siacs.conversations.crypto.PgpEngine
+import eu.siacs.conversations.entities.PresenceTemplate
 import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Conversation
@@ -84,6 +88,7 @@ import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
 import eu.siacs.conversations.xmpp.manager.OAuthManager
 import eu.siacs.conversations.utils.SignupUtils
+import im.conversations.android.xmpp.model.stanza.Presence
 import java.io.DataOutputStream
 import java.io.File
 import java.security.MessageDigest
@@ -199,6 +204,17 @@ class LockScreensTest {
         }
 
         override fun sendReadMarker(conversation: Conversation, upToUuid: String?) { readMarkers += conversation.uuid }
+
+        val statuses = ArrayList<Pair<String, String?>>()
+
+        override fun getPgpEngine() = object : PgpEngine(null, this) {
+            override fun generateSignature(intent: Intent?, account: Account, status: String): ListenableFuture<String> =
+                Futures.immediateFuture("signed")
+        }
+
+        override fun changeStatus(account: Account, template: PresenceTemplate, signature: String?) {
+            statuses += template.statusMessage to signature
+        }
     }
 
     @get:Rule val compose = createEmptyComposeRule()
@@ -979,6 +995,74 @@ class LockScreensTest {
         assertEquals("came back in a new process", 1, Redirects.taken.size)
     }
 
+    // --- answers Android delivers between the start and the resume, before the lock is over the screen
+
+    /** [screen] comes back locked and is not resumed yet. */
+    private fun startedLocked(screen: ActivityController<out Activity>) {
+        leave(screen)
+        later(61)
+        screen.restart()
+        idle()
+        assertFalse(PlannedAppLock.admits(screen.get()))
+    }
+
+    @Test fun aPermissionAnswerUnderTheLockOfAClassicChatDoesNothing() {
+        openPin()
+        val chat = chat("friend")
+        val screen = openChat(chat, classic = true)
+        val fragment = screen.fragment as ConversationFragment
+        startedLocked(screen)
+        launched(screen.get())
+        val granted = intArrayOf(PackageManager.PERMISSION_GRANTED)
+        for (request in listOf(ConversationFragment.REQUEST_START_AUDIO_CALL, ConversationFragment.REQUEST_START_VIDEO_CALL,
+            ConversationFragment.REQUEST_START_DOWNLOAD, ConversationFragment.ATTACHMENT_CHOICE_TAKE_PHOTO)) {
+            fragment.onRequestPermissionsResult(request, arrayOf(Manifest.permission.RECORD_AUDIO), granted)
+        }
+        assertEquals("opened under the lock", 0, launched(screen.get()).size)
+        screen.resume()
+        unlock(lockOver(screen), screen)
+        assertSame(chat, screen.shownChat)
+    }
+
+    @Test fun aPermissionAnswerAfterTheProcessDiedStartsNoCall() {
+        val screen = killed(openChat(chat("friend"), classic = true), Host::class.java)
+        screen.get().xmppConnectionService = null // Android connects it only after the answer
+        val fragment = screen.fragment as ConversationFragment
+        for (request in listOf(ConversationFragment.REQUEST_START_AUDIO_CALL, ConversationFragment.REQUEST_START_VIDEO_CALL)) {
+            fragment.onRequestPermissionsResult(request, arrayOf(Manifest.permission.RECORD_AUDIO), intArrayOf(PackageManager.PERMISSION_GRANTED))
+        }
+        assertEquals("a call without a service", 0, launched(screen.get()).size)
+    }
+
+    @Test fun aStoragePermissionUnderTheLockOpensNoFile() {
+        openPin()
+        val chat = chat("friend")
+        val screen = openChat(chat, classic = true)
+        ConversationFragment.registerPendingMessage(screen.get(), Message(chat, "a file", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED))
+        startedLocked(screen)
+        launched(screen.get())
+        screen.get().onRequestPermissionsResult(ConversationsActivity.REQUEST_OPEN_MESSAGE,
+            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), intArrayOf(PackageManager.PERMISSION_GRANTED))
+        assertEquals("opened under the lock", 0, launched(screen.get()).size)
+        screen.resume()
+        unlock(lockOver(screen), screen)
+    }
+
+    @Test fun aStatusSignedUnderTheLockIsSetAfterUnlocking() {
+        openPin()
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT))
+        ReflectionHelpers.getField<PendingItem<PresenceTemplate>>(screen.get(), "mPendingPresenceTemplate")
+            .push(PresenceTemplate(Presence.Availability.AWAY, "at lunch"))
+        startedLocked(screen)
+        answer(screen.get(), 0xee11, Activity.RESULT_OK, Intent())
+        idle()
+        assertEquals("under the lock", emptyList<Any>(), service.statuses)
+        screen.resume()
+        unlock(lockOver(screen), screen)
+        waitFor("the status") { service.statuses.isNotEmpty() }
+        assertEquals(listOf("at lunch" to "signed"), service.statuses)
+    }
+
     // --- the classic chat is laid out before the service is back
 
     @Test fun aClassicChatAtItsOldestMessagesIsLaidOutUnderTheLock() = laidOut(photos = false, moreToLoad = true)
@@ -1064,6 +1148,19 @@ class LockScreensTest {
         assertFalse(opened.seen)
         unlock(lockOver(screen), screen)
         assertTrue(ShadowDialog.getLatestDialog().seen)
+    }
+
+    @Test @Config(sdk = [26, 35])
+    fun aCertificateQuestionIsAskedOnceAfterUnlocking() {
+        pin()
+        val screen = open(MemorizingActivity::class.java)
+        unlock(lockOver(screen), screen)
+        assertEquals("open questions", 1, ShadowDialog.getShownDialogs().count { it.seen })
+        leave(screen)
+        later(61)
+        back(screen)
+        unlock(lockOver(screen), screen)
+        assertEquals("after a second lock", 1, ShadowDialog.getShownDialogs().count { it.seen })
     }
 
     // --- return from the camera or a file picker
@@ -1277,6 +1374,37 @@ class LockScreensTest {
         settle()
         assertFalse(lock.get().isFinishing)
         assertFalse(PlannedAppLock.admits(screen.get()))
+    }
+
+    @Test fun aCodeSentWhileLeavingDoesNotBlockTheKeysWithAutoLockAtOnce() {
+        pin("autoLockSeconds" to 0)
+        val screen = open(Host::class.java)
+        val lock = lockOver(screen)
+        type(CODE)
+        leave(lock)
+        repeat(200) { Thread.sleep(10); idle() } // the attempt ends in the background
+        back(lock)
+        settle()
+        if (lock.get().isFinishing) throw AssertionError("the test needs the lock to be still there")
+        type(CODE)
+        waitFor("the lock closes") { lock.get().isFinishing }
+        assertTrue(PlannedAppLock.admits(screen.get()))
+    }
+
+    @Test fun aPauseSeenToEndOnTheLockScreenDoesNotReturnAfterARestartOfThePhone() {
+        val counter = JSONObject().put("tries", 5).put("mistakes", 5).put("pauseSeconds", 30)
+            .put("pauseStartMs", SystemClock.elapsedRealtime()).put("bootCount", 1)
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 1)
+        pin("pin" to counter)
+        val screen = open(Host::class.java)
+        lockOver(screen)
+        settle()
+        key("1").assertDoesNotExist()
+        later(31)
+        waitFor("the keys") { compose.mainClock.advanceTimeBy(200); settle(); compose.onAllNodes(hasText("1") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        repeat(50) { Thread.sleep(10); settle() } // the end is stored on another thread
+        val restarted = PlannedLockFile(PlannedLockFile.folder(app), { 1_000 }, { 2 })
+        assertEquals("the pause after the restart", 0L, restarted.pinPauseMs)
     }
 
     @Test fun anOwnCodeOpensWithDone() {
