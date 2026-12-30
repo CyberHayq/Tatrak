@@ -497,6 +497,20 @@ class VoicePlaybackServiceTest {
         assertEquals(4_000, player.position)
     }
 
+    /** The start Android delivers late must not play what was asked for under the lock. */
+    @Test
+    fun aPlayPressedWhileLockedDoesNotStartAfterUnlocking() {
+        val controller = playAndLock()
+        controller.get().callback.onPause()
+        idle()
+        startRequested()
+        controller.get().callback.onPlay()
+        TestPin.unlock()
+        startRequested()?.let { deliver(it, controller) }
+        idle()
+        assertFalse(player.playing)
+    }
+
     @Test
     fun onTaskRemovedReleasesOnlyAPausedMessage() {
         val controller = playInService()

@@ -43,7 +43,8 @@ class VoicePlaybackService : Service() {
             // Android 16+ may demote a service paused for long: back to the foreground first, then play (onStartCommand);
             // a refused start leaves the message paused
             override fun onPlay() {
-                if (!VoiceSession.playing()) VoiceSession.requestService(ACTION_PLAY)
+                // here too: the start may come only after the user has unlocked
+                if (!VoiceSession.playing() && !AppLock.locked()) VoiceSession.requestService(ACTION_PLAY)
             }
 
             override fun onPause() = VoiceSession.pause()

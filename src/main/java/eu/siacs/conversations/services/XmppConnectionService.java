@@ -222,6 +222,10 @@ public class XmppConnectionService extends Service {
     private final IqGenerator mIqGenerator = new IqGenerator(this);
     public final HashSet<Jid> mLowPingTimeoutMode = new HashSet<>();
     public DatabaseBackend databaseBackend;
+    // Tatrak: numbers the replies from notifications in the order they were given; main thread
+    private static long replies;
+    // Tatrak: notifications dismissed before the storage was open, for the restoration
+    private static final List<Consumer<XmppConnectionService>> dismissals = new ArrayList<>();
     public final am.cyberhayq.chat.activity.ActivityStore activityStore =
             new am.cyberhayq.chat.activity.ActivityStore(this); // Tatrak: device-local activity
     public final am.cyberhayq.chat.microblog.BlogFeedCache blogFeedCache =
@@ -310,6 +314,7 @@ public class XmppConnectionService extends Service {
 
     private OpenPgpServiceConnection pgpServiceConnection;
     private PgpEngine mPgpEngine = null;
+    private IOpenPgpService2 mPgpEngineService = null; // Tatrak: the connection mPgpEngine was made for
     private WakeLock wakeLock;
     private LruCache<String, Bitmap> mBitmapCache;
     private final BroadcastReceiver mInternalEventReceiver = new InternalEventReceiver();
@@ -339,16 +344,23 @@ public class XmppConnectionService extends Service {
 
     public PgpEngine getPgpEngine() {
         if (pgpServiceConnection != null && pgpServiceConnection.isBound()) {
-            if (this.mPgpEngine == null) {
+            final var openKeychain = pgpServiceConnection.getService();
+            // Tatrak: a new one also after OpenKeychain was bound again
+            if (this.mPgpEngine == null || this.mPgpEngineService != openKeychain) {
                 this.mPgpEngine =
-                        new PgpEngine(
-                                new OpenPgpApi(
-                                        getApplicationContext(), pgpServiceConnection.getService()),
-                                this);
+                        new PgpEngine(new OpenPgpApi(getApplicationContext(), openKeychain), this);
+                this.mPgpEngineService = openKeychain; // last: other threads read both
             }
             return mPgpEngine;
         } else {
             return null;
+        }
+    }
+
+    /** Tatrak: tries again after OpenKeychain could not be reached; the screens are told once it is. */
+    public void bindToOpenKeychain() {
+        if (pgpServiceConnection != null && !pgpServiceConnection.isBound()) {
+            pgpServiceConnection.bindToService();
         }
     }
 
@@ -488,6 +500,57 @@ public class XmppConnectionService extends Service {
         MessageSearchTask.search(this, term, uuid, onSearchResultsAvailable);
     }
 
+    // Tatrak: a notification of an earlier process has its reply field before the storage is open. The reply is not
+    // kept, so it cannot be sent after the user was told
+    private void reportLostReply(final Intent intent) {
+        if (intent == null || !ACTION_REPLY_TO_CONVERSATION.equals(intent.getAction())) return;
+        final Bundle remoteInput = RemoteInput.getResultsFromIntent(intent);
+        final CharSequence body = remoteInput == null ? null : remoteInput.getCharSequence("text_reply");
+        if (body != null && body.length() > 0) {
+            mNotificationService.replyNotSent(
+                    intent.getStringExtra("uuid"), ++replies, AppLock.locked());
+        }
+    }
+
+    private static void keepDismissal(final Intent intent) {
+        final String action = intent == null ? null : intent.getAction();
+        final boolean calls = ACTION_CLEAR_MISSED_CALL_NOTIFICATION.equals(action);
+        if (!calls && !ACTION_CLEAR_MESSAGE_NOTIFICATION.equals(action)) return;
+        final String uuid = intent.getStringExtra("uuid");
+        final boolean mayRead = !AppLock.locked();
+        synchronized (dismissals) {
+            dismissals.add(service -> service.dismiss(calls, uuid, mayRead));
+        }
+    }
+
+    // Tatrak: before the restored messages are shown
+    private void dismissKept() {
+        synchronized (dismissals) {
+            dismissals.forEach(dismissal -> dismissal.accept(this));
+            dismissals.clear();
+        }
+    }
+
+    // Tatrak: a dismissed notification of messages or missed calls; without a chat, of all of them
+    private void dismiss(final boolean calls, final String uuid, final boolean mayRead) {
+        final Conversation c = findConversationByUuid(uuid);
+        if (calls) {
+            if (c != null) {
+                mNotificationService.clearMissedCalls(c);
+            } else if (uuid != null) { // the chat is gone, the others are not
+                mNotificationService.clearMissedCalls(uuid);
+            } else {
+                mNotificationService.clearMissedCalls();
+            }
+        } else if (c != null) {
+            mNotificationService.clearMessages(c, mayRead, true);
+        } else if (uuid != null) {
+            mNotificationService.clearMessages(uuid, true);
+        } else {
+            mNotificationService.clearMessages(mayRead);
+        }
+    }
+
     @Override
     public int onStartCommand(final Intent intent, int flags, int startId) {
         if (this.databaseBackend == null) {
@@ -496,6 +559,8 @@ public class XmppConnectionService extends Service {
                 mNotificationService.initializeChannels();
                 toggleForegroundService();
             }
+            reportLostReply(intent); // Tatrak
+            keepDismissal(intent); // Tatrak
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -532,16 +597,13 @@ public class XmppConnectionService extends Service {
                 logoutAndSave(true);
                 return START_NOT_STICKY;
             case ACTION_CLEAR_MESSAGE_NOTIFICATION:
+                // Tatrak: whoever dismisses it under the lock may not be the user
+                final boolean mayRead = !AppLock.locked();
                 mNotificationExecutor.execute(() -> {
                     try {
-                        final Conversation c = findConversationByUuid(uuid);
-                        if (c != null) {
-                            mNotificationService.clearMessages(c);
-                        } else {
-                            mNotificationService.clearMessages();
-                        }
+                        // Tatrak: first, else loading the messages shows it again
                         restoredFromDatabaseLatch.await();
-
+                        dismiss(false, uuid, mayRead);
                     } catch (InterruptedException e) {
                         Log.d(Config.LOGTAG, "unable to process clear message notification");
                     }
@@ -550,14 +612,9 @@ public class XmppConnectionService extends Service {
             case ACTION_CLEAR_MISSED_CALL_NOTIFICATION:
                 mNotificationExecutor.execute(() -> {
                     try {
-                        final Conversation c = findConversationByUuid(uuid);
-                        if (c != null) {
-                            mNotificationService.clearMissedCalls(c);
-                        } else {
-                            mNotificationService.clearMissedCalls();
-                        }
+                        // Tatrak: first, else loading the messages shows it again
                         restoredFromDatabaseLatch.await();
-
+                        dismiss(true, uuid, false);
                     } catch (InterruptedException e) {
                         Log.d(Config.LOGTAG, "unable to process clear missed call notification");
                     }
@@ -606,20 +663,30 @@ public class XmppConnectionService extends Service {
                 final boolean dismissNotification =
                         intent.getBooleanExtra("dismiss_notification", false);
                 final String lastMessageUuid = intent.getStringExtra("last_message_uuid");
+                final boolean toPrivate = intent.getBooleanExtra("private_message", false); // Tatrak
                 if (body == null || body.length() <= 0) {
                     break;
                 }
                 final boolean refusedReply = AppLock.locked(); // Tatrak: and again when its turn comes
+                final long reply = ++replies; // Tatrak
                 mNotificationExecutor.execute(() -> {
                     try {
                         restoredFromDatabaseLatch.await();
                         if (refusedReply || AppLock.locked()) {
-                            mNotificationService.replyRefused(uuid);
+                            mNotificationService.replyRefused(uuid, reply);
                             return;
                         }
                         final Conversation c = findConversationByUuid(uuid);
                         if (c != null) {
-                            directReply(c, body.toString(), lastMessageUuid, dismissNotification);
+                            directReply(
+                                    c,
+                                    body.toString(),
+                                    lastMessageUuid,
+                                    toPrivate,
+                                    dismissNotification,
+                                    reply);
+                        } else {
+                            mNotificationService.replyNotSent(uuid, reply, false); // Tatrak
                         }
                     } catch (InterruptedException e) {
                         Log.d(Config.LOGTAG, "unable to process direct reply");
@@ -1015,28 +1082,65 @@ public class XmppConnectionService extends Service {
                         == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED;
     }
 
-    private ListenableFuture<Void> directReply(
+    // Tatrak: a private answer is only for whom its card shows, not for the room or the nickname's next owner. Without
+    // an occupant id or an address on both sides nothing tells the two apart, and it is sent
+    private static boolean answersAuthor(final Message inReplyTo, final Message answer) {
+        if (inReplyTo == null || !answer.isPrivateMessage() || !answer.getCounterpart().isFullJid()) {
+            return false;
+        }
+        if (inReplyTo.getOccupantId() != null && answer.getOccupantId() != null) {
+            return inReplyTo.getOccupantId().equals(answer.getOccupantId());
+        }
+        final Jid author = inReplyTo.getTrueCounterpart();
+        final Jid recipient = answer.getTrueCounterpart();
+        return author == null || recipient == null || author.asBareJid().equals(recipient.asBareJid());
+    }
+
+    private void directReply(
             final Conversation conversation,
             final String body,
             final String lastMessageUuid,
-            final boolean dismissAfterReply) {
+            final boolean toPrivate,
+            final boolean dismissAfterReply,
+            final long reply) {
         final Message inReplyTo =
                 lastMessageUuid == null ? null : conversation.findMessageWithUuid(lastMessageUuid);
         final Message message = new Message(conversation, body, conversation.getNextEncryption());
         if (inReplyTo != null && inReplyTo.isPrivateMessage()) {
             Message.configurePrivateMessage(message, inReplyTo.getCounterpart());
         }
+        if (toPrivate && !answersAuthor(inReplyTo, message)) { // Tatrak
+            mNotificationService.replyNotSent(conversation.getUuid(), reply, false);
+            return;
+        }
         message.markUnread();
-        final var future = encryptIfNeededAndSend(message);
-        return Futures.transform(
+        ListenableFuture<Void> future;
+        try {
+            future = encryptIfNeededAndSend(message);
+        } catch (final RuntimeException e) { // Tatrak
+            future = Futures.immediateFailedFuture(e);
+        }
+        Futures.addCallback(
                 future,
-                v -> {
-                    if (dismissAfterReply) {
-                        markRead(conversation, true);
-                    } else {
-                        mNotificationService.pushFromDirectReply(message);
+                new FutureCallback<>() {
+                    @Override
+                    public void onSuccess(final Void v) {
+                        final boolean latest =
+                                mNotificationService.replySent(conversation.getUuid(), reply);
+                        if (dismissAfterReply) {
+                            // Tatrak: an overtaken one says nothing about what came since
+                            if (latest) markRead(conversation, true);
+                        } else {
+                            mNotificationService.pushFromDirectReply(message);
+                        }
                     }
-                    return null;
+
+                    // Tatrak: not sent again on its own, the user was told
+                    @Override
+                    public void onFailure(@NonNull final Throwable throwable) {
+                        Log.d(Config.LOGTAG, "could not send direct reply: " + throwable.getClass().getName());
+                        mNotificationService.replyNotSent(conversation.getUuid(), reply, false);
+                    }
                 },
                 MoreExecutors.directExecutor());
     }
@@ -1294,6 +1398,7 @@ public class XmppConnectionService extends Service {
                                         pgp.continueDecryption(true);
                                     }
                                 }
+                                updateAccountUi(); // Tatrak: a signed status may wait for it
                             }
 
                             @Override
@@ -1427,6 +1532,7 @@ public class XmppConnectionService extends Service {
     @Override
     public void onDestroy() {
         AppLock.serviceStopped(this); // Tatrak
+        mNotificationService.end(); // Tatrak
         try {
             unregisterReceiver(this.mInternalEventReceiver);
             unregisterReceiver(this.mInternalRestrictedEventReceiver);
@@ -2305,6 +2411,7 @@ public class XmppConnectionService extends Service {
                                 restoreMessages(conversation);
                             }
                         }
+                        dismissKept(); // Tatrak
                         mNotificationService.finishBacklog();
                         restoredFromDatabaseLatch.countDown();
                         final long diffMessageRestore =

@@ -43,6 +43,7 @@ import androidx.databinding.DataBindingUtil;
 import androidx.lifecycle.Lifecycle;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.common.base.CharMatcher;
 import com.google.common.base.Joiner;
@@ -104,9 +105,13 @@ import eu.siacs.conversations.xmpp.manager.RosterManager;
 import im.conversations.android.xmpp.model.data.Data;
 import im.conversations.android.xmpp.model.mam.Preferences;
 import im.conversations.android.xmpp.model.stanza.Presence;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.HttpUrl;
@@ -129,6 +134,10 @@ public class EditAccountActivity extends OmemoActivity
     private static final int REQUEST_LOCAL_NETWORK = 0xff33;
     private final PendingItem<PresenceTemplate> mPendingPresenceTemplate = new PendingItem<>();
     private Intent mPendingSignature;
+    // Tatrak: how often an account's status was chosen; also after a recreation only the last one counts. Main thread
+    private static final Map<String, Integer> statusChoices = new HashMap<>();
+    // Tatrak: what the fields were last filled with
+    private final Map<EditText, String> loaded = new HashMap<>();
     private AlertDialog mCaptchaDialog = null;
     private Jid jidToEdit;
     private boolean mInitMode = false;
@@ -177,7 +186,9 @@ public class EditAccountActivity extends OmemoActivity
     private String mSavedInstanceAccount;
     private boolean mSavedInstanceInit = false;
     private MiniUri.Xmpp pendingUri = null;
-    private final PendingItem<MiniUri.Application> pendingOauth = new PendingItem<>();
+    // Tatrak: login redirects that wait for the service, e.g. behind the app lock; of several accounts
+    private final ArrayList<MiniUri.Application> pendingOauth = new ArrayList<>();
+    private Snackbar keychainMissing;
     private static final String STATE_OAUTH = "tatrak_pending_oauth";
     private static final String STATE_STATUS = "tatrak_pending_status";
     private static final String STATE_STATUS_MESSAGE = "tatrak_pending_status_message";
@@ -412,6 +423,7 @@ public class EditAccountActivity extends OmemoActivity
                         finish();
                     } else {
                         updateSaveButton();
+                        loaded.clear(); // Tatrak: what was typed is saved
                         updateAccountInformation(true);
                     }
                 }
@@ -530,6 +542,7 @@ public class EditAccountActivity extends OmemoActivity
         if (mAccount != null) {
             updateAccountInformation(false);
         }
+        signPendingStatus(); // Tatrak
         updateSaveButton();
     }
 
@@ -680,9 +693,10 @@ public class EditAccountActivity extends OmemoActivity
             XmppConnectionService.toggleForegroundService(xmppConnectionService);
         }
         if (requestCode == REQUEST_CHANGE_STATUS) {
-            // Tatrak: under the app lock there is no service, so the signed status waits for it
-            if (xmppConnectionService == null && resultCode == Activity.RESULT_OK) {
+            // Tatrak: under the app lock there is no service, so the signed status waits for it and OpenKeychain
+            if (resultCode == Activity.RESULT_OK && (xmppConnectionService == null || !hasPgp())) {
                 mPendingSignature = data;
+                signPendingStatus();
                 return;
             }
             PresenceTemplate template = mPendingPresenceTemplate.pop();
@@ -694,22 +708,20 @@ public class EditAccountActivity extends OmemoActivity
         }
     }
 
+    // Tatrak: Android may deliver a redirect twice
+    private void addPendingOauth(final MiniUri.Application uri) {
+        for (final var pending : this.pendingOauth) {
+            if (pending.asUri().equals(uri.asUri())) return;
+        }
+        this.pendingOauth.add(uri);
+    }
+
     protected void processOAuthRedirect(final MiniUri.Application uri) {
-        final var account = this.mAccount;
-        if (account == null) {
-            return;
-        }
-        // Tatrak: only the account whose login waits for the redirect gets it
+        // Tatrak: the account whose login waits for the redirect gets it, whichever one is open here
         final var redirected = uri.getAccount();
-        if (redirected != null && !redirected.equals(account.getJid().asBareJid())) {
-            startActivity(
-                    new Intent(this, EditAccountActivity.class)
-                            .putExtra("jid", redirected.toString())
-                            .setData(uri.asUri()));
-            finish();
-            return;
-        }
-        final var connection = account.getXmppConnection();
+        final var account =
+                redirected == null ? this.mAccount : xmppConnectionService.findAccountByJid(redirected);
+        final var connection = account == null ? null : account.getXmppConnection();
         if (connection == null
                 || connection.getManager(OAuthManager.class).getPendingAuthorization() == null) {
             Toast.makeText(this, R.string.could_not_process_oauth_redirect, Toast.LENGTH_LONG)
@@ -1001,7 +1013,7 @@ public class EditAccountActivity extends OmemoActivity
                 if (xmppConnectionServiceBound) {
                     processOAuthRedirect(application);
                 } else {
-                    this.pendingOauth.push(application);
+                    addPendingOauth(application);
                 }
             }
             boolean init = intent.getBooleanExtra("init", false);
@@ -1089,7 +1101,7 @@ public class EditAccountActivity extends OmemoActivity
             if (xmppConnectionServiceBound) {
                 processOAuthRedirect(application);
             } else {
-                this.pendingOauth.push(application);
+                addPendingOauth(application);
             }
         }
     }
@@ -1102,11 +1114,9 @@ public class EditAccountActivity extends OmemoActivity
             savedInstanceState.putBoolean(
                     "showMoreTable", binding.serverInfoMore.getVisibility() == View.VISIBLE);
         }
-        // Tatrak: a login redirect that still waits for the service, e.g. behind the app lock
-        final var oauth = this.pendingOauth.peek();
-        if (oauth != null) {
-            savedInstanceState.putParcelable(STATE_OAUTH, oauth.asUri());
-        }
+        final var oauth = new ArrayList<Uri>(); // Tatrak
+        for (final var pending : this.pendingOauth) oauth.add(pending.asUri());
+        savedInstanceState.putParcelableArrayList(STATE_OAUTH, oauth);
         // Tatrak: a status that waits for OpenPGP, or signed and waiting for the service
         final var status = this.mPendingPresenceTemplate.peek();
         if (status != null) {
@@ -1121,9 +1131,13 @@ public class EditAccountActivity extends OmemoActivity
     @Override
     protected void onRestoreInstanceState(@NonNull final Bundle savedInstanceState) {
         super.onRestoreInstanceState(savedInstanceState);
-        final Uri oauth = savedInstanceState.getParcelable(STATE_OAUTH);
-        if (MiniUri.getInternalOrNull(oauth) instanceof MiniUri.Application application) {
-            this.pendingOauth.push(application);
+        final ArrayList<Uri> oauth = savedInstanceState.getParcelableArrayList(STATE_OAUTH);
+        if (oauth != null) {
+            for (final Uri uri : oauth) {
+                if (MiniUri.getInternalOrNull(uri) instanceof MiniUri.Application application) {
+                    addPendingOauth(application);
+                }
+            }
         }
         final String status = savedInstanceState.getString(STATE_STATUS);
         if (status != null) {
@@ -1161,16 +1175,12 @@ public class EditAccountActivity extends OmemoActivity
                 mPendingFingerprintVerificationUri = null;
             }
             updateAccountInformation(init);
-            final var status = mPendingSignature == null ? null : mPendingPresenceTemplate.pop();
-            if (status != null) {
-                generateSignature(mPendingSignature, status);
-            }
-            mPendingSignature = null;
-            final var pendingOauth = this.pendingOauth.pop();
-            if (pendingOauth != null) {
-                processOAuthRedirect(pendingOauth);
-            }
+            signPendingStatus(); // Tatrak
         }
+        // Tatrak: also while another account is being added
+        final var redirects = List.copyOf(this.pendingOauth);
+        this.pendingOauth.clear();
+        redirects.forEach(this::processOAuthRedirect);
 
         if (Config.MAGIC_CREATE_DOMAIN == null
                 && this.xmppConnectionService.getAccounts().size() == 0) {
@@ -1379,6 +1389,11 @@ public class EditAccountActivity extends OmemoActivity
                             new PresenceTemplate(
                                     getAvailabilityRadioButton(binding),
                                     binding.statusMessage.getText().toString().trim());
+                    // Tatrak: an earlier one that still waits is no longer wanted
+                    statusChoices.merge(mAccount.getUuid(), 1, Integer::sum);
+                    mPendingPresenceTemplate.clear();
+                    mPendingSignature = null;
+                    if (keychainMissing != null) keychainMissing.dismiss();
                     if (mAccount.getPgpId().isPresent() && hasPgp()) {
                         generateSignature(null, template);
                     } else {
@@ -1388,10 +1403,40 @@ public class EditAccountActivity extends OmemoActivity
         builder.create().show();
     }
 
+    // Tatrak: OpenKeychain connects on its own, often after the service; until then the signed status is kept
+    private void signPendingStatus() {
+        if (mPendingSignature == null || mAccount == null || xmppConnectionService == null) return;
+        if (!hasPgp()) {
+            if (keychainMissing != null && keychainMissing.isShownOrQueued()) return;
+            keychainMissing =
+                    Snackbar.make(
+                                    binding.getRoot(),
+                                    R.string.unable_to_connect_to_keychain,
+                                    Snackbar.LENGTH_INDEFINITE)
+                            .setAction(
+                                    R.string.try_again,
+                                    v -> {
+                                        keychainMissing = null;
+                                        if (xmppConnectionService != null) {
+                                            xmppConnectionService.bindToOpenKeychain();
+                                        }
+                                        signPendingStatus();
+                                    });
+            keychainMissing.show();
+            return;
+        }
+        if (keychainMissing != null) keychainMissing.dismiss();
+        final var signature = mPendingSignature;
+        mPendingSignature = null;
+        final var status = mPendingPresenceTemplate.pop();
+        if (status != null) generateSignature(signature, status);
+    }
+
     private void generateSignature(final Intent intent, final PresenceTemplate template) {
         // Tatrak: the screen may have given up the service before the signature is there
         final var service = xmppConnectionService;
         final var account = mAccount;
+        final var choice = statusChoices.get(account.getUuid());
         final var future =
                 service.getPgpEngine()
                         .generateSignature(intent, account, template.getStatusMessage());
@@ -1400,11 +1445,13 @@ public class EditAccountActivity extends OmemoActivity
                 new FutureCallback<>() {
                     @Override
                     public void onSuccess(final String signature) {
+                        if (superseded()) return; // Tatrak
                         service.changeStatus(account, template, signature);
                     }
 
                     @Override
                     public void onFailure(@NonNull final Throwable throwable) {
+                        if (superseded()) return; // Tatrak
                         if (throwable instanceof PgpEngine.UserInputRequiredException e) {
                             mPendingPresenceTemplate.push(template);
                             try {
@@ -1420,6 +1467,10 @@ public class EditAccountActivity extends OmemoActivity
                             }
                         }
                     }
+
+                    private boolean superseded() {
+                        return !Objects.equals(choice, statusChoices.get(account.getUuid()));
+                    }
                 },
                 ContextCompat.getMainExecutor(this));
     }
@@ -1431,25 +1482,25 @@ public class EditAccountActivity extends OmemoActivity
         }
     }
 
+    // Tatrak: runs at every return to the screen; what was typed there and is not saved stays
+    private void load(final EditText field, final String stored) {
+        final var last = loaded.put(field, stored);
+        if (last != null && !last.equals(field.getText().toString())) return;
+        field.setText("");
+        field.append(stored);
+    }
+
     private void updateAccountInformation(boolean init) {
         // Tatrak: offer to stop requiring channel binding when the server lacks it
         am.cyberhayq.chat.ui.setup.ChannelBindingPrompt.maybeShow(this, mAccount, xmppConnectionService);
         if (init) {
-            this.binding.accountJid.getEditableText().clear();
-            if (mUsernameMode) {
-                this.binding.accountJid.getEditableText().append(this.mAccount.getJid().getLocal());
-            } else {
-                this.binding
-                        .accountJid
-                        .getEditableText()
-                        .append(this.mAccount.getJid().asBareJid().toString());
-            }
-            this.binding.accountPassword.getEditableText().clear();
-            this.binding.accountPassword.getEditableText().append(this.mAccount.getPassword());
-            this.binding.hostname.setText("");
-            this.binding.hostname.getEditableText().append(this.mAccount.getHostname());
-            this.binding.port.setText("");
-            this.binding.port.getEditableText().append(String.valueOf(this.mAccount.getPort()));
+            final var jid = this.mAccount.getJid();
+            load(
+                    this.binding.accountJid,
+                    mUsernameMode ? jid.getLocal() : jid.asBareJid().toString());
+            load(this.binding.accountPassword, this.mAccount.getPassword());
+            load(this.binding.hostname, this.mAccount.getHostname());
+            load(this.binding.port, String.valueOf(this.mAccount.getPort()));
             this.binding.namePort.setVisibility(mShowOptions ? View.VISIBLE : View.GONE);
         }
 

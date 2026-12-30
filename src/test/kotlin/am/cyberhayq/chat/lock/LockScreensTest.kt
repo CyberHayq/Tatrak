@@ -54,8 +54,13 @@ import androidx.preference.PreferenceManager
 import androidx.core.os.BundleCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.Data
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
+import androidx.work.impl.model.WorkSpec
+import androidx.work.impl.model.WorkSpecDao
+import com.google.android.material.R as MaterialR
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import de.gultsch.common.MiniUri
@@ -95,6 +100,7 @@ import eu.siacs.conversations.ui.util.Attachment
 import eu.siacs.conversations.ui.util.PendingItem
 import eu.siacs.conversations.ui.util.SettingsUtils
 import eu.siacs.conversations.utils.BackupFileHeader
+import eu.siacs.conversations.worker.ImportBackupWorker
 import eu.siacs.conversations.xmpp.Jid
 import eu.siacs.conversations.xmpp.XmppConnection
 import eu.siacs.conversations.xmpp.manager.OAuthManager
@@ -105,10 +111,13 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
+import org.openintents.openpgp.IOpenPgpService2
+import org.openintents.openpgp.util.OpenPgpServiceConnection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -187,6 +196,15 @@ class LockScreensTest {
         }
     }
 
+    /** The details of a verified backup, which a real one keeps in its own database. */
+    @Implements(value = ImportBackupWorker::class, isInAndroidSdk = false)
+    class Previews {
+        companion object {
+            @JvmStatic @Implementation
+            fun previewDetails(context: Context, id: String) = "preview $id"
+        }
+    }
+
     /** Android keeps no getter for this. */
     @Implements(Activity::class)
     class RecentsShadow : ShadowActivity() {
@@ -230,13 +248,20 @@ class LockScreensTest {
         var signature: ListenableFuture<String> = Futures.immediateFuture("signed")
         val statuses = ArrayList<Pair<String, String?>>()
 
-        override fun getPgpEngine() = object : PgpEngine(null, this) {
+        var openKeychain = true
+
+        override fun getPgpEngine() = if (!openKeychain) null else object : PgpEngine(null, this) {
             override fun generateSignature(intent: Intent?, account: Account, status: String): ListenableFuture<String> =
                 signature
         }
 
+        val templates = ArrayList<Pair<Account, PresenceTemplate>>()
+
+        override fun getPresenceTemplates(account: Account) = emptyList<PresenceTemplate>()
+
         override fun changeStatus(account: Account, template: PresenceTemplate, signature: String?) {
             statuses += template.statusMessage to signature
+            templates += account to template
         }
     }
 
@@ -666,6 +691,177 @@ class LockScreensTest {
         waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
     }
 
+    /** The first file is slow to read, and another one is picked meanwhile. */
+    private fun twoFiles(first: Intent): Pair<ActivityController<ImportBackupActivity>, Array<() -> Unit>> {
+        val readFirst = holdBackupReader()
+        val screen = open(ImportBackupActivity::class.java, first)
+        val readSecond = holdBackupReader()
+        ReflectionHelpers.callInstanceMethod<Unit>(screen.get(), "openBackupFileFromUri",
+            ClassParameter.from(Uri::class.java, Uri.fromFile(backupFile("second.ceb", "bob@example.com"))),
+            ClassParameter.from(Boolean::class.java, false))
+        return screen to arrayOf(readFirst, readSecond)
+    }
+
+    private fun onlyTheSecondIsAskedFor(screen: ActivityController<ImportBackupActivity>) {
+        waitFor("the file's password question") { passwordQuestions().any { it.of(screen.get()) } }
+        repeat(30) { Thread.sleep(10); idle() }
+        val question = passwordQuestions().single()
+        assertTrue(question.of(screen.get()))
+        assertTrue(question.findViewById<TextView>(R.id.explain).text.contains("bob@example.com"))
+    }
+
+    @Test fun aBackupThatFailsLateLeavesTheOnePickedAfterIt() {
+        backup() // WorkManager
+        val broken = temporary.newFile("broken.ceb").apply { writeText("no backup") }
+        val (screen, read) = twoFiles(Intent(Intent.ACTION_VIEW, Uri.fromFile(broken)))
+        try {
+            read[0]()
+            repeat(30) { Thread.sleep(10); idle() }
+            assertNull("about a file no longer wanted", screen.get().snackbar)
+            screen.recreate()
+        } finally {
+            read.forEach { it() }
+        }
+        onlyTheSecondIsAskedFor(screen)
+    }
+
+    @Test fun aBackupReadLateIsNotAskedForNextToTheOnePickedAfterIt() {
+        val (screen, read) = twoFiles(backup())
+        read.forEach { it() }
+        onlyTheSecondIsAskedFor(screen)
+    }
+
+    @Test fun aBackupReadLateIsNotAskedForNextToTheOneChosenInTheList() {
+        val listed = BackupFile.read(app, Uri.fromFile(backupFile("listed.ceb", "bob@example.com")))
+        val file = backup()
+        val read = holdBackupReader()
+        val screen = open(ImportBackupActivity::class.java, file)
+        screen.get().onClick(listed)
+        read()
+        onlyTheSecondIsAskedFor(screen)
+    }
+
+    @Test fun aBackupReadWhileThePickerIsOpenMakesWayForTheOnePicked() =
+        onlyTheSecondIsAskedFor(readUnderThePicker(Uri.fromFile(backupFile("picked.ceb", "bob@example.com"))))
+
+    @Test fun aBackupReadWhileThePickerIsOpenIsStillAskedForWhenNothingIsPicked() {
+        readUnderThePicker(null)
+        repeat(30) { Thread.sleep(10); idle() }
+        assertTrue(passwordQuestions().single().findViewById<TextView>(R.id.explain).text.contains(ACCOUNT))
+    }
+
+    /** The first question ends after the second one is asked. */
+    @Test fun aPasswordQuestionThatEndedIsNotKept() {
+        val screen = readUnderThePicker(Uri.fromFile(backupFile("picked.ceb", "bob@example.com")))
+        onlyTheSecondIsAskedFor(screen)
+        fun kept() = ReflectionHelpers.getField<AlertDialog?>(screen.get(), "passwordQuestion")
+        assertSame("the one asked now", passwordQuestions().single(), kept())
+        kept()!!.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+        assertNull("the ended one", kept())
+    }
+
+    private fun readUnderThePicker(picked: Uri?): ActivityController<ImportBackupActivity> {
+        val file = backup()
+        val read = holdBackupReader()
+        val screen = open(ImportBackupActivity::class.java, file)
+        launched(screen.get())
+        ReflectionHelpers.getField<ActivityResultLauncher<String>>(screen.get(), "openBackup").launch("*/*")
+        val request = launched(screen.get()).single().requestCode
+        screen.pause()
+        read()
+        waitFor("the first file's password question") { passwordQuestions().isNotEmpty() }
+        answer(screen.get(), request, if (picked == null) Activity.RESULT_CANCELED else Activity.RESULT_OK, picked?.let { Intent().setData(it) })
+        screen.resume()
+        idle()
+        return screen
+    }
+
+    @Test fun aBackupReadWhileTatrakIsLeftIsAskedForAtTheReturn() {
+        openPin()
+        val file = backup()
+        val read = holdBackupReader()
+        val screen = open(ImportBackupActivity::class.java, file)
+        leave(screen)
+        read()
+        repeat(30) { Thread.sleep(10); idle() }
+        assertEquals("over another app or the lock", emptyList<Dialog>(), ShadowDialog.getShownDialogs().filter { it.isShowing })
+        later(61)
+        back(screen)
+        lockedThrough(screen, ImportBackupActivity::class.java, Then.SAME) {
+            repeat(30) { Thread.sleep(10); idle() }
+            assertEquals("seen under the lock", 0, passwordQuestions().size)
+        }
+        waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
+        repeat(30) { Thread.sleep(10); idle() }
+        assertEquals(1, passwordQuestions().size)
+    }
+
+    @Test fun theResultOfARestoreIsShownAfterUnlocking() = restoreResult(Then.SAME)
+
+    @Test fun theResultOfARestoreIsShownAfterARecreationUnderTheLock() = restoreResult(Then.RECREATED)
+
+    @Test fun theResultOfARestoreIsShownInANewProcess() = restoreResult(Then.KILLED)
+
+    /** The restore ended while Tatrak was closed; its screen comes back locked. */
+    private fun restoreResult(then: Then) {
+        val result = Data.Builder().putString("reason", "DECRYPTION_FAILED").build()
+        val screen = restoreEnded(WorkInfo.State.FAILED, result, then)
+        waitFor("the result") { screen.get().snackbar == string("unable_to_decrypt_backup") }
+        screen.recreate()
+        repeat(30) { Thread.sleep(10); idle() }
+        assertNull("told again", screen.get().snackbar)
+    }
+
+    private fun restoreEnded(state: WorkInfo.State, result: Data, then: Then = Then.SAME): ActivityController<ImportBackupActivity> {
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().build())
+        val work = WorkSpec(UUID.randomUUID().toString(), state, ImportBackupWorker::class.java.name, output = result)
+        // By name: Room, the type behind it, is not on the compile classpath.
+        val database = ReflectionHelpers.callInstanceMethod<Any>(WorkManagerImpl.getInstance(app), "getWorkDatabase")
+        Thread { ReflectionHelpers.callInstanceMethod<WorkSpecDao>(database, "workSpecDao").insertWorkSpec(work) }.apply { start(); join() }
+        openPin()
+        val first = open(ImportBackupActivity::class.java)
+        ReflectionHelpers.setField(first.get(), "currentWorkRequest", UUID.fromString(work.id))
+        leave(first)
+        val screen = killed(first, ImportBackupActivity::class.java)
+        fun nothingSaid(current: ImportBackupActivity) {
+            assertNull("told under the lock", current.snackbar)
+            assertEquals("told under the lock", emptyList<Dialog>(), ShadowDialog.getShownDialogs().filter { it.isShowing })
+        }
+        // only a started screen is told of the work
+        waitFor("the locked screen knows that the restore ended") {
+            nothingSaid(screen.get())
+            ReflectionHelpers.getField<UUID?>(screen.get(), "endedWorkRequest") == UUID.fromString(work.id)
+        }
+        assertFalse(PlannedAppLock.admits(screen.get()))
+        screen.resume()
+        idle()
+        return lockedThrough(screen, ImportBackupActivity::class.java, then) { current ->
+            repeat(30) { Thread.sleep(10); idle() }
+            nothingSaid(current)
+        }
+    }
+
+    private fun waitForDialog(text: String) = waitFor("the dialog: $text") {
+        ShadowDialog.getShownDialogs().any { it.isShowing && it.findViewById<TextView>(android.R.id.message)?.text?.contains(text) == true }
+    }
+
+    @Test @Config(shadows = [Previews::class]) fun aVerifiedBackupIsAskedAboutAfterUnlocking() {
+        restoreEnded(WorkInfo.State.SUCCEEDED, Data.Builder().putString("tatrak_preview", "id-1").build())
+        waitForDialog("preview id-1")
+    }
+
+    @Test fun thePartialSuccessOfARestoreIsShownAfterUnlocking() {
+        restoreEnded(WorkInfo.State.SUCCEEDED, Data.Builder().putInt("skipped-rows", 3).build())
+        waitForDialog(app.getString(R.string.tatrak_backup_partial_summary, 3))
+    }
+
+    @Test fun aRestoreWithoutItsPasswordAsksForItAfterUnlocking() {
+        val file = backup().data.toString()
+        restoreEnded(WorkInfo.State.FAILED, Data.Builder().putString("reason", "PASSWORD_MISSING").putString("uri", file).build())
+        waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
+    }
+
     private fun backupPicked(): ActivityController<ImportBackupActivity> {
         val file = backup()
         val screen = open(ImportBackupActivity::class.java)
@@ -687,11 +883,13 @@ class LockScreensTest {
     /** Opens a backup file of [ACCOUNT] as a file manager does. */
     private fun backup(): Intent {
         WorkManager.initialize(app, Configuration.Builder().build())
-        val file = temporary.newFile("test.ceb")
+        return Intent(Intent.ACTION_VIEW, Uri.fromFile(backupFile("test.ceb", ACCOUNT)))
+    }
+
+    private fun backupFile(name: String, account: String) = temporary.newFile(name).also { file ->
         DataOutputStream(file.outputStream()).use {
-            BackupFileHeader("Tatrak", Jid.of(ACCOUNT), 1L, ByteArray(12), ByteArray(16)).write(it)
+            BackupFileHeader("Tatrak", Jid.of(account), 1L, ByteArray(12), ByteArray(16)).write(it)
         }
-        return Intent(Intent.ACTION_VIEW, Uri.fromFile(file))
     }
 
     private fun restoreWhileStarting(): ActivityController<ImportBackupActivity> {
@@ -735,7 +933,7 @@ class LockScreensTest {
         // both screens move the link out of their intent and save it until the service connects
         val state = Bundle().also { reached.saveInstanceState(it) }
         val kept = BundleCompat.getParcelable(state, "intent", Intent::class.java)?.data
-            ?: BundleCompat.getParcelable(state, "tatrak_pending_oauth", Uri::class.java) ?: reached.get().intent.data
+            ?: BundleCompat.getParcelableArrayList(state, "tatrak_pending_oauth", Uri::class.java)?.single() ?: reached.get().intent.data
         assertEquals("the link is used up under the lock", Uri.parse(link), kept)
         assertEquals("used under the lock", emptyList<String>(), used(reached.get()))
         unlock(lock, reached)
@@ -974,7 +1172,7 @@ class LockScreensTest {
 
     /** [screen] just came up under the lock: what happens to it there, then the right code. */
     private fun <T : Activity> lockedThrough(
-        screen: ActivityController<T>, cls: Class<T>, then: Then, underTheLock: () -> Unit = {},
+        screen: ActivityController<T>, cls: Class<T>, then: Then, underTheLock: (T) -> Unit = {},
     ): ActivityController<T> {
         val lock = lockOver(screen)
         if (then == Then.RECREATED) {
@@ -983,7 +1181,7 @@ class LockScreensTest {
             screen.get().intent = intent // Android keeps what setIntent() set, Robolectric does not
             launched(screen.get()) // Robolectric resumes the new screen for a moment, Android does not
         }
-        if (then != Then.KILLED) return screen.also { underTheLock(); unlock(lock, it) }
+        if (then != Then.KILLED) return screen.also { underTheLock(it.get()); unlock(lock, it) }
         lock.pause().stop().destroy()
         controllers -= lock
         // Android starts it again with the intent it was opened with, whatever setIntent() put in its place
@@ -995,7 +1193,7 @@ class LockScreensTest {
         newProcess()
         val restored = build(cls, intent).also { it.setup(state) }
         val next = lockOver(restored)
-        underTheLock()
+        underTheLock(restored.get())
         unlock(next, restored)
         return restored
     }
@@ -1081,8 +1279,30 @@ class LockScreensTest {
         back(screen)
         lockOver(screen)
         screen.recreate()
-        val kept = ReflectionHelpers.getField<PendingItem<MiniUri.Application>>(screen.get(), "pendingOauth").peek()
-        assertEquals(Uri.parse(REDIRECT), kept?.asUri())
+        val kept = ReflectionHelpers.getField<List<MiniUri.Application>>(screen.get(), "pendingOauth")
+        assertEquals(listOf(Uri.parse(REDIRECT)), kept.map { it.asUri() })
+    }
+
+    @Test fun twoLoginRedirectsUnderTheLockBothReachTheirAccounts() = twoRedirects(Then.SAME)
+
+    @Test fun twoLoginRedirectsUnderTheLockSurviveARecreation() = twoRedirects(Then.RECREATED)
+
+    @Test fun twoLoginRedirectsUnderTheLockSurviveInANewProcess() = twoRedirects(Then.KILLED)
+
+    private fun twoRedirects(then: Then) {
+        logins(service.b)["state"] = logins(service.a).getValue("state")
+        openPin()
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", "bob@example.com"))
+        leave(screen)
+        later(61)
+        val both = listOf(ACCOUNT to REDIRECT, "bob@example.com" to redirect("bob@example.com"))
+        for ((account, uri) in both + both.last()) { // Android may deliver one twice
+            screen.newIntent(Intent(app, EditAccountActivity::class.java).putExtra("jid", account).setData(Uri.parse(uri)))
+        }
+        back(screen)
+        lockedThrough(screen, EditAccountActivity::class.java, then) { assertEquals("under the lock", emptyList<Any>(), Redirects.taken) }
+        settle()
+        assertEquals(listOf(service.a.xmppConnection to Uri.parse(REDIRECT), service.b.xmppConnection to Uri.parse(both[1].second)), Redirects.taken)
     }
 
     /** Only the login in progress takes a redirect; the screen says so. */
@@ -1094,18 +1314,39 @@ class LockScreensTest {
         assertEquals(string("could_not_process_oauth_redirect"), ShadowToast.getTextOfLatestToast())
     }
 
-    @Test fun aLoginRedirectOfAnotherAccountOpensThatAccount() {
-        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", "bob@example.com"))
+    @Test fun aLoginRedirectOfAnotherAccountReachesItAndLeavesTheOpenEditor() = redirectToAnother("bob@example.com")
+
+    @Test fun aLoginRedirectReachesItsAccountWhileAnotherIsBeingAdded() = redirectToAnother(null)
+
+    private fun redirectToAnother(edited: String?) {
+        openPin()
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", edited))
         settle()
         launched(screen.get())
-        screen.newIntent(Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT).setData(Uri.parse(REDIRECT)))
+        val port = screen.get().findViewById<TextView>(R.id.port)
+        port.text = "5333" // not saved yet
+        val redirect = Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT).setData(Uri.parse(REDIRECT))
+        screen.newIntent(Intent(redirect))
         settle()
-        assertEquals("given to the open account", emptyList<Any>(), Redirects.taken)
-        val next = launched(screen.get()).single().intent
-        assertTrue(screen.get().isFinishing)
-        open(EditAccountActivity::class.java, next)
+        val taken = service.a.xmppConnection to Uri.parse(REDIRECT)
+        assertEquals("the account whose login waits", listOf(taken), Redirects.taken)
+        assertEquals("screens opened", 0, launched(screen.get()).size)
+        assertFalse("the open editor closed", screen.get().isFinishing)
+        assertEquals("5333", port.text.toString())
+        // and when the redirect has to wait for the service
+        service.b.setHostname("moved.example.com")
+        leave(screen)
+        later(61)
+        screen.newIntent(Intent(redirect))
+        back(screen)
+        lockedThrough(screen, EditAccountActivity::class.java, Then.SAME)
         settle()
-        assertEquals(listOf(service.a.xmppConnection to Uri.parse(REDIRECT)), Redirects.taken)
+        assertEquals("after unlocking", listOf(taken, taken), Redirects.taken)
+        assertFalse("the open editor closed", screen.get().isFinishing)
+        assertEquals("typed before the lock", "5333", port.text.toString())
+        if (edited != null) {
+            assertEquals("not touched, changed meanwhile", "moved.example.com", screen.get().findViewById<TextView>(R.id.hostname).text.toString())
+        }
     }
 
     @Test fun aLoginRedirectIsNotUsedAgainWhenTheScreenComesBack() {
@@ -1182,6 +1423,21 @@ class LockScreensTest {
         assertEquals("a call without a service", 0, launched(screen.get()).size)
     }
 
+    /** The last step of a classic call when the contact has several devices: the answer of their dialog. */
+    @Test @Config(sdk = [30, 35]) fun aDeviceChosenWithoutAServiceOrAScreenStartsNoCall() {
+        val chat = chat("friend")
+        val screen = openChat(chat, classic = true)
+        val fragment = screen.fragment as ConversationFragment
+        fun chosen() = ReflectionHelpers.callInstanceMethod<Unit>(fragment, "triggerRtpSession",
+            ClassParameter.from(Account::class.java, chat.account), ClassParameter.from(Jid::class.java, Jid.of("friend@example.com/phone")),
+            ClassParameter.from(String::class.java, RtpSessionActivity.ACTION_MAKE_VOICE_CALL))
+        screen.get().xmppConnectionService = null // Android connects it only after the answer
+        chosen()
+        screen.get().supportFragmentManager.beginTransaction().remove(fragment).commitNow()
+        chosen()
+        assertEquals("a call", 0, launched(screen.get()).size)
+    }
+
     @Test fun aStoragePermissionUnderTheLockOpensNoFile() {
         openPin()
         val chat = chat("friend")
@@ -1245,6 +1501,109 @@ class LockScreensTest {
         waitFor("the status") { service.statuses.isNotEmpty() }
         assertEquals(listOf("at lunch" to "signed"), service.statuses)
     }
+
+    /** OpenKeychain connects on its own, usually a little after the service. */
+    @Test fun aSignedStatusWaitsForOpenKeychain() = signedStatusWithoutOpenKeychain { screen ->
+        assertEquals(string("unable_to_connect_to_keychain"), screen.snackbar)
+        service.openKeychain = true
+        screen.refreshUi()
+        waitFor("the message goes") { screen.snackbar == null }
+    }
+
+    @Test fun aSignedStatusCanBeTriedAgainWithoutOpenKeychain() = signedStatusWithoutOpenKeychain { screen ->
+        val again = { screen.findViewById<View>(MaterialR.id.snackbar_action).performClick(); settle() }
+        again()
+        assertEquals("still not there", string("unable_to_connect_to_keychain"), screen.snackbar)
+        service.openKeychain = true
+        again()
+    }
+
+    /** Its service was not there at the first try, as after an update of OpenKeychain. */
+    @Test fun tryAgainConnectsToOpenKeychain() {
+        var connected = 0
+        signedStatusWithoutOpenKeychain { screen ->
+            val connection = OpenPgpServiceConnection(app, "org.sufficientlysecure.keychain", object : OpenPgpServiceConnection.OnBound {
+                override fun onBound(openPgp: IOpenPgpService2) { connected++; service.openKeychain = true }
+                override fun onError(e: Exception) = Unit
+            })
+            ReflectionHelpers.setField(XmppConnectionService::class.java, service, "pgpServiceConnection", connection)
+            screen.findViewById<View>(MaterialR.id.snackbar_action).performClick()
+            settle()
+            assertEquals("connections", 1, connected)
+            screen.refreshUi() // the service tells its screens
+        }
+        assertEquals(listOf(service.a to PresenceTemplate(Presence.Availability.AWAY, "at lunch")), service.templates)
+    }
+
+    /** The user's own way to a status: the dialog and its button. */
+    private fun confirmStatus(screen: EditAccountActivity, availability: Int, text: String) {
+        ReflectionHelpers.callInstanceMethod<Unit>(EditAccountActivity::class.java, screen, "changePresence")
+        idle()
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        dialog.findViewById<TextView>(R.id.status_message)!!.text = text
+        dialog.findViewById<View>(availability)!!.performClick()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+    }
+
+    private fun assertOnlyTheMeeting() = assertEquals("the statuses set",
+        listOf(service.a to PresenceTemplate(Presence.Availability.DND, "in a meeting")), service.templates)
+
+    @Test fun aNewerStatusReplacesTheOneThatWaitsForOpenKeychain() {
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT)).get()
+        settle()
+        service.openKeychain = false
+        ReflectionHelpers.getField<PendingItem<PresenceTemplate>>(screen, "mPendingPresenceTemplate")
+            .push(PresenceTemplate(Presence.Availability.AWAY, "at lunch"))
+        answer(screen, 0xee11, Activity.RESULT_OK, Intent())
+        settle()
+        assertEquals(string("unable_to_connect_to_keychain"), screen.snackbar)
+        confirmStatus(screen, R.id.dnd, "in a meeting")
+        service.openKeychain = true
+        screen.refreshUi()
+        settle()
+        assertOnlyTheMeeting()
+    }
+
+    @Test fun aNewerStatusReplacesTheOneThatIsBeingSigned() = signedLate(recreated = false)
+
+    @Test fun aNewerStatusReplacesTheOneThatIsBeingSignedAlsoAfterARecreation() = signedLate(recreated = true)
+
+    private fun signedLate(recreated: Boolean) {
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT))
+        settle()
+        val signature = SettableFuture.create<String>()
+        service.signature = signature
+        ReflectionHelpers.callInstanceMethod<Unit>(EditAccountActivity::class.java, screen.get(), "generateSignature",
+            ClassParameter.from(Intent::class.java, null),
+            ClassParameter.from(PresenceTemplate::class.java, PresenceTemplate(Presence.Availability.AWAY, "at lunch")))
+        if (recreated) { screen.recreate(); settle() }
+        confirmStatus(screen.get(), R.id.dnd, "in a meeting")
+        signature.set("signed")
+        settle()
+        assertOnlyTheMeeting()
+    }
+
+    private fun signedStatusWithoutOpenKeychain(connects: (EditAccountActivity) -> Unit) {
+        openPin()
+        val screen = open(EditAccountActivity::class.java, Intent(app, EditAccountActivity::class.java).putExtra("jid", ACCOUNT))
+        ReflectionHelpers.getField<PendingItem<PresenceTemplate>>(screen.get(), "mPendingPresenceTemplate")
+            .push(PresenceTemplate(Presence.Availability.AWAY, "at lunch"))
+        startedLocked(screen)
+        answer(screen.get(), 0xee11, Activity.RESULT_OK, Intent())
+        service.openKeychain = false
+        screen.resume()
+        val restored = lockedThrough(screen, EditAccountActivity::class.java, Then.KILLED)
+        settle()
+        assertEquals("without OpenKeychain", emptyList<Any>(), service.statuses)
+        connects(restored.get())
+        waitFor("the status") { service.statuses.isNotEmpty() }
+        restored.get().refreshUi()
+        settle()
+        assertEquals("once", listOf("at lunch" to "signed"), service.statuses)
+    }
+
+    private val Activity.snackbar get() = findViewById<TextView>(MaterialR.id.snackbar_text)?.text?.toString()
 
     // --- the classic chat is laid out before the service is back
 
@@ -1636,12 +1995,14 @@ class LockScreensTest {
     }
 
     private companion object {
+        fun redirect(account: String) = "${BuildConfig.APPLICATION_ID}://${OAuthManager.OAUTH_REDIRECT_HOST}?code=1&state=" +
+            Base64.getUrlEncoder().withoutPadding().encodeToString("$account\u0000random".toByteArray())
+
         const val LOCK = "am.cyberhayq.chat.lock.LockActivity"
         const val CODE = "482615"
         const val ACCOUNT = "alice@example.com"
         const val LINK = "xmpp:friend@example.com"
-        val REDIRECT = "${BuildConfig.APPLICATION_ID}://${OAuthManager.OAUTH_REDIRECT_HOST}?code=1&state=" +
-            Base64.getUrlEncoder().withoutPadding().encodeToString("$ACCOUNT\u0000random".toByteArray())
+        val REDIRECT = redirect(ACCOUNT)
         val FILE: Uri = Uri.parse("content://test.share/screenshot.png")
     }
 }

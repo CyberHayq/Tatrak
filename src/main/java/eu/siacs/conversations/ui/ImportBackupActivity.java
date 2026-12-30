@@ -59,8 +59,13 @@ public class ImportBackupActivity extends ActionBarActivity
     private ImportBackupWorker.OmemoImport currentRestoreOmemo = ImportBackupWorker.OmemoImport.FULL;
     private UUID currentWorkRequest;
     private boolean reopenRestoreDialog;
+    // Tatrak: counts the files chosen; the answer about an earlier one is no longer wanted
+    private int restoreRequest;
+    // Tatrak: a restore that ended behind the app lock; its result is shown once that is open
+    private UUID endedWorkRequest;
     // Tatrak: another app opened the file, so cancelling goes back to it
     private boolean currentRestoreFinish;
+    private AlertDialog passwordQuestion; // Tatrak
 
     private final ActivityResultLauncher<String[]> requestPermissions =
             registerForActivityResult(
@@ -158,7 +163,7 @@ public class ImportBackupActivity extends ActionBarActivity
         super.onStart();
         // Tatrak: the backup to open stays in the intent until the app lock is open
         if (!am.cyberhayq.chat.lock.AppLock.admits(this)) return;
-        reopenRestoreDialog();
+        showWhatWaited();
 
         final var intent = getIntent();
         final var action = intent == null ? null : intent.getAction();
@@ -203,10 +208,13 @@ public class ImportBackupActivity extends ActionBarActivity
     @Override
     protected void onResume() {
         super.onResume();
-        if (am.cyberhayq.chat.lock.AppLock.admits(this)) reopenRestoreDialog();
+        if (am.cyberhayq.chat.lock.AppLock.admits(this)) showWhatWaited();
     }
 
-    private void reopenRestoreDialog() {
+    private void showWhatWaited() {
+        final var ended = this.endedWorkRequest;
+        this.endedWorkRequest = null;
+        monitorWorkRequest(ended);
         if (!this.reopenRestoreDialog) return;
         this.reopenRestoreDialog = false;
         openBackupFileFromUri(
@@ -300,6 +308,9 @@ public class ImportBackupActivity extends ActionBarActivity
         this.currentRestoreDialog = uri;
         this.currentRestoreOmemo = omemoImport;
         this.currentRestoreFinish = finishOnCancel;
+        final int request = ++this.restoreRequest;
+        // about the file chosen before, read while the picker was already over this screen
+        if (this.passwordQuestion != null) this.passwordQuestion.dismiss();
         if (!am.cyberhayq.chat.lock.AppLock.admits(this)) {
             this.reopenRestoreDialog = true;
             return;
@@ -310,7 +321,7 @@ public class ImportBackupActivity extends ActionBarActivity
                 new FutureCallback<>() {
                     @Override
                     public void onSuccess(final BackupFile backupFile) {
-                        if (isFinishing() || isDestroyed()) return; // Tatrak: the next screen reads it
+                        if (!wantsAnswer(request)) return; // Tatrak
                         if (QuickConversationsService.isQuicksy()) {
                             if (!backupFile
                                     .getHeader()
@@ -332,12 +343,22 @@ public class ImportBackupActivity extends ActionBarActivity
                     @Override
                     public void onFailure(@NonNull final Throwable throwable) {
                         Log.d(Config.LOGTAG, "could not open backup file " + uri, throwable);
-                        if (isFinishing() || isDestroyed()) return;
+                        if (!wantsAnswer(request)) return; // Tatrak
                         currentRestoreDialog = null;
                         showBackupThrowable(throwable);
                     }
                 },
                 ContextCompat.getMainExecutor(getApplication()));
+    }
+
+    // Tatrak: whether the file that was read is still the chosen one and this screen can ask or tell about it now
+    private boolean wantsAnswer(final int request) {
+        // when the screen has ended, the next one reads the file
+        if (isFinishing() || isDestroyed() || request != this.restoreRequest) return false;
+        if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+                && am.cyberhayq.chat.lock.AppLock.admits(this)) return true;
+        this.reopenRestoreDialog = true;
+        return false;
     }
 
     private void showBackupThrowable(final Throwable throwable) {
@@ -364,6 +385,7 @@ public class ImportBackupActivity extends ActionBarActivity
     private void showEnterPasswordDialog(
             final BackupFile backupFile, final boolean finishOnCancel, final ImportBackupWorker.OmemoImport omemoImport) {
         this.currentRestoreDialog = backupFile.getUri();
+        this.restoreRequest++; // Tatrak: chosen in the list while another file is still being read
         final DialogEnterPasswordBinding enterPasswordBinding =
                 DataBindingUtil.inflate(
                         LayoutInflater.from(this), R.layout.dialog_enter_password, null, false);
@@ -393,6 +415,11 @@ public class ImportBackupActivity extends ActionBarActivity
         builder.setPositiveButton(R.string.restore, null);
         builder.setCancelable(false);
         final AlertDialog dialog = builder.create();
+        this.passwordQuestion = dialog;
+        dialog.setOnDismissListener(
+                d -> {
+                    if (this.passwordQuestion == d) this.passwordQuestion = null; // Tatrak: it holds the password
+                });
         dialog.setOnShowListener(d -> onDialogShow(backupFile, d, enterPasswordBinding));
         dialog.show();
         if (dialog.getWindow() != null) {
@@ -486,6 +513,11 @@ public class ImportBackupActivity extends ActionBarActivity
                         return;
                     }
                     final var state = workInfo.getState();
+                    if (state.isFinished() && !am.cyberhayq.chat.lock.AppLock.admits(this)) { // Tatrak
+                        workInfoLiveData.removeObservers(this);
+                        this.endedWorkRequest = uuid;
+                        return;
+                    }
                     final int skippedRows = ImportBackupWorker.skippedRows(workInfo.getOutputData());
                     // Tatrak: retain the work id until the partial-restore warning is acknowledged
                     if (state.isFinished()

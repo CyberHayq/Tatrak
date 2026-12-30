@@ -1928,8 +1928,13 @@ public class ConversationFragment extends XmppFragment
     }
 
     private void triggerRtpSession(final Account account, final Jid with, final String action) {
+        // Tatrak: the dialog that asks for the device may be answered without the screen or the service
+        final var service = getXmppConnectionService();
+        if (service == null) {
+            return;
+        }
         CallIntegrationConnectionService.placeCall(
-                requireXmppActivity().xmppConnectionService,
+                service,
                 account,
                 with,
                 RtpSessionActivity.actionToMedia(action));
