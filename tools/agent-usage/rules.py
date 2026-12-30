@@ -7,7 +7,7 @@ import datetime as dt, glob, json, os, re, statistics, sys
 PAGE = 'ops/delegation.md'
 # shortcut: matches command text, so a launch inside a script file is missed; parse shells if it matters
 START = r'(?:^|[\n;&|(])\s*(?:(?:nohup|setsid|timeout(?: -\S+)* \S+|[A-Z_]+=\S+)\s+)*'
-GRADLE = re.compile(START + r'\S*gradlew\s')
+GRADLE = re.compile(START + r'\S*gradlew(?!\s+--(?:stop|status)\b)\s')  # those two build nothing
 LAUNCH = re.compile(START + r'(?:codex exec|orca agent launch|orca worktree create\b.*--agent|orca terminal send)\b(?!.*--help)')
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2(?=\n|$)", re.S)
 
@@ -21,6 +21,7 @@ def self_test():
     assert not GRADLE.search(bare('tools/run-heavy.sh -- ./gradlew -q test'))
     assert not GRADLE.search(bare("cat > a <<'E'\n./gradlew test\nE\nls"))
     assert not GRADLE.search(bare('git add gradlew x'))
+    assert not GRADLE.search(bare('JAVA_HOME= timeout 60 ./gradlew --stop | tail -1'))
     assert LAUNCH.search(bare('orca agent launch --agent codex'))
     assert not LAUNCH.search(bare('orca agent launch --help'))
     assert not LAUNCH.search(bare('grep "codex exec" a.md'))
