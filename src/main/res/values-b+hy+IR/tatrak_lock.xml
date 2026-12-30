@@ -22,4 +22,24 @@
     <string name="tatrak_lock_turn_off">Անջատել կողպումը</string>
     <string name="tatrak_lock_turn_off_question">Tatrak-ը կբացուի առանց PIN-ի։</string>
     <string name="tatrak_lock_not_sent">Չի ուղարկուել. Tatrak-ը կողպուած է</string>
+    <string name="tatrak_lock_unlock">Բացել Tatrak-ը</string>
+    <string name="tatrak_lock_use_pin">Մուտքագրել PIN-ը</string>
+    <string name="tatrak_lock_use_own">Մուտքագրել ծածկագիրը</string>
+    <string name="tatrak_lock_use_fingerprint">Մատնահետք</string>
+    <string name="tatrak_lock_use_fingerprint_or_face">Մատնահետք կամ դէմք</string>
+    <string name="tatrak_lock_fingerprints_changed">Այս հեռախոսի մատնահետքերը փոխուել են</string>
+    <string name="tatrak_lock_fingerprints_or_faces_changed">Այս հեռախոսում պահուած մատնահետքերը կամ դէմքերը փոխուել են</string>
+    <string name="tatrak_lock_fingerprints_question">Այս հեռախոսում նոր մատնահետք է աւելացուել։ Եթէ շարունակէք, այն նոյնպէս կբացի Tatrak-ը։ Դո՞ւք էք աւելացրել այն։</string>
+    <string name="tatrak_lock_fingerprints_or_faces_question">Այս հեռախոսում նոր մատնահետք կամ դէմք է աւելացուել։ Եթէ շարունակէք, այն նոյնպէս կբացի Tatrak-ը։ Դո՞ւք էք աւելացրել այն։</string>
+    <string name="tatrak_lock_fingerprints_yes">Այո, ընդունել</string>
+    <string name="tatrak_lock_fingerprints_no">Ոչ, միայն PIN</string>
+    <string name="tatrak_lock_fingerprints_advice">Այժմ Tatrak-ը բացւում է միայն PIN-ով։ Ստուգէք այս հեռախոսում պահուած մատնահետքերը եւ փոխէք էկրանի կողպման ծածկագիրը․ հնարաւոր է՝ այն գիտի ուրիշը։</string>
+    <string name="tatrak_lock_fingerprints_or_faces_advice">Այժմ Tatrak-ը բացւում է միայն PIN-ով։ Ստուգէք այս հեռախոսում պահուած մատնահետքերն ու դէմքերը եւ փոխէք էկրանի կողպման ծածկագիրը․ հնարաւոր է՝ այն գիտի ուրիշը։</string>
+    <string name="tatrak_lock_fingerprint">Մատնահետք</string>
+    <string name="tatrak_lock_fingerprint_or_face">Մատնահետք կամ դէմք</string>
+    <string name="tatrak_lock_fingerprint_warning">Tatrak-ը կբացուի այս հեռախոսում պահուած ցանկացած մատնահետքով, ոչ միայն ձերով։</string>
+    <string name="tatrak_lock_fingerprint_or_face_warning">Tatrak-ը կբացուի այս հեռախոսում պահուած ցանկացած մատնահետքով եւ դէմքով, ոչ միայն ձերով։</string>
+    <string name="tatrak_lock_fingerprint_failed">Չհաջողուեց միացնել։ Ստուգէք էկրանի կողպումը հեռախոսի կարգաւորումներում եւ կրկին փորձէք</string>
+    <string name="tatrak_lock_fingerprint_none">Այս հեռախոսում պահուած մատնահետք չկայ։ Նախ աւելացրէք այն հեռախոսի կարգաւորումներում</string>
+    <string name="tatrak_lock_fingerprint_or_face_none">Այս հեռախոսում չկայ պահուած մատնահետք կամ դէմք, որը Android-ը համարում է ապահով։ Նախ աւելացրէք այն հեռախոսի կարգաւորումներում</string>
 </resources>

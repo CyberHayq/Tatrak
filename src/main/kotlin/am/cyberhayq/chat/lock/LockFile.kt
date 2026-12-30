@@ -21,7 +21,7 @@ internal enum class Attempt { RIGHT, WRONG, PAUSED, NOT_SAVED }
 /**
  * The PIN, its counters and pauses, in one file outside the Android backup: the SHA-256 of the rest in hex, a line
  * break, JSON. One instance per process owns the file. An attempt takes up to a second and most calls may write to
- * the disk: use them off the main thread, except [kind] and the three below it.
+ * the disk: use them off the main thread, except [kind] and the four below it.
  */
 internal class LockFile(folder: File, private val elapsed: () -> Long, private val bootCount: () -> Int?) {
     private val file = File(folder, "tatrak-app-lock")
@@ -45,10 +45,13 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
     /** Null without a PIN, "damaged" when there is a file that cannot be used. */
     val kind: String? get() = data?.kind
 
-    /** These three only look at what was read already, so the main thread may ask. */
+    /** These four only look at what was read already, so the main thread may ask. */
     val autoLockSeconds: Int get() = data?.autoLockSeconds ?: 60
     val pickerReturn: String get() = data?.pickerReturn ?: "minute"
     val showText: Boolean get() = data?.showText ?: false
+
+    /** "off", "on", or "question": the phone's fingerprints have changed and the user has not answered yet. */
+    val fingerprint: String get() = data?.fingerprint ?: "off"
 
     /** [pinPauseMs] at a glance for the first frame: writes nothing, so a pause of an earlier boot may show wrong. */
     val pinPauseShownMs: Long
@@ -99,6 +102,21 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
     @Synchronized fun setRecovery(recovery: String): Boolean {
         require(recovery in RECOVERIES)
         return change((data ?: return false).copy(recovery = recovery))
+    }
+
+    /** False: not saved. "on" is not in force then, the other two are until the process ends. */
+    @Synchronized fun setFingerprint(state: String): Boolean {
+        val next = (data?.takeIf { it.kind != DAMAGED } ?: return false).copy(fingerprint = state)
+        if (change(next)) return true
+        if (state != "on") data = next
+        return false
+    }
+
+    /** After an unlock by fingerprint. */
+    @Synchronized fun clearCounters() {
+        val now = data ?: return
+        val next = now.copy(pin = Counter(), password = Counter())
+        if (next != now) keep(next)
     }
 
     /** True also when only the last sync failed: the file has the change, so the old code no longer opens. */

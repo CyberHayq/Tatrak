@@ -21,6 +21,7 @@ import android.os.Message
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -40,6 +41,7 @@ import eu.siacs.conversations.ui.UnifiedPushDistributor
 import eu.siacs.conversations.ui.XmppActivity
 import eu.siacs.conversations.ui.YuriLauncherActivity
 import eu.siacs.conversations.ui.util.SettingsUtils
+import javax.crypto.Cipher
 
 /**
  * The one gate of the app lock. While Tatrak is locked every screen that is not [alwaysFree] is covered, its dialogs
@@ -156,19 +158,88 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
         return lock.setCode(kind, code).also { if (it) main.post(::pinChanged) }
     }
 
-    fun turnOff(): Boolean = (file ?: return false).remove().also { if (it) main.post(::pinChanged) }
+    fun turnOff(): Boolean {
+        if (!(file ?: return false).remove()) return false
+        main.post(::pinChanged)
+        FingerprintKey.delete()
+        return true
+    }
 
     fun tryCode(code: String): Attempt {
         val attempt = (file ?: return Attempt.WRONG).tryCode(code)
         if (attempt == Attempt.RIGHT) {
             auto.unlocked()
-            main.post(::closeLocks)
+            main.post { closeLocks(ask = true) }
         }
         return attempt
     }
 
-    private fun closeLocks() {
+    // The fingerprint. Off the main thread too, except the state and [openedByFinger].
+
+    /** See [LockFile.fingerprint]. */
+    val fingerprint: String get() = file?.fingerprint ?: "off"
+
+    /** For the next touch. Null: the code only, and [fingerprint] tells whether the phone's fingerprints have changed. */
+    fun fingerprintCipher(): Cipher? {
+        val lock = file ?: return null
+        if (lock.fingerprint != "on") return null
+        val state = try {
+            FingerprintKey.cipher()?.let { return it }
+            "off"
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            "question"
+        } catch (e: Exception) { // never a new key without asking: whose fingers it would take is not known
+            Log.w(Config.LOGTAG, "fingerprint key not usable", e)
+            "off"
+        }
+        lock.setFingerprint(state)
+        return null
+    }
+
+    /** Whether a finger has opened this [cipher]: the word of the prompt alone does not count. Clears the counters. */
+    fun fingerprintCounts(cipher: Cipher): Boolean {
+        try {
+            cipher.doFinal(ByteArray(1))
+        } catch (e: Exception) {
+            Log.w(Config.LOGTAG, "fingerprint not proven", e)
+            return false
+        }
+        file?.clearCounters()
+        return true
+    }
+
+    /** After [fingerprintCounts], with the lock screen still in front. */
+    fun openedByFinger() {
+        auto.unlocked()
+        closeLocks()
+    }
+
+    /** For the fingers the phone knows now. False: it stays off. */
+    @Synchronized fun turnFingerprintOn(): Boolean {
+        val done = try {
+            FingerprintKey.make()
+            file?.setFingerprint("on") == true
+        } catch (e: Exception) {
+            Log.w(Config.LOGTAG, "fingerprint key not made", e)
+            false
+        }
+        if (!done) turnFingerprintOff()
+        return done
+    }
+
+    /** Without the key it stays off even when the file cannot be saved. False: neither worked, so it is back after a restart. */
+    @Synchronized fun turnFingerprintOff(): Boolean {
+        val deleted = FingerprintKey.delete()
+        return file?.setFingerprint("off") == true || deleted
+    }
+
+    /** [ask]: a lock screen in front first asks about changed fingerprints and calls again with the answer. */
+    fun closeLocks(ask: Boolean = false) {
         if (!isOpen()) return
+        if (ask && fingerprint == "question") {
+            val front = screens.entries.firstOrNull { (activity, screen) -> activity is LockActivity && screen.started }?.key
+            if ((front as LockActivity?)?.askAboutFingerprints() == true) return follow()
+        }
         for ((activity, screen) in screens.toList()) {
             if (activity is LockActivity) activity.finish()
             // the lock came and went before this one was stopped: only a new start gives it its content

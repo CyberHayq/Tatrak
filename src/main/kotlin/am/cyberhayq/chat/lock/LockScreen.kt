@@ -10,14 +10,19 @@ import android.text.format.DateUtils
 import android.view.HapticFeedbackConstants
 import android.view.animation.OvershootInterpolator
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,7 +34,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,11 +41,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -63,6 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,12 +106,18 @@ import eu.siacs.conversations.R
 import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Sizes, times and curves: Telegram, PasscodeView.java at 21f7d10
 
 private val EaseOutQuint = CubicBezierEasing(.23f, 1f, .32f, 1f)
+/** Telegram, PasscodeView.showPin at 21f7d10: the keys go and come. */
+private fun <T> showPin() = tween<T>(320, easing = EaseOutQuint)
+private val Appear = fadeIn(showPin())
+private val Disappear = fadeOut(showPin())
 private val Overshoot = Easing { OvershootInterpolator(1.5f).getInterpolation(it) }
 private val KeySize = 60.dp
 private val KeyGapX = 28.dp
@@ -114,9 +126,12 @@ private val KeysWidth = KeySize * 3 + KeyGapX * 2
 private val KeysHeight = KeySize * 4 + KeyGapY * 3
 private val LETTERS = listOf("+", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ")
 
-/** Asks for the code of the app lock: the pause after wrong ones, the damaged file, else the keys. */
+/**
+ * Asks for the code of the app lock: the pause after wrong ones, the damaged file, else the keys. [note] stands where the
+ * errors do. With [onFinger] there is a button for the fingerprint; while the phone is [asking] for it the keys are gone.
+ */
 @Composable
-internal fun LockScreen(modifier: Modifier = Modifier, onRight: () -> Unit = {}) {
+internal fun LockScreen(modifier: Modifier = Modifier, note: String? = null, asking: Boolean = false, onFinger: (() -> Unit)? = null, onRight: () -> Unit = {}) {
     val kind = remember { AppLock.kind } ?: return
     if (kind == LockFile.DAMAGED) return Damaged(modifier)
     var pauseMs by remember { mutableLongStateOf(AppLock.pinPauseShownMs) }
@@ -130,39 +145,47 @@ internal fun LockScreen(modifier: Modifier = Modifier, onRight: () -> Unit = {})
         }
         withContext(Dispatchers.IO) { AppLock.pinPauseMs() } // stores the end, so a restart does not bring the pause back
     }
-    if (pauseMs > 0) return Pause(pauseMs, modifier)
-    CodeEntry(
-        kind = kind,
-        title = stringResource(if (kind == "own") R.string.tatrak_lock_enter_own else R.string.tatrak_lock_enter_pin),
-        message = message?.let { stringResource(it) },
-        modifier = modifier,
-    ) { code ->
-        message = null
-        val attempt = withContext(Dispatchers.IO) { AppLock.tryCode(code) }
-        if (attempt == Attempt.NOT_SAVED) message = R.string.tatrak_lock_not_saved
-        if (attempt == Attempt.RIGHT) {
-            onRight()
-        } else {
-            pauseMs = AppLock.pinPauseShownMs
-            tries++
+    val paused = pauseMs > 0
+    Box(modifier) {
+        CodeEntry(
+            kind = kind,
+            title = stringResource(if (kind == "own") R.string.tatrak_lock_enter_own else R.string.tatrak_lock_enter_pin),
+            message = message?.let { stringResource(it) } ?: note,
+            shown = !paused && (kind == "own" || !asking),
+            asking = asking,
+            onFinger = onFinger,
+        ) { code ->
+            message = null
+            val attempt = withContext(Dispatchers.IO) { AppLock.tryCode(code) }
+            if (attempt == Attempt.NOT_SAVED) message = R.string.tatrak_lock_not_saved
+            if (attempt == Attempt.RIGHT) {
+                onRight()
+            } else {
+                pauseMs = AppLock.pinPauseShownMs
+                tries++
+            }
+            attempt == Attempt.RIGHT
         }
-        attempt == Attempt.RIGHT
+        AnimatedVisibility(paused, enter = Appear, exit = Disappear) { Pause(pauseMs, note, icon = kind == "own", onFinger) }
     }
 }
 
 @Composable
-private fun Pause(ms: Long, modifier: Modifier) {
+private fun Pause(ms: Long, note: String?, icon: Boolean, onFinger: (() -> Unit)?) {
     val seconds = ceil(ms / 1000.0).toLong().coerceAtLeast(1)
     val text = stringResource(R.string.tatrak_lock_pause, DateUtils.formatElapsedTime(seconds))
     val announced = remember { text } // once, not every second
-    BoxWithConstraints(modifier.fillMaxSize().semantics { paneTitle = announced }) {
-        LockIcon(maxHeight / 3 + 40.dp - IconOverKeys)
-        Text(
-            text,
-            style = TextStyle(fontSize = 15.sp, textAlign = TextAlign.Center),
-            color = MaterialTheme.colorScheme.onBackground,
+    BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = announced }) {
+        if (icon) LockIcon(maxHeight / 3 + 40.dp - IconOverKeys) // the keypad keeps its own
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
-        )
+        ) {
+            Text(text, style = TextStyle(fontSize = 15.sp, textAlign = TextAlign.Center), color = MaterialTheme.colorScheme.onBackground)
+            Message(note)
+        }
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)) { FingerButton(onFinger) }
     }
 }
 
@@ -190,10 +213,19 @@ private fun Damaged(modifier: Modifier) {
 
 /**
  * Takes a PIN of 4 or 6 digits, sent with its last digit, or an own code, sent with Done. [onCode] false: the entry is
- * emptied and the title shakes.
+ * emptied and the title shakes. Without [shown] the keys, or the own code's field, fade away and take nothing.
  */
 @Composable
-internal fun CodeEntry(kind: String, title: String, message: String?, modifier: Modifier = Modifier, onCode: suspend (String) -> Boolean) {
+internal fun CodeEntry(
+    kind: String,
+    title: String,
+    message: String?,
+    modifier: Modifier = Modifier,
+    shown: Boolean = true,
+    asking: Boolean = false,
+    onFinger: (() -> Unit)? = null,
+    onCode: suspend (String) -> Boolean,
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -213,14 +245,20 @@ internal fun CodeEntry(kind: String, title: String, message: String?, modifier: 
         }
     }
 
+    val finger: (() -> Unit)? = onFinger?.let { ask -> { if (shown) ask() } }
     val shaken = Modifier.graphicsLayer { translationX = shake.value }
     if (kind == "own") {
-        OwnCode(typed, title, message, shaken, modifier, { if (!busy) typed = it }, { if (!busy && typed.isNotEmpty()) send() })
+        AnimatedVisibility(shown, enter = Appear, exit = Disappear) {
+            OwnCode(
+                typed, title, message, shaken, modifier, asking, finger,
+                { if (!busy && shown) typed = it }, { if (!busy && shown && typed.isNotEmpty()) send() },
+            )
+        }
         return
     }
     val length = if (kind == "digits4") 4 else 6
-    PinCode(typed, length, title, message, shaken, modifier) { key ->
-        if (busy) return@PinCode
+    PinCode(typed, length, title, message, shaken, modifier, shown, finger) { key ->
+        if (busy || !shown) return@PinCode
         when (key) {
             Key.Delete -> typed = typed.dropLast(1)
             Key.Clear -> typed = ""
@@ -246,6 +284,8 @@ private fun PinCode(
     message: String?,
     shaken: Modifier,
     modifier: Modifier,
+    shown: Boolean,
+    onFinger: (() -> Unit)?,
     onKey: (Key) -> Unit,
 ) {
     val large = LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -257,7 +297,7 @@ private fun PinCode(
                     LockIcon(height / 2 - 100.dp)
                     Digits(typed, length, Modifier.offset(y = min(79.dp, height / 2 - 25.dp)))
                 }
-                Keypad(typed.isEmpty(), title, message, 52.dp, shaken, Modifier.weight(1f).fillMaxHeight(), onKey)
+                Keypad(typed.isEmpty(), title, message, 52.dp, shaken, Modifier.weight(1f).fillMaxHeight(), shown, onFinger, onKey)
             }
         } else {
             val area = (if (large) min(height, 528.dp) else height) / 3 + 40.dp
@@ -269,7 +309,7 @@ private fun PinCode(
                 }
                 Keypad(
                     typed.isEmpty(), title, message, 82.dp, shaken,
-                    Modifier.fillMaxWidth().height(keypad), onKey,
+                    Modifier.fillMaxWidth().height(keypad), shown, onFinger, onKey,
                 )
             }
         }
@@ -351,32 +391,36 @@ private fun Keypad(
     header: Dp,
     shaken: Modifier,
     modifier: Modifier,
+    shown: Boolean,
+    onFinger: (() -> Unit)?,
     onKey: (Key) -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.onBackground
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val fits = minOf(maxHeight / (header + KeysHeight), maxWidth / KeysWidth, 1f)
-        val shown by animateFloatAsState(if (empty) 1f else 0f, tween(320, easing = EaseOutQuint))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = shaken.heightIn(min = header * fits).padding(horizontal = 16.dp).graphicsLayer {
-                    alpha = shown
-                    scaleX = .8f + .2f * shown
-                    scaleY = .8f + .2f * shown
-                },
-            ) {
-                Text(title, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center), color = color)
-                Message(message)
-            }
-            // a large font takes its room from the keys
-            BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                val scale = minOf(maxHeight / KeysHeight, fits)
-                CompositionLocalProvider(
-                    LocalDensity provides Density(LocalDensity.current.density * scale, 1f),
-                    LocalLayoutDirection provides LayoutDirection.Ltr,
-                ) { Keys(onKey) }
+        val titleShown by animateFloatAsState(if (empty) 1f else 0f, tween(320, easing = EaseOutQuint))
+        AnimatedVisibility(shown, enter = Appear + scaleIn(showPin(), .8f), exit = Disappear + scaleOut(showPin(), .8f)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = shaken.heightIn(min = header * fits).padding(horizontal = 16.dp).graphicsLayer {
+                        alpha = titleShown
+                        scaleX = .8f + .2f * titleShown
+                        scaleY = .8f + .2f * titleShown
+                    },
+                ) {
+                    Text(title, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center), color = color)
+                    Message(message)
+                }
+                // a large font takes its room from the keys
+                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                    val scale = minOf(maxHeight / KeysHeight, fits)
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(LocalDensity.current.density * scale, 1f),
+                        LocalLayoutDirection provides LayoutDirection.Ltr,
+                    ) { Keys(onFinger, onKey) }
+                }
             }
         }
     }
@@ -384,28 +428,41 @@ private fun Keypad(
 
 @Composable
 private fun Message(message: String?) {
-    if (message == null) return
-    Text(
-        message,
-        style = TextStyle(fontSize = 14.sp, textAlign = TextAlign.Center),
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    )
+    Crossfade(message, Modifier.animateContentSize(showPin()), showPin()) {
+        if (it != null) Text(
+            it,
+            style = TextStyle(fontSize = 14.sp, textAlign = TextAlign.Center),
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
 }
 
 @Composable
-private fun Keys(onKey: (Key) -> Unit) {
+private fun Keys(onFinger: (() -> Unit)?, onKey: (Key) -> Unit) {
     val color = MaterialTheme.colorScheme.onBackground
     Column(verticalArrangement = Arrangement.spacedBy(KeyGapY)) {
         for (row in listOf(1..3, 4..6, 7..9)) {
             Row(horizontalArrangement = Arrangement.spacedBy(KeyGapX)) { for (digit in row) DigitKey(digit, onKey) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(KeyGapX)) {
-            Spacer(Modifier.size(KeySize))
+            FingerButton(onFinger)
             DigitKey(0, onKey)
             val delete = stringResource(R.string.tatrak_lock_delete)
             KeyButton({ onKey(Key.Delete) }, { onKey(Key.Clear) }) {
                 Icon(painterResource(R.drawable.tatrak_ic_backspace_24dp), delete, tint = color)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FingerButton(onClick: (() -> Unit)?) {
+    val name = FingerprintKey.text(LocalContext.current, R.string.tatrak_lock_use_fingerprint, R.string.tatrak_lock_use_fingerprint_or_face)
+    Box(Modifier.size(KeySize)) {
+        AnimatedVisibility(onClick != null, enter = Appear, exit = Disappear) {
+            KeyButton({ onClick?.invoke() }) {
+                Icon(painterResource(R.drawable.tatrak_ic_fingerprint_24dp), stringResource(name), tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(32.dp))
             }
         }
     }
@@ -452,18 +509,31 @@ private fun OwnCode(
     message: String?,
     shaken: Modifier,
     modifier: Modifier,
+    asking: Boolean,
+    onFinger: (() -> Unit)?,
     onType: (String) -> Unit,
     onDone: () -> Unit,
 ) {
     val color = MaterialTheme.colorScheme.onBackground
     val density = LocalDensity.current
     val ime = WindowInsets.ime
-    val keyboard by remember(ime, density) { derivedStateOf { ime.getBottom(density) > with(density) { 20.dp.toPx() } } }
+    // the phone hides the keyboard under its prompt: its place is kept until it is back
+    var held by remember { mutableIntStateOf(0) }
+    LaunchedEffect(asking, ime, density) {
+        val height = snapshotFlow { ime.getBottom(density) }
+        if (asking) {
+            height.collect { held = maxOf(held, it) }
+        } else if (held > 0) {
+            withTimeoutOrNull(1000) { height.first { it >= held } } // none comes when a keyboard is plugged in
+            animate(held.toFloat(), 0f, animationSpec = tween(320, easing = EaseOutQuint)) { value, _ -> held = value.toInt() }
+        }
+    }
+    val keyboard by remember(ime, density) { derivedStateOf { maxOf(held, ime.getBottom(density)) > with(density) { 20.dp.toPx() } } }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     BoxWithConstraints(modifier.fillMaxSize()) {
+        LaunchedEffect(Unit) { focus.requestFocus() } // in here: outside, it can run before the first layout and is refused
         val area = maxHeight / 3
-        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(ime.union(WindowInsets(bottom = held))), contentAlignment = Alignment.Center) {
             Column(
                 verticalArrangement = Arrangement.Bottom,
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -489,6 +559,7 @@ private fun OwnCode(
                             .fillMaxWidth().padding(horizontal = 70.dp).padding(bottom = 10.dp)
                             .focusRequester(focus).semantics { contentDescription = title },
                     )
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 4.dp)) { FingerButton(onFinger) }
                     Box(Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 4.dp)) {
                         KeyButton(onDone) {
                             Icon(painterResource(R.drawable.ic_check_24dp), stringResource(R.string.done), tint = color)

@@ -4,6 +4,10 @@ import am.cyberhayq.chat.storage.JvmDurable
 import android.content.DialogInterface
 import android.os.Looper
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -22,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -117,6 +122,35 @@ class LockSettingsTest {
         compose.onNode(hasSetTextAction()).performTextInput("horse7battery")
         compose.onNode(hasSetTextAction()).performImeAction()
         waitForText(R.string.tatrak_lock_repeat)
+    }
+
+    /** The keyboard follows the focus; Robolectric does not show it. */
+    private fun assertFieldHasTheFocus(where: String) {
+        idle()
+        assertTrue("$where: no view has the focus", screen.get().window.decorView.findFocus() != null)
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
+    @Test fun theFieldOfAnOwnCodeHasTheFocus() {
+        tap(R.string.tatrak_lock_own)
+        assertFieldHasTheFocus("a new code")
+        for (step in listOf(R.string.tatrak_lock_repeat, R.string.tatrak_lock_turn_off)) {
+            compose.onNode(hasSetTextAction()).performTextInput("horse7battery")
+            compose.onNode(hasSetTextAction()).performImeAction()
+            waitForText(step)
+        }
+        screen.close()
+        openPage()
+        assertFieldHasTheFocus("the current code")
+    }
+
+    @Test @Config(qualifiers = "+night") fun theRowsAreReadableInTheDarkTheme() {
+        set("482615")
+        for (id in listOf(R.string.tatrak_lock_change, R.string.tatrak_lock_turn_off)) {
+            val image = compose.onNodeWithText(app.getString(id), useUnmergedTree = true).captureToImage().toPixelMap()
+            val brightest = (0 until image.height).maxOf { y -> (0 until image.width).maxOf { x -> image[x, y].luminance() } }
+            assertTrue("${app.getString(id)}: $brightest", brightest > .5f)
+        }
     }
 
     @Test fun asksForTheCurrentPinBeforeItIsChangedOrTurnedOff() {

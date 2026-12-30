@@ -22,4 +22,24 @@
     <string name="tatrak_lock_turn_off">Turn off the lock</string>
     <string name="tatrak_lock_turn_off_question">Tatrak will open without a PIN.</string>
     <string name="tatrak_lock_not_sent">Not sent: Tatrak is locked</string>
+    <string name="tatrak_lock_unlock">Unlock Tatrak</string>
+    <string name="tatrak_lock_use_pin">Use PIN</string>
+    <string name="tatrak_lock_use_own">Use code</string>
+    <string name="tatrak_lock_use_fingerprint">Use fingerprint</string>
+    <string name="tatrak_lock_use_fingerprint_or_face">Use fingerprint or face</string>
+    <string name="tatrak_lock_fingerprints_changed">The fingerprints on this phone have changed</string>
+    <string name="tatrak_lock_fingerprints_or_faces_changed">The fingerprints or faces saved on this phone have changed</string>
+    <string name="tatrak_lock_fingerprints_question">A new fingerprint was added to this phone. If you continue, it will open Tatrak too. Did you add it?</string>
+    <string name="tatrak_lock_fingerprints_or_faces_question">A new fingerprint or face was added to this phone. If you continue, it will open Tatrak too. Did you add it?</string>
+    <string name="tatrak_lock_fingerprints_yes">Yes, accept</string>
+    <string name="tatrak_lock_fingerprints_no">No, PIN only</string>
+    <string name="tatrak_lock_fingerprints_advice">Tatrak now opens with the PIN only. Check the fingerprints saved on this phone and change the phone\'s screen code: someone else may know it.</string>
+    <string name="tatrak_lock_fingerprints_or_faces_advice">Tatrak now opens with the PIN only. Check the fingerprints and faces saved on this phone and change the phone\'s screen code: someone else may know it.</string>
+    <string name="tatrak_lock_fingerprint">Fingerprint</string>
+    <string name="tatrak_lock_fingerprint_or_face">Fingerprint or face</string>
+    <string name="tatrak_lock_fingerprint_warning">Every fingerprint saved on this phone will open Tatrak, not only yours.</string>
+    <string name="tatrak_lock_fingerprint_or_face_warning">Every fingerprint and face saved on this phone will open Tatrak, not only yours.</string>
+    <string name="tatrak_lock_fingerprint_failed">Could not turn it on. Check the screen lock in the phone\'s settings and try again</string>
+    <string name="tatrak_lock_fingerprint_none">No fingerprint is saved on this phone. Add one in the phone\'s settings first</string>
+    <string name="tatrak_lock_fingerprint_or_face_none">No fingerprint or face that Android considers secure is saved on this phone. Add one in the phone\'s settings first</string>
 </resources>

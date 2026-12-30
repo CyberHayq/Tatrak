@@ -2,6 +2,7 @@ package eu.siacs.conversations.ui.fragment.settings
 
 import am.cyberhayq.chat.lock.AppLock
 import am.cyberhayq.chat.lock.CodeEntry
+import am.cyberhayq.chat.lock.FingerprintKey
 import am.cyberhayq.chat.lock.LockFile
 import am.cyberhayq.chat.lock.LockScreen
 import am.cyberhayq.chat.ui.common.confirmAction
@@ -10,6 +11,7 @@ import am.cyberhayq.chat.ui.settings.SettingsSummaryLineHeight
 import am.cyberhayq.chat.ui.settings.settingsPage
 import am.cyberhayq.chat.ui.settings.settingsPageAnimator
 import android.animation.Animator
+import android.hardware.biometrics.BiometricManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -19,23 +21,31 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
@@ -78,6 +88,7 @@ class LockSettingsFragment : Fragment() {
             Step.Current -> LockScreen { step = Step.Menu }
             Step.Menu -> Rows {
                 PageRow(R.string.tatrak_lock_change, R.string.tatrak_lock_on) { step = Step.Choose }
+                FingerprintRow()
                 PageRow(R.string.tatrak_lock_turn_off) { askTurnOff { step = Step.Choose } }
             }
             Step.Choose -> Rows {
@@ -108,6 +119,48 @@ class LockSettingsFragment : Fragment() {
         }
     }
 
+    @Composable
+    private fun FingerprintRow() {
+        val context = LocalContext.current
+        if (remember { FingerprintKey.sensor(context) } == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE) return
+        var on by remember { mutableStateOf(AppLock.fingerprint == "on") }
+        val title = FingerprintKey.text(context, R.string.tatrak_lock_fingerprint, R.string.tatrak_lock_fingerprint_or_face)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { turnOn ->
+                if (turnOn) askFingerprintOn { on = it }
+                else lifecycleScope.launch {
+                    on = false
+                    on = !withContext(Dispatchers.IO) { AppLock.turnFingerprintOff() }
+                }
+            }.padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            Text(stringResource(title), fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Switch(checked = on, onCheckedChange = null)
+        }
+    }
+
+    private fun askFingerprintOn(done: (Boolean) -> Unit) {
+        val context = requireContext()
+        fun text(fingerprint: Int, orFace: Int) = getString(FingerprintKey.text(context, fingerprint, orFace))
+        if (FingerprintKey.sensor(context) == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+            Toast.makeText(context, text(R.string.tatrak_lock_fingerprint_none, R.string.tatrak_lock_fingerprint_or_face_none), Toast.LENGTH_LONG).show()
+            return
+        }
+        question = confirmAction(
+            context,
+            text(R.string.tatrak_lock_fingerprint, R.string.tatrak_lock_fingerprint_or_face),
+            text(R.string.tatrak_lock_fingerprint_warning, R.string.tatrak_lock_fingerprint_or_face_warning),
+            R.string.enable,
+        ) {
+            lifecycleScope.launch {
+                val turnedOn = withContext(Dispatchers.IO) { AppLock.turnFingerprintOn() }
+                done(turnedOn)
+                if (!turnedOn) getContext()?.let { Toast.makeText(it, R.string.tatrak_lock_fingerprint_failed, Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
     private fun askTurnOff(done: () -> Unit) {
         question = confirmAction(requireContext(), getString(R.string.tatrak_lock_turn_off), getString(R.string.tatrak_lock_turn_off_question), R.string.disable) {
             lifecycleScope.launch {
@@ -119,7 +172,9 @@ class LockSettingsFragment : Fragment() {
 
     @Composable
     private fun Rows(content: @Composable () -> Unit) {
-        Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+        }
     }
 
     @Composable
