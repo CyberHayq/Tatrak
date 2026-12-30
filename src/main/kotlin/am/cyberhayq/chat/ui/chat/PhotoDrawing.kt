@@ -127,7 +127,7 @@ class PhotoDrawing(val key: UUID) {
             head.size >= 21 && String(head, 8, 8, Charsets.ISO_8859_1) == "WEBPVP8X" && head[20].toInt() and 2 != 0
 
         /** All eight EXIF orientations, the mirrored ones too. */
-        private fun upright(orientation: Int) = Matrix().apply {
+        internal fun upright(orientation: Int) = Matrix().apply {
             when (orientation) {
                 ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
                 ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)

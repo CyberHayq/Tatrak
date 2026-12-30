@@ -1002,6 +1002,68 @@ internal class BlogRichTest : BlogPublishFixture() {
         assertEquals("the stored text", "**Hello** world", draft()?.get("body"))
     }
 
+    // Tester report, 2026-12-30: a published post with text such as List<String> opens as its Markdown source and is edited there.
+    @Test
+    fun aPublishedPostWithMarkdownOutsideTheSubsetIsEditedAsItsSource() {
+        server.node = BlogServer.Node()
+        val source = "**Use** `a` and List<String> here"
+        val screen = openComposer()
+        tap(MARKDOWN)
+        write(source, title = "Types")
+        publish()
+        settle()
+        val item = publishedItem().getAttribute("id")
+        close(screen)
+
+        openComposer(item = item)
+        assertChosen(MARKDOWN)
+        assertWritten(source)
+        write("$source too")
+        publish()
+        settle()
+
+        val edited = contents(publishedEntry(1))
+        assertEquals("the item", item, publishedItem(1).getAttribute("id"))
+        assertEquals("the Markdown", "$source too", edited.single { it.getAttribute("type") == "text" }.content)
+        assertEquals("the XHTML", "Use a and List<String> here too", edited.single { it.getAttribute("type") == "xhtml" }.children.single().visibleText())
+    }
+
+    // Review of the tester fixes, 3: the visual editor splits a third list level, so it must not hold such a text even for one composition.
+    @Test
+    fun aPublishedPostWithAThirdListLevelOpensAsItsSourceAndKeepsItsText() = opensAsItsSourceAndKeepsItsText("- one\n  - two\n    - three")
+
+    // The same for an item of two lines: the visual editor splits it into two items.
+    @Test
+    fun aPublishedPostWithATwoLineListItemOpensAsItsSourceAndKeepsItsText() = opensAsItsSourceAndKeepsItsText("1. Buy milk\n   before noon")
+
+    private fun opensAsItsSourceAndKeepsItsText(source: String) {
+        server.node = BlogServer.Node()
+        val screen = openComposer()
+        tap(MARKDOWN)
+        write(source, title = "List")
+        publish()
+        settle()
+        val item = publishedItem().getAttribute("id")
+        close(screen)
+
+        // One composition of the visual fields is enough to rewrite the text: their effects run in the same frame.
+        val opened = openComposer(item = item)
+        assertChosen(MARKDOWN)
+        assertWritten(source)
+        pass(SAVE)
+        back(opened)
+        assertNoDraft(item)
+
+        openComposer(item = item)
+        compose.onNode(field(TITLE)).performTextReplacement("Renamed")
+        publish()
+        settle()
+
+        assertEquals("the item", item, publishedItem(1).getAttribute("id"))
+        assertEquals("the title", "Renamed", publishedEntry(1).findChild("title")?.content)
+        assertEquals("the Markdown", source, contents(publishedEntry(1)).single { it.getAttribute("type") == "text" }.content)
+    }
+
     // Review 3b-1, EGM 7: a dense post that is published can be opened again for an edit.
     @Test
     fun aDensePostThatIsPublishedCanBeEditedAgain() {

@@ -12,6 +12,14 @@
   have opened those settings before, your current way stays.
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;
   Tatrak leaves such a post alone.
+- Blogs: a published post whose Markdown holds HTML-like text such as `List<String>`, a table or an image link can be
+  edited; it opens in Markdown mode.
+- Stickers made from camera photos are upright. Those added earlier stay as they are: delete them and add them again.
+- Restoring a backup: an empty list says where to choose the file, and the question before the import says that the account
+  will be switched off and when to switch it on.
+- Backups: the backup settings and the question before a restore say what a backup leaves out, such as scheduled
+  messages, chat folders and stickers.
+- Blogs: opening a post the visual editor cannot show in full, such as a list with three levels, leaves its text as it was.
 - Blog editor: a pasted text that ends in an old-style line break (a lone carriage return) stays on its own line.
 - Login through the browser: the answer of the server is used once, also when you return to the account screen.
 - The start screen has the colour of Tatrak's own theme, so a dark Tatrak on a light phone starts dark (Android 12 and

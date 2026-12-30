@@ -241,7 +241,11 @@ public class ImportBackupActivity extends ActionBarActivity
                 new FutureCallback<>() {
                     @Override
                     public void onSuccess(List<BackupFile> files) {
-                        runOnUiThread(() -> backupFileAdapter.setFiles(files));
+                        runOnUiThread(() -> {
+                            backupFileAdapter.setFiles(files);
+                            // Tatrak: an empty list says where to choose a file
+                            binding.tatrakRestoreEmpty.setVisibility(files.isEmpty() ? View.VISIBLE : View.GONE);
+                        });
                     }
 
                     @Override
@@ -540,8 +544,11 @@ public class ImportBackupActivity extends ActionBarActivity
         catch (RuntimeException e) { onBackupRestoreFailed(); return; }
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.tatrak_backup_preview_title)
-                .setMessage(omissions.isEmpty() ? getString(R.string.tatrak_backup_preview_clean)
-                        : getString(R.string.tatrak_backup_preview_omissions, omissions))
+                // the export marks the account as disabled; said first, as the omissions can be long
+                .setMessage(getString(R.string.tatrak_restore_account_off) + "\n\n"
+                        + getString(R.string.tatrak_backup_left_out) + "\n\n"
+                        + (omissions.isEmpty() ? getString(R.string.tatrak_backup_preview_clean)
+                        : getString(R.string.tatrak_backup_preview_omissions, omissions)))
                 .setNegativeButton(R.string.cancel, (dialog, which) -> {
                     this.currentWorkRequest = null;
                     java.util.concurrent.ForkJoinPool.commonPool().execute(() -> {

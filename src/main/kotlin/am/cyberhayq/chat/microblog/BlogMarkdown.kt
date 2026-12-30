@@ -355,10 +355,11 @@ internal object BlogMarkdown {
                         if (next != null) {
                             // A third level is literal text in the item above it.
                             if (second < 0 || next.groupValues[1].length < second) break
-                            issues += lines[i].trim()
                         } else if (opens(lines[i])) break
                         text += lines[i++].trim()
                     }
+                    // The visual editor splits an item at a line break: only the source holds an item of two lines.
+                    issues += text.drop(1)
                     blocks += Block(kind, inline(text.joinToString("\n")), level)
                     continue
                 }

@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import androidx.exifinterface.media.ExifInterface
 import eu.siacs.conversations.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -251,6 +252,15 @@ object StickerStore {
                 } else {
                     decoded
                 }
+            val orientation =
+                try {
+                    open()?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+                } catch (e: Exception) {
+                    null // unreadable EXIF: the picture as it is stored, like a photo sent in a chat
+                }
+            val matrix = PhotoDrawing.upright(orientation ?: ExifInterface.ORIENTATION_NORMAL)
+            val upright =
+                if (matrix.isIdentity) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
             val format =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     Bitmap.CompressFormat.WEBP_LOSSY
@@ -258,7 +268,7 @@ object StickerStore {
                     @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
                 }
             return ByteArrayOutputStream().use {
-                bitmap.compress(format, 90, it)
+                upright.compress(format, 90, it)
                 it.toByteArray()
             }
         } catch (e: IOException) {

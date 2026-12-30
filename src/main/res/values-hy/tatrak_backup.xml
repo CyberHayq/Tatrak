@@ -2,7 +2,7 @@
 <resources>
     <string name="tatrak_backup_format">Պահուստավորման ձևաչափը</string>
     <string-array name="tatrak_backup_format_entries">
-        <item>Tatrak․ ամբողջական, վերականգնվում է միայն Tatrak-ում</item>
+        <item>Tatrak․ վերականգնվում է միայն Tatrak-ում</item>
         <item>Conversations․ ավելի թույլ գաղտնաբառային պաշտպանություն, առանց լուսանկարների, նիշերի և Tatrak-ին հատուկ տվյալների</item>
         <item>monocles chat․ առանց Tatrak-ին հատուկ տվյալների</item>
     </string-array>
@@ -24,4 +24,7 @@
     <string name="tatrak_backup_weak_title">Ավելի թույլ պաշտպանություն</string>
     <string name="tatrak_backup_weak_message">Conversations-ի ձևաչափով պահուստային պատճենները պաշտպանված են ձեր հաշվի գաղտնաբառով, բայց շատ ավելի թույլ բանալիով։ Ով ձեռք բերի նիշը, կկարողանա գաղտնաբառեր փորձել շատ անգամ ավելի արագ, քան Tatrak-ի պահուստային պատճենի դեպքում։ Օգտագործեք այս ձևաչափը միայն Conversations տեղափոխվելու համար և նիշը ոչ ոքի մի տվեք։</string>
     <string name="tatrak_backup_weak_use">Օգտագործել այս ձևաչափը</string>
+    <string name="tatrak_restore_empty_hint">Սեղմեք վերևի կոճակը՝ պահուստային նիշ ընտրելու համար</string>
+    <string name="tatrak_restore_account_off">Հաշիվը կանջատվի։ Միացրեք այն, երբ հին սարքն այլևս չի օգտագործվում</string>
+    <string name="tatrak_backup_left_out">Պահուստային պատճենում չեն ներառվում ծրագրված հաղորդագրությունները, զրույցների պանակները, sticker-ների հավաքածուները, սեփական պաստառները, բլոգներին հետևելը, բլոգների սևագրերը և հավելվածի կարգավորումները։ Հին սարքը դեռ կարող է ուղարկել իր ծրագրված հաղորդագրությունները</string>
 </resources>

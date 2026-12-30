@@ -326,8 +326,8 @@ internal object BlogPublisher {
 
     /**
      * Whether Tatrak can rewrite the entry without losing what it does not show (rich-plan Decision 9): one text content,
-     * contents with no attribute but their type, and nothing the parser dropped; with Tatrak's extension also its [marker],
-     * the XHTML content its Markdown gives and Markdown within the subset (code review 3b-1, 3).
+     * contents with no attribute but their type, and nothing the parser dropped; with Tatrak's extension also its [marker]
+     * and the XHTML content its Markdown gives (code review 3b-1, 3). Markdown outside the subset is edited as its source.
      */
     fun editable(entry: Element): Boolean {
         val rich = entry.rich()
@@ -338,7 +338,7 @@ internal object BlogPublisher {
             xhtml.size == (if (rich) 1 else 0) && plain.none {
                 it.name == "summary" || it.children.isNotEmpty() || it.getAttribute("src") != null || it.getAttribute("type") !in listOf(null, "text")
             } && texts.filter { it.name == "content" }.all { content -> content.attributes.keys.all { it == "xmlns" || it == "type" } } &&
-            (!rich || marker(entry) != null && BlogMarkdown.unsupported(markdown(entry)).isEmpty() && regenerated(entry))
+            (!rich || marker(entry) != null && regenerated(entry))
     }
 
     /** The text content of an [editable] entry, Markdown or plain; "" when it has none. */

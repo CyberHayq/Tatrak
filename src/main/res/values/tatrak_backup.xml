@@ -2,7 +2,7 @@
 <resources>
     <string name="tatrak_backup_format">Backup format</string>
     <string-array name="tatrak_backup_format_entries">
-        <item>Tatrak: everything, restorable only in Tatrak</item>
+        <item>Tatrak: restorable only in Tatrak</item>
         <item>Conversations: weaker password protection, no photos or files, no Tatrak-only data</item>
         <item>monocles chat: no Tatrak-only data</item>
     </string-array>
@@ -30,4 +30,7 @@
     <string name="tatrak_backup_weak_title">Weaker protection</string>
     <string name="tatrak_backup_weak_message">Backups in Conversations format are protected by your account password with a much weaker key. Anyone who gets the file can try passwords many times faster than with a Tatrak backup. Use this format only to move to Conversations, and keep the file private.</string>
     <string name="tatrak_backup_weak_use">Use this format</string>
+    <string name="tatrak_restore_empty_hint">Tap the icon at the top to choose a backup file</string>
+    <string name="tatrak_restore_account_off">The account will be switched off. Switch it on when the old device is no longer in use</string>
+    <string name="tatrak_backup_left_out">Not included in a backup: scheduled messages, chat folders, sticker packs, own wallpapers, followed blogs, blog drafts and app settings. The old device may still send its scheduled messages</string>
 </resources>

@@ -57,6 +57,17 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+            <!-- Tatrak: shown until backups are listed, also without the permission to look for them -->
+            <TextView
+                android:id="@+id/tatrak_restore_empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:paddingHorizontal="24dp"
+                android:text="@string/tatrak_restore_empty_hint"
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
         </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
     </LinearLayout>

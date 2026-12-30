@@ -19,6 +19,9 @@
             android:title="@string/tatrak_backup_format"
             app:useSimpleSummaryProvider="true" />
 
+        <!-- Tatrak: what no format carries -->
+        <Preference android:summary="@string/tatrak_backup_left_out" />
+
         <!-- Tatrak: media in one-off backups (monocles' `files` rows) -->
         <SwitchPreferenceCompat
             android:defaultValue="@bool/tatrak_backup_media"

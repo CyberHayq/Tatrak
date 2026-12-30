@@ -180,7 +180,7 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 - Stickers: received webp/png files of at most 512 px render without a bubble
   (`isSticker`, a shape heuristic since nothing in the stanza says "sticker"). The emoji
   panel has a Stickers tab backed by `StickerStore` (`files/Stickers`): "+" imports pictures
-  from the photo picker as webp ≤ 512 px with transparency, tap sends as a plain file (an image
+  from the photo picker as webp ≤ 512 px with transparency, upright by their EXIF orientation, tap sends as a plain file (an image
   attachment would be re-encoded as JPEG), long press deletes. A received sticker's menu has
   "Add to my stickers". "Share my stickers" uploads the own set and a pack JSON
   (`tatrak-stickers.json`, the Cheogram / monocles format) over HTTP upload and puts the link into

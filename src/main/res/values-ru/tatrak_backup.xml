@@ -2,7 +2,7 @@
 <resources>
     <string name="tatrak_backup_format">Формат резервной копии</string>
     <string-array name="tatrak_backup_format_entries">
-        <item>Tatrak: всё, восстанавливается только в Tatrak</item>
+        <item>Tatrak: восстанавливается только в Tatrak</item>
         <item>Conversations: пароль защищён слабее, без фото и файлов и без данных, которые есть только в Tatrak</item>
         <item>monocles chat: без данных, которые есть только в Tatrak</item>
     </string-array>
@@ -26,4 +26,7 @@
     <string name="tatrak_backup_weak_title">Слабая защита</string>
     <string name="tatrak_backup_weak_message">Копии в формате Conversations защищены паролем аккаунта, но ключ из него получается гораздо слабее. Тот, у кого окажется файл, сможет подбирать пароль во много раз быстрее, чем к копии Tatrak. Используйте этот формат только для перехода в Conversations и не передавайте файл.</string>
     <string name="tatrak_backup_weak_use">Использовать</string>
+    <string name="tatrak_restore_empty_hint">Нажмите значок сверху, чтобы выбрать файл бэкапа</string>
+    <string name="tatrak_restore_account_off">Аккаунт будет выключен. Включите его, когда старое устройство больше не используется</string>
+    <string name="tatrak_backup_left_out">В бэкап не входят: отложенные сообщения, папки чатов, наборы стикеров, свои обои, подписки на блоги, черновики блогов и настройки приложения. Старое устройство ещё может отправить свои отложенные сообщения</string>
 </resources>

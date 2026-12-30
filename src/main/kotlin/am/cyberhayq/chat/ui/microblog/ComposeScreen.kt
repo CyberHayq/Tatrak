@@ -32,8 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +55,8 @@ internal fun ComposeScreen(model: ComposeViewModel) {
     val phase = model.phase
     val working = phase == Phase.Working
     var markdownMode by rememberSaveable { mutableStateOf(false) }
+    // The revision the mode was last chosen for.
+    var opened by remember { mutableIntStateOf(-1) }
     // The parts of the source the visual editor would drop, while the author is asked.
     var dropping by remember { mutableStateOf<List<String>?>(null) }
     // A conversion of a plain draft that would change it, while the author is asked (code review of the 3b-1 fixes, 1).
@@ -88,8 +90,12 @@ internal fun ComposeScreen(model: ComposeViewModel) {
                 model.title, { written(model.write(title = it)) }, Modifier.fillMaxWidth(), enabled = model.writable,
                 label = { Text(stringResource(R.string.tatrak_blog_compose_title)) }, singleLine = true,
             )
-            // A stored text the visual editor would cut opens as its source (EGM round 1, 9).
-            LaunchedEffect(model.revision) { if (!model.plain && BlogMarkdown.unsupported(model.markdown).isNotEmpty()) markdownMode = true }
+            // A stored text the visual editor would cut opens as its source (EGM round 1, 9); chosen here, not in an effect:
+            // the visual editor rewrites the text as soon as it is composed.
+            if (opened != model.revision) {
+                opened = model.revision
+                if (!model.plain && BlogMarkdown.unsupported(model.markdown).isNotEmpty()) markdownMode = true
+            }
             // A plain draft is in neither mode: picking one converts it, on screen (code review 3b-1, 2).
             val visual: () -> Unit = {
                 model.convert()

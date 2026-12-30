@@ -37,6 +37,27 @@ class BlogRichReviewTest {
         for ((case, xml) in cases) assertFalse("$case is editable", BlogPublisher.editable(BlogPublisher.parse(xml)))
     }
 
+    // Tester report, 2026-12-30: the text of such a post is all in its Markdown, so an edit loses nothing.
+    @Test
+    fun aTatrakEntryIsEditableWithMarkdownOutsideTheSubset() {
+        val cases = mapOf(
+            "a type parameter" to "Use List<String> here",
+            "raw HTML" to "Some <b>raw</b> html",
+            "a table" to "| a | b |\n|---|---|\n| 1 | 2 |",
+            "an image" to "![alt](https://example.org/a.png)",
+            "a third list level" to "- one\n  - two\n    - three",
+            "a reference" to "[a]: https://example.org",
+            "a list in a quote" to "> - one",
+            "over 200 blocks" to (1..210).joinToString("\n\n") { "p$it" },
+        )
+        for ((case, markdown) in cases) {
+            assertFalse("$case is inside the subset", BlogMarkdown.unsupported(markdown).isEmpty())
+            val text = markdown.replace("<", "&lt;").replace(">", "&gt;")
+            assertTrue("$case is not editable", BlogPublisher.editable(BlogPublisher.parse(entry(text, xhtml = xhtmlOf(markdown)))))
+            assertFalse("$case with another XHTML is editable", BlogPublisher.editable(BlogPublisher.parse(entry(text, xhtml = xhtmlOf("other")))))
+        }
+    }
+
     // Code finding 5: a lost Post-to-Article edit counted as done.
     @Test
     fun theStoredCopyIsTheEditSentOnlyWithItsFormatAndBothContents() {
