@@ -62,6 +62,13 @@ class BlogRichReviewTest {
         }
     }
 
+    // Review of the release merge: the example is text here, no break is decoded.
+    @Test
+    fun aWrittenLineBreakEntityIsInsideTheSubset() {
+        for (markdown in listOf("write \\&#10; here", "write `&#10;` here", "```\n&#10;\n```"))
+            assertEquals(markdown, emptyList<String>(), BlogMarkdown.unsupported(markdown))
+    }
+
     // Code finding 5: a lost Post-to-Article edit counted as done.
     @Test
     fun theStoredCopyIsTheEditSentOnlyWithItsFormatAndBothContents() {

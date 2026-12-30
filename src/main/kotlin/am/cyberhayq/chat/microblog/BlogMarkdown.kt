@@ -268,8 +268,6 @@ internal object BlogMarkdown {
     private val NAMED = mapOf("lt" to "<", "gt" to ">", "amp" to "&", "quot" to "\"", "apos" to "'", "nbsp" to "\u00A0")
 
     private val FENCE = Regex("^ {0,3}(`{3,})([^`]*)$")
-    // The visual editor splits a block at a decoded line break, though the source shows one line.
-    private val ENCODED_BREAK = Regex("&#(?:0*1[03]|[xX]0*[aAdD]);")
     private val HEADING = Regex("^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
     private val RULE = Regex("^ {0,3}(?:(?:-[ \t]*){3,}|(?:\\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
     private val QUOTE = Regex("^ {0,3}>[ \t]?(.*)$")
@@ -391,7 +389,6 @@ internal object BlogMarkdown {
 
         private fun inline(text: String): List<Run> {
             text.lineSequence().filter { HTML.containsMatchIn(it.replace(ESCAPED, "").replace(CODE_SPAN, "")) }.forEach { issues += it.trim() }
-            text.lineSequence().filter { ENCODED_BREAK.containsMatchIn(it) }.forEach { issues += it.trim() }
             return Inline(text, issues).runs
         }
     }
@@ -489,7 +486,10 @@ internal object BlogMarkdown {
                     c == '&' -> {
                         val entity = ENTITY.matchAt(s, i)
                         if (entity == null) { text.append(c); i++ } else {
-                            text.append(decode(entity.value))
+                            val decoded = decode(entity.value)
+                            // the visual editor splits a block at a decoded line break, though the source shows one line
+                            if (decoded == "\n" || decoded == "\r") issues += entity.value
+                            text.append(decoded)
                             i += entity.value.length
                         }
                     }

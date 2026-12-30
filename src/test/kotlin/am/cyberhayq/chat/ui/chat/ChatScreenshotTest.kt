@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.foundation.layout.fillMaxSize
@@ -689,6 +692,35 @@ class ChatScreenshotTest {
         assertTrue("reactions $reactions in $window", reactions.bottom <= window.bottom && reactions.top >= window.top)
         compose.onNodeWithText("Share").performScrollTo().assertIsDisplayed()
         assertReactionsUnderActions()
+    }
+
+    /** The window was made very low with the menu open: the reactions leave the actions a row to scroll in. */
+    @Test
+    @Config(qualifiers = "w891dp-h120dp-land-xxhdpi")
+    fun chatTapMenuInAVeryLowWindow() {
+        // a second row of reactions
+        FrequentReactions.record(androidx.test.core.app.ApplicationProvider.getApplicationContext(), "🔥")
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                val item = privateChat(Samples(currentTextPalette())).items.filterIsInstance<MessageItem>().last()
+                MessageMenu(item, isGroup = false, FakeActions, voice) {}
+            }
+        }
+        compose.mainClock.advanceTimeBy(1000)
+        // a real swipe: performScrollTo repeats for ever when a list has no height
+        for (target in listOf(hasText("Share"), hasContentDescription("More reactions"))) {
+            val list = compose.onNode(hasScrollAction() and hasAnyDescendant(target))
+            val room = list.getBoundsInRoot()
+            assertTrue("$room", room.bottom - room.top >= 40.dp)
+            for (step in 1..20) {
+                if (runCatching { compose.onNode(target).assertIsDisplayed() }.isSuccess) break
+                list.performTouchInput { swipeUp(durationMillis = 400) }
+                compose.mainClock.advanceTimeBy(1000)
+            }
+            compose.onNode(target).assertIsDisplayed()
+        }
+        captureScreenRoboImage("build/outputs/roborazzi/chat_menu_very_low.png")
     }
 
     /** Near the top: the actions, then the reactions go under the message, the message does not move. */

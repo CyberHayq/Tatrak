@@ -125,9 +125,11 @@ fun MessageMenu(
                     }
                 },
                 { MenuActions(item, actions, ::run, onInfo, pop) },
+                // beside the lists, not around them: a clickable parent would take over their scrolling for TalkBack
+                { Spacer(Modifier.menuScrim(appear, closing, onDismiss)) },
             ),
-        modifier = Modifier.inertWhile(closing).menuScrim(appear, closing, onDismiss),
-    ) { (stripMeasurables, bubbleMeasurables, actionMeasurables), constraints ->
+        modifier = Modifier.inertWhile(closing).fillMaxSize(),
+    ) { (stripMeasurables, bubbleMeasurables, actionMeasurables, scrimMeasurables), constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
         val margin = 8.dp.roundToPx()
@@ -135,7 +137,9 @@ fun MessageMenu(
         val top = insets.getTop(this) + margin
         val bottom = height - insets.getBottom(this) - margin
         val loose = Constraints(maxWidth = (width - 2 * margin).coerceAtLeast(0), maxHeight = (bottom - top).coerceAtLeast(0))
-        val strip = stripMeasurables.firstOrNull()?.measure(loose)
+        // in a very low window the reactions scroll too, so one action always fits
+        val stripMax = (loose.maxHeight - 2 * gap - 48.dp.roundToPx()).coerceAtLeast(0)
+        val strip = stripMeasurables.firstOrNull()?.measure(loose.copy(maxHeight = stripMax))
         val stripSpace = strip?.let { it.height + gap } ?: 0
         // in a low window the actions scroll in what the reactions leave
         val menu = actionMeasurables.first().measure(loose.copy(maxHeight = (loose.maxHeight - stripSpace - gap).coerceAtLeast(0)))
@@ -169,7 +173,9 @@ fun MessageMenu(
                 )
             )
         val total = stripSpace + bubble.height + menuSpace
+        val scrim = scrimMeasurables.first().measure(constraints)
         layout(width, height) {
+            scrim.place(0, 0, zIndex = -1f)
             val bubbleX =
                 when {
                     anchored -> anchor!!.left.roundToInt()
@@ -432,7 +438,7 @@ private fun ReactionStrip(item: MessageItem, actions: ChatActions, onMore: (Stri
         shadowElevation = 6.dp,
         modifier = modifier.padding(horizontal = TailWidth),
     ) {
-        Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (emoji in Reaction.SUGGESTIONS) Cell(emoji)
                 if (item.actions.canReact) {
