@@ -251,6 +251,21 @@ First run `podman pull registry.gitlab.com/fdroid/fdroidserver:buildserver`: pod
 Each run leaves 1.2 GB in `WORK`; where `/tmp` is in memory, delete its `build`, `srclibs` and `tmp` (`podman unshare rm -rf`).
 Push the tag and publish only when all four match, because a published tag is not moved.
 
+The APKs that GitHub offers (`free`) are compared too (owner, 2026-12-31): their code differs from the F-Droid flavour, so its
+match says nothing about them. One run builds all five, the universal APK included, and prints their SHA-256; compare them with the unsigned
+APKs of the release worktree before it is removed, and publish only when all five match:
+
+```sh
+FLAVOR=free WORK=$(mktemp -d) tools/fdroid/test-build.sh ../tatrak-public v<version>
+sha256sum ~/workspace/tatrak-build-v<version>/build/outputs/apk/conversationsFree/release/*.apk
+```
+
+Then add a row for each flavour here, also when a comparison failed. The hashes are those of the unsigned APKs:
+
+| Date | Version (`versionCode`) | Commit | Flavour | Independent build | Result | SHA-256, per APK |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | 0.9.0 (50037) | `e76cfc961` | `fdroid`, four ABIs | F-Droid's CI | same | not recorded |
+
 R8's output may change from run to run on the same code. One match proves little, so when an APK differs, or
 after an update of R8, AGP or a library, repeat the step alone and compare the dex files (about 40 s a run):
 

@@ -2,7 +2,9 @@
 # Builds Tatrak the way F-Droid would (fdroidserver's `fdroid build --on-server` in the official
 # buildserver image, as fdroiddata's CI does) and prints the unsigned APK's path and SHA-256, to
 # compare with a local build of the same commit (reproducibility).
-# Usage: [SIGNED=<our signed apk>] test-build.sh <git-repo> <commit> [abi]   (abi: arm64-v8a by default)
+# Usage: [FLAVOR=free] [SIGNED=<our signed apk>] test-build.sh <git-repo> <commit> [abi]   (abi: arm64-v8a by default)
+# FLAVOR=free builds what GitHub offers instead of F-Droid's flavour (`fdroid`, the default). One Gradle run
+# makes the APKs of every ABI and the universal one, so for `free` it prints the SHA-256 of all of them.
 # With SIGNED, it also copies that APK's signature onto F-Droid's build and verifies it, as F-Droid
 # does before publishing our signed APK (needs fdroidserver in ~/.venvs/fdroidserver, see the runbook).
 # The repository is mounted read-only, so a private repository works; the build uses the recipe
@@ -11,6 +13,8 @@ set -euo pipefail
 
 repo=$(realpath "$1"); commit=$2; abi=${3:-arm64-v8a}
 here=$(dirname "$(realpath "$0")")
+flavor=${FLAVOR:-fdroid}
+[[ $flavor == fdroid || $flavor == free ]] || { echo "FLAVOR is fdroid or free, not $flavor" >&2; exit 2; }
 work=${WORK:-$(mktemp -d)}
 image=registry.gitlab.com/fdroid/fdroidserver:buildserver
 # version of the commit under test; an APK's versionCode is 100 * versionCode + the ABI offset of build.gradle's abiCodes
@@ -21,9 +25,9 @@ code=$((100 * $(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' <<<"$gradle") + ${o
 
 mkdir -p "$work/metadata"
 # keep only the build entry of the chosen ABI, without `binary:` (nothing published to compare with)
-python3 - "$here/am.cyberhayq.chat.yml" "$work/metadata/am.cyberhayq.chat.yml" "$commit" "$name" "$code" "$abi" <<'EOF'
+python3 - "$here/am.cyberhayq.chat.yml" "$work/metadata/am.cyberhayq.chat.yml" "$commit" "$name" "$code" "$abi" "$flavor" <<'EOF'
 import re, sys
-src, dst, commit, name, code, abi = sys.argv[1:]
+src, dst, commit, name, code, abi, flavor = sys.argv[1:]
 text = open(src).read()
 head, rest = text.split("Builds:\n", 1)
 builds, tail = rest.split("\n\nAllowedAPKSigningKeys", 1)
@@ -32,6 +36,7 @@ entry = re.sub(r"versionName: .*", f"versionName: {name}", entry)
 entry = re.sub(r"versionCode: .*", f"versionCode: {code}", entry)
 entry = re.sub(r"\n    binary:.*(\n      .*)*", "", entry)
 entry = re.sub(r"commit: .*", f"commit: {commit}", entry)
+entry = entry.replace("      - fdroid\n", f"      - {flavor}\n").replace("/conversationsFdroid/", f"/conversations{flavor.capitalize()}/")
 head = head.replace("Repo: https://github.com/CyberHayq/Tatrak.git", "Repo: /src")
 open(dst, "w").write(head + "Builds:\n" + entry + "\n\nAllowedAPKSigningKeys" + tail)
 EOF
@@ -56,6 +61,9 @@ wait $! || { echo "the build failed; see $work/build.log" >&2; exit 1; }
 
 [ -f "$apk" ] || { echo "no APK; see $work/build.log" >&2; exit 1; }
 echo "$apk"; sha256sum "$apk"
+if [ "$flavor" = free ]; then
+  echo "all APKs of this build:"; sha256sum "$work"/build/am.cyberhayq.chat/build/outputs/apk/conversationsFree/release/*.apk
+fi
 if [ -n "${SIGNED:-}" ]; then
   ~/.venvs/fdroidserver/bin/python -I -c 'import sys; from fdroidserver import apksigcopier as a
 a.do_copy(sys.argv[1], sys.argv[2], sys.argv[3], v1_only=a.NO)' "$SIGNED" "$apk" "$work/copied.apk"
