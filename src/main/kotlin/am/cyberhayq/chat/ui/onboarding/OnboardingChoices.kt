@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.onboarding
 
+import android.app.Application
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
@@ -19,7 +20,6 @@ import am.cyberhayq.chat.ui.theme.rememberStringPreference
 import android.content.Context
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.ArrayRes
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
+import eu.siacs.conversations.ui.util.SettingsUtils
 
 /** A tap writes the setting at once, under the key and in the words of the settings. */
 @Composable
@@ -81,7 +82,7 @@ internal fun LooksChoice(onPlay: () -> Unit) {
                 selected = values[index] == theme,
                 onClick = {
                     AppSettings(context).setTheme(values[index])
-                    AppCompatDelegate.setDefaultNightMode(AppSettings.getDesiredNightMode(values[index])) // the activity is built anew if this changes the look
+                    SettingsUtils.setNightMode(context.applicationContext as Application, AppSettings.getDesiredNightMode(values[index])) // the activity is built anew if this changes the look
                     onPlay()
                 },
                 label = { Text(label) },

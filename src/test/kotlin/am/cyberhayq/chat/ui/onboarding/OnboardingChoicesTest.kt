@@ -6,6 +6,7 @@ import am.cyberhayq.chat.ui.chatlist.ChatSwipe
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
+import android.app.UiModeManager
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -45,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
@@ -157,6 +160,8 @@ class OnboardingChoicesTest {
         choose(theme("light"), AppSettings.THEME, "light")
         choose(theme("dark"), AppSettings.THEME, "dark")
         assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
+        val android = shadowOf(ApplicationProvider.getApplicationContext<Application>().getSystemService(UiModeManager::class.java))
+        assertEquals("Android's start screen", UiModeManager.MODE_NIGHT_YES, android.applicationNightMode)
         choose(theme("automatic"), AppSettings.THEME, "automatic")
     }
 
