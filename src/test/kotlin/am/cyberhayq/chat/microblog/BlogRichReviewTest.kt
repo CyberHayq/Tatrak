@@ -48,11 +48,15 @@ class BlogRichReviewTest {
             "a third list level" to "- one\n  - two\n    - three",
             "a reference" to "[a]: https://example.org",
             "a list in a quote" to "> - one",
+            "the language of a code block" to "```kotlin\nval n = 1\n```",
+            "an encoded line break" to "- one&#10;two",
+            "an encoded empty line" to "one&#x0A;&#010;two",
+            "an encoded carriage return" to "> one&#13;two",
             "over 200 blocks" to (1..210).joinToString("\n\n") { "p$it" },
         )
         for ((case, markdown) in cases) {
             assertFalse("$case is inside the subset", BlogMarkdown.unsupported(markdown).isEmpty())
-            val text = markdown.replace("<", "&lt;").replace(">", "&gt;")
+            val text = markdown.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             assertTrue("$case is not editable", BlogPublisher.editable(BlogPublisher.parse(entry(text, xhtml = xhtmlOf(markdown)))))
             assertFalse("$case with another XHTML is editable", BlogPublisher.editable(BlogPublisher.parse(entry(text, xhtml = xhtmlOf("other")))))
         }

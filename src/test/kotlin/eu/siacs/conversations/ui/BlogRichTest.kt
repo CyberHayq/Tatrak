@@ -1036,6 +1036,14 @@ internal class BlogRichTest : BlogPublishFixture() {
     @Test
     fun aPublishedPostWithATwoLineListItemOpensAsItsSourceAndKeepsItsText() = opensAsItsSourceAndKeepsItsText("1. Buy milk\n   before noon")
 
+    // The same for a line break written as an entity: it is one line of the source, but the visual editor splits the item.
+    @Test
+    fun aPublishedPostWithAnEncodedLineBreakOpensAsItsSourceAndKeepsItsText() = opensAsItsSourceAndKeepsItsText("1. Buy milk&#10;before noon")
+
+    // The visual editor has no place for the language of a code block.
+    @Test
+    fun aPublishedPostWithTheLanguageOfItsCodeOpensAsItsSourceAndKeepsItsText() = opensAsItsSourceAndKeepsItsText("Example\n\n```kotlin\nval n = 1\n```")
+
     private fun opensAsItsSourceAndKeepsItsText(source: String) {
         server.node = BlogServer.Node()
         val screen = openComposer()
