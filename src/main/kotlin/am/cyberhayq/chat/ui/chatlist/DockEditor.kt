@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.reorderShift
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Column
@@ -168,25 +169,22 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
                         onDragEnd = {
                             if (dragged != null && order != current) save(order)
                             dragged = null
-                            offset = 0f
                         },
                         // a cancelled drag leaves the order as it was
-                        onDragCancel = {
-                            dragged = null
-                            offset = 0f
-                        },
+                        onDragCancel = { dragged = null },
                     )
                 }
             ) {
-                (if (dragged != null) order else stored).forEach { tab ->
+                (if (dragged != null) order else stored).forEachIndexed { index, tab ->
                     key(tab) {
                         val moving = dragged == tab
+                        val shift = reorderShift(index, rowPx, moving) { offset }
                         ItemRow(
                             tab,
                             settings,
                             Modifier.zIndex(if (moving) 1f else 0f)
                                 .graphicsLayer {
-                                    translationY = if (moving) offset else 0f
+                                    translationY = shift()
                                     shadowElevation = if (moving) 8.dp.toPx() else 0f
                                 }
                                 // TalkBack cannot drag: the moves that exist from here, on the row TalkBack reads

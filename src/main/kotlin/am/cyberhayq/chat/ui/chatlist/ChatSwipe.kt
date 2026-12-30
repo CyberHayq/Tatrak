@@ -97,6 +97,19 @@ private val Decelerate = Easing { 1f - (1f - it) * (1f - it) }
 internal fun LazyItemScope.listChange(): Modifier =
     Modifier.animateItem(tween(LIST_CHANGE_MS, easing = Decelerate), tween(LIST_CHANGE_MS, easing = Decelerate), tween(LIST_CHANGE_MS, easing = Decelerate))
 
+/** The colour under the row. */
+@Composable
+internal fun swipeFill(swipe: ChatSwipe): Color {
+    val scheme = MaterialTheme.colorScheme
+    return iconFill(
+        when {
+            swipe != ChatSwipe.DELETE -> scheme.primary
+            scheme.background.luminance() < 0.5f -> NightRemove
+            else -> scheme.error
+        }
+    )
+}
+
 /**
  * [row] follows the finger and uncovers the action's icon. Released past [SWIPE_FRACTION] of the width, or flung, it calls
  * [onSwipe] and slides back; for the archive it first slides out, and comes back only if the chat stays in this list.
@@ -163,14 +176,7 @@ internal fun SwipeableRow(
             settle()
         }
     }
-    val scheme = MaterialTheme.colorScheme
-    val fill = iconFill(
-        when {
-            swipe != ChatSwipe.DELETE -> scheme.primary
-            scheme.background.luminance() < 0.5f -> NightRemove
-            else -> scheme.error
-        }
-    )
+    val fill = swipeFill(swipe)
     Box(
         modifier
             .onSizeChanged { width = it.width.coerceAtLeast(1) }

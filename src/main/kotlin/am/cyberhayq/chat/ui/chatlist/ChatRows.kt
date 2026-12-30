@@ -2,6 +2,9 @@ package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.accounts.LocalAccountMark
+import am.cyberhayq.chat.ui.common.BAR_FADE_MS
+import am.cyberhayq.chat.ui.common.ChangeFade
+import am.cyberhayq.chat.ui.common.changeProgress
 import am.cyberhayq.chat.ui.state.ReportComposition
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.LocalAvatarDotOffset
@@ -50,8 +53,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -152,7 +157,7 @@ fun ChatRow(
                     modifier = Modifier.widthIn(max = 96.dp).padding(end = 6.dp).semantics { contentDescription = accountLabel },
                 )
             }
-            chat.outgoingStatus?.let { OutgoingStatusIcon(it) }
+            ChangeFade(chat.outgoingStatus, 150) { status -> if (status != null) OutgoingStatusIcon(status) }
             Text(
                 time,
                 fontSize = 13.sp,
@@ -174,23 +179,27 @@ fun ChatRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            when {
-                chat.unreadCount > 0 ->
-                    UnreadBadge(
-                        chat.unreadCount,
-                        if (chat.isMuted) chatColors.unreadBadgeMuted else chatColors.unreadBadge,
-                    )
-                chat.isPinned ->
-                    Icon(
-                        painterResource(R.drawable.tatrak_ic_pin_24dp),
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(start = 8.dp).size(18.dp),
-                    )
+            // the count of a chat just read stays on its badge while that goes
+            val unread = remember { intArrayOf(0) }
+            if (chat.unreadCount > 0) unread[0] = chat.unreadCount
+            ChangeFade(if (chat.unreadCount > 0) RowMark.UNREAD else if (chat.isPinned) RowMark.PIN else null, BAR_FADE_MS) { mark ->
+                when (mark) {
+                    RowMark.UNREAD -> UnreadBadge(unread[0], if (chat.isMuted) chatColors.unreadBadgeMuted else chatColors.unreadBadge)
+                    RowMark.PIN ->
+                        Icon(
+                            painterResource(R.drawable.tatrak_ic_pin_24dp),
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(start = 8.dp).size(18.dp),
+                        )
+                    null -> {}
+                }
             }
         }
     }
 }
+
+private enum class RowMark { UNREAD, PIN }
 
 /**
  * The "Archive" entry at the top of the All tab. Long press offers Telegram's
@@ -285,11 +294,12 @@ private fun RowFrame(
     // shared with the avatar's own gesture, so the row ripples wherever the finger is
     val interaction = remember { MutableInteractionSource() }
     val previewLabel = stringResource(R.string.tatrak_chat_preview)
+    val filled = changeProgress(selected, BAR_FADE_MS)
     Box(
         modifier
             .fillMaxWidth()
             .height(RowHeight)
-            .background(if (selected) colors.surfaceVariant else colors.surface)
+            .drawBehind { drawRect(lerp(colors.surface, colors.surfaceVariant, filled())) }
             .combinedClickable(interaction, LocalIndication.current, onClick = onClick, onLongClick = onLongClick)
             .then(
                 if (onAvatarLongClick == null) Modifier
@@ -456,28 +466,34 @@ fun ChatAvatar(avatar: Bitmap?, online: Boolean, size: Dp, selected: Boolean = f
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant, shape))
         }
         val ring = Modifier.offset(dot, dot).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
-        if (selected) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier.align(Alignment.BottomEnd)
-                        .size(22.dp)
-                        .then(ring)
-                        .padding(2.dp)
-                        .background(TatrakTheme.chatColors.online, CircleShape),
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_done_24dp),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(14.dp),
-                )
+        ChangeFade(if (selected) AvatarMark.CHECK else if (online) AvatarMark.ONLINE else null, BAR_FADE_MS, Modifier.fillMaxSize()) { mark ->
+            when (mark) {
+                AvatarMark.CHECK ->
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier.align(Alignment.BottomEnd)
+                                .size(22.dp)
+                                .then(ring)
+                                .padding(2.dp)
+                                .background(TatrakTheme.chatColors.online, CircleShape),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_done_24dp),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                AvatarMark.ONLINE ->
+                    PresenceDot(inApp, TatrakTheme.chatColors.online, MaterialTheme.colorScheme.surface, Modifier.align(Alignment.BottomEnd))
+                null -> {}
             }
-        } else if (online) {
-            PresenceDot(inApp, TatrakTheme.chatColors.online, MaterialTheme.colorScheme.surface, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
+
+private enum class AvatarMark { CHECK, ONLINE }
 
 private fun presenceLabel(inApp: Boolean) = if (inApp) R.string.tatrak_presence_in_app else R.string.presence_online
 

@@ -742,6 +742,34 @@ Delete. Each action passes the state the user saw, and a changed row shows a toa
 clear-history, delete-chat and leave-group dialogs get an unticked "Also delete N scheduled
 messages" checkbox.
 
+## What moves (2026-12-30)
+
+Changes inside a chat are animated with Telegram's times. The helpers are in `ui/common/Changes.kt`; those for list rows
+cost only a `remember` until something in the row really changes, so scrolling pays nothing.
+
+| What | How |
+|---|---|
+| Message menu and send menu | 250 ms in, 150 ms out (`MenuHost`); while closing it takes no touches and Back |
+| Reply, edit and quote panels over the input | grow and shrink with the message list (`ContextPanels`) |
+| Header: subtitle line and its text, chat bar and selection bar | 320 ms, crossfade, 200 ms crossfade (`BarFade`) |
+| Delivery ticks | 150 ms crossfade (`ChangeFade`) |
+| Selection mode | bubbles move aside and check marks grow in 200 ms, one animation for all rows (`selectProgress`) |
+| Reactions | a new chip grows in 320 ms (`popIn`), the first and last one change the bubble's height gradually |
+| Emoji and attachment panels | slide in 250 ms without a keyboard, at once when they take the keyboard's place (`panelProgress`) |
+| Transfer ring, play mark, thumbnails | fade (`MediaMark`, `TransferRing`, `fadesIn`); a thumbnail from memory shows at once |
+| Mentions, attachment previews, voice bar | grow and shrink with their last content (`ChangeVisibility`) |
+| Jump to a quoted message | scrolls until the message is in the middle of the list (`animateToCenter`) |
+
+The media viewer (`MediaViewerScreen.kt`): `Modifier.mediaPlace` registers a thumbnail while it is on screen (`MediaPlaces`). The
+picture flies out of it and back in 200 ms (`flight`), also from where a drag left it; the thumbnail is not drawn meanwhile. With
+no thumbnail on screen it fades, and a dragged one leaves the way it was dragged. A zoomed photo glides on after a pan, and a pinch
+below the screen's size returns in 250 ms. A drag of 15 % of the height or a flick from 1000 dp/s away from the middle closes it,
+as in Signal; otherwise it springs back with the finger's speed. `ViewerMotionTest` checks these.
+
+A bubble gives up the check mark's width at once and then only moves, so its text is not laid out again on every frame. The
+status bar's icon colour is set beside the two bars, not in them: while they fade both are composed.
+`ChatMotionTest` checks the half-way states.
+
 # Frame times (emulator)
 
 Benchmark build (`assembleConversationsFreeBenchmark`: R8, baseline profile, debug-signed,

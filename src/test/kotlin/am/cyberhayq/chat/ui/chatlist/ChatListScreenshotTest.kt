@@ -1,5 +1,10 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import org.junit.Assert.assertNotEquals
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.ui.test.assertIsFocused
 import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.common.assertOneSelectionBar
 import androidx.compose.ui.test.hasSetTextAction
@@ -91,6 +96,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import am.cyberhayq.chat.ui.verifyKeyScreen
+import androidx.compose.ui.test.isDisplayed
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -602,6 +608,231 @@ class ChatListScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText(moved.title).assertIsDisplayed()
         compose.onNodeWithText("Archive").assertIsNotDisplayed()
+    }
+
+    /** The list comes back from the search scrolled as it was left. */
+    @Test
+    fun theListKeepsItsScrollBehindTheSearch() {
+        var back: androidx.activity.OnBackPressedDispatcher? = null
+        val sample = sampleState()
+        val long = sample.copy(chats = (0 until 4).flatMap { n -> sample.chats.map { it.copy(uuid = "${it.uuid}-$n", title = "${it.title} $n") } })
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) {
+                back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                ChatListScreen(long, NoListActions)
+            }
+        }
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom - 100f, endY = top + 1000f, durationMillis = 1500) }
+        compose.waitForIdle()
+        val chat = compose.onNodeWithText(long.chats[9].title)
+        val top = chat.getUnclippedBoundsInRoot().top
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).assertExists()
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(top, chat.getUnclippedBoundsInRoot().top)
+        assertTrue(chat.isDisplayed())
+    }
+
+    /** Scrolled to the very end, where the room for the buttons is part of the way: the search leaves the list there too. */
+    @Test fun theEndOfAFloatingListStaysBehindTheSearch() = theEndStays(TatrakStyle.TELEGRAM, floating = true)
+
+    @Test fun theEndOfASlateListStaysBehindTheSearch() = theEndStays(TatrakStyle.SLATE_SEA, floating = false)
+
+    @Test fun theEndOfAClassicListStaysBehindTheSearch() = theEndStays(TatrakStyle.TELEGRAM, floating = false)
+
+    private fun theEndStays(style: TatrakStyle, floating: Boolean) {
+        var back: androidx.activity.OnBackPressedDispatcher? = null
+        val long = longState().copy(archived = emptyList())
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = style, floatingBars = floating) {
+                back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                ChatListScreen(long, NoListActions)
+            }
+        }
+        repeat(4) { compose.onRoot().performTouchInput { swipeUp(startY = bottom - 400f, endY = top + 600f, durationMillis = 200) } }
+        compose.waitForIdle()
+        val last = compose.onNodeWithText(long.chats.last().title)
+        val top = last.getUnclippedBoundsInRoot().top
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(top, last.getUnclippedBoundsInRoot().top)
+    }
+
+    /** The search's tabs are taller than the folders': the list glides to its place as they fade, it does not jump at the end. */
+    @Test
+    fun theListGlidesBackAsTheFloatingSearchCloses() {
+        var back: androidx.activity.OnBackPressedDispatcher? = null
+        val long = longState().copy(archived = emptyList())
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = true) {
+                back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                ChatListScreen(long, NoListActions)
+            }
+        }
+        val first = compose.onNodeWithText(long.chats.first().title)
+        fun top() = first.getUnclippedBoundsInRoot().top.value
+        val rest = top()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { back!!.onBackPressed() }
+        val tops = List(30) { compose.mainClock.advanceTimeBy(16); top() }
+        assertEquals(rest, tops.last(), 0.5f)
+        val step = tops.zipWithNext { a, b -> kotlin.math.abs(a - b) }.max()
+        assertTrue("jumps by $step dp: $tops", step < 5f)
+    }
+
+    /** The search fades in over the leaving list instead of replacing it at once. */
+    @Test fun theSearchFadesOverTheList() = searchFades(floating = false)
+
+    @Test fun theSearchFadesOverAFloatingList() = searchFades(floating = true)
+
+    private fun searchFades(floating: Boolean) {
+        val long = longState().copy(archived = emptyList())
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = floating) { ChatListScreen(long, NoListActions) } }
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom - 400f, endY = top + 600f, durationMillis = 200) }
+        compose.waitForIdle()
+        fun rows() = compose.onRoot().captureToImage().toPixelMap().let { map -> (map.height / 3 until map.height * 2 / 3 step 3).map { map[map.width / 12, it] } }
+        val list = rows()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        val between = rows()
+        compose.mainClock.advanceTimeBy(1_000)
+        val results = rows()
+        assertNotEquals(list, results)
+        assertNotEquals("the list is gone at once", results, between)
+    }
+
+    /** New chat slides away when a chat is held; a tap on it on its way out opens nothing. */
+    @Test fun theLeavingNewChatButtonTakesNoTaps() = newChatLeaves(floating = false)
+
+    @Test fun theLeavingFloatingNewChatButtonTakesNoTaps() = newChatLeaves(floating = true)
+
+    private fun newChatLeaves(floating: Boolean) {
+        var opened = 0
+        val actions = object : ChatListActions by NoListActions {
+            override fun newChat() { opened++ }
+        }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM, floatingBars = floating) { ChatListScreen(sampleState(), actions) } }
+        val button = compose.onNodeWithContentDescription("New chat").fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { click(button) }
+        assertEquals(1, opened)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(sampleState().chats[1].title).performTouchInput { longClick(durationMillis = viewConfiguration.longPressTimeoutMillis + 1) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onRoot().performTouchInput { down(button); up() }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(1, opened)
+    }
+
+    /** Closed, the search forgets its words; opened again while it still fades, it takes the keyboard anew. */
+    @Test
+    fun aClosedSearchForgetsAndAQuickReopenTakesTheKeyboard() {
+        var back: androidx.activity.OnBackPressedDispatcher? = null
+        val saved = SaveableStateRegistry(null) { true }
+        fun kept() = compose.runOnIdle { "secret words" in saved.performSave().toString() }
+        // out of touch mode Android hands a lost focus straight back
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides saved) {
+                TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) {
+                    back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                    ChatListScreen(sampleState(), NoListActions)
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("secret words")
+        assertTrue(kept())
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertFalse("kept after the close", kept())
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("secret words")
+        compose.runOnIdle { back!!.onBackPressed() }
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(80)
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+        compose.onNodeWithText("secret words").assertDoesNotExist()
+    }
+
+    /** The last chat's row fades out before the empty screen takes its place. */
+    @Test
+    fun theLastChatFadesOut() {
+        var state by mutableStateOf(sampleState().let { it.copy(chats = it.chats.take(1), archived = emptyList()) })
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(state, NoListActions) } }
+        val title = compose.onNodeWithText(state.chats.single().title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun drawn(): Boolean {
+            val map = compose.onRoot().captureToImage().toPixelMap()
+            val y = title.center.y.toInt()
+            return (title.left.toInt() until title.right.toInt()).any { map[it, y] != map[map.width - 1, y] }
+        }
+        assertTrue(drawn())
+        compose.mainClock.autoAdvance = false
+        state = state.copy(chats = emptyList())
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/motion_last_chat_leaving.png")
+        // out of reach for a tap and TalkBack already, but still drawn
+        assertTrue(drawn())
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        assertFalse(drawn())
+    }
+
+    /** The search fades out with its text and results; meanwhile only the list's own bar is there for a tap or TalkBack. */
+    @Test
+    fun theClosedSearchFadesOut() {
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(sampleState(), NoListActions, initialQuery = "Ani") }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Close search").performClick()
+        compose.mainClock.advanceTimeBy(80)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search").assertExists()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/motion_search_closing.png")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
+        // opened again, the search starts empty
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction() and hasText("Ani")).assertDoesNotExist()
+    }
+
+    /** The unread badge of a chat just read fades out instead of vanishing. */
+    @Test
+    fun aReadChatsBadgeFades() {
+        var state by mutableStateOf(sampleState())
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { ChatListScreen(state, NoListActions) } }
+        compose.waitForIdle()
+        val unread = state.chats.first { it.unreadCount > 0 }
+        val count = compose.onAllNodesWithText(unread.unreadCount.toString(), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+        // on the pill, beside the digits
+        fun pixel() = compose.onRoot().captureToImage().toPixelMap()[(count.left - 6f).toInt(), count.center.y.toInt()]
+        val badge = pixel()
+        compose.mainClock.autoAdvance = false
+        state = state.copy(chats = state.chats.map { it.copy(unreadCount = 0, isPinned = false) })
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        val half = pixel()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/motion_badge_fading.png")
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        val gone = pixel()
+        assertTrue("$badge, $half, $gone", half != badge && half != gone && badge != gone)
     }
 
     /** Every chat archived: the row stays in sight instead of a blank list. */

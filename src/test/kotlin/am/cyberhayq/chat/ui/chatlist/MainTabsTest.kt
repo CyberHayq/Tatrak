@@ -281,6 +281,20 @@ class MainTabsTest {
         compose.onNodeWithText("Call 0").assertDoesNotExist()
     }
 
+    /** Two pages slide: a tap on a third tab would swap one of them mid-way, so it is ignored (Telegram). */
+    @Test
+    fun aTapOnAThirdTabDuringTheSlideIsIgnored() {
+        show()
+        compose.mainClock.autoAdvance = false
+        dockItem("Calls").performClick()
+        frames(6)
+        compose.onAllNodes(hasText("Contacts") and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onLast().performClick()
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        dockItem("Calls").assertIsSelected()
+        compose.onNodeWithText("Davit").assertIsDisplayed()
+    }
+
     /** A tap on the swipe's own target while the pages spring back: the tap wins, not the spring back. */
     @Test
     fun aTapDuringTheSpringBackWins() {
@@ -361,7 +375,7 @@ class MainTabsTest {
         plainTabs({ tab }, { listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS) }) { tab = it }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { tab = MainTab.CONTACTS }
-        frames(4)
+        frames(6) // two of them prepare the page on its first visit
         val width = compose.onRoot().getUnclippedBoundsInRoot().width
         val before = left("CHATS")
         assertTrue("the slide has not begun: $before", before < 0.dp)
@@ -414,7 +428,7 @@ class MainTabsTest {
         plainTabs({ tab }, { threeTabs }) { tab = it }
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { tab = MainTab.CONTACTS }
-        frames(5)
+        frames(7) // two of them prepare the page on its first visit
         val sliding = left("CONTACTS")
         assertTrue("not under way: $sliding", sliding > 0.dp && sliding < compose.onRoot().getUnclippedBoundsInRoot().width)
         compose.runOnIdle { tab = MainTab.CALLS }
@@ -423,6 +437,27 @@ class MainTabsTest {
         compose.waitForIdle()
         assertEquals(0.dp, left("CALLS"))
         compose.onNodeWithText("CONTACTS").assertDoesNotExist()
+    }
+
+    /** A swipe that starts in the frames that prepare a chosen page on its first visit goes back, then the chosen page slides in. */
+    @Test
+    fun aSwipeDuringAFirstVisitGivesWayToTheChosenTab() {
+        var tab by mutableStateOf(MainTab.CHATS)
+        plainTabs({ tab }, { threeTabs }, onSwipe = { swiped += it }) { tab = it }
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { down(center) }
+        compose.runOnIdle { tab = MainTab.CALLS }
+        frames(1)
+        compose.onRoot().performTouchInput { repeat(8) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 0) } }
+        val held = left("CHATS")
+        assertTrue("the swipe did not start: $held", held < 0.dp)
+        assertSmooth("CHATS", 24, held)
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(0.dp, left("CALLS"))
+        compose.onNodeWithText("CHATS").assertDoesNotExist()
+        assertEquals(emptyList<MainTab>(), swiped)
     }
 
     /** The page under the finger is taken out of the bar: the open tab comes back, and the finger holds nothing any more. */
@@ -505,9 +540,9 @@ class MainTabsTest {
                     tab(),
                     order(),
                     onBack = { select(MainTab.CHATS) },
-                    dock = { selected, _, cancel ->
+                    dock = { selected, _, accept ->
                         docked = selected
-                        cancelSwipe = cancel
+                        cancelSwipe = { accept(MainTab.CHATS) }
                     },
                     onSwipe = onSwipe,
                 ) { page ->
@@ -748,10 +783,9 @@ class MainTabsTest {
             tab,
             DockItems.remember(),
             onBack = { tab = MainTab.CHATS },
-            dock = { selected, backdrop, cancelSwipe ->
+            dock = { selected, backdrop, accept ->
                 TabDock(selected, null, { item ->
-                    cancelSwipe()
-                    select(item)
+                    if (accept(item)) select(item)
                 }, backdrop)
             },
             onSwipe = {

@@ -3,6 +3,7 @@ package eu.siacs.conversations.ui
 import am.cyberhayq.chat.storage.DatabaseStorage
 import am.cyberhayq.chat.ui.onboarding.OnboardingScreen
 import am.cyberhayq.chat.ui.onboarding.OnboardingTour
+import am.cyberhayq.chat.ui.settings.ThemeFade
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,13 @@ class OnboardingActivity : AppCompatActivity() {
         // restored by Android while the database still opens: no accounts are known yet, so leaving the tour would start the setup
         if (tour != OnboardingTour.SETTINGS && DatabaseStorage.showGate(this)) return
         setContent { TatrakTheme { OnboardingScreen(tour) { finishTour(tour) } } }
+        ThemeFade.show(this)
+    }
+
+    /** Day or night chosen in the tour: the old theme fades into the new one. */
+    override fun recreate() {
+        ThemeFade.keep(this)
+        super.recreate()
     }
 
     private fun finishTour(tour: OnboardingTour) {

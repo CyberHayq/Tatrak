@@ -1,5 +1,10 @@
 package am.cyberhayq.chat.ui.choosecontact
 
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import am.cyberhayq.chat.ui.theme.TatrakTheme
@@ -159,5 +164,28 @@ class ChooseContactScreenshotTest {
         compose.runOnIdle { back!!.onBackPressed() }
         compose.runOnIdle { back!!.onBackPressed() }
         compose.runOnIdle { assertEquals(listOf("search:a", "search:", "clear"), actions.calls) }
+    }
+
+    /** The first picked contact's chip pushes the list down gradually, and the last one's removal lets it back up. */
+    @Test
+    fun chipsMoveTheList() {
+        var state by mutableStateOf(multi.copy(selected = emptyList()))
+        compose.setContent { TatrakTheme(darkTheme = false) { ChooseContactScreen(state, Recorder(), null) } }
+        fun top() = compose.onNodeWithText("Alice", useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        val plain = top()
+        compose.mainClock.autoAdvance = false
+        state = multi
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        val half = top()
+        compose.mainClock.advanceTimeBy(1_000)
+        val full = top()
+        assertTrue("$plain < $half < $full", plain < half && half < full)
+        state = multi.copy(selected = emptyList())
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100)
+        assertTrue("$plain < ${top()} < $full", top() > plain && top() < full)
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(plain, top())
     }
 }

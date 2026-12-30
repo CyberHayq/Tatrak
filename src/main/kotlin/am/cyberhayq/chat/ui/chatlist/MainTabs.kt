@@ -38,6 +38,7 @@ import am.cyberhayq.chat.ui.theme.rememberPreference
 import android.content.Context
 import androidx.preference.PreferenceManager
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -186,7 +187,7 @@ fun MainTabs(
     tab: MainTab,
     order: List<MainTab>,
     onBack: () -> Unit,
-    dock: @Composable (MainTab, BarBackdrop?, cancelSwipe: () -> Unit) -> Unit,
+    dock: @Composable (MainTab, BarBackdrop?, accept: (MainTab) -> Boolean) -> Unit,
     onSwipe: ((MainTab) -> Unit)? = null,
     page: @Composable (MainTab) -> Unit,
 ) {
@@ -195,6 +196,8 @@ fun MainTabs(
     var visited by remember { mutableStateOf(setOf(tab)) }
     val focus = LocalFocusManager.current
     var from by remember { mutableStateOf<MainTab?>(null) }
+    // a page on its first visit: measured, not shown yet
+    var preparing by remember { mutableStateOf<MainTab?>(null) }
     val progress = remember { Animatable(1f) }
     var width by remember { mutableFloatStateOf(0f) }
     val currentOrder by rememberUpdatedState(order)
@@ -238,6 +241,12 @@ fun MainTabs(
     fun abortSwipe() {
         if (swiping) settleSwipe(false)
     }
+    /** Whether a tap on [item] during a slide counts: a third page would jump in, so it waits, as Telegram's `MainTabsActivity`. */
+    fun acceptTap(item: MainTab): Boolean {
+        if (from != null && item != shown && item != from) return false
+        abortSwipe()
+        return true
+    }
     /** The host chose a tab during a swipe: from here on it is the slide back to the tab the swipe left. */
     suspend fun swipeToSlide() {
         val old = from ?: return
@@ -258,19 +267,33 @@ fun MainTabs(
         abortSwipe()
         if (tab != MainTab.CHATS) onBack()
     }
+    /** The slide under way ends before [next] comes in: a third page has no place beside the two sliding. */
+    suspend fun finishSlide(next: MainTab) {
+        if (swiping) swipeToSlide()
+        if (from != null && next != from) {
+            progress.animateTo(1f, tween(TAB_SWITCH_MS, easing = EaseOutQuint))
+            from = null
+        }
+    }
     LaunchedEffect(tab) {
+        // left over when the tab changed again during a first visit
+        preparing = null
         if (swiping) swipeToSlide()
         // a page left is no longer disposed, so its focused field (search) would keep the keyboard
         if (tab != shown) focus.clearFocus()
         // now, while the place of a tab just removed is still known
         val nextSide = side(shown, tab)
-        if (from != null && tab != from) {
-            // a third page has no place beside the two sliding, so it waits for them
-            progress.animateTo(1f, tween(TAB_SWITCH_MS, easing = EaseOutQuint))
-            from = null
-        }
+        finishSlide(tab)
         if (tab == shown) return@LaunchedEffect
-        visited += tab
+        if (tab !in visited) {
+            // its first composition and measuring take longer than a frame: done before the slide, not in it
+            preparing = tab
+            visited += tab
+            repeat(2) { withFrameNanos {} }
+            // a swipe may have started in these frames
+            finishSlide(tab)
+            preparing = null
+        }
         // back to the page still leaving: the same slide turns round where it is
         val back = tab == from
         // first, so no frame draws the new page in place before it slides
@@ -340,7 +363,10 @@ fun MainTabs(
                             Modifier.fillMaxSize().then(
                                 if (placed) Modifier.graphicsLayer { translationX = offset(p) }.then(if (live) Modifier else Modifier.clearAndSetSemantics {})
                                 // unplaced nodes stay in the semantics tree, so TalkBack would read the hidden page
-                                else Modifier.clearAndSetSemantics {}.layout { _, constraints -> layout(constraints.maxWidth, constraints.maxHeight) {} },
+                                else Modifier.clearAndSetSemantics {}.layout { page, constraints ->
+                                    if (p == preparing) page.measure(constraints)
+                                    layout(constraints.maxWidth, constraints.maxHeight) {}
+                                },
                             )
                         ) {
                             CompositionLocalProvider(LocalLifecycleOwner provides lifecycle, LocalTabSwipeGate provides gates.getOrPut(p) { TabSwipeGate() }) {
@@ -351,6 +377,11 @@ fun MainTabs(
                 }
             }
         }
-        if (from != null) Box(Modifier.align(Alignment.BottomCenter)) { dock(if (swiping) dockTab else tab, backdrop, ::abortSwipe) }
+        if (from != null) {
+            // the old tab's mark for its first frame, for the marks to fade from
+            var first by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { first = false }
+            Box(Modifier.align(Alignment.BottomCenter)) { dock(if (first) from ?: tab else if (swiping) dockTab else tab, backdrop, ::acceptTap) }
+        }
     }
 }

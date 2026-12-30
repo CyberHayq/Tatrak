@@ -2,31 +2,43 @@ package am.cyberhayq.chat.ui.onboarding
 
 import am.cyberhayq.chat.ui.chat.Bubble
 import am.cyberhayq.chat.ui.chat.ChatActions
+import am.cyberhayq.chat.ui.chat.ContextPanel
 import am.cyberhayq.chat.ui.chat.DeliveryStatus
 import am.cyberhayq.chat.ui.chat.GroupPosition
 import am.cyberhayq.chat.ui.chat.MediaInfo
 import am.cyberhayq.chat.ui.chat.MessageItem
 import am.cyberhayq.chat.ui.chat.MessageKind
 import am.cyberhayq.chat.ui.chat.NoChatActions
+import am.cyberhayq.chat.ui.chat.ReplyArrow
+import am.cyberhayq.chat.ui.chat.SwipeMethod
 import am.cyberhayq.chat.ui.chat.VoicePlayback
 import am.cyberhayq.chat.ui.chat.VoiceWaveform
 import am.cyberhayq.chat.ui.chat.floatingPill
 import am.cyberhayq.chat.ui.chatlist.ArchiveRow
+import am.cyberhayq.chat.ui.chatlist.ChatListBottomBar
 import am.cyberhayq.chat.ui.chatlist.ChatListItem
 import am.cyberhayq.chat.ui.chatlist.ChatRow
+import am.cyberhayq.chat.ui.chatlist.ChatSwipe
+import am.cyberhayq.chat.ui.chatlist.ClassicBars
+import am.cyberhayq.chat.ui.chatlist.FloatingBottomBar
+import am.cyberhayq.chat.ui.chatlist.FloatingSearchButton
+import am.cyberhayq.chat.ui.chatlist.FloatingTopBar
+import am.cyberhayq.chat.ui.chatlist.MainTab
+import am.cyberhayq.chat.ui.chatlist.NewChatButton
+import am.cyberhayq.chat.ui.chatlist.NewChatFab
+import am.cyberhayq.chat.ui.chatlist.PlainTopBar
 import am.cyberhayq.chat.ui.chatlist.RowHeight
-import am.cyberhayq.chat.ui.theme.Corners
-import am.cyberhayq.chat.ui.theme.Accent
-import am.cyberhayq.chat.ui.theme.AvatarShape
+import am.cyberhayq.chat.ui.chatlist.SearchOnTop
+import am.cyberhayq.chat.ui.chatlist.hasMainTabs
+import am.cyberhayq.chat.ui.chatlist.swipeFill
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
-import am.cyberhayq.chat.ui.theme.FloatingBars
 import am.cyberhayq.chat.ui.theme.LocalAvatarShape
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
-import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.backdropSource
+import am.cyberhayq.chat.ui.theme.barShape
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import android.graphics.Bitmap
@@ -34,11 +46,13 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,15 +80,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -87,12 +109,14 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import eu.siacs.conversations.R
 import eu.siacs.conversations.utils.UIHelper
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -123,6 +147,8 @@ internal fun OnboardingScene(page: OnboardingPage, progress: () -> Float, modifi
                 when (page) {
                     OnboardingPage.NO_PHONE -> PhoneScene(progress)
                     OnboardingPage.ENCRYPTED -> EncryptedScene(progress)
+                    OnboardingPage.LOOKS -> LooksScene(progress)
+                    OnboardingPage.REPLY -> ReplyScene(progress)
                     OnboardingPage.ORDER -> OrderScene(progress)
                     OnboardingPage.BACKUP -> BackupScene(progress)
                 }
@@ -431,22 +457,29 @@ private fun placeOf(index: Int, progress: Float): Pair<Float, Float> {
     return row to lerp(if (from.shown) 1f else 0f, if (to.shown) 1f else 0f, moved)
 }
 
-private class Look(val name: Int, val style: TatrakStyle, val accent: Accent, val dark: Boolean)
-
-/** The styles of Appearance, under the names they have there. */
-private val Looks =
-    listOf(
-        Look(R.string.tatrak_style_telegram, TatrakStyle.TELEGRAM, Accent.BLUE, false),
-        Look(R.string.tatrak_style_glass, TatrakStyle.GLASS, Accent.ORANGE, false),
-        Look(R.string.tatrak_style_slate_sea, TatrakStyle.SLATE_SEA, Accent.SEA, true),
-    )
-
+/**
+ * The folders in turn, then the swipe on a chat as it is set: a finger drags the family chat, and the next folder opens, the chat
+ * leaves, or it comes back read or with its mark.
+ */
 @Composable
 private fun OrderScene(progress: () -> Float) {
     val colors = MaterialTheme.colorScheme
-    val chats = sampleChats()
-    val tab by remember(progress) { derivedStateOf { ListSteps.last { progress() >= it.from }.tab } }
-    val looksShown by remember(progress) { derivedStateOf { progress() > 0.6f } }
+    val swipe = ChatSwipe.remember()
+    // a row shows its pin only when nothing is unread
+    val chats = sampleChats().map { if (swipe == ChatSwipe.PIN) it.copy(unreadCount = 0) else it }
+    val folders = swipe == ChatSwipe.FOLDERS
+    val leaves = swipe == ChatSwipe.ARCHIVE || swipe == ChatSwipe.DELETE
+    val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+    val choice = { phase(progress(), OnboardingPage.ORDER.choiceFrom, 1f) }
+    // how far the finger's drag has moved the chat or the folder, as a part of the width
+    val shift = {
+        val dragged = 0.55f * eased(choice(), 0.1f, 0.36f)
+        if (folders || leaves) lerp(dragged, 1f, eased(choice(), 0.42f, 0.54f)) else dragged * (1f - eased(choice(), 0.42f, 0.54f))
+    }
+    val done by remember(progress) { derivedStateOf { choice() > 0.42f } }
+    val step by remember(progress) { derivedStateOf { ListSteps.last { progress() >= it.from }.tab } }
+    val tab = if (folders && done) 1 else step
+    val fill = swipeFill(swipe)
     Column(Modifier.fillMaxSize().background(colors.surface)) {
         Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf(R.string.tatrak_tab_all, R.string.tatrak_tab_personal, R.string.tatrak_tab_groups).forEachIndexed { index, name ->
@@ -462,26 +495,255 @@ private fun OrderScene(progress: () -> Float) {
             }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            ArchiveRow(
-                chats.takeLast(1), hidden = false, onClick = {}, onToggleHidden = {},
-                modifier = Modifier.graphicsLayer { alpha = phase(progress(), 0.42f, 0.48f) },
-            )
-            chats.forEachIndexed { index, chat ->
-                SceneRow(
-                    chat,
-                    Modifier
-                        .offset { IntOffset(0, (RowHeight * placeOf(index, progress()).first).roundToPx()) }
-                        .graphicsLayer { alpha = placeOf(index, progress()).second },
+            Box(Modifier.fillMaxSize().graphicsLayer { if (folders) translationX = shift() * size.width * sign }) {
+                ArchiveRow(
+                    chats.takeLast(1), hidden = false, onClick = {}, onToggleHidden = {},
+                    modifier = Modifier.graphicsLayer { alpha = phase(progress(), 0.42f, 0.48f) },
                 )
+                chats.forEachIndexed { index, chat ->
+                    val swiped = index == SWIPED && !folders
+                    Box(
+                        Modifier
+                            .offset {
+                                val closing = if (leaves && index > SWIPED) eased(choice(), 0.56f, 0.68f) else 0f
+                                IntOffset(0, (RowHeight * (placeOf(index, progress()).first - closing)).roundToPx())
+                            }
+                            .graphicsLayer {
+                                alpha = placeOf(index, progress()).second * if (swiped && leaves) 1f - phase(choice(), 0.54f, 0.6f) else 1f
+                            }
+                            .drawBehind {
+                                val width = if (swiped) shift() * size.width else 0f
+                                if (width > 0f) drawRect(fill, Offset(if (sign < 0f) size.width - width else 0f, 0f), Size(width, size.height))
+                            }
+                    ) {
+                        if (swiped) Icon(
+                            painterResource(swipe.icon(chat)), null, tint = Color.White,
+                            modifier = Modifier.align(Alignment.CenterEnd).padding(horizontal = 24.dp)
+                                .graphicsLayer { alpha = (shift() * 5f).coerceAtMost(1f) },
+                        )
+                        SceneRow(
+                            if (!swiped || !done) chat
+                            else chat.copy(
+                                unreadCount = if (swipe == ChatSwipe.READ) 0 else chat.unreadCount,
+                                isPinned = swipe == ChatSwipe.PIN,
+                                isMuted = swipe == ChatSwipe.MUTE,
+                            ),
+                            Modifier.graphicsLayer { if (swiped) translationX = shift() * size.width * sign },
+                        )
+                    }
+                }
+            }
+            if (folders) Box(Modifier.fillMaxSize().graphicsLayer { translationX = (shift() - 1f) * size.width * sign }) {
+                chats.filter { !it.isGroup }.forEachIndexed { row, chat -> SceneRow(chat, Modifier.offset(y = RowHeight * row)) }
+            }
+            Finger(choice, start = { size -> Offset(size.width * (0.5f - 0.3f * sign), RowHeight.toPx() * 2.6f) }) {
+                0.55f * eased(choice(), 0.1f, 0.36f) * it.width * sign
             }
         }
     }
-    if (looksShown) LooksRow(progress)
 }
 
-/** The same chat in every style, one after another, all there at the end. */
+/** The family group's place in [sampleChats]. */
+private const val SWIPED = 1
+
+/** A finger that comes, moves by [travel] and lifts, at the same moments of a [choice] in every scene. */
 @Composable
-private fun LooksRow(progress: () -> Float) {
+private fun Finger(choice: () -> Float, start: Density.(Size) -> Offset, travel: Density.(Size) -> Float) {
+    val colour = MaterialTheme.colorScheme.onSurface
+    Canvas(Modifier.fillMaxSize()) {
+        val shown = phase(choice(), 0.02f, 0.1f) * (1f - phase(choice(), 0.4f, 0.46f))
+        if (shown > 0f) {
+            val at = start(size) + Offset(travel(size), 0f)
+            drawCircle(colour, 20.dp.toPx(), at, alpha = 0.25f * shown)
+            drawCircle(colour, 20.dp.toPx(), at, alpha = 0.5f * shown, style = Stroke(1.5.dp.toPx()))
+        }
+    }
+}
+
+/**
+ * A finger drags a real bubble the way the set method wants it, as far as it takes, and the reply opens. Then the way
+ * back to the chat list with that method, and the chat again.
+ */
+@Composable
+private fun ReplyScene(progress: () -> Float) {
+    val chats = sampleChats()
+    val telegram = SwipeMethod.remember() == SwipeMethod.TELEGRAM
+    val reply = remember(progress) { { phase(progress(), 0f, 0.5f) } }
+    val back = { phase(progress(), 0.5f, 1f) }
+    val dragged = { eased(back(), 0.1f, 0.36f) }
+    // how far the chat has left, 0..1; it opens again at the end
+    val away = {
+        val drag = if (telegram) BACK_DRAG * dragged() else 0f
+        lerp(drag, 1f, eased(back(), 0.42f, if (telegram) 0.51f else 0.47f)) * (1f - eased(back(), 0.8f, 0.85f))
+    }
+    val slides = { telegram && back() < 0.7f }
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+                .graphicsLayer {
+                    translationX = if (slides()) -0.25f * size.width * (1f - away()) else 0f
+                    alpha = if (away() == 0f) 0f else 1f // covered: nothing of it at the scene's round corners
+                }
+        ) {
+            chats.forEach { SceneRow(it, Modifier) }
+        }
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                translationX = away() * if (slides()) size.width else 48.dp.toPx()
+                alpha = if (slides()) 1f else 1f - away()
+            }.background(TatrakTheme.chatColors.chatBackground)
+        ) { ReplyChat(reply) }
+        if (!telegram) BackArrow { dragged() * (1f - phase(back(), 0.42f, 0.47f)) }
+        // from anywhere on the chat, or from the screen's edge for the system's own gesture
+        Finger(back, start = { Offset(if (telegram) it.width * 0.2f else 6.dp.toPx(), 188.dp.toPx()) }) {
+            dragged() * if (telegram) BACK_DRAG * it.width else 72.dp.toPx()
+        }
+    }
+}
+
+/** How much of the width the finger drags the chat before it lets go. */
+private const val BACK_DRAG = 0.55f
+
+/** The arrow Android draws at the left edge during its back gesture, [shown] 0..1. */
+@Composable
+private fun BackArrow(shown: () -> Float) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxSize()) {
+        val out = shown()
+        if (out <= 0f) return@Canvas
+        val at = Offset(lerp(-20f, 28f, out).dp.toPx(), 188.dp.toPx())
+        val arm = 5.dp.toPx()
+        drawCircle(colors.primaryContainer, 20.dp.toPx(), at)
+        for (side in listOf(-arm, arm)) {
+            drawLine(colors.onPrimaryContainer, at + Offset(-arm / 2, 0f), at + Offset(arm / 2, side), 2.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun ReplyChat(progress: () -> Float) {
+    val method = SwipeMethod.remember()
+    val colors = MaterialTheme.colorScheme
+    val anna = stringResource(R.string.tatrak_onboarding_anna)
+    val hello = stringResource(R.string.tatrak_onboarding_hello)
+    val actions = remember { SceneActions() }
+    val photo = remember { message("tour-photo", "", outgoing = true, kind = MessageKind.IMAGE) }
+    val asked = remember(hello) { message("tour-hello", hello, outgoing = false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl // the message stands on the right
+    val dragged = { eased(progress(), 0.1f, 0.36f) }
+    val shift = { dragged() * (1f - eased(progress(), 0.42f, 0.54f)) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = 24.dp), Arrangement.spacedBy(12.dp)) {
+            BubbleLine(photo, actions)
+            Box(Modifier.fillMaxWidth()) {
+                ReplyArrow(method, shift)
+                Box(Modifier.graphicsLayer { translationX = shift() * method.trigger.toPx() * method.direction }) { BubbleLine(asked, actions) }
+            }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.surfaceContainer)) {
+            val panel = 52.dp
+            Box(Modifier.clipToBounds().layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val height = (panel.toPx() * eased(progress(), 0.46f, 0.6f)).roundToInt()
+                layout(placeable.width, height) { placeable.place(0, 0) }
+            }) {
+                ContextPanel(R.drawable.ic_reply_24dp, stringResource(R.string.tatrak_chat_reply_to, anna), hello, onClose = {})
+            }
+            Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_attach_file_24dp), null, Modifier.size(22.dp), colors.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                Icon(painterResource(R.drawable.ic_mic_24dp), null, Modifier.size(22.dp), colors.primary)
+            }
+        }
+        Finger(progress, start = { size -> Offset(size.width * if (rtl) 0.67f else 0.33f, 188.dp.toPx()) }) { dragged() * method.trigger.toPx() * method.direction }
+    }
+}
+
+/** The chat list and a chat in the user's own look, side by side; rows and messages come one after another. */
+@Composable
+private fun LooksScene(progress: () -> Float) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+        StylePhone(Modifier.weight(1f)) { StyleList(progress) }
+        StylePhone(Modifier.weight(1f)) { StyleChat(progress) }
+    }
+}
+
+/** A small phone: its screen is laid out larger and drawn smaller. */
+@Composable
+private fun StylePhone(modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    val density = LocalDensity.current
+    val phone = RoundedCornerShape(18.dp)
+    CompositionLocalProvider(LocalDensity provides Density(density.density * 0.58f, density.fontScale)) {
+        Box(modifier.fillMaxHeight().clip(phone).border(3.dp, MaterialTheme.colorScheme.outline, phone), content = content)
+    }
+}
+
+/** The [index]th of the things that come one after another. */
+private fun Modifier.coming(index: Int, progress: () -> Float) =
+    graphicsLayer {
+        val from = 0.1f + 0.2f * index
+        val shown = eased(progress(), from, from + 0.15f)
+        alpha = shown
+        translationY = (1f - shown) * 16.dp.toPx()
+    }
+
+/** The main screen, with the bars and buttons the style in force has. */
+@Composable
+private fun BoxScope.StyleList(progress: () -> Float) {
+    val chats = sampleChats()
+    val colors = MaterialTheme.colorScheme
+    val floating = LocalFloatingBars.current
+    val slate = !floating && hasMainTabs()
+    val searchOnTop = SearchOnTop.remember()
+    val backdrop = rememberBarBackdrop()
+    val bar = @Composable {
+        PlainTopBar(
+            stringResource(R.string.app_name), R.drawable.tatrak_ic_menu_24dp, "",
+            onNavigation = if (hasMainTabs()) null else ({}), onSearch = {}, showSearch = !floating || searchOnTop,
+        )
+    }
+    val tabs = @Composable { StyleTabs(floating) }
+    Column(Modifier.fillMaxSize().backdropSource(backdrop).background(colors.background).padding(top = if (floating) 104.dp else 108.dp)) {
+        chats.forEachIndexed { index, chat -> SceneRow(chat, Modifier.coming(index, progress)) }
+    }
+    if (floating) FloatingTopBar(backdrop, tabs, bar) else ClassicBars(backdrop) { bar(); tabs() }
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        Column(Modifier.align(Alignment.End).padding(16.dp), Arrangement.spacedBy(16.dp)) {
+            if (NewChatFab.remember()) {
+                if (floating) NewChatButton({}, Modifier.size(48.dp), barShape())
+                else NewChatButton({}, if (slate) Modifier.size(48.dp) else Modifier)
+            }
+            if (floating && !searchOnTop) FloatingSearchButton({}, backdrop)
+        }
+        if (floating) FloatingBottomBar(true, MainTab.CHATS, null, {}, backdrop)
+        else if (slate) ChatListBottomBar(true, MainTab.CHATS, {})
+    }
+}
+
+/** The first folder tabs, still: the real row needs the list's own pager. */
+@Composable
+private fun StyleTabs(floating: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    // the free width shared as the real row does
+    Row(Modifier.fillMaxWidth().background(TatrakTheme.chatColors.topBar).padding(horizontal = 8.dp), Arrangement.SpaceAround) {
+        listOf(R.string.tatrak_tab_all, R.string.tatrak_tab_personal, R.string.tatrak_tab_groups).forEachIndexed { index, name ->
+            Text(
+                stringResource(name),
+                fontSize = if (floating) 14.sp else 15.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                color = if (index == 0) accent else TatrakTheme.chatColors.onTopBarMuted,
+                modifier = Modifier
+                    .drawBehind { if (index == 0) drawRect(accent, Offset(12.dp.toPx(), size.height - 3.dp.toPx()), Size(size.width - 24.dp.toPx(), 3.dp.toPx())) }
+                    .padding(horizontal = 12.dp, vertical = if (floating) 6.dp else 12.dp),
+            )
+        }
+    }
+}
+
+/** A chat with the bars the style in force has. */
+@Composable
+private fun BoxScope.StyleChat(progress: () -> Float) {
     val anna = stringResource(R.string.tatrak_onboarding_anna)
     val hello = stringResource(R.string.tatrak_onboarding_hello)
     val answer = stringResource(R.string.tatrak_onboarding_answer)
@@ -490,85 +752,36 @@ private fun LooksRow(progress: () -> Float) {
     val messages =
         remember(hello, answer) {
             listOf(
-                message("tour-early", "", outgoing = true, kind = MessageKind.IMAGE),
+                message("tour-photo", "", outgoing = true, kind = MessageKind.IMAGE),
                 message("tour-hello", hello, outgoing = false),
                 message("tour-answer", answer, outgoing = true),
                 message("tour-voice", "", outgoing = false, kind = MessageKind.AUDIO),
-                message("tour-photo", "", outgoing = true, kind = MessageKind.IMAGE),
             )
         }
-    Row(
+    val colors = MaterialTheme.colorScheme
+    val chatColors = TatrakTheme.chatColors
+    val floating = LocalFloatingBars.current
+    val pillInput = floating || TatrakStyle.remember() == TatrakStyle.SLATE_SEA
+    val backdrop = rememberBarBackdrop()
+    Column(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = phase(progress(), 0.6f, 0.65f) }
-            .background(TatrakTheme.chatColors.chatBackground)
-            .padding(horizontal = 10.dp, vertical = 16.dp),
-        Arrangement.spacedBy(8.dp),
+            .backdropSource(backdrop)
+            .background(chatColors.chatBackground)
+            .padding(bottom = if (pillInput) 64.dp else 54.dp)
+            .wrapContentHeight(Alignment.Bottom, unbounded = true)
     ) {
-        Looks.forEachIndexed { index, look ->
-            val from = 0.63f + 0.1f * index
-            Column(
-                Modifier.weight(1f).graphicsLayer {
-                    val shown = eased(progress(), from, from + 0.09f)
-                    alpha = shown
-                    scaleX = lerp(0.85f, 1f, shown)
-                    scaleY = scaleX
-                },
-                Arrangement.spacedBy(10.dp),
-            ) {
-                Box(Modifier.height(36.dp), Alignment.BottomCenter) { SceneLabel(look.name) }
-                StylePhone(look, anna, avatar, messages, actions)
-            }
-        }
+        messages.forEachIndexed { index, item -> Box(Modifier.coming(index, progress)) { BubbleLine(item, actions) } }
+    }
+    StyleBar(if (floating) floatingPill(backdrop?.mode ?: BarBlur.OFF) else chatColors.topBar, floating, backdrop, Modifier) {
+        Image(avatar, null, Modifier.size(32.dp).clip(LocalAvatarShape.current))
+        Text(anna, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = chatColors.onTopBar, maxLines = 1)
+    }
+    StyleBar(if (floating) floatingPill(backdrop?.mode ?: BarBlur.OFF) else colors.surfaceContainer, pillInput, backdrop, Modifier.align(Alignment.BottomCenter)) {
+        Icon(painterResource(R.drawable.ic_attach_file_24dp), null, Modifier.size(22.dp), colors.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        Icon(painterResource(R.drawable.ic_mic_24dp), null, Modifier.size(22.dp), colors.primary)
     }
 }
-
-/**
- * A chat with the bars [look]'s style has by default. Dynamic colours off: they would make the styles look alike.
- * Reads and writes no setting.
- */
-@Composable
-private fun StylePhone(look: Look, name: String, avatar: ImageBitmap, messages: List<MessageItem>, actions: ChatActions) =
-    TatrakTheme(
-        darkTheme = look.dark,
-        style = look.style,
-        accent = look.accent,
-        dynamicColors = false,
-        nightBackground = NightBackground.BLUE_GREY,
-        avatarShape = AvatarShape.effective(look.style, null),
-        floatingBars = FloatingBars.effective(look.style, null),
-        barBlur = BarBlur.effective(null),
-        corners = Corners.DEFAULT,
-    ) {
-        val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density * 0.66f, density.fontScale)) {
-            val colors = MaterialTheme.colorScheme
-            val chatColors = TatrakTheme.chatColors
-            val floating = LocalFloatingBars.current
-            val pillInput = floating || look.style == TatrakStyle.SLATE_SEA
-            val backdrop = rememberBarBackdrop()
-            val phone = RoundedCornerShape(26.dp)
-            Box(Modifier.fillMaxSize().clip(phone).border(2.dp, colors.outline, phone)) {
-                Column(
-                    Modifier.fillMaxSize()
-                        .backdropSource(backdrop)
-                        .background(chatColors.chatBackground)
-                        .padding(bottom = if (pillInput) 64.dp else 54.dp)
-                        .wrapContentHeight(Alignment.Bottom, unbounded = true)
-                ) {
-                    messages.forEach { BubbleLine(it, actions) }
-                }
-                StyleBar(if (floating) floatingPill(backdrop?.mode ?: BarBlur.OFF) else chatColors.topBar, floating, backdrop, Modifier) {
-                    Image(avatar, null, Modifier.size(32.dp).clip(LocalAvatarShape.current))
-                    Text(name, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = chatColors.onTopBar, maxLines = 1)
-                }
-                StyleBar(if (floating) floatingPill(backdrop?.mode ?: BarBlur.OFF) else colors.surfaceContainer, pillInput, backdrop, Modifier.align(Alignment.BottomCenter)) {
-                    Icon(painterResource(R.drawable.ic_attach_file_24dp), null, Modifier.size(22.dp), colors.onSurfaceVariant)
-                    Spacer(Modifier.weight(1f))
-                    Icon(painterResource(R.drawable.ic_mic_24dp), null, Modifier.size(22.dp), colors.primary)
-                }
-            }
-        }
-    }
 
 /** A chat's header or input: a floating [pill] or a full-width bar. */
 @Composable

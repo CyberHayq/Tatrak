@@ -17,6 +17,10 @@ import am.cyberhayq.chat.ui.chat.NoVoiceBarActions
 import am.cyberhayq.chat.ui.chat.VoiceBar
 import am.cyberhayq.chat.ui.chat.VoiceBarActions
 import am.cyberhayq.chat.ui.chat.VoiceBarState
+import am.cyberhayq.chat.ui.common.BAR_FADE_MS
+import am.cyberhayq.chat.ui.common.inertWhile
+import am.cyberhayq.chat.ui.common.BarFade
+import am.cyberhayq.chat.ui.common.SizedBarFade
 import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -47,6 +51,8 @@ import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalBarBlur
 import am.cyberhayq.chat.ui.common.BarSearchField
+import am.cyberhayq.chat.ui.common.ChangeFade
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import am.cyberhayq.chat.ui.common.TopBarSearch
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
@@ -61,6 +67,9 @@ import am.cyberhayq.chat.ui.theme.contentOn
 import am.cyberhayq.chat.ui.theme.fabFill
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -142,6 +151,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -167,6 +177,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -253,6 +264,8 @@ interface ChatListActions {
 
     suspend fun searchMediaThumbnail(key: String, sizePx: Int): Bitmap? = null
 
+    fun cachedSearchMediaThumbnail(key: String, sizePx: Int): Bitmap? = null
+
     /** Long press on a chat's avatar: Telegram's preview, which leaves the chat unread. */
     fun previewChat(uuid: String) {}
 
@@ -306,6 +319,18 @@ fun ChatListScreen(
     val scope = rememberCoroutineScope()
     var searching by rememberSaveable { mutableStateOf(initialQuery != null) }
     var query by rememberSaveable { mutableStateOf(initialQuery.orEmpty()) }
+    var searchRun by rememberSaveable { mutableStateOf(0) }
+    // the query and the results stay while the closed search fades out
+    val openSearch = {
+        query = ""
+        searchRun++
+        searching = true
+    }
+    val focusManager = LocalFocusManager.current
+    val closeSearch = {
+        searching = false
+        focusManager.clearFocus()
+    }
     var showArchive by archiveOpen
     val closeArchive = {
         showArchive = false
@@ -389,10 +414,7 @@ fun ChatListScreen(
     val drawerOpen by remember(drawer) { derivedStateOf { drawer.isOpen } }
     BackHandler(enabled = drawerOpen) { drawer.close() }
     BackHandler(enabled = selectionMode) { clearSelection() }
-    BackHandler(enabled = searching && !selectionMode) {
-        searching = false
-        query = ""
-    }
+    BackHandler(enabled = searching && !selectionMode) { closeSearch() }
     BackHandler(enabled = showArchive && !searching && !selectionMode) { closeArchive() }
 
     // messages are searched once typing pauses, like Telegram; closing the search stops it
@@ -402,8 +424,18 @@ fun ChatListScreen(
         actions.searchMessages(text)
     }
 
+    val lastResults = remember { arrayOf(messages to media) }
+    if (searching) lastResults[0] = messages to media
+    val (shownMessages, shownMedia) = lastResults[0]
+    LaunchedEffect(searching) {
+        if (searching) return@LaunchedEffect
+        delay(BAR_FADE_MS + 100L)
+        lastResults[0] = SearchState() to MediaState()
+        query = ""
+    }
+
     // Telegram's SearchViewPager: the chats and messages, then the files by type; a search opens on the first page
-    val searchPager = key(searching) { rememberPagerState { 1 + MediaTab.entries.size } }
+    val searchPager = key(searchRun) { rememberPagerState { 1 + MediaTab.entries.size } }
     val onFiles = searching && state.loaded && searchPager.currentPage > 0
     // on resume too: files may have come or gone meanwhile (the list stays started under the translucent viewer)
     LifecycleResumeEffect(onFiles, state.selectedAccount) {
@@ -465,6 +497,8 @@ fun ChatListScreen(
             ) { drawer.close() }
         },
     ) {
+        // the folders leave the composition for the search and the archive; their pages come back scrolled as they were
+        val folderPages = rememberSaveableStateHolder()
         // into the archive and back: the whole screen moves
         AnimatedContent(
             targetState = showArchive,
@@ -474,11 +508,14 @@ fun ChatListScreen(
             val dock = dockVisible(searching, inArchive, selectionMode)
             // one per screen of the archive transition: both lists are drawn while it runs
             val backdrop = rememberBarBackdrop()
+            val lastSelected = remember { arrayOf(emptyList<ChatListItem>()) }
+            if (selectionMode) lastSelected[0] = selected.mapNotNull(byUuid::get)
+            val shownSelected = lastSelected[0]
             val bars = @Composable {
-                when {
-                    selectionMode ->
+                BarFade(if (selectionMode) ListBar.SELECTION else if (searching) ListBar.SEARCH else ListBar.LIST) { bar -> when {
+                    bar == ListBar.SELECTION ->
                         SelectionTopBar(
-                            selected = selected.mapNotNull(byUuid::get),
+                            selected = shownSelected,
                             onClose = ::clearSelection,
                             onPin = { pinned ->
                                 actions.setPinned(selected, pinned)
@@ -505,22 +542,20 @@ fun ChatListScreen(
                                 clearSelection()
                             },
                         )
-                    searching ->
-                        SearchTopBar(
+                    bar == ListBar.SEARCH ->
+                        // one opened while the last still fades out takes the keyboard too
+                        key(searchRun) { SearchTopBar(
                             query = query,
                             onQueryChange = { query = it },
-                            onClose = {
-                                searching = false
-                                query = ""
-                            },
-                        )
+                            onClose = closeSearch,
+                        ) }
                     inArchive ->
                         PlainTopBar(
                             title = stringResource(R.string.tatrak_archive),
                             navigationIcon = R.drawable.ic_arrow_back_24dp,
                             navigationLabel = stringResource(R.string.tatrak_close_search),
                             onNavigation = { closeArchive() },
-                            onSearch = { searching = true },
+                            onSearch = openSearch,
                         )
                     else ->
                         PlainTopBar(
@@ -531,27 +566,27 @@ fun ChatListScreen(
                             navigationIcon = R.drawable.tatrak_ic_menu_24dp,
                             navigationLabel = stringResource(R.string.tatrak_open_menu),
                             onNavigation = if (hasMenu) ({ drawer.open() }) else null,
-                            onSearch = { searching = true },
+                            onSearch = openSearch,
                             // floating (also over Slate): the search button sits in the bottom bar, unless "Search at the top"
                             showSearch = !floating || searchOnTop,
                         )
-                }
+                } }
             }
             // "All" alone is no choice: no tab bar until there is a second tab, and no empty floating pill
             val oneTab = folderTabs.size < 2
+            // always called: behind the condition it made Compose build the whole screen anew when a search opened, without a fade
+            val release = rememberPendingRelease()
             val tabs: (@Composable () -> Unit)? =
-                if (searching) {
-                    {
+                if (!searching && (inArchive || (oneTab && release == null))) null
+                else {
+                    { SizedBarFade(searching) { inSearch -> if (inSearch) {
                         PagerTabs(
                             listOf(R.string.tatrak_search_section_chats) + MediaTab.entries.map { it.label },
                             searchPager,
                             chatColors.topBar.copy(alpha = if (floating || glass) 0f else 1f),
                             chatColors.onTopBarMuted,
                         ) {}
-                    }
-                } else if (inArchive || (oneTab && rememberPendingRelease() == null)) null
-                else {
-                    {
+                    } else if (!inArchive) {
                         Column {
                             if (!oneTab) FolderTabs(
                                 tabs = folderTabs,
@@ -575,12 +610,13 @@ fun ChatListScreen(
                             )
                             UpdateNotice()
                         }
-                    }
+                    } } }
                 }
             val activityLink: @Composable () -> Unit = {
-                if (onOpenActivity != null && state.activity.isNotEmpty() && !searching && !inArchive && !selectionMode) {
-                    TextButton(onOpenActivity, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).sideInsets()) {
-                        Text(stringResource(R.string.tatrak_activity_pending, state.activity.size))
+                val pending = state.activity.size.takeIf { onOpenActivity != null && it > 0 && !searching && !inArchive && !selectionMode }
+                ChangeVisibility(pending) { count ->
+                    TextButton({ onOpenActivity?.invoke() }, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).sideInsets()) {
+                        Text(stringResource(R.string.tatrak_activity_pending, count))
                     }
                 }
             }
@@ -633,39 +669,48 @@ fun ChatListScreen(
                         AnimatedVisibility(dock, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
                             // clear of a side navigation bar or cutout, as the bottom pill is; Telegram 13's 48 dp buttons, 20 dp from the side
                             Column(
-                                Modifier.windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.End)).padding(end = 4.dp),
+                                Modifier.inertWhile(!dock).windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.End)).padding(end = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 if (fab) NewChatButton(actions::newChat, Modifier.size(48.dp), barShape())
-                                if (!searchOnTop) FloatingSearchButton({ searching = true }, backdrop)
+                                if (!searchOnTop) FloatingSearchButton(openSearch, backdrop)
                             }
                         }
-                    } else if (fab && dock) {
+                    } else if (fab) {
                         // Slate and Sea: over the list, above the dock (which carries the navigation bar inset)
-                        NewChatButton(actions::newChat, if (slate) Modifier.sideInsets().size(48.dp) else Modifier.navigationBarsPadding())
+                        AnimatedVisibility(dock, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+                            NewChatButton(actions::newChat, Modifier.inertWhile(!dock).then(if (slate) Modifier.sideInsets().size(48.dp) else Modifier.navigationBarsPadding()))
+                        }
                     }
                 },
             ) { padding ->
                 // floating: the content runs under the bars, which the lists pad for (FAB included) and fade into; glass: under
                 // the top bar, which shows it through, with the classic list's end
                 val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                // a bottom bar coming back is measured after the list is composed: with less room at its end the list would lose its scroll
+                val barRoom = remember(nav) { arrayOf(0.dp) }
+                barRoom[0] = maxOf(barRoom[0], padding.calculateBottomPadding())
                 val pad =
                     if (glass) PaddingValues(top = padding.calculateTopPadding(), bottom = nav + ClassicListEnd)
                     else if (!floating) null
                     else PaddingValues(
                         top = padding.calculateTopPadding(),
-                        bottom = maxOf(padding.calculateBottomPadding(), nav) + if (dock) FabClearance * ((if (fab) 1 else 0) + (if (searchOnTop) 0 else 1)) else 0.dp,
+                        bottom = maxOf(if (dock) barRoom[0] else padding.calculateBottomPadding(), nav) + if (dock) FabClearance * ((if (fab) 1 else 0) + (if (searchOnTop) 0 else 1)) else 0.dp,
                     )
                 val listModifier = if (pad != null) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)
+                // the list fading out behind the search keeps its room: with less at its end it would lose its scroll
+                val listRoom = remember { arrayOf(pad to listModifier) }
+                if (!searching) listRoom[0] = pad to listModifier
+                val (listPad, listPlace) = listRoom[0]
                 Box(
                     // with blur the bars draw the content under them themselves (unfaded: the source is inside the fade)
                     (if (floating) Modifier.fillMaxSize().fadeUnderBars(padding).backdropSource(backdrop)
                     else if (glass) Modifier.fillMaxSize().clipUnderTopBar(padding.calculateTopPadding()).backdropSource(backdrop)
                     else Modifier).sideInsets()
                 ) {
-                    when {
+                    BarFade(searching, Modifier.fillMaxSize()) { inSearch -> when {
                         !state.loaded -> Box(listModifier)
-                        searching -> {
+                        inSearch -> {
                             val found =
                                 remember(all, query) {
                                     if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), true) }
@@ -674,11 +719,11 @@ fun ChatListScreen(
                             val resultsPad = if (glass) PaddingValues(top = padding.calculateTopPadding(), bottom = nav + SearchResultsEnd) else pad
                             HorizontalPager(searchPager, listModifier) { page ->
                                 if (page > 0) {
-                                    SearchFiles(MediaTab.entries[page - 1], media, query.trim(), actions, resultsPad ?: PaddingValues(bottom = nav + SearchResultsEnd))
+                                    SearchFiles(MediaTab.entries[page - 1], shownMedia, query.trim(), actions, resultsPad ?: PaddingValues(bottom = nav + SearchResultsEnd))
                                 } else if (query.isBlank()) {
                                     ChatList(found, null, rowCallbacks, selected, Modifier.fillMaxSize(), EmptyKind.NOTHING_FOUND, dock = if (slate) false else null, pad = pad)
                                 } else {
-                                    SearchResults(found, messages, query, rowCallbacks, selected, actions::openMessage, Modifier.fillMaxSize(), resultsPad)
+                                    SearchResults(found, shownMessages, query, rowCallbacks, selected, actions::openMessage, Modifier.fillMaxSize(), resultsPad)
                                 }
                             }
                         }
@@ -691,7 +736,7 @@ fun ChatListScreen(
                                 null,
                                 rowCallbacks,
                                 selected,
-                                listModifier.claimHorizontalDrag(
+                                listPlace.claimHorizontalDrag(
                                     canClaim = { dx -> dx * sign > 0f && !selectionMode },
                                     onEnd = { velocity, dx ->
                                         if (drawerOpensOnRelease(dx * sign / widthPx, velocity * sign, false)) closeArchive()
@@ -699,44 +744,39 @@ fun ChatListScreen(
                                 ),
                                 EmptyKind.ARCHIVE,
                                 dock = if (slate) false else null,
-                                pad = pad,
+                                pad = listPad,
                                 swipe = swipe,
                             )
                         }
-                        else ->
+                        else -> folderPages.SaveableStateProvider("folders") {
                             HorizontalPager(
                                 state = pagerState,
                                 // only the page on screen is composed; the neighbour doubled every list update
                                 beyondViewportPageCount = 0,
                                 key = { currentTabs[it].id },
-                                modifier = listModifier,
+                                modifier = listPlace,
                                 userScrollEnabled = swipe == ChatSwipe.FOLDERS,
                             ) { page ->
                                 val folder = currentTabs[page]
                                 val chats = remember(state.chats, state.archived, folder) { folder.chatsIn(state.chats, state.archived) }
                                 val archive =
                                     state.archived.takeIf { folder.id == ChatFolder.ALL && it.isNotEmpty() }
-                                if (chats.isEmpty() && !folder.builtIn && state.loaded) {
-                                    EmptyFolder(
-                                        { actions.editFolders(folder = folder.id) },
-                                        if (pad == null) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(pad),
-                                    )
-                                } else {
-                                    ChatList(
-                                        chats = chats,
-                                        archive = archive?.let { ArchiveEntry(it, archiveHidden, openArchive, toggleArchiveHidden) },
-                                        callbacks = rowCallbacks,
-                                        selected = selected,
-                                        modifier = Modifier.fillMaxSize(),
-                                        empty = EmptyKind.NO_CHATS,
-                                        scrollToTop = scrollToTop,
-                                        dock = if (slate) dockVisible(searching, inArchive, selectionMode) else null,
-                                        pad = pad,
-                                        swipe = swipe,
-                                    )
-                                }
+                                ChatList(
+                                    chats = chats,
+                                    archive = archive?.let { ArchiveEntry(it, archiveHidden, openArchive, toggleArchiveHidden) },
+                                    callbacks = rowCallbacks,
+                                    selected = selected,
+                                    modifier = Modifier.fillMaxSize(),
+                                    empty = EmptyKind.NO_CHATS,
+                                    scrollToTop = scrollToTop,
+                                    dock = if (slate) dockVisible(false, inArchive, selectionMode) else null,
+                                    pad = listPad,
+                                    swipe = swipe,
+                                    onAddChats = if (folder.builtIn) null else ({ actions.editFolders(folder = folder.id) }),
+                                )
                             }
-                    }
+                        }
+                    } }
                 }
             }
         }
@@ -867,11 +907,35 @@ private fun ChatList(
     pad: PaddingValues? = null,
     /** What a swipe on a chat does; [ChatSwipe.FOLDERS] leaves it to the pager. */
     swipe: ChatSwipe = ChatSwipe.FOLDERS,
+    /** An own folder: its empty state is [EmptyFolder] with this button. */
+    onAddChats: (() -> Unit)? = null,
 ) {
-    if (chats.isEmpty() && archive == null) {
-        EmptyChatList(empty, if (pad == null) modifier else modifier.padding(pad))
-        return
+    val nothing = chats.isEmpty() && archive == null
+    // the last rows stay drawn while the empty screen fades in over them
+    val last = remember { arrayOf(chats to archive) }
+    if (!nothing) last[0] = chats to archive
+    val (shownChats, shownArchive) = last[0]
+    BarFade(nothing, Modifier.fillMaxSize()) { none ->
+        val padded = if (pad == null) modifier else modifier.padding(pad)
+        if (!none) FilledChatList(shownChats, shownArchive, callbacks, selected, modifier, scrollToTop, dock, pad, swipe)
+        else if (onAddChats != null) EmptyFolder(onAddChats, padded)
+        else EmptyChatList(empty, padded)
     }
+}
+
+/** [ChatList] with chats in it; the parameters are its. */
+@Composable
+private fun FilledChatList(
+    chats: List<ChatListItem>,
+    archive: ArchiveEntry?,
+    callbacks: RowCallbacks,
+    selected: List<String>,
+    modifier: Modifier,
+    scrollToTop: Int,
+    dock: Boolean?,
+    pad: PaddingValues?,
+    swipe: ChatSwipe,
+) {
     val formatter = rememberChatTimeFormatter()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // hidden: the row is item 0 but the list starts scrolled past it, so a pull brings it into view by
@@ -889,7 +953,10 @@ private fun ChatList(
     val shownFirst = remember { arrayOfNulls<String>(1) }
     SideEffect {
         val top = if (hiddenArchive && !reveal.revealed) 1 else 0
-        if (shownFirst[0] != null && shownFirst[0] != firstChat &&
+        if (shownFirst[0] == null) {
+            // back from the archive or the search: a row that was pulled into view is hidden again
+            if (hiddenArchive && listState.firstVisibleItemIndex == 0) listState.requestScrollToItem(0, rowPx)
+        } else if (shownFirst[0] != firstChat &&
             listState.firstVisibleItemIndex == top && listState.firstVisibleItemScrollOffset == 0) {
             listState.requestScrollToItem(top)
         }
@@ -1022,7 +1089,7 @@ private fun SearchResults(
     LazyColumn(modifier = modifier, contentPadding = pad ?: PaddingValues(bottom = bottom + SearchResultsEnd)) {
         if (chats.isNotEmpty() && messages.results.isNotEmpty()) {
             item(key = "chats-title", contentType = "title") {
-                SectionTitle(stringResource(R.string.tatrak_search_section_chats))
+                Box(listChange()) { SectionTitle(stringResource(R.string.tatrak_search_section_chats)) }
             }
         }
         items(chats, key = { it.uuid }, contentType = { "chat" }) { chat ->
@@ -1032,16 +1099,17 @@ private fun SearchResults(
                 selected = chat.uuid in selected,
                 onClick = { callbacks.onClick(chat.uuid) },
                 onLongClick = { callbacks.onLongClick(chat.uuid) },
+                modifier = listChange(),
                 onAvatarLongClick = if (selected.isEmpty()) callbacks.onAvatarLongClick?.let { preview -> { preview(chat.uuid) } } else null,
             )
         }
         if (messages.results.isNotEmpty()) {
             item(key = "messages-title", contentType = "title") {
-                SectionTitle(stringResource(R.string.tatrak_search_section_messages))
+                Box(listChange()) { SectionTitle(stringResource(R.string.tatrak_search_section_messages)) }
             }
             // keyed apart from the chats: a message uuid could equal a chat uuid only by accident
             items(messages.results, key = { "m:" + it.key }, contentType = { "message" }) { result ->
-                SearchResultRow(result, messages.terms, formatter.format(result.timestamp), onMessage, null)
+                SearchResultRow(result, messages.terms, formatter.format(result.timestamp), onMessage, null, listChange())
             }
         }
     }
@@ -1055,7 +1123,7 @@ private fun SearchFiles(tab: MediaTab, media: MediaState, query: String, actions
         EmptyText(stringResource(if (query.isEmpty()) R.string.tatrak_media_empty else R.string.tatrak_nothing_found), Modifier.fillMaxSize().padding(pad))
     } else {
         // a lazy list holds on to its first visible row: without the key the rows a shorter text brings back above it stay out of view
-        key(query) { MediaList(tab, shown, actions::searchMediaThumbnail, actions::openSearchMedia, pad = pad) }
+        key(query) { MediaList(tab, shown, actions::searchMediaThumbnail, actions::cachedSearchMediaThumbnail, actions::openSearchMedia, pad = pad) }
     }
 }
 
@@ -1093,7 +1161,7 @@ private val ClassicListEnd = 88.dp
 private val SearchResultsEnd = 16.dp
 
 @Composable
-private fun NewChatButton(onClick: () -> Unit, modifier: Modifier, shape: Shape = CircleShape) {
+internal fun NewChatButton(onClick: () -> Unit, modifier: Modifier, shape: Shape = CircleShape) {
     FloatingActionButton(
         onClick = onClick,
         shape = shape,
@@ -1149,13 +1217,22 @@ private fun FolderTabs(
         ) {
             Text(
                 tabs[index].label(),
-                color = if (active) accent else chatColors.onTopBarMuted,
+                color = animateColorAsState(if (active) accent else chatColors.onTopBarMuted, tween(BAR_FADE_MS), label = "title").value,
                 fontSize = if (floating) 14.sp else 15.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
             )
-            if (unread[index] > 0) {
-                UnreadBadge(unread[index], if (active) accent else chatColors.unreadBadgeMuted, Modifier.padding(start = 6.dp))
+            // kept while the badge leaves
+            val count = remember(tabs[index].id) { intArrayOf(0) }
+            if (unread[index] > 0) count[0] = unread[index]
+            val shownCount = count[0]
+            val badge by animateColorAsState(if (active) accent else chatColors.unreadBadgeMuted, tween(BAR_FADE_MS), label = "badge")
+            AnimatedVisibility(
+                unread[index] > 0,
+                enter = fadeIn(tween(BAR_FADE_MS)) + expandHorizontally(tween(BAR_FADE_MS)),
+                exit = fadeOut(tween(BAR_FADE_MS)) + shrinkHorizontally(tween(BAR_FADE_MS)),
+            ) {
+                UnreadBadge(shownCount, badge, Modifier.padding(start = 6.dp))
             }
         }
 
@@ -1295,7 +1372,7 @@ private fun EmptyFolder(onAdd: () -> Unit, modifier: Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlainTopBar(
+internal fun PlainTopBar(
     title: String,
     navigationIcon: Int,
     navigationLabel: String,
@@ -1374,6 +1451,8 @@ private fun SearchTopBar(query: String, onQueryChange: (String) -> Unit, onClose
     )
 }
 
+private enum class ListBar { SELECTION, SEARCH, LIST }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionTopBar(
@@ -1405,7 +1484,7 @@ private fun SelectionTopBar(
                 )
             }
         },
-        title = { Text(selected.size.toString(), fontWeight = FontWeight.Medium, fontSize = barTitleSize(20.sp)) },
+        title = { ChangeFade(selected.size, 150) { Text(it.toString(), fontWeight = FontWeight.Medium, fontSize = barTitleSize(20.sp)) } },
         actions = {
             IconButton(onClick = { onPin(!allPinned) }) {
                 Icon(

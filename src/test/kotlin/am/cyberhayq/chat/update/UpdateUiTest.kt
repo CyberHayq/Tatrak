@@ -1,5 +1,8 @@
 package am.cyberhayq.chat.update
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import am.cyberhayq.chat.ui.chatlist.ChatListScreen
 import am.cyberhayq.chat.ui.chatlist.ChatListState
 import am.cyberhayq.chat.ui.chatlist.NoListActions
@@ -97,5 +100,19 @@ class UpdateUiTest {
     fun failureShowsItsText() {
         dialog(UpdateState.Failed(context.getString(R.string.tatrak_update_error_signature)), testBuild = false, dark = false, "update_failed_light")
         compose.onNodeWithText(context.getString(R.string.tatrak_update_error_signature)).assertExists()
+    }
+
+    /** From "checking" to the notes it is the same dialog. Not stopped half way: a dialog window whose animation stands still never goes idle here. */
+    @Test
+    fun theDialogStaysThroughTheFlow() {
+        var state by mutableStateOf<UpdateState>(UpdateState.Checking)
+        compose.setContent { TatrakTheme(darkTheme = false) { UpdateDialog(state, false, {}, {}, {}) } }
+        val checking = context.getString(R.string.tatrak_update_checking)
+        val dialog = compose.onNode(isDialog()).fetchSemanticsNode().id
+        compose.onNodeWithText(checking).assertExists()
+        state = UpdateState.Available(release)
+        compose.onNodeWithText("Small fixes and a new updater.", substring = true).assertExists()
+        compose.onNodeWithText(checking).assertDoesNotExist()
+        assertEquals(dialog, compose.onNode(isDialog()).fetchSemanticsNode().id)
     }
 }

@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.common.inertWhile
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
@@ -98,14 +99,15 @@ fun MessageMenu(
     anchor: Rect? = null,
     onMoreReactions: (String) -> Unit = {},
     onInfo: (String) -> Unit = {},
+    appear: Animatable<Float, AnimationVector1D> = rememberAppear(),
+    closing: Boolean = false,
     onDismiss: () -> Unit,
 ) {
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = !closing, onBack = onDismiss)
     fun run(action: (String) -> Unit): () -> Unit = {
         onDismiss()
         action(item.key)
     }
-    val appear = rememberAppear()
     val insets = WindowInsets.safeDrawing
     val pop = Modifier.popIn(appear, TransformOrigin(if (item.isOutgoing) 1f else 0f, 0.5f))
     val hasStrip = item.actions.canReact || item.actions.canRemoveReaction
@@ -114,13 +116,17 @@ fun MessageMenu(
             listOf(
                 { if (hasStrip) ReactionStrip(item, actions, onMoreReactions, onDismiss, pop) },
                 {
-                    Box(Modifier.verticalScroll(rememberScrollState()), propagateMinConstraints = true) {
+                    // closing, the row's own bubble is back under this copy, which fades into it
+                    Box(
+                        Modifier.graphicsLayer { alpha = if (closing) appear.value else 1f }.verticalScroll(rememberScrollState()),
+                        propagateMinConstraints = true,
+                    ) {
                         Bubble(item, actions, voice)
                     }
                 },
                 { MenuActions(item, actions, ::run, onInfo, pop) },
             ),
-        modifier = Modifier.menuScrim(appear, onDismiss),
+        modifier = Modifier.inertWhile(closing).menuScrim(appear, closing, onDismiss),
     ) { (stripMeasurables, bubbleMeasurables, actionMeasurables), constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
@@ -206,6 +212,26 @@ fun MessageMenu(
     }
 }
 
+/**
+ * Draws the menu of [value], and after it is null the last one until it has faded out: [content] gets the way in or out and
+ * whether it is closing. Telegram's `ActionBarPopupWindow` takes 150 ms to go (dismissAnimationDuration).
+ */
+@Composable
+internal fun <T : Any> MenuHost(value: T?, content: @Composable (T, Animatable<Float, AnimationVector1D>, Boolean) -> Unit) {
+    val appear = remember { Animatable(0f) }
+    var shown by remember { mutableStateOf(value) }
+    if (value != null) shown = value
+    LaunchedEffect(value != null) {
+        if (value != null) {
+            appear.animateTo(1f, tween(AppearMillis, easing = EaseOutQuint))
+        } else {
+            appear.animateTo(0f, tween(DismissMillis))
+            shown = null
+        }
+    }
+    shown?.let { content(it, appear, value == null) }
+}
+
 @Composable
 private fun rememberAppear(): Animatable<Float, AnimationVector1D> {
     val appear = remember { Animatable(0f) }
@@ -224,9 +250,9 @@ private fun Modifier.popIn(appear: Animatable<Float, AnimationVector1D>, origin:
 
 /** Dims the whole screen and takes every touch on it: a tap only closes the menu. */
 @Composable
-private fun Modifier.menuScrim(appear: Animatable<Float, AnimationVector1D>, onDismiss: () -> Unit): Modifier {
+private fun Modifier.menuScrim(appear: Animatable<Float, AnimationVector1D>, closing: Boolean, onDismiss: () -> Unit): Modifier {
     // a finished swipe back would only close the menu and, below API 34, leave the chat where the finger let it go
-    BlockSwipeBack(true)
+    BlockSwipeBack(!closing)
     return fillMaxSize()
         .drawBehind { drawRect(Color.Black.copy(alpha = 0.4f * appear.value)) }
         .clickable(
@@ -251,20 +277,25 @@ class SendMenuState {
  * overlay's coordinates, read while placing: the menu follows the button when the keyboard moves it.
  */
 @Composable
-fun SendMenu(anchor: () -> Rect, onSchedule: () -> Unit, onDismiss: () -> Unit) {
-    BackHandler(onBack = onDismiss)
+fun SendMenu(
+    anchor: () -> Rect,
+    onSchedule: () -> Unit,
+    appear: Animatable<Float, AnimationVector1D> = rememberAppear(),
+    closing: Boolean = false,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(enabled = !closing, onBack = onDismiss)
     val swipeBack = LocalSwipeBack.current
-    DisposableEffect(swipeBack) {
-        swipeBack?.backBeforeKeyboard = true
+    DisposableEffect(swipeBack, closing) {
+        swipeBack?.backBeforeKeyboard = !closing
         onDispose { swipeBack?.backBeforeKeyboard = false }
     }
-    val appear = rememberAppear()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val insets = WindowInsets.safeDrawing
     Layout(
         content = {
             // behind the menu, not around it: a tap on the menu's own padding does not close it
-            Spacer(Modifier.menuScrim(appear, onDismiss))
+            Spacer(Modifier.menuScrim(appear, closing, onDismiss))
             MenuSurface(Modifier.popIn(appear, TransformOrigin(if (rtl) 0f else 1f, 1f)).width(IntrinsicSize.Max)) {
                 MenuEntry(R.drawable.ic_schedule_24dp, R.string.tatrak_scheduled_menu) {
                     onDismiss()
@@ -272,7 +303,7 @@ fun SendMenu(anchor: () -> Rect, onSchedule: () -> Unit, onDismiss: () -> Unit) 
                 }
             }
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().inertWhile(closing),
     ) { (scrimMeasurable, menuMeasurable), constraints ->
         val scrim = scrimMeasurable.measure(constraints)
         val menu = menuMeasurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -371,6 +402,7 @@ private fun MenuActions(
 }
 
 private const val AppearMillis = 250
+private const val DismissMillis = 150
 
 @Composable
 private fun ReactionStrip(item: MessageItem, actions: ChatActions, onMore: (String) -> Unit, onDismiss: () -> Unit, modifier: Modifier) {

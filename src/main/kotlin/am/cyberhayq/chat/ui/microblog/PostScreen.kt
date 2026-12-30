@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.microblog
 
 import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.ui.common.fadesIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,7 +84,8 @@ internal fun PostScreen(
                 null -> Unit
             }
             when (state.phase) {
-                PostViewModel.Phase.Binding, PostViewModel.Phase.Loading -> CircularProgressIndicator()
+                PostViewModel.Phase.Binding, PostViewModel.Phase.Loading ->
+                    state.copy?.let { PostText(it, state.selected?.uuid) } ?: CircularProgressIndicator(Modifier.fadesIn(false))
                 PostViewModel.Phase.Confirm -> {
                     Text(stringResource(R.string.tatrak_blog_confirm))
                     if (choosingAmongAccounts || state.selected == null) {
@@ -114,11 +116,7 @@ internal fun PostScreen(
                 PostViewModel.Phase.AccountUnavailable -> Text(stringResource(R.string.tatrak_blog_reader_unavailable))
                 PostViewModel.Phase.Offline -> Text(stringResource(R.string.tatrak_blog_offline))
                 PostViewModel.Phase.Result -> when (val result = state.result) {
-                    is PostResult.Content -> {
-                        result.title?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
-                        PostBody(result, state.selected?.uuid)
-                        if (result.edited) Text(stringResource(R.string.tatrak_blog_edited), style = MaterialTheme.typography.bodySmall)
-                    }
+                    is PostResult.Content -> PostText(result, state.selected?.uuid)
                     is PostResult.Failure -> Text(stringResource(result.message()))
                     null -> Unit
                 }
@@ -156,6 +154,13 @@ private fun AlertsMenu(alerts: Boolean?, onAlerts: (Boolean?) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun PostText(post: PostResult.Content, account: String?) {
+    post.title?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
+    PostBody(post, account)
+    if (post.edited) Text(stringResource(R.string.tatrak_blog_edited), style = MaterialTheme.typography.bodySmall)
 }
 
 private val AUTHOR_PHASES = setOf(PostViewModel.Phase.Loading, PostViewModel.Phase.Result, PostViewModel.Phase.Offline)

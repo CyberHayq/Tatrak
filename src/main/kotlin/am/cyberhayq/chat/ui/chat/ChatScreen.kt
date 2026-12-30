@@ -29,6 +29,9 @@ import am.cyberhayq.chat.ui.chatlist.LocalHeaderPills
 import am.cyberhayq.chat.ui.chatlist.PieceInset
 import am.cyberhayq.chat.ui.chatlist.PresenceDot
 import am.cyberhayq.chat.ui.chatlist.TatrakAppBar
+import am.cyberhayq.chat.ui.common.BAR_FADE_MS
+import am.cyberhayq.chat.ui.common.BarFade
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.RectangleShape
@@ -38,15 +41,22 @@ import am.cyberhayq.chat.ui.theme.rememberStringPreference
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Stable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseIn
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.EaseOutQuint
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
@@ -80,6 +90,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -536,11 +547,16 @@ fun ChatScreen(
                     ?.let { (if (dark) it.night else it.day)[0] }
             CompositionLocalProvider(LocalWallpaperTint provides tint) {
                 val header = @Composable {
-                    if (selecting) {
-                        val oldestFirst = selected.asReversed()
+                    // here, not in the two bars: while they fade both are composed. The preview's dialog sits over the list,
+                    // which owns the status bar; its dispose would reset it
+                    if (!preview) StatusBarIcons(dark = TatrakTheme.chatColors.topBar.luminance() > 0.5f)
+                    val lastSelected = remember { arrayOf(selected) }
+                    if (selecting) lastSelected[0] = selected
+                    val oldestFirst = lastSelected[0].asReversed()
+                    BarFade(selecting) { bySelection -> if (bySelection) {
                         fun keys(can: (MessageActions) -> Boolean) = oldestFirst.filter { can(it.actions) }.map { it.key }.takeIf { it.isNotEmpty() }
                         SelectionBar(
-                            count = selected.size,
+                            count = oldestFirst.size,
                             onClose = { selection = emptyList() },
                             onCopy = keys { it.canCopy }?.let { { actions.copyMessages(it); selection = emptyList() } },
                             onForward = keys { it.canShare }?.let { { actions.forwardMessages(it); selection = emptyList() } },
@@ -553,7 +569,7 @@ fun ChatScreen(
                         )
                     } else {
                         ChatTopBar(state.header, state.composer.encryption, actions, preview) { wallpaperOpen = true }
-                    }
+                    } }
                 }
                 // read through a State, so a new message does not make a new onMenu and recompose every row
                 val headerState = rememberUpdatedState(state.header)
@@ -615,14 +631,14 @@ fun ChatScreen(
                                     FloatingTopBar(backdrop, content = header)
                                     if (!preview) VoiceBar(voiceBar, voiceBarActions, backdrop)
                                     // Telegram 13's pinned bar: 7 dp from the sides and under the header glass
-                                    state.banner?.let { ChatBannerBar(it, state.blockMenu, actions, Modifier.sideInsets().padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset), floating = true, backdrop) }
+                                    ChangeVisibility(state.banner) { ChatBannerBar(it, state.blockMenu, actions, Modifier.sideInsets().padding(start = 7.dp, end = 7.dp, top = 7.dp - PieceInset), floating = true, backdrop) }
                                 } else {
                                     ClassicBars(backdrop) {
                                         header()
                                         if (!preview) VoiceBar(voiceBar, voiceBarActions)
                                     }
                                     // its own glass, in its own colour, under the bar's
-                                    state.banner?.takeIf { !preview }?.let { ChatBannerBar(it, state.blockMenu, actions, backdrop = backdrop) }
+                                    ChangeVisibility(state.banner.takeIf { !preview }) { ChatBannerBar(it, state.blockMenu, actions, backdrop = backdrop) }
                                 }
                             }
                         },
@@ -660,7 +676,7 @@ fun ChatScreen(
                         header()
                         if (!preview) VoiceBar(voiceBar, voiceBarActions)
                         // above the list, not over it: a banner that wraps to two lines pushes the messages down
-                        state.banner?.takeIf { !preview }?.let { ChatBannerBar(it, state.blockMenu, actions) }
+                        ChangeVisibility(state.banner.takeIf { !preview }) { ChatBannerBar(it, state.blockMenu, actions) }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             messages(null)
                             ChatNotice(notice, onNoticeShown, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
@@ -671,11 +687,11 @@ fun ChatScreen(
             }
             val open = menu.value
             val menuItem = open?.let { (key) -> state.items.firstOrNull { it.key == key } as? MessageItem }
-            if (open != null && menuItem != null) {
-                MessageMenu(menuItem, state.header.isGroup, actions, voice, anchor = open.second, onMoreReactions = { reactingTo = it }, onInfo = { infoFor = it }) { menu.value = null }
+            MenuHost(menuItem?.let { it to open.second }) { (item, anchor), appear, closing ->
+                MessageMenu(item, state.header.isGroup, actions, voice, anchor, { reactingTo = it }, { infoFor = it }, appear, closing) { menu.value = null }
             }
-            if (sendMenu.open) {
-                SendMenu(anchor = { bounds(screen[0], sendMenu.button) }, onSchedule = actions::scheduleMessage) { sendMenu.open = false }
+            MenuHost(Unit.takeIf { sendMenu.open }) { _, appear, closing ->
+                SendMenu({ bounds(screen[0], sendMenu.button) }, actions::scheduleMessage, appear, closing) { sendMenu.open = false }
             }
         }
     }
@@ -743,8 +759,6 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
     // same header as the chat list (Telegram's default day theme: white bar, dark text)
     val bar = TatrakTheme.chatColors
     val onBar = bar.onTopBar
-    // the preview's dialog sits over the list, which owns the status bar; its dispose would reset it
-    if (!preview) StatusBarIcons(dark = bar.topBar.luminance() > 0.5f)
     var menuOpen by remember { mutableStateOf(false) }
     var encryptionOpen by remember { mutableStateOf(false) }
     // floating header: the chat title pill fills the room between the back button and the actions (owner, 2026-12-02); 17.5 / 13.5 sp
@@ -795,7 +809,16 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (header.subtitle != null || header.account != null) {
+                    // the line leaves with its last text; Telegram's title moves over 320 ms as well (ChatAvatarContainer)
+                    val line = header.subtitle != null || header.account != null
+                    val last = remember { arrayOf(header) }
+                    if (line) last[0] = header
+                    AnimatedVisibility(
+                        line,
+                        enter = fadeIn(SubtitleSpec) + expandVertically(tween(SUBTITLE_MS, easing = EaseOutQuint)),
+                        exit = fadeOut(SubtitleSpec) + shrinkVertically(tween(SUBTITLE_MS, easing = EaseOutQuint)),
+                    ) {
+                        val header = last[0]
                         val size = if (pill) 13.5.sp else 14.sp
                         // "tester · online": each part ellipsized on its own, so a long account name never hides the status
                         Row {
@@ -810,15 +833,16 @@ private fun ChatTopBar(header: ChatHeader, encryption: Int?, actions: ChatAction
                                 )
                                 if (header.subtitle != null) Text(" · ", fontSize = size, color = bar.onTopBarMuted, maxLines = 1)
                             }
-                            header.subtitle?.let {
-                                Text(
-                                    it,
-                                    fontSize = size,
-                                    color = if (header.subtitleActive) MaterialTheme.colorScheme.primary else bar.onTopBarMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
+                            header.subtitle?.let { subtitle ->
+                                Crossfade(subtitle to header.subtitleActive, Modifier.weight(1f, fill = false), SubtitleSpec, "subtitle") { (text, active) ->
+                                    Text(
+                                        text,
+                                        fontSize = size,
+                                        color = if (active) MaterialTheme.colorScheme.primary else bar.onTopBarMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1035,7 +1059,7 @@ private fun MessageList(
                 val index = currentItems.indexOfFirst { it.key == key }
                 if (index >= 0) {
                     scope.launch {
-                        listState.animateScrollToItem(index)
+                        listState.animateToCenter(index, padded)
                         flash.run(key)
                     }
                 }
@@ -1081,6 +1105,14 @@ private fun MessageList(
             }
         }
         val selectionSet = remember(selection) { selection.toHashSet() }
+        // Telegram: 200 ms, easing out on the way in and in on the way out
+        val selectMode = animateFloatAsState(
+            if (selection.isEmpty()) 0f else 1f,
+            tween(BAR_FADE_MS, easing = if (selection.isEmpty()) EaseIn else EaseOut),
+            label = "selection",
+        )
+        val checks by remember { derivedStateOf { selectMode.value > 0f } }
+        val selectProgress = remember { { selectMode.value } }
         CompositionLocalProvider(LocalOpenMessage provides openMessage) {
             LazyColumn(
                 state = listState,
@@ -1113,6 +1145,8 @@ private fun MessageList(
                                 modifier = Modifier.animateItem().then(flash.modifier(item.key)).then(if (preview) Modifier.previewSpeech(previewSpeech(item)) else Modifier),
                                 selecting = selection.isNotEmpty(),
                                 selected = item.key in selectionSet,
+                                checks = checks || selection.isNotEmpty(),
+                                selectProgress = selectProgress,
                                 onReactors = onReactors,
                             )
                         is DateItem -> DateChip(item.day, Modifier.animateItem().padding(vertical = 6.dp))
@@ -1153,11 +1187,9 @@ private fun MessageList(
             AnimatedVisibility(visible = showFab, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                 ScrollToBottomButton(state.unreadCount) {
                     scope.launch {
-                        if (listState.firstVisibleItemIndex > 30) {
-                            listState.scrollToItem(0)
-                        } else {
-                            listState.animateScrollToItem(0)
-                        }
+                        // from far away: a jump near the end, then the same slide
+                        if (listState.firstVisibleItemIndex > 30) listState.scrollToItem(10)
+                        listState.animateScrollToItem(0)
                     }
                 }
             }
@@ -1172,9 +1204,23 @@ private fun MessageList(
  */
 private suspend fun LazyListState.centerOn(index: Int, padded: Boolean) {
     scrollToItem(index)
-    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val middle = ((layoutInfo.shownHeight(padded) - item.size) / 2f).coerceAtLeast(0f)
-    scrollBy(item.offset - middle)
+    fromCenter(index, padded)?.let { scrollBy(it) }
+}
+
+/** [centerOn] for a jump to a quoted message, which moves there. The size of a row not laid out yet is a guess, corrected on arrival. */
+private suspend fun LazyListState.animateToCenter(index: Int, padded: Boolean) {
+    if (fromCenter(index, padded) == null) {
+        val rows = layoutInfo.visibleItemsInfo
+        val size = if (rows.isEmpty()) 0 else rows.sumOf { it.size } / rows.size
+        animateScrollToItem(index, -((layoutInfo.shownHeight(padded) - size) / 2).coerceAtLeast(0))
+    }
+    fromCenter(index, padded)?.let { animateScrollBy(it) }
+}
+
+/** How far row [index] is from the middle of what a reader sees; null while it is not laid out. */
+private fun LazyListState.fromCenter(index: Int, padded: Boolean): Float? {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return null
+    return item.offset - ((layoutInfo.shownHeight(padded) - item.size) / 2f).coerceAtLeast(0f)
 }
 
 /**
@@ -1281,6 +1327,9 @@ private fun previewSpeech(item: MessageItem): String {
         .filterNot { it.isNullOrEmpty() }
         .joinToString(", ")
 }
+
+private const val SUBTITLE_MS = 320
+private val SubtitleSpec = tween<Float>(SUBTITLE_MS, easing = EaseOutQuint)
 
 /** Keeps the newest message in view when it arrives while the user is at the bottom. */
 @Composable
@@ -1476,16 +1525,18 @@ private fun JumpButton(count: Int, description: String?, onClick: () -> Unit, co
         ) {
             Box(contentAlignment = Alignment.Center) { content() }
         }
-        if (count > 0) {
+        val last = remember { intArrayOf(count) }
+        if (count > 0) last[0] = count
+        val badge = last[0]
+        AnimatedVisibility(count > 0, Modifier.align(Alignment.TopCenter), scaleIn() + fadeIn(), scaleOut() + fadeOut()) {
             Text(
-                if (count > 999) "999+" else count.toString(),
+                if (badge > 999) "999+" else badge.toString(),
                 color = contentOn(TatrakTheme.chatColors.unreadBadge),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 modifier =
-                    Modifier.align(Alignment.TopCenter)
-                        .widthIn(min = 22.dp)
+                    Modifier.widthIn(min = 22.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .background(TatrakTheme.chatColors.unreadBadge)
                         .padding(horizontal = 6.dp, vertical = 2.dp),

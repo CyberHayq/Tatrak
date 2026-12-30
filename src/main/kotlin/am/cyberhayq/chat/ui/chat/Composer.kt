@@ -37,6 +37,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import am.cyberhayq.chat.ui.commands.CommandsButton
 import am.cyberhayq.chat.ui.commands.LocalCommandsButton
+import am.cyberhayq.chat.ui.common.ChangeFade
+import am.cyberhayq.chat.ui.common.ChangeVisibility
+import am.cyberhayq.chat.ui.common.changeProgress
+import am.cyberhayq.chat.ui.common.fadesIn
+import am.cyberhayq.chat.ui.common.inertWhile
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -153,6 +158,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import am.cyberhayq.chat.ui.theme.rememberPreference
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import eu.siacs.conversations.AppSettings
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -264,7 +271,14 @@ fun Composer(
     val panelShown = shown != KeyboardPanel.NONE && !recActive && composer.canWrite && !composer.requiresClassic
     val panelPx = if (keyboardPx > 0) keyboardPx else with(density) { 280.dp.roundToPx() }
     val panelHeight = with(density) { panelPx.toDp() }
-    val insets = remember(ime, nav, panelShown, panelPx) { ComposerInsets(ime, nav, if (panelShown) panelPx else 0) }
+    // at once also under a held mic (a composer that moves counts as a slide of the finger) and in a private message
+    val panelOpen = panelProgress(panelShown) { recActive || privateTo != null || ime.getBottom(density) > nav.getBottom(density) }
+    val panelDrawn by remember(panelOpen) { derivedStateOf { panelOpen() > 0f } }
+    val insets = remember(ime, nav, panelOpen, panelPx) { ComposerInsets(ime, nav) { (panelPx * panelOpen()).roundToInt() } }
+    // the panel sliding away is still the one that was open
+    val lastPanel = remember { arrayOf(shown) }
+    if (shown != KeyboardPanel.NONE) lastPanel[0] = shown
+    val drawn = lastPanel[0]
     // a pick closes the panel without the keyboard: the camera, picker or map opens over the chat
     fun picked(action: () -> Unit): () -> Unit = {
         panel = KeyboardPanel.NONE
@@ -274,7 +288,7 @@ fun Composer(
     val glass = LocalGlassBars.current
     val panelFill = if (pills || glass) colors.surfaceContainer else colors.surface
     val panelContent: @Composable () -> Unit = {
-        if (shown == KeyboardPanel.ATTACH) {
+        if (drawn == KeyboardPanel.ATTACH) {
             AttachPanel(
                 panelHeight,
                 picked(actions::takePhoto),
@@ -297,7 +311,7 @@ fun Composer(
         )
     if (pills) {
         val fill = if (LocalFloatingBars.current) floatingPill(backdrop?.mode ?: BarBlur.OFF) else colors.surfaceContainer
-        SlateComposer(composer, input, onInputChange, contextPanels(composer, reply, privateTo, actions, scheduled, onScheduled), actions, recording, modifier, previews, panel, onPanel, panelShown, panelContent, insets, focus, mentions, newest, fill, backdrop, privateTo != null, sendMenu)
+        SlateComposer(composer, input, onInputChange, contextPanels(composer, reply, privateTo, actions, scheduled, onScheduled), actions, recording, modifier, previews, panel, onPanel, (Modifier.panelSlide(panelOpen).inertWhile(!panelShown)).takeIf { panelShown || panelDrawn }, panelContent, insets, focus, mentions, newest, fill, backdrop, privateTo != null, sendMenu)
         return
     }
     // glass bars: the same full-width panel, glass over the messages running under it (no rim, as Telegram's input panel)
@@ -306,11 +320,13 @@ fun Composer(
         modifier = modifier.fillMaxWidth().outerShadow(3.dp, RectangleShape).glassBackdrop(backdrop, RectangleShape, rim = false),
     ) {
         Column(Modifier.windowInsetsPadding(insets)) {
-            if (mentions != null) {
-                MentionList(mentions, actions)
-                HorizontalDivider(color = colors.outlineVariant)
+            ChangeVisibility(mentions) {
+                Column {
+                    MentionList(it, actions)
+                    HorizontalDivider(color = colors.outlineVariant)
+                }
             }
-            contextPanels(composer, reply, privateTo, actions, scheduled, onScheduled)?.invoke()
+            ContextPanels(contextPanels(composer, reply, privateTo, actions, scheduled, onScheduled)) { it() }
             when {
                 composer.requiresClassic -> Notice(stringResource(R.string.tatrak_chat_pgp_notice), actions)
                 !composer.canWrite ->
@@ -325,7 +341,7 @@ fun Composer(
                     val rec by recording.collectAsState()
                     InputRow(composer, input, onInputChange, actions, rec, panel, previews, onPanel, focus, mentions, newest, privateTo != null, sendMenu)
                     // opaque also over glass, as Slate's panel
-                    if (panelShown) Box(Modifier.background(panelFill)) { panelContent() }
+                    if (panelShown || panelDrawn) Box(Modifier.panelSlide(panelOpen).inertWhile(!panelShown).background(panelFill)) { panelContent() }
                     BlockSwipeBack(panel != KeyboardPanel.NONE || rec.active)
                 }
             }
@@ -370,7 +386,8 @@ private fun SlateComposer(
     previews: List<String>,
     panel: KeyboardPanel,
     onPanel: (KeyboardPanel) -> Unit,
-    panelShown: Boolean,
+    /** Null: no panel. */
+    panelModifier: Modifier?,
     panelContent: @Composable () -> Unit,
     insets: WindowInsets,
     focus: FocusRequester,
@@ -393,7 +410,7 @@ private fun SlateComposer(
     val inputShape = RoundedCornerShape(if (floating) InputRadius * corners else 28.dp)
     val block = RoundedCornerShape(if (floating) InputRadius * corners else 16.dp)
     Column(modifier.fillMaxWidth().windowInsetsPadding(insets)) {
-        if (mentions != null) {
+        ChangeVisibility(mentions) {
             // opaque, unlike the other pills: a blurred bubble behind the list showed as a white band across the names (owner, 2026-12-04)
             Surface(
                 color = fill.copy(alpha = 1f),
@@ -401,15 +418,15 @@ private fun SlateComposer(
                 shadowElevation = 3.dp,
                 modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp),
             ) {
-                MentionList(mentions, actions)
+                MentionList(it, actions)
             }
         }
-        if (contextPanel != null) {
+        ContextPanels(contextPanel) { panel ->
             Surface(
                 color = fill,
                 shape = block,
                 modifier = Modifier.fillMaxWidth().padding(start = side, end = side, bottom = 6.dp).outerShadow(3.dp, block).glassBackdrop(backdrop, block),
-                content = contextPanel,
+                content = panel,
             )
         }
         Surface(
@@ -434,10 +451,10 @@ private fun SlateComposer(
                 }
             }
         }
-        if (panelShown) {
+        if (panelModifier != null) {
             // floating: Telegram's panel under the keyboard island, 29 dp corners
             val top = if (floating) 29.dp * corners else 16.dp
-            Surface(color = pill, shape = RoundedCornerShape(topStart = top, topEnd = top), modifier = Modifier.fillMaxWidth(), content = panelContent)
+            Surface(color = pill, shape = RoundedCornerShape(topStart = top, topEnd = top), modifier = panelModifier.fillMaxWidth(), content = panelContent)
         }
     }
 }
@@ -531,14 +548,17 @@ private fun InputRow(
             onPanel(target)
         }
     }
+    // the field and its buttons fade back in after a recording
+    val typing = changeProgress(!recording.active, 150)
+    val typed = Modifier.graphicsLayer { alpha = typing() }
     Column {
-        if (previews.isNotEmpty() && !recording.active) PreviewStrip(previews, actions, Modifier.fillMaxWidth())
+        ChangeVisibility(previews.takeIf { it.isNotEmpty() && !recording.active }) { PreviewStrip(it, actions, Modifier.fillMaxWidth()) }
         Row(
             verticalAlignment = Alignment.Bottom,
             modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(end = 2.dp),
         ) {
             if (recording.active) {
-                RecordingIndicator(recording, locked, slide, actions, Modifier.weight(1f))
+                RecordingIndicator(recording, locked, slide, actions, Modifier.weight(1f).fadesIn(atOnce = false))
             } else {
                 // the chat's ad-hoc commands (XEP-0050): Telegram's bot menu pill, an icon once typing starts
                 val openCommands = LocalCommandsButton.current
@@ -553,13 +573,14 @@ private fun InputRow(
                     )
                 }
                 val emojiOpen = panel == KeyboardPanel.EMOJI
-                IconButton(onClick = { toggle(KeyboardPanel.EMOJI) }, modifier = Modifier.padding(bottom = 1.dp)) {
-                    Icon(
-                        painterResource(if (emojiOpen) R.drawable.ic_keyboard_24dp else R.drawable.tatrak_ic_emoji_24dp),
-                        contentDescription =
-                            stringResource(if (emojiOpen) R.string.tatrak_chat_keyboard else R.string.tatrak_chat_emoji),
-                        tint = colors.onSurfaceVariant,
-                    )
+                IconButton(onClick = { toggle(KeyboardPanel.EMOJI) }, modifier = Modifier.padding(bottom = 1.dp).then(typed)) {
+                    ChangeFade(emojiOpen, 200) { open ->
+                        Icon(
+                            painterResource(if (open) R.drawable.ic_keyboard_24dp else R.drawable.tatrak_ic_emoji_24dp),
+                            contentDescription = stringResource(if (open) R.string.tatrak_chat_keyboard else R.string.tatrak_chat_emoji),
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             val interactions = remember { MutableInteractionSource() }
@@ -568,7 +589,7 @@ private fun InputRow(
             LaunchedEffect(pressed) { if (pressed) onPanel(KeyboardPanel.NONE) }
             // kept at zero width under a recording: dropping the field would drop the focus and the
             // keyboard, and the composer falling under the held mic counted as a slide up to the lock
-            Box(if (recording.active) Modifier.width(0.dp).clearAndSetSemantics {} else Modifier.weight(1f)) {
+            Box(if (recording.active) Modifier.width(0.dp).clearAndSetSemantics {} else Modifier.weight(1f).then(typed)) {
                 BasicTextField(
                     value = input,
                     // typing into the hidden field would turn the mic into Send and end the recording
@@ -634,7 +655,7 @@ private fun InputRow(
                 )
             }
             if (!recording.active && !editing && !textOnly) {
-                IconButton(onClick = { toggle(KeyboardPanel.ATTACH) }, modifier = Modifier.padding(bottom = 1.dp)) {
+                IconButton(onClick = { toggle(KeyboardPanel.ATTACH) }, modifier = Modifier.padding(bottom = 1.dp).then(typed)) {
                     Icon(
                         painterResource(R.drawable.ic_attach_file_24dp),
                         contentDescription = stringResource(R.string.tatrak_chat_attach),
@@ -701,13 +722,20 @@ private fun SendButton(editing: Boolean, schedulable: Boolean, menu: SendMenuSta
  * surface does not clip it.
  */
 @Composable
-private fun LockHint(lift: Float, lockPx: Float) {
+private fun LockHint(active: Boolean, lift: Float, lockPx: Float, onGone: () -> Unit) {
     val density = LocalDensity.current
     val base = with(density) { (48 + 12).dp.roundToPx() }
     val smooth by animateFloatAsState(lift, spring(stiffness = Spring.StiffnessMedium), label = "lift")
     val travel = (smooth * lockPx * 0.5f).roundToInt()
     val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium)) }
+    LaunchedEffect(active) {
+        if (active) {
+            appear.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium))
+        } else {
+            appear.animateTo(0f, tween(150))
+            onGone()
+        }
+    }
     Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, -(base + travel))) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -756,7 +784,9 @@ private fun MicButton(recording: VoiceRecording, actions: ChatActions, onSlide: 
     // how far the finger has gone towards the lock, 0..1, for the floating hint
     var lift by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(active) { if (!active) lift = 0f }
-    if (active) LockHint(lift, lockPx)
+    var lockHint by remember { mutableStateOf(false) }
+    if (active) lockHint = true
+    if (lockHint) LockHint(active, lift, lockPx) { lockHint = false }
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -1265,6 +1295,24 @@ private val RecordingRed = Color(0xFFE53935)
 private const val HoldMillis = 250L
 private const val MinRecordingMillis = 1000L
 
+/**
+ * The [panels] slide up from behind the input and back down, the last ones staying drawn on the way out. The default spring
+ * is the composer's own height and `animateItem`'s, so a reply sent moves the messages in step (Telegram: 250 ms).
+ */
+@Composable
+private fun ContextPanels(panels: (@Composable () -> Unit)?, content: @Composable (@Composable () -> Unit) -> Unit) {
+    val last = remember { arrayOf(panels) }
+    if (panels != null) last[0] = panels
+    AnimatedVisibility(
+        panels != null,
+        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+        modifier = Modifier.inertWhile(panels == null),
+    ) {
+        last[0]?.let { content(it) }
+    }
+}
+
 /** The scheduled panel above [contextPanels]' panels. */
 private fun contextPanels(
     composer: ComposerInfo,
@@ -1277,7 +1325,7 @@ private fun contextPanels(
     val panels = contextPanels(composer, reply, privateTo, actions)
     if (scheduled.isEmpty()) return panels
     return {
-        Column {
+        Column(Modifier.animateContentSize()) {
             ScheduledPanel(scheduled, onScheduled)
             panels?.invoke()
         }
@@ -1325,7 +1373,7 @@ private fun contextPanels(composer: ComposerInfo, reply: ReplyPreview?, privateT
 }
 
 @Composable
-private fun ContextPanel(
+internal fun ContextPanel(
     icon: Int,
     title: String,
     text: String,

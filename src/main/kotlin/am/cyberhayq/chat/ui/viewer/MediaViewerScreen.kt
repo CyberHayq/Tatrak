@@ -1,10 +1,11 @@
 package am.cyberhayq.chat.ui.viewer
 
+import androidx.compose.ui.platform.LocalDensity
 import am.cyberhayq.chat.ui.theme.rememberPreference
 import androidx.compose.runtime.SideEffect
 import androidx.preference.PreferenceManager
 import android.graphics.Bitmap
-import android.graphics.drawable.Animatable
+import android.graphics.drawable.Animatable as MovingDrawable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import android.view.Surface
@@ -17,15 +18,29 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.storage.media.MediaFile
+import am.cyberhayq.chat.ui.common.ChangeFade
+import am.cyberhayq.chat.ui.common.MediaPlaces
+import am.cyberhayq.chat.ui.common.inertWhile
+import androidx.activity.compose.BackHandler
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -66,6 +81,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -81,16 +98,28 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -113,8 +142,12 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import eu.siacs.conversations.R
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -179,7 +212,8 @@ internal object VideoAutoplay {
 
 /**
  * Tatrak: the full-screen photo and video viewer. Swipe sideways through the chat's media, pinch or
- * double-tap to zoom, swipe down to close, tap to show or hide the bars.
+ * double-tap to zoom, swipe down to close, tap to show or hide the bars. As in Telegram the picture grows out of its
+ * thumbnail and goes back into it in 200 ms ([MediaPlaces]); without one on screen it fades in and leaves over the edge.
  */
 @Composable
 fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modifier = Modifier) {
@@ -193,57 +227,173 @@ fun MediaViewerScreen(state: ViewerState, actions: ViewerActions, modifier: Modi
     var chrome by rememberSaveable { mutableStateOf(true) }
     var dragY by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
+    var opened by rememberSaveable { mutableStateOf(false) }
+    var closing by rememberSaveable { mutableStateOf(false) }
+    /** 0: in its thumbnail's place, 1: full screen. */
+    val shown = remember { Animatable(if (opened && !closing) 1f else 0f) }
+    var place by remember { mutableStateOf(if (opened || closing) null else MediaPlaces.find(state.items[state.start].key)) }
+    // the current page's picture: kept when the gallery loads round it, and its shape is what flies
+    val kept = remember { mutableStateOf<Pair<String, ViewerImage>?>(null) }
+    LaunchedEffect(Unit) {
+        // built anew half way out: nothing is left to show
+        if (closing) return@LaunchedEffect actions.close()
+        if (opened) return@LaunchedEffect
+        shown.animateTo(1f, tween(FLIGHT_MS, easing = AccelerateDecelerate))
+        opened = true
+    }
     // the list grows from the tapped item to the whole chat once loaded: start over on that page
     val pager =
         key(state.items.size, state.start) {
             rememberPagerState(initialPage = state.start.coerceIn(0, state.items.lastIndex)) { state.items.size }
         }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val currentKey = state.items[pager.currentPage.coerceIn(0, state.items.lastIndex)].key
+    val latestKey by rememberUpdatedState(currentKey)
+    val latestPager by rememberUpdatedState(pager)
+    val close = remember {
+        {
+            if (!closing) {
+                closing = true
+                scope.launch {
+                    // between two pictures neither has a place to go back to
+                    place = if (latestPager.currentPageOffsetFraction != 0f) null else MediaPlaces.find(latestKey)
+                    val flyOff = place == null && dragY != 0f
+                    shown.animateTo(0f, tween(FLIGHT_MS, easing = if (flyOff) FastOutLinearInEasing else AccelerateDecelerate))
+                    MediaPlaces.taken = null
+                    actions.close()
+                }
+            }
+        }
+    }
+    BackHandler(enabled = !closing) { close() }
+    LifecycleStartEffect(currentKey) {
+        if (!closing) MediaPlaces.taken = currentKey
+        onStopOrDispose { MediaPlaces.taken = null }
+    }
+    val origin = remember { arrayOf(Offset.Zero) }
+    BoxWithConstraints(modifier.fillMaxSize().onPlaced { origin[0] = it.positionOnScreen() }) {
         val height = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val flight = {
+            place?.let {
+                val picture = kept.value?.takeIf { (key) -> key == latestKey }?.second
+                flight(it, origin[0], Size(constraints.maxWidth.toFloat(), height), aspectOf(picture, it.bitmap), dragY, shown.value)
+            }
+        }
+        val flick = with(LocalDensity.current) { DISMISS_FLICK.toPx() }
         val dismiss =
-            remember(height) {
+            remember(height, flick) {
+                var returning: Job? = null
+                fun back(speed: Float) {
+                    returning = scope.launch { animate(dragY, 0f, speed, spring(stiffness = Spring.StiffnessMediumLow)) { v, _ -> dragY = v } }
+                }
                 Dismiss(
-                    drag = { dy -> dragY += dy },
-                    release = {
-                        if (abs(dragY) > height * DISMISS_FRACTION) {
-                            actions.close()
-                        } else {
-                            scope.launch { animate(dragY, 0f) { v, _ -> dragY = v } }
-                        }
+                    drag = { dy ->
+                        returning?.cancel()
+                        dragY += dy
                     },
-                    cancel = { scope.launch { animate(dragY, 0f) { v, _ -> dragY = v } } },
+                    release = { speed ->
+                        // a flick counts only away from the photo's place, not on the way back to it
+                        if (abs(dragY) > height * DISMISS_FRACTION || abs(speed) > flick && speed * dragY > 0f) close() else back(speed)
+                    },
+                    cancel = { back(0f) },
+                    closing = { closing },
                 )
             }
-        val fade = (1f - abs(dragY) / (height * 0.6f)).coerceIn(0f, 1f)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fade)))
+        // read while drawing: a drag moves the page without composing it again
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = shown.value * (1f - abs(dragY) / (height * 0.6f)).coerceIn(0f, 1f)) })
         HorizontalPager(
             state = pager,
             key = { state.items[it].key },
             beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxSize().graphicsLayer { translationY = dragY },
+            modifier =
+                Modifier.fillMaxSize()
+                    .inertWhile(closing)
+                    .drawWithContent {
+                        val now = if (shown.value < 1f) flight() else null
+                        if (now == null) drawContent()
+                        else clipPath(Path().apply { addRoundRect(RoundRect(now.clip, CornerRadius(now.radius))) }) { this@drawWithContent.drawContent() }
+                    }
+                    .graphicsLayer {
+                        val now = if (shown.value < 1f) flight() else null
+                        when {
+                            now != null -> {
+                                scaleX = now.scale
+                                scaleY = now.scale
+                                translationX = now.move.x
+                                translationY = now.move.y
+                            }
+                            // Telegram: a photo without a place leaves over the edge it was dragged to
+                            closing -> {
+                                alpha = shown.value
+                                translationY = lerp(if (dragY >= 0f) height else -height, dragY, shown.value)
+                            }
+                            else -> {
+                                alpha = shown.value
+                                translationY = dragY
+                            }
+                        }
+                    },
         ) { page ->
             val item = state.items[page]
             val current = pager.settledPage == page
             if (item.video) {
                 val first = opening && current && page == state.start
                 if (first) SideEffect { opening = false }
-                VideoPage(item, current, autoplay || first, chrome, actions, { chrome = !chrome }, dismiss)
+                VideoPage(item, current, autoplay || first, chrome && !closing, actions, { chrome = !chrome }, dismiss, kept)
             } else {
-                ImagePage(item, current, actions, { chrome = !chrome }, dismiss)
+                ImagePage(item, current, actions, { chrome = !chrome }, dismiss, kept)
             }
         }
-        val currentKey = state.items[pager.currentPage.coerceIn(0, state.items.lastIndex)].key
-        AnimatedVisibility(chrome && dragY == 0f, enter = fadeIn(), exit = fadeOut()) {
-            Chrome(currentKey, pager.currentPage + 1, state.items.size, actions)
+        val dragged by remember { derivedStateOf { dragY != 0f } }
+        val bars = chrome && !dragged && !closing
+        AnimatedVisibility(
+            bars,
+            Modifier.graphicsLayer { alpha = shown.value },
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Chrome(currentKey, pager.currentPage + 1, state.items.size, !bars, actions, close)
         }
     }
 }
 
-/** [release] when the finger lifts; [cancel] when the page's gestures go away mid-drag (playback failed): back, never close. */
-internal class Dismiss(val drag: (Float) -> Unit, val release: () -> Unit, val cancel: () -> Unit)
+/** Where the page is drawn on its way between the thumbnail and the full screen; [clip] in the screen's own coordinates. */
+internal class Flight(val scale: Float, val move: Offset, val clip: Rect, val radius: Float)
+
+/**
+ * [progress] 0: the picture ([aspect], fitted into [page]) covers the thumbnail as the thumbnail crops it; 1: the whole page,
+ * moved down by [dragY]. [origin]: the page's place on the screen.
+ */
+internal fun flight(place: MediaPlaces.Place, origin: Offset, page: Size, aspect: Float, dragY: Float, progress: Float): Flight {
+    val fitted = if (page.width / page.height > aspect) Size(page.height * aspect, page.height) else Size(page.width, page.width / aspect)
+    val bounds = place.bounds.translate(-origin)
+    val cover = maxOf(bounds.width / fitted.width, bounds.height / fitted.height)
+    val full = Rect(Offset((page.width - fitted.width) / 2f, (page.height - fitted.height) / 2f + dragY), fitted)
+    return Flight(
+        scale = lerp(cover, 1f, progress),
+        move = lerp(bounds.center - page.center, Offset(0f, dragY), progress),
+        clip = lerp(place.visible.translate(-origin), full, progress),
+        radius = lerp(place.radius, 0f, progress),
+    )
+}
+
+private fun aspectOf(image: ViewerImage?, thumbnail: Bitmap): Float {
+    val (width, height) =
+        when (image) {
+            is ViewerImage.Still -> image.bitmap.width to image.bitmap.height
+            is ViewerImage.Animated -> image.drawable.intrinsicWidth to image.drawable.intrinsicHeight
+            null -> 0 to 0
+        }
+    return if (width > 0 && height > 0) width.toFloat() / height else thumbnail.width.toFloat() / thumbnail.height
+}
+
+/**
+ * [release] when the finger lifts, with its speed down in px/s; [cancel] when the page's gestures go away mid-drag (playback failed): back, never close.
+ * [closing]: the viewer is on its way out, a zoomed page goes back to fit.
+ */
+internal class Dismiss(val drag: (Float) -> Unit, val release: (Float) -> Unit, val cancel: () -> Unit, val closing: () -> Boolean = { false })
 
 @Composable
-private fun Chrome(key: String, position: Int, count: Int, actions: ViewerActions) {
+private fun Chrome(key: String, position: Int, count: Int, leaving: Boolean, actions: ViewerActions, close: () -> Unit) {
     val info by produceState<ViewerInfo?>(null, key) { value = actions.info(key) }
     val canSave = remember(key) { actions.canSave(key) }
     var menu by remember { mutableStateOf(false) }
@@ -253,26 +403,31 @@ private fun Chrome(key: String, position: Int, count: Int, actions: ViewerAction
             modifier =
                 Modifier.align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .inertWhile(leaving)
                     .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)))
                     .statusBarsPadding()
                     .padding(horizontal = 4.dp, vertical = 4.dp),
         ) {
-            IconButton(onClick = actions::close) {
+            IconButton(onClick = close) {
                 Icon(painterResource(R.drawable.ic_arrow_back_24dp), stringResource(R.string.tatrak_chat_back), tint = Color.White)
             }
             Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    info?.title ?: stringResource(R.string.tatrak_viewer_counter, position, count),
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val subtitle = info?.subtitle
-                if (!subtitle.isNullOrEmpty()) {
-                    Text(subtitle, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 1)
+            val title = info?.title ?: stringResource(R.string.tatrak_viewer_counter, position, count)
+            Box(Modifier.weight(1f)) {
+                ChangeFade(title to info?.subtitle, CHANGE_MS) { (title, subtitle) ->
+                    Column {
+                        Text(
+                            title,
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!subtitle.isNullOrEmpty()) {
+                            Text(subtitle, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 1)
+                        }
+                    }
                 }
             }
             Box {
@@ -296,6 +451,7 @@ private fun Chrome(key: String, position: Int, count: Int, actions: ViewerAction
             modifier =
                 Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .inertWhile(leaving)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))))
                     .navigationBarsPadding()
                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -304,7 +460,9 @@ private fun Chrome(key: String, position: Int, count: Int, actions: ViewerAction
                 Icon(painterResource(R.drawable.ic_share_24dp), stringResource(R.string.share), tint = Color.White)
             }
             if (count > 1) {
-                Text(stringResource(R.string.tatrak_viewer_counter, position, count), color = Color.White, fontSize = 15.sp)
+                ChangeFade(position, CHANGE_MS) {
+                    Text(stringResource(R.string.tatrak_viewer_counter, it, count), color = Color.White, fontSize = 15.sp)
+                }
             }
             if (canSave) {
                 IconButton(onClick = { actions.save(key) }) {
@@ -330,20 +488,29 @@ internal fun BoxScope.LoadFailed(message: Int = R.string.tatrak_viewer_load_fail
 }
 
 @Composable
-private fun ImagePage(item: ViewerItem, current: Boolean, actions: ViewerActions, onTap: () -> Unit, dismiss: Dismiss) {
+private fun ImagePage(
+    item: ViewerItem,
+    current: Boolean,
+    actions: ViewerActions,
+    onTap: () -> Unit,
+    dismiss: Dismiss,
+    kept: MutableState<Pair<String, ViewerImage>?>,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // the page on screen gets twice the screen (sharp when zoomed); the preloaded neighbours
         // only the screen, a quarter of the pixels; the state keeps the smaller one meanwhile
         val screenPx = maxOf(constraints.maxWidth, constraints.maxHeight)
         val maxPx = (if (current) screenPx * 2 else screenPx).coerceAtMost(MAX_DECODE_PX)
         var failed by remember(item.key) { mutableStateOf(false) }
-        val preview = remember(item.key) { actions.preview(item.key) }
-        val image by produceState<ViewerImage?>(null, item.key, maxPx) {
+        // read on every pass: the host has none until its service is bound
+        val preview = remember(item.key) { MediaPlaces.find(item.key)?.bitmap } ?: actions.preview(item.key)
+        val image by produceState(kept.value?.takeIf { it.first == item.key }?.second, item.key, maxPx) {
             val decoded = actions.image(item.key, maxPx)
             if (decoded != null || value == null) value = decoded
             failed = value == null
         }
         val loaded = image
+        if (current && loaded != null) SideEffect { kept.value = item.key to loaded }
         Gestures(zoomable = loaded != null, current = current, onTap = onTap, dismiss = dismiss) {
             when (loaded) {
                 null ->
@@ -371,9 +538,9 @@ private fun ImagePage(item: ViewerItem, current: Boolean, actions: ViewerActions
                         update = { view ->
                             view.setImageDrawable(loaded.drawable)
                             // preloaded neighbours stay still
-                            (loaded.drawable as? Animatable)?.let { if (current) it.start() else it.stop() }
+                            (loaded.drawable as? MovingDrawable)?.let { if (current) it.start() else it.stop() }
                         },
-                        onRelease = { view -> ((view.drawable) as? Animatable)?.stop() },
+                        onRelease = { view -> ((view.drawable) as? MovingDrawable)?.stop() },
                         modifier = Modifier.fillMaxSize(),
                     )
             }
@@ -390,34 +557,37 @@ private fun VideoPage(
     actions: ViewerActions,
     onTap: () -> Unit,
     dismiss: Dismiss,
+    kept: MutableState<Pair<String, ViewerImage>?>,
 ) {
     // Sample autoplay only on entry. Leaving disposes the player and resets this visit's error.
     var failed by rememberSaveable(current) { mutableIntStateOf(0) }
     var started by remember(current) { mutableStateOf(current && (autoplay || failed != 0)) }
-    if (started && failed == 0) {
-        VideoSurface(item, current, chrome, actions, onTap, dismiss) { failed = it }
-        return
-    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxPx = maxOf(constraints.maxWidth, constraints.maxHeight).coerceAtMost(MAX_DECODE_PX)
+        val first = remember(item.key) { MediaPlaces.find(item.key)?.bitmap } ?: actions.preview(item.key)
+        val poster by produceState(kept.value?.takeIf { it.first == item.key }?.second, item.key) {
+            if (value == null) value = actions.image(item.key, maxPx)
+        }
+        poster?.let { if (current) SideEffect { kept.value = item.key to it } }
+        val still = (poster as? ViewerImage.Still)?.bitmap ?: first
+        if (started && failed == 0) {
+            VideoSurface(item, current, chrome, still, actions, onTap, dismiss) { failed = it }
+            return@BoxWithConstraints
+        }
         Gestures(zoomable = false, current = current, onTap = onTap, dismiss = dismiss) {
             if (started) {
                 LoadFailed(failed) { actions.openWith(item.key) }
             } else {
-                val poster by produceState<ViewerImage?>(null, item.key) { value = actions.image(item.key, maxPx) }
-                (poster as? ViewerImage.Still)?.let {
-                    Image(
-                        remember(it) { it.bitmap.asImageBitmap() },
-                        null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                still?.let { Poster(it) }
                 PlayButton(Modifier.align(Alignment.Center)) { if (current) started = true }
             }
         }
     }
 }
+
+@Composable
+private fun Poster(bitmap: Bitmap) =
+    Image(remember(bitmap) { bitmap.asImageBitmap() }, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
 
 @Composable
 private fun PlayButton(modifier: Modifier, onClick: () -> Unit) {
@@ -449,8 +619,9 @@ internal fun skipFor(x: Float, width: Int): Int =
 /** "-10 s" or "+10 s" on the tapped side, fading out; the sides are physical, as the tap zones are. */
 @Composable
 internal fun BoxScope.SkipHint(by: Int) {
-    var visible by remember { mutableStateOf(true) }
+    var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        visible = true
         delay(600)
         visible = false
     }
@@ -553,6 +724,8 @@ private fun VideoSurface(
     item: ViewerItem,
     current: Boolean,
     chrome: Boolean,
+    /** Shown until the player draws its first frame. */
+    poster: Bitmap?,
     actions: ViewerActions,
     onTap: () -> Unit,
     dismiss: Dismiss,
@@ -561,6 +734,7 @@ private fun VideoSurface(
     val context = LocalContext.current
     val session = remember(item.key) { VideoSession(context) }
     var prepared by remember { mutableStateOf(false) }
+    var drawn by remember { mutableStateOf(false) }
     var aspect by remember { mutableFloatStateOf(0f) }
     var playing by remember { mutableStateOf(true) }
     var position by remember { mutableIntStateOf(0) }
@@ -653,7 +827,9 @@ private fun VideoSurface(
                                     return true
                                 }
 
-                                override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {}
+                                override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+                                    drawn = true
+                                }
                             }
                     }
                 },
@@ -662,13 +838,14 @@ private fun VideoSurface(
                 // the video's aspect ratio, as large as the page allows
                 modifier = Modifier.fillMaxSize().wrapContentSize().let { if (aspect > 0f) it.aspectRatio(aspect) else it },
             )
+            if (!drawn) poster?.let { Poster(it) }
         },
     ) {
         AnimatedVisibility(
             chrome,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 60.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 60.dp).inertWhile(!chrome),
         ) {
             VideoBar(
                 playing = playing,
@@ -769,11 +946,13 @@ internal fun VideoBar(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     ) {
         IconButton(onClick = onPlayPause) {
-            Icon(
-                painterResource(if (playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp),
-                stringResource(if (playing) R.string.tatrak_viewer_pause else R.string.tatrak_viewer_play),
-                tint = Color.White,
-            )
+            ChangeFade(playing, CHANGE_MS) {
+                Icon(
+                    painterResource(if (it) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp),
+                    stringResource(if (it) R.string.tatrak_viewer_pause else R.string.tatrak_viewer_play),
+                    tint = Color.White,
+                )
+            }
         }
         Text(time(position), color = Color.White, fontSize = 13.sp)
         Slider(
@@ -843,7 +1022,8 @@ private fun time(ms: Int): String {
 /**
  * Pinch and double-tap zoom with panning, swipe down to close, tap. A one-finger sideways drag on
  * an unzoomed page, or one that starts by pushing a zoomed photo past its side edge, is left alone,
- * so the pager turns the page; a pan that reaches the edge midway stops there.
+ * so the pager turns the page. As in Telegram a pan past an edge moves a third as far, a lifted finger lets the page run on,
+ * and what went too far or was zoomed too much comes back in 250 ms.
  */
 @Composable
 internal fun Gestures(
@@ -863,17 +1043,38 @@ internal fun Gestures(
     val slop = LocalViewConfiguration.current.touchSlop
     // the double tap's zoom; a pan, a pinch or leaving the page stops it
     var zoomAnimation by remember { mutableStateOf<Job?>(null) }
+    var fling by remember { mutableStateOf<Job?>(null) }
+    val decay = rememberSplineBasedDecay<Offset>()
     LaunchedEffect(current) {
         if (!current) {
+            fling?.cancel()
             zoomAnimation?.cancel()
             scale = 1f
             offset = Offset.Zero
         }
     }
     fun clamp(o: Offset, s: Float): Offset {
-        val maxX = size.width * (s - 1f) / 2f
-        val maxY = size.height * (s - 1f) / 2f
+        val maxX = (size.width * (s - 1f) / 2f).coerceAtLeast(0f)
+        val maxY = (size.height * (s - 1f) / 2f).coerceAtLeast(0f)
         return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+    }
+    fun zoomTo(toScale: Float, toOffset: Offset) {
+        val fromScale = scale
+        val fromOffset = offset
+        zoomAnimation?.cancel()
+        zoomAnimation = scope.launch {
+            animate(0f, 1f, animationSpec = tween(SETTLE_MS, easing = Decelerate)) { f, _ ->
+                scale = lerp(fromScale, toScale, f)
+                offset = lerp(fromOffset, toOffset, f)
+            }
+        }
+    }
+    val closing = dismiss.closing()
+    LaunchedEffect(closing) {
+        if (closing && scale != 1f) {
+            fling?.cancel()
+            zoomTo(1f, Offset.Zero)
+        }
     }
     Box(
         Modifier.fillMaxSize()
@@ -886,25 +1087,25 @@ internal fun Gestures(
                         else zoom@{ p ->
                             if (scale <= FIT_SCALE && doubleTap?.invoke(p) == true) return@zoom
                             val center = Offset(size.width / 2f, size.height / 2f)
-                            val fromScale = scale
-                            val fromOffset = offset
+                            fling?.cancel()
                             val toScale = if (scale > FIT_SCALE) 1f else DOUBLE_TAP_SCALE
                             // keep the tapped point under the finger
-                            val q = (p - center - fromOffset) / fromScale
-                            val toOffset = clamp(p - center - q * toScale, toScale)
-                            zoomAnimation?.cancel()
-                            zoomAnimation = scope.launch {
-                                animate(0f, 1f) { f, _ ->
-                                    scale = lerp(fromScale, toScale, f)
-                                    offset = lerp(fromOffset, toOffset, f)
-                                }
-                            }
+                            val q = (p - center - offset) / scale
+                            zoomTo(toScale, clamp(p - center - q * toScale, toScale))
                         },
                 )
             }
             .pointerInput(zoomable) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    fling?.cancel()
+                    val velocity = VelocityTracker()
+                    var movedAt = 0L
+                    fun track(at: Long, position: Offset) {
+                        velocity.addPosition(at, position)
+                        movedAt = at
+                    }
+                    var fingers = 1
                     var mode = Mode.UNDECIDED
                     var travel = Offset.Zero
                     var handoff = false
@@ -918,6 +1119,8 @@ internal fun Gestures(
                                 // Compose ends a cut-short gesture (the page went away, a system cancel) with an up it
                                 // has already consumed; a real lift arrives unconsumed
                                 lifted = event.changes.none { it.isConsumed }
+                                // held still before the lift: no flick
+                                if (event.changes.first().uptimeMillis - movedAt > STOPPED_MS) velocity.resetTracking()
                                 break
                             }
                             if (mode == Mode.UNDECIDED && event.changes.any { it.isConsumed }) mode = Mode.PASS
@@ -945,24 +1148,40 @@ internal fun Gestures(
                                     if (handoff) continue
                                     if (zoom != 1f || pan != Offset.Zero) {
                                         zoomAnimation?.cancel()
-                                        val center = Offset(size.width / 2f, size.height / 2f)
-                                        val centroid = event.calculateCentroid(useCurrent = true)
-                                        val newScale = (scale * zoom).coerceIn(1f, MAX_SCALE)
-                                        val q = (centroid - center - offset) / scale
-                                        offset = clamp(centroid - center - q * newScale + pan, newScale)
-                                        scale = newScale
+                                        if (pressed == 1) {
+                                            // a drag begun inside goes on past the edge a third as far
+                                            val inside = clamp(offset, scale)
+                                            offset += Offset(
+                                                if (offset.x != inside.x) pan.x / 3f else pan.x,
+                                                if (offset.y != inside.y) pan.y / 3f else pan.y,
+                                            )
+                                        } else {
+                                            val center = Offset(size.width / 2f, size.height / 2f)
+                                            val centroid = event.calculateCentroid(useCurrent = true)
+                                            val newScale = (scale * zoom).coerceAtLeast(MIN_PINCH_SCALE)
+                                            val q = (centroid - center - offset) / scale
+                                            offset = centroid - center - q * newScale + pan
+                                            scale = newScale
+                                        }
+                                        if (pressed != fingers) velocity.resetTracking()
+                                        fingers = pressed
+                                        event.changes.firstOrNull { it.pressed }?.let { track(it.uptimeMillis, it.position) }
                                         panned = true
                                         event.changes.forEach { it.consume() }
                                     }
                                 }
                                 Mode.DISMISS -> {
                                     event.changes.firstOrNull()?.let {
+                                        // the way travelled: the page follows the finger, so a position in it stands still
+                                        travel += it.positionChange()
+                                        track(it.uptimeMillis, travel)
                                         dismiss.drag(it.positionChange().y)
                                         it.consume()
                                     }
                                 }
                                 else -> {
                                     travel += event.changes.first().positionChange()
+                                    track(event.changes.first().uptimeMillis, travel)
                                     if (travel.getDistance() > slop) {
                                         mode = if (abs(travel.y) > abs(travel.x)) Mode.DISMISS else Mode.PASS
                                     }
@@ -971,11 +1190,21 @@ internal fun Gestures(
                         }
                     } finally {
                         // a drag cut short (playback failed mid-drag) puts the page back and never closes it
-                        if (mode == Mode.DISMISS) if (lifted) dismiss.release() else dismiss.cancel()
+                        if (mode == Mode.DISMISS) if (lifted) dismiss.release(velocity.calculateVelocity().y) else dismiss.cancel()
                     }
-                    if (scale < FIT_SCALE) {
-                        scale = 1f
-                        offset = Offset.Zero
+                    if (!panned) return@awaitEachGesture
+                    val toScale = if (scale < FIT_SCALE) 1f else scale.coerceAtMost(MAX_SCALE)
+                    // shrunk back to the most allowed round the middle of the screen
+                    val toOffset = clamp(offset * (toScale / scale), toScale)
+                    if (toScale != scale || toOffset != offset) zoomTo(toScale, toOffset)
+                    else if (lifted && fingers == 1) {
+                        val speed = velocity.calculateVelocity()
+                        fling = scope.launch {
+                            AnimationState(Offset.VectorConverter, offset, Offset(speed.x, speed.y)).animateDecay(decay) {
+                                offset = clamp(value, scale)
+                                if (offset.x != value.x && offset.y != value.y) cancelAnimation()
+                            }
+                        }
                     }
                 }
             }
@@ -999,7 +1228,21 @@ private enum class Mode {
     PASS,
 }
 
-private const val DISMISS_FRACTION = 0.18f
+/** Telegram's times (PhotoViewer): between the thumbnail and the full screen; back from too far. */
+private const val FLIGHT_MS = 200
+private const val SETTLE_MS = 250
+/** Android's AccelerateDecelerateInterpolator, an animator's default, and DecelerateInterpolator(1.5). */
+private val AccelerateDecelerate = Easing { (cos((it + 1) * PI) / 2 + 0.5).toFloat() }
+private val Decelerate = Easing { 1f - (1f - it).pow(3) }
+/** Only so a pinch never divides by zero; it comes back to 1 when the fingers lift. */
+private const val MIN_PINCH_SCALE = 0.1f
+/** Telegram's `PhotoViewer` title and controls. */
+private const val CHANGE_MS = 200
+/** Signal's `DragToDismiss`: a drag this far (of the height) or a flick this fast (per second) closes. */
+private const val DISMISS_FRACTION = 0.15f
+private val DISMISS_FLICK = 1000.dp
+/** Compose's own limit: a finger still for longer than this has stopped. */
+private const val STOPPED_MS = 40
 private const val DOUBLE_TAP_SCALE = 2.5f
 /** At or below this the page counts as fitted: one finger turns pages, a double tap may jump, a lift snaps to 1x. */
 private const val FIT_SCALE = 1.05f

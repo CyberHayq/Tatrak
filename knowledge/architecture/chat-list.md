@@ -656,6 +656,18 @@ on an outside open, and the pause without the floating dock.[^filtertest] See
 [^folderstest]: ChatFoldersTest.kt
 [^foldersplan]: Own chat folders, implementation plan (issue #14)
 
+# What moves (2026-12-30)
+
+- The list, search and selection bars, the tabs under them and the results fade into each other in 200 ms (`BarFade`;
+  the tabs, whose heights differ, `SizedBarFade`, so the list moves along with the fade). The
+  query and the results stay until the next search opens (`openSearch`), as they are still drawn while the search goes.
+- The folder pages keep their scroll behind the search and the archive (`SaveableStateProvider("folders")`).
+- In a row, the unread badge, pin, ticks, online dot, check mark and the selected background fade (`ChangeFade`,
+  `changeProgress`), without a cost for rows that do not change.
+- The bottom bar fades the tab's colour and mark in 320 ms. A tap on a third tab during a slide is ignored (`acceptTap`).
+- The last chat's row fades under the empty screen; in the contact chooser the chips push the list down gradually.
+- Folders and dock items slide to their new place while one is dragged (`reorderShift`, 350 ms).
+
 # Saved messages always reachable (2026-11-27, public issue #6, not yet verified on a device)
 
 - A permanent "Saved messages" item in the side menu (after Calls, Telegram's order) and a first

@@ -50,13 +50,16 @@ data class EditVersion(
 /** A message's versions, oldest first and scrolled to the newest at the bottom, as the classic list. */
 @Composable
 fun EditHistoryScreen(versions: List<EditVersion>, onBack: () -> Unit) {
-    val list = rememberLazyListState()
-    LaunchedEffect(versions.size) { if (versions.isNotEmpty()) list.scrollToItem(versions.lastIndex) }
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             TatrakTopBar(title = stringResource(R.string.edit_history), onBack = onBack)
-            LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), state = list) {
-                items(versions) { VersionRow(it) }
+            if (versions.isNotEmpty()) {
+                // at the newest from the first frame, not after a jump
+                val list = rememberLazyListState(versions.lastIndex)
+                LaunchedEffect(versions.size) { list.scrollToItem(versions.lastIndex) }
+                LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), state = list) {
+                    items(versions) { VersionRow(it) }
+                }
             }
         }
     }

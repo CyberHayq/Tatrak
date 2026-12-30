@@ -73,4 +73,14 @@ class EditHistoryScreenshotTest {
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, back)
     }
+
+    /** A long history is at its newest version from the first frame on. */
+    @Test
+    fun aLongHistoryStartsAtTheNewest() {
+        val many = (1..60).map { EditVersion("Version $it", info = false, timestamp = start + it * 60_000L) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { TatrakTheme(darkTheme = false) { EditHistoryScreen(many) {} } }
+        compose.onNodeWithText("Version 60").assertExists()
+        compose.onNodeWithText("Version 1").assertDoesNotExist()
+    }
 }

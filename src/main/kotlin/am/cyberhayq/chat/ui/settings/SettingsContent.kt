@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.res.use
 import androidx.fragment.app.Fragment
 import eu.siacs.conversations.ui.dragAnimator
+import eu.siacs.conversations.ui.fragment.settings.SettingsHomeFragment
+import eu.siacs.conversations.ui.pushAnimator
 
 /**
  * The theme and insets of a Compose screen shown in `SettingsActivity`. Its CoordinatorLayout (`fitsSystemWindows`)
@@ -43,11 +45,18 @@ fun settingsPage(fragment: Fragment, content: View): View =
         addView(content)
     }
 
-/** The slide of a settings page under a swipe-back; null otherwise, as a tap changes the page at once. */
+/**
+ * How the settings pages change: under a swipe-back they slide with the finger, and after a tap the page opens over the
+ * settings home, and closes, as a chat does ([pushAnimator]). The page an activity starts with is there at once.
+ */
 fun settingsPageAnimator(fragment: Fragment, enter: Boolean): Animator? {
     val view = fragment.view ?: return null
     val window = fragment.activity?.window ?: return null
-    if (!SwipeBackLayout.isDragging(window)) return null
+    if (!SwipeBackLayout.isDragging(window)) {
+        val home = fragment is SettingsHomeFragment
+        if (enter && !home && fragment.parentFragmentManager.backStackEntryCount == 0) return null
+        return pushAnimator(view, enter, moves = !home)
+    }
     val width = (view.width.takeIf { it > 0 } ?: view.resources.displayMetrics.widthPixels).toFloat()
     return if (enter) dragAnimator(fragment, view, -0.25f * width, 0f) else dragAnimator(fragment, view, 0f, width)
 }

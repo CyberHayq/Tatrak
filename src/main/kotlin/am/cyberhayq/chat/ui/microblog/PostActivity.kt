@@ -63,7 +63,7 @@ class PostActivity : XmppActivity(), XmppConnectionService.OnAccountUpdate {
                 }
                 PostScreen(
                     publisher = link.publisher.toString(),
-                    state = state,
+                    state = state.copy(copy = viewModel.copy(link, state)),
                     onSelect = viewModel::select,
                     onOpen = { viewModel.confirm(link) },
                     onRetry = { viewModel.retry(link) },

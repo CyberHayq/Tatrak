@@ -31,8 +31,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -51,6 +55,13 @@ fun OnboardingScreen(tour: OnboardingTour, onFinish: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val pager = rememberPagerState { tour.pages.size }
     val scope = rememberCoroutineScope()
+    // the page this screen was built anew on (night chosen, the process gone): its scene has played, so it rests
+    val settled = rememberSaveable { mutableIntStateOf(-1) }
+    val rested = remember { mutableIntStateOf(settled.intValue) }
+    LaunchedEffect(pager.settledPage) {
+        if (rested.intValue != pager.settledPage) rested.intValue = -1
+        settled.intValue = pager.settledPage
+    }
     BackHandler(enabled = pager.currentPage > 0) {
         scope.launch { pager.animateScrollToPage((pager.settledPage - 1).coerceAtLeast(0)) }
     }
@@ -59,13 +70,13 @@ fun OnboardingScreen(tour: OnboardingTour, onFinish: () -> Unit) {
             TextButton(onClick = onFinish, modifier = Modifier.align(Alignment.End).padding(horizontal = 8.dp)) {
                 Text(stringResource(R.string.skip))
             }
-            if (tour == OnboardingTour.EXISTING) {
+            if (tour == OnboardingTour.EXISTING || tour == OnboardingTour.CHOICES) {
                 // without it the full screen could be taken for a logout
                 Text(stringResource(R.string.tatrak_onboarding), fontSize = 15.sp, color = colors.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
             }
             HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f)) { index ->
-                Page(tour.pages[index], playing = pager.settledPage == index)
+                Page(tour.pages[index], playing = pager.settledPage == index, rests = rested.intValue == index)
             }
             Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(tour.pages.size) {
@@ -97,13 +108,16 @@ fun OnboardingScreen(tour: OnboardingTour, onFinish: () -> Unit) {
     }
 }
 
-/** The scene plays once each time its page settles and rests on the last frame. */
+/** The scene plays once each time its page settles, its choice again at every tap, and rests on the last frame ([rests]: at once). */
 @Composable
-private fun Page(page: OnboardingPage, playing: Boolean) {
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(playing) {
-        progress.snapTo(0f)
-        if (playing) progress.animateTo(1f, tween(page.sceneMs, easing = LinearEasing))
+private fun Page(page: OnboardingPage, playing: Boolean, rests: Boolean) {
+    val progress = remember { Animatable(if (rests) 1f else 0f) }
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(playing, taps) {
+        if (!playing) taps = 0
+        val from = if (taps > 0) page.choiceFrom else if (playing && rests) 1f else 0f
+        progress.snapTo(from)
+        if (playing) progress.animateTo(1f, tween((page.sceneMs * (1f - from)).toInt(), easing = LinearEasing))
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = maxHeight
@@ -131,6 +145,12 @@ private fun Page(page: OnboardingPage, playing: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                when (page) {
+                    OnboardingPage.LOOKS -> LooksChoice { taps++ }
+                    OnboardingPage.REPLY -> ReplyChoice { taps++ }
+                    OnboardingPage.ORDER -> ChatSwipeChoice { taps++ }
+                    else -> Unit
+                }
             }
         }
     }

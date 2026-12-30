@@ -119,6 +119,9 @@ internal class MediaBrowserCompose(private val activity: MediaBrowserActivity) :
         val service = activity.xmppConnectionService ?: return null
         return mediaThumbnail(service, attachment, sizePx)
     }
+
+    override fun cachedThumbnail(key: String, sizePx: Int): Bitmap? =
+        attachments[key]?.let { cachedMediaThumbnail(activity.xmppConnectionService, it, sizePx) }
 }
 
 /** [attachment] as a list shows it. The grid shows no names: a photo or video gets its real one only if [named]. Touches the disk. */
@@ -157,6 +160,10 @@ internal fun mediaItem(
         thumbnail = attachment.renderThumbnail(),
     )
 }
+
+/** [attachment]'s preview when the app's bitmap cache has it; no disk access. */
+internal fun cachedMediaThumbnail(service: XmppConnectionService?, attachment: Attachment, sizePx: Int): Bitmap? =
+    service?.fileBackend?.getPreviewForUri(attachment, sizePx, true)
 
 /** [attachment]'s preview; FileBackend keeps it in the app's bitmap cache. */
 internal suspend fun mediaThumbnail(service: XmppConnectionService, attachment: Attachment, sizePx: Int): Bitmap? =

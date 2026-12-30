@@ -55,14 +55,20 @@ class OnboardingScreenTest {
         assertEquals(1, finished)
     }
 
-    @Test
-    fun existingUsersSeeTwoPagesUnderALineThatNamesTheTour() {
-        show(OnboardingTour.EXISTING)
+    @Test fun existingUsersSeeFourPagesUnderALineThatNamesTheTour() =
+        walk(OnboardingTour.EXISTING, OnboardingPage.ENCRYPTED, OnboardingPage.LOOKS, OnboardingPage.REPLY, OnboardingPage.ORDER)
+
+    @Test fun whoSawTheOldTourSeesTheChoices() =
+        walk(OnboardingTour.CHOICES, OnboardingPage.LOOKS, OnboardingPage.REPLY, OnboardingPage.ORDER)
+
+    private fun walk(tour: OnboardingTour, vararg pages: OnboardingPage) {
+        show(tour)
         text(R.string.tatrak_onboarding).assertIsDisplayed()
-        text(R.string.tatrak_onboarding_encrypted_title).assertIsDisplayed()
-        text(R.string.next).performClick()
-        text(R.string.tatrak_onboarding_order_title).assertIsDisplayed()
-        text(R.string.done).performClick()
+        for (page in pages) {
+            text(page.title).assertIsDisplayed()
+            assertEquals(0, finished)
+            text(if (page == pages.last()) R.string.done else R.string.next).performClick()
+        }
         compose.waitForIdle()
         assertEquals(1, finished)
     }
@@ -87,14 +93,14 @@ class OnboardingScreenTest {
         compose.onNode(hasText(next) or hasText(done)).performClick()
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        text(R.string.tatrak_onboarding_order_title).assertIsDisplayed()
+        text(R.string.tatrak_onboarding_looks_title).assertIsDisplayed()
         assertEquals(0, finished)
     }
 
     @Test
     fun aTapRightAfterBackFromTheLastPageDoesNotFinish() {
         show(OnboardingTour.EXISTING)
-        text(R.string.next).performClick()
+        repeat(3) { text(R.string.next).performClick() }
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
         back()

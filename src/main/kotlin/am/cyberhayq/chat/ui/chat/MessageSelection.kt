@@ -2,7 +2,7 @@ package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.ui.chatlist.barTitleSize
 import am.cyberhayq.chat.ui.chatlist.TatrakAppBar
-import am.cyberhayq.chat.ui.theme.StatusBarIcons
+import am.cyberhayq.chat.ui.common.ChangeFade
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.res.painterResource
@@ -206,16 +207,19 @@ internal fun LazyListLayoutInfo.indexAt(y: Float, padded: Boolean = false): Int?
 
 /** Telegram's check mark at the start of a row while selecting. */
 @Composable
-internal fun SelectionCheck(selected: Boolean, modifier: Modifier = Modifier) {
+internal fun SelectionCheck(filled: () -> Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .size(22.dp)
             .clip(CircleShape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else ChatScreenTheme.colors.serviceBackground)
+            .background(ChatScreenTheme.colors.serviceBackground)
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { alpha = filled() }.background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(painterResource(R.drawable.ic_check_24dp), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
         }
     }
@@ -232,7 +236,6 @@ internal fun SelectionBar(
     onDelete: (() -> Unit)?,
 ) {
     val bar = TatrakTheme.chatColors
-    StatusBarIcons(dark = bar.topBar.luminance() > 0.5f)
     TatrakAppBar(
         selection = true,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -248,7 +251,7 @@ internal fun SelectionBar(
                 Icon(painterResource(R.drawable.ic_close_24dp), contentDescription = stringResource(R.string.tatrak_close_selection))
             }
         },
-        title = { Text(count.toString(), fontWeight = FontWeight.Medium, fontSize = barTitleSize(20.sp)) },
+        title = { ChangeFade(count, 150) { Text(it.toString(), fontWeight = FontWeight.Medium, fontSize = barTitleSize(20.sp)) } },
         actions = {
             listOfNotNull(
                     onCopy?.let { Triple(R.drawable.tatrak_chat_ic_copy_24dp, R.string.copy_to_clipboard, it) },

@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.chat
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -173,13 +174,14 @@ internal fun rememberMentionSuggestions(
 internal fun MentionList(suggestions: MentionSuggestions, actions: ChatActions, modifier: Modifier = Modifier) {
     val avatarPx = with(LocalDensity.current) { MentionAvatar.roundToPx() }
     // four and a half rows: the cut-off one says the list scrolls
-    LazyColumn(modifier.fillMaxWidth().heightIn(max = MentionRowHeight * 4.5f)) {
+    LazyColumn(modifier.fillMaxWidth().animateContentSize(alignment = Alignment.BottomStart).heightIn(max = MentionRowHeight * 4.5f)) {
         items(suggestions.matches, key = { it.nick }) { candidate ->
             val avatar by produceState<Bitmap?>(null, candidate.nick) { value = actions.mentionAvatar(candidate.nick, avatarPx) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
-                    Modifier.fillMaxWidth()
+                    Modifier.animateItem()
+                        .fillMaxWidth()
                         .height(MentionRowHeight)
                         .clickable { suggestions.pick(candidate) }
                         .padding(horizontal = 14.dp),

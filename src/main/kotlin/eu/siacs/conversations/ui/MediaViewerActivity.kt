@@ -18,12 +18,15 @@ import android.graphics.Bitmap
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -71,9 +74,12 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
     private val chats = CompletableDeferred<Map<String, String>>()
     private val allChats get() = intent.getBooleanExtra(EXTRA_ALL_CHATS, false)
     private var loadStarted = false
+    /** Compose state, so a preview asked for before the service is bound is asked for again. */
+    private var bound by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
@@ -97,6 +103,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
     override fun refreshUiReal() {}
 
     override fun onBackendConnected() {
+        bound = true
         if (loadStarted) return
         val service = xmppConnectionService ?: return
         val uuid = intent.getStringExtra(EXTRA_UUID) ?: return
@@ -178,6 +185,13 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
     // --- actions ------------------------------------------------------------------------------
 
     override fun close() = finish()
+
+    /** The photo has flown home by now; a theme without animations still gets Android's slide for a translucent window. */
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 34) overridePendingTransition(0, 0)
+    }
 
     override fun share(key: String) {
         val entry = entries[key] ?: return
@@ -269,7 +283,7 @@ class MediaViewerActivity : XmppActivity(), ViewerActions {
     }
 
     // the chat and the media browser keep thumbnails under the message uuid
-    override fun preview(key: String): Bitmap? = xmppConnectionService?.bitmapCache?.get(key)
+    override fun preview(key: String): Bitmap? = if (bound) xmppConnectionService?.bitmapCache?.get(key) else null
 
     override fun videoFile(key: String): java.io.File? = entries[key]?.file
 

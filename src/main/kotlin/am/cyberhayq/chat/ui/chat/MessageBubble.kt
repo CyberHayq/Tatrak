@@ -1,11 +1,19 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.common.BAR_FADE_MS
+import am.cyberhayq.chat.ui.common.ChangeFade
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import am.cyberhayq.chat.ui.theme.contentOn
 import am.cyberhayq.chat.ui.theme.iconFill
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.graphics.graphicsLayer
 import am.cyberhayq.chat.ui.common.EntryMenuBox
+import am.cyberhayq.chat.ui.common.changeProgress
+import am.cyberhayq.chat.ui.common.fadesIn
+import am.cyberhayq.chat.ui.common.mediaPlace
+import am.cyberhayq.chat.ui.common.popIn
 import am.cyberhayq.chat.ui.state.ReportComposition
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.ui.theme.TatrakStyle
@@ -15,6 +23,8 @@ import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
 import am.cyberhayq.chat.ui.theme.LocalCorners
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,6 +35,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -36,7 +47,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,6 +80,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -236,6 +248,10 @@ fun MessageRow(
     modifier: Modifier = Modifier,
     selecting: Boolean = false,
     selected: Boolean = false,
+    /** The check marks are on screen: from the first selected message until [selectProgress] is back at 0. */
+    checks: Boolean = selecting,
+    /** Selection mode coming in (0 to 1) and going; one animation for all rows. */
+    selectProgress: () -> Float = { if (selecting) 1f else 0f },
     /** Long press on a reaction chip (the message and the chip's emoji): the "who reacted" sheet. Null: the chips have no long press. */
     onReactors: ((MessageItem, String) -> Unit)? = null,
 ) {
@@ -244,6 +260,8 @@ fun MessageRow(
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val offset = remember { Animatable(0f) }
+    val filled = changeProgress(selected, BAR_FADE_MS)
+    val tint = MaterialTheme.colorScheme.primary
     val method = LocalSwipeMethod.current
     val threshold = with(density) { method.trigger.toPx() }
     val onSwipeReplyState by rememberUpdatedState(onSwipeReply)
@@ -314,7 +332,7 @@ fun MessageRow(
     Box(
         modifier
             .fillMaxWidth()
-            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)) else Modifier)
+            .drawBehind { if (filled() > 0f) drawRect(tint, alpha = 0.16f * filled()) }
             .padding(top = if (item.position.isStart) 6.dp else 2.dp)
             .then(swipe)
             .then(
@@ -334,39 +352,32 @@ fun MessageRow(
                 }
             )
     ) {
-        if (selecting) SelectionCheck(selected, Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 4.dp))
+        if (checks) {
+            SelectionCheck(
+                filled,
+                Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 4.dp).graphicsLayer {
+                    alpha = selectProgress()
+                    scaleX = selectProgress()
+                    scaleY = selectProgress()
+                },
+            )
+        }
         if (item.actions.canReply && !selecting) {
             // the row recomposes only when a swipe starts or ends; the fade is read in the layer
             val swiping by remember(offset) { derivedStateOf { offset.value != 0f } }
-            if (swiping) {
-                val left = method.direction > 0
-                Box(
-                    Modifier.align(if (left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-                        .padding(horizontal = 12.dp)
-                        .size(32.dp)
-                        .graphicsLayer { alpha = (abs(offset.value) / threshold).coerceIn(0f, 1f) }
-                        .clip(CircleShape)
-                        .background(ChatScreenTheme.colors.serviceBackground),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_reply_24dp),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+            if (swiping) ReplyArrow(method) { abs(offset.value) / threshold }
         }
         Row(
             horizontalArrangement = if (item.isOutgoing) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.Bottom,
             modifier =
                 Modifier.fillMaxWidth()
-                    // the finger's way, in RTL too
+                    // with the finger, also right to left
                     .absoluteOffset { IntOffset(offset.value.roundToInt(), 0) }
-                    // room for the check mark; outgoing bubbles sit at the other end
-                    .padding(start = if (selecting && !item.isOutgoing) 40.dp else 6.dp, end = 6.dp),
+                    // room for the check mark; outgoing bubbles sit at the other end. The width is given up at once and the bubble
+                    // then only moves, so its text is not laid out again on every frame
+                    .then(if (checks && !item.isOutgoing) Modifier.offset { IntOffset((34.dp.toPx() * selectProgress()).roundToInt(), 0) } else Modifier)
+                    .padding(start = 6.dp, end = if (checks && !item.isOutgoing) 40.dp else 6.dp),
         ) {
             if (isGroup && !item.isOutgoing) {
                 if (item.showAvatar) {
@@ -600,21 +611,26 @@ fun Bubble(
                     Text(stringResource(R.string.send_again))
                 }
             }
-            if (item.reactions.isNotEmpty()) {
+            val hasReactions = item.reactions.isNotEmpty()
+            // the last reaction's chip is still drawn while it goes
+            val reacted = remember { arrayOf(item) }
+            if (hasReactions) reacted[0] = item
+            // the chips the row came with; any other one is new and pops in
+            val known = remember { item.reactions.mapTo(mutableSetOf()) { it.emoji } }
+            if (known.isNotEmpty()) known.retainAll { emoji -> item.reactions.any { it.emoji == emoji } }
+            ChangeVisibility(hasReactions) {
                 Reactions(
-                    item,
+                    reacted[0],
                     actions,
                     onReactors,
                     selecting,
+                    known,
                     Modifier.padding(top = 4.dp).then(if (media) Modifier.padding(4.dp) else Modifier),
                 )
-                if (item.kind != MessageKind.CALL) {
-                    Meta(
-                        item,
-                        Modifier.align(Alignment.End)
-                            .padding(top = 2.dp)
-                            .then(if (media) Modifier.padding(end = 6.dp, bottom = 3.dp) else Modifier),
-                    )
+            }
+            if (item.kind != MessageKind.CALL) {
+                ChangeVisibility(hasReactions, Modifier.align(Alignment.End)) {
+                    Meta(item, Modifier.padding(top = 2.dp).then(if (media) Modifier.padding(end = 6.dp, bottom = 3.dp) else Modifier))
                 }
             }
         }
@@ -701,9 +717,15 @@ internal fun ReplyThumbnail(uuid: String, size: Dp, radius: Dp, actions: ChatAct
             if (value == null) value = actions.loadThumbnail(uuid, sizePx)
         }
     }
+    val cached = remember(uuid) { thumbnail != null }
     Box(modifier.size(size).clip(RoundedCornerShape(radius)).background(Color.Black.copy(alpha = 0.08f))) {
         thumbnail?.let {
-            Image(remember(it) { it.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(
+                remember(it) { it.asImageBitmap() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().fadesIn(atOnce = cached),
+            )
         }
     }
 }
@@ -927,7 +949,8 @@ fun Meta(item: MessageItem, modifier: Modifier = Modifier, overMedia: Boolean = 
         )
         if (item.isOutgoing && item.status != DeliveryStatus.NONE) {
             Spacer(Modifier.width(3.dp))
-            StatusIcon(item.status, if (overMedia) Color.White else color)
+            // Telegram's ChatMessageCell: 150 ms
+            ChangeFade(item.status, 150) { StatusIcon(it, if (overMedia) Color.White else color) }
         }
     }
 }
@@ -976,6 +999,7 @@ private fun StickerMessage(item: MessageItem, actions: ChatActions, modifier: Mo
         produceState(actions.cachedThumbnail(item.key), item.key) {
             if (value == null) value = actions.loadThumbnail(item.key, sizePx)
         }
+    val cached = remember(item.key) { sticker != null }
     val ratio = media.width.toFloat() / media.height
     Column(modifier.padding(horizontal = TailWidth), horizontalAlignment = Alignment.End) {
         Box(
@@ -989,7 +1013,7 @@ private fun StickerMessage(item: MessageItem, actions: ChatActions, modifier: Mo
                     remember(it) { it.asImageBitmap() },
                     contentDescription = stringResource(R.string.tatrak_sticker),
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().fadesIn(atOnce = cached).mediaPlace(item.key, it, 0.dp),
                 )
             }
         }
@@ -1069,6 +1093,7 @@ private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Bool
         produceState(actions.cachedThumbnail(item.key), item.key) {
             if (value == null) value = actions.loadThumbnail(item.key, sizePx)
         }
+    val cached = remember(item.key) { thumbnail != null }
     val inner = (bubbleRadii(LocalTatrakStyle.current == TatrakStyle.SLATE_SEA, LocalCorners.current).first - 3.dp).coerceAtLeast(0.dp)
     Box(
         Modifier.size(width, height)
@@ -1080,44 +1105,54 @@ private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Bool
                 remember(it) { it.asImageBitmap() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().fadesIn(atOnce = cached).mediaPlace(item.key, it, inner),
             )
         }
-        if (media.progress >= 0) {
-            Box(
-                Modifier.align(Alignment.Center)
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(ChatScreenTheme.colors.mediaMetaBackground),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(
-                    progress = { media.progress / 100f },
-                    color = Color.White,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(38.dp),
-                )
-            }
-        } else if (media.isVideo) {
-            Box(
-                Modifier.align(Alignment.Center)
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(ChatScreenTheme.colors.mediaMetaBackground),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_play_arrow_24dp),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp),
-                )
+        val progress = lastProgress(media.progress)
+        val mark = if (media.progress >= 0) MediaMark.TRANSFER else if (media.isVideo) MediaMark.PLAY else MediaMark.NONE
+        Box(Modifier.align(Alignment.Center)) {
+            ChangeFade(mark, 200) { shown ->
+                if (shown != MediaMark.NONE) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).background(ChatScreenTheme.colors.mediaMetaBackground),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (shown == MediaMark.TRANSFER) {
+                            TransferRing(progress, 38.dp)
+                        } else {
+                            Icon(
+                                painterResource(R.drawable.ic_play_arrow_24dp),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
         if (showMeta) {
             Meta(item, Modifier.align(Alignment.BottomEnd).padding(6.dp), overMedia = true)
         }
     }
+}
+
+/** What the middle of a picture shows. */
+private enum class MediaMark { NONE, TRANSFER, PLAY }
+
+/** [progress], or once it is below 0 (the ring is fading out) the last one. Outside the fade, which composes the ring anew. */
+@Composable
+private fun lastProgress(progress: Int): Int {
+    val last = remember { intArrayOf(0) }
+    if (progress >= 0) last[0] = progress
+    return last[0]
+}
+
+/** [progress] in percent, moving between two reports in 200 ms. */
+@Composable
+private fun TransferRing(progress: Int, size: Dp) {
+    val shown by animateFloatAsState(progress / 100f, tween(200), label = "transfer")
+    CircularProgressIndicator(progress = { shown }, color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(size))
 }
 
 @Composable
@@ -1132,15 +1167,9 @@ private fun RoundIcon(
         modifier.size(44.dp).clip(CircleShape).background(iconFill(background)),
         contentAlignment = Alignment.Center,
     ) {
-        if (progress >= 0) {
-            CircularProgressIndicator(
-                progress = { progress / 100f },
-                color = Color.White,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-        Icon(painterResource(icon), contentDescription, tint = Color.White, modifier = Modifier.size(22.dp))
+        val last = lastProgress(progress)
+        ChangeFade(progress >= 0, 200) { if (it) TransferRing(last, 36.dp) }
+        ChangeFade(icon, 200) { Icon(painterResource(it), contentDescription, tint = Color.White, modifier = Modifier.size(22.dp)) }
     }
 }
 
@@ -1413,6 +1442,7 @@ private fun Reactions(
     actions: ChatActions,
     onReactors: ((MessageItem, String) -> Unit)?,
     selecting: Boolean,
+    known: Set<String>,
     modifier: Modifier = Modifier,
 ) {
     val whoReacted = stringResource(R.string.tatrak_chat_who_reacted)
@@ -1426,14 +1456,15 @@ private fun Reactions(
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = modifier,
     ) {
-        for (reaction in item.reactions) {
+        for (reaction in item.reactions) key(reaction.emoji) {
             // while selecting no click either: TalkBack and the keyboard then reach the bubble's select, not a reaction
             val enabled =
                 !selecting && if (reaction.mine) item.actions.canRemoveReaction else item.actions.canReact
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
-                    Modifier.height(26.dp)
+                    (if (reaction.emoji in known) Modifier else Modifier.popIn())
+                        .height(26.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(if (reaction.mine) accent else accent.copy(alpha = 0.14f))
                         // combinedClickable vibrates on the long press itself
@@ -1520,4 +1551,19 @@ internal fun statusDescription(status: DeliveryStatus): Int? =
         DeliveryStatus.CANCELLED -> R.string.tatrak_status_cancelled
         DeliveryStatus.OFFERED -> R.string.tatrak_status_offered
         DeliveryStatus.NONE -> null
+    }
+
+/** The arrow a reply swipe uncovers, [shown] 0..1. Its side is the physical one, like the swipe's own direction. */
+@Composable
+internal fun BoxScope.ReplyArrow(method: SwipeMethod, shown: () -> Float) =
+    Box(
+        Modifier.align(if (method.direction > 0) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+            .padding(horizontal = 12.dp)
+            .size(32.dp)
+            .graphicsLayer { alpha = shown().coerceIn(0f, 1f) }
+            .clip(CircleShape)
+            .background(ChatScreenTheme.colors.serviceBackground),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_reply_24dp), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
     }

@@ -117,4 +117,28 @@ class PostScreenTest {
         compose.onNodeWithText(context.getString(R.string.tatrak_blog_alerts_global)).assertIsNotSelected().performClick()
         compose.runOnIdle { assertEquals(listOf<Boolean?>(null), picked) }
     }
+
+    /** Opened from the feed, the post's stored text is there before the server answers. */
+    @Test
+    fun theStoredCopyIsReadWhileLoading() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                PostScreen(
+                    publisher = "writer@example.com",
+                    state = PostViewModel.State(
+                        phase = PostViewModel.Phase.Loading,
+                        selected = PostViewModel.Reader("home", "home@example.com"),
+                        copy = PostResult.Content("A walk by the river", "The trail was shaded in the afternoon."),
+                    ),
+                    onSelect = {},
+                    onOpen = {},
+                    onRetry = {},
+                    onClose = {},
+                )
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("The trail was shaded in the afternoon.").assertIsDisplayed()
+    }
 }

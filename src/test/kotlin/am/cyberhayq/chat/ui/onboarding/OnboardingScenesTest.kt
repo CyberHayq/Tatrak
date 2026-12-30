@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -40,25 +41,29 @@ class OnboardingScenesTest {
         assertEquals(stored, scramble(text, 1f))
     }
 
-    /** Middle frames: address typed and message on its way, the copy coming out, sorted tab, looks coming in, file on its way. */
+    /** Middle frames: address typed and message on its way, the copy coming out, sorted tab, the chat filling up, file on its way. */
     @Test fun phone() = capture(OnboardingPage.NO_PHONE, 0.7f)
 
     @Test fun encrypted() = capture(OnboardingPage.ENCRYPTED, 0.42f)
 
     @Test fun order() = capture(OnboardingPage.ORDER, 0.38f)
 
-    @Test fun looks() = capture(OnboardingPage.ORDER, 0.81f, "looks")
+    @Test fun looks() = capture(OnboardingPage.LOOKS, 0.5f)
 
     @Test fun backup() = capture(OnboardingPage.BACKUP, 0.3f)
 
     @Test
-    fun playingTheLooksLeavesThePreferencesAlone() {
+    fun playingTheScenesLeavesThePreferencesAlone() {
         val preferences = PreferenceManager.getDefaultSharedPreferences(ApplicationProvider.getApplicationContext<Context>())
         val before = HashMap(preferences.all)
         val progress = mutableFloatStateOf(0f)
-        compose.setContent { TatrakTheme { OnboardingScene(OnboardingPage.ORDER, { progress.floatValue }) } }
-        for (step in 0..20) {
-            compose.runOnIdle { progress.floatValue = step / 20f }
+        val page = mutableStateOf(OnboardingPage.NO_PHONE)
+        compose.setContent { TatrakTheme { OnboardingScene(page.value, { progress.floatValue }) } }
+        for (next in OnboardingPage.entries) for (step in 0..20) {
+            compose.runOnIdle {
+                page.value = next
+                progress.floatValue = step / 20f
+            }
             compose.waitForIdle()
         }
         assertEquals(before, HashMap(preferences.all))

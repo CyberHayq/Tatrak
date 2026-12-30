@@ -24,10 +24,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import eu.siacs.conversations.R
 
@@ -73,6 +75,23 @@ class MediaBrowserScreenshotTest {
     fun grid() {
         compose.setContent { TatrakTheme(darkTheme = false) { MediaBrowserScreen(state, NoActions) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/media.png")
+    }
+
+    /** A preview in memory is there on the first frame, with no icon flashing before it. */
+    @Test
+    fun aCachedPreviewShowsAtOnce() {
+        val asked = mutableListOf<String>()
+        val actions = object : MediaActions by NoActions {
+            override suspend fun thumbnail(key: String, sizePx: Int): Bitmap? = kotlinx.coroutines.awaitCancellation()
+
+            override fun cachedThumbnail(key: String, sizePx: Int) =
+                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFF0000.toInt()) }.also { asked += key }
+        }
+        compose.setContent { TatrakTheme(darkTheme = false) { MediaBrowserScreen(state, actions) } }
+        val shot = compose.onRoot().captureToImage().toPixelMap()
+        // the middle of the first cell
+        assertEquals(androidx.compose.ui.graphics.Color.Red, shot[shot.width / 6, shot.height / 4])
+        assertTrue(asked.isNotEmpty())
     }
 
     /** A swipe left moves from the media grid to the file list. */
@@ -159,5 +178,33 @@ class MediaBrowserScreenshotTest {
         val image = compose.onRoot().captureToImage().asAndroidBitmap()
         val x = (image.width * 0.035f).toInt()
         return (1 until image.height / 14).maxOf { y -> abs(Color.green(image.getPixel(x, y - 1)) - Color.green(image.getPixel(x, y))) }
+    }
+
+    /** A picked photo shrinks to its frame and the title gives way to the selection bar, both gradually. */
+    @Test
+    fun selectionMovesIn() {
+        val red = object : MediaActions by NoActions {
+            override fun cachedThumbnail(key: String, sizePx: Int) =
+                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFFF0000.toInt()) }
+
+            override suspend fun thumbnail(key: String, sizePx: Int): Bitmap? = cachedThumbnail(key, sizePx)
+        }
+        compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.TELEGRAM) { MediaBrowserScreen(state, red) } }
+        // red pixels from the first cell's left edge along its middle: the picture's own margin
+        fun margin(): Int {
+            val map = compose.onRoot().captureToImage().toPixelMap()
+            val y = with(compose.density) { 200.dp.roundToPx() }
+            return (0 until map.width).first { map[it, y] == androidx.compose.ui.graphics.Color.Red }
+        }
+        assertEquals(0, margin())
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput { longClick(Offset(60.dp.toPx(), 200.dp.toPx())) }
+        compose.mainClock.advanceTimeBy(100)
+        val half = margin()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/motion_media_selecting.png")
+        compose.mainClock.advanceTimeBy(1_000)
+        val full = margin()
+        assertTrue("0 < $half < $full", half in 1 until full)
+        compose.onNodeWithText("1").assertIsDisplayed()
     }
 }

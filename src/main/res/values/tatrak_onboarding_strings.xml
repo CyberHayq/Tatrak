@@ -7,8 +7,13 @@
     <string name="tatrak_onboarding_phone_text">Choose a provider or run your own server, as with email. Friends can use any XMPP app, and an XMPP account you already have works too.</string>
     <string name="tatrak_onboarding_encrypted_title">Chats and photos, encrypted on your phone</string>
     <string name="tatrak_onboarding_encrypted_text">You read them as usual, but a copy of Tatrak\'s data shows only scrambled data. End-to-end encryption is built in too.</string>
+    <string name="tatrak_onboarding_looks_title">Make it look your way</string>
+    <string name="tatrak_onboarding_looks_text">Pick a style, day or night. You can change it all later in the settings.</string>
+    <string name="tatrak_onboarding_reply_title">Reply with one swipe</string>
+    <string name="tatrak_onboarding_reply_text">Swipe a message and the reply opens. Which way suits you?</string>
     <string name="tatrak_onboarding_order_title">The modern messenger experience in the XMPP ecosystem</string>
-    <string name="tatrak_onboarding_order_text">Folders for personal, group and unread chats. Archive a group without leaving it. Choose a style, a colour, day or night.</string>
+    <string name="tatrak_onboarding_order_text">Folders for personal, group and unread chats. Archive a group without leaving it. What should a swipe on a chat do?</string>
+    <string name="tatrak_onboarding_order_names">Folders then switch by a tap on their names.</string>
     <string name="tatrak_onboarding_backup_title">Coming from Conversations or monocles chat?</string>
     <string name="tatrak_onboarding_backup_text">Bring your chats in a backup file: “Restore backup” is on the login screen. You need the file and the account password.</string>
     <!-- Sample names and messages in the animated scenes -->

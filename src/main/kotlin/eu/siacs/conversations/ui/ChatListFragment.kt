@@ -87,6 +87,7 @@ import kotlinx.coroutines.launch
 import am.cyberhayq.chat.ui.chatlist.ChatListScreen
 import am.cyberhayq.chat.ui.chatlist.ChatListViewModel
 import am.cyberhayq.chat.ui.chatlist.SavedMessages
+import am.cyberhayq.chat.ui.common.BarFade
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import am.cyberhayq.chat.update.Updater
 import android.animation.Animator
@@ -278,18 +279,17 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                     shown,
                                     order,
                                     onBack = onBack,
-                                    dock = { selected, backdrop, cancelSwipe ->
+                                    dock = { selected, backdrop, accept ->
                                         if (docked && selected in order) {
                                             TabDock(selected, state.account, { tab ->
-                                                cancelSwipe()
-                                                onTab(tab)
+                                                if (accept(tab)) onTab(tab)
                                             }, backdrop, blogUnread)
                                         }
                                     },
                                     onSwipe = if (docked) onTab else null,
                                 ) { page ->
                                     when (page) {
-                                        MainTab.CHATS -> if (activityOn == page) {
+                                        MainTab.CHATS -> BarFade(activityOn == page, Modifier.fillMaxSize()) { feed -> if (feed) {
                                             activityFeed(null)
                                         } else {
                                             chatListStateHolder.SaveableStateProvider("chat-list") {
@@ -314,7 +314,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                     },
                                                 )
                                             }
-                                        }
+                                        } }
                                         MainTab.CONTACTS -> {
                                             val contacts by contactsTab.state.collectAsStateWithLifecycle()
                                             NewChatScreen(contacts, contactsTab, contactsOnly = true, dock = dock(page), scrollToTop = scrollToTop, voiceBar = voiceBar, voiceBarActions = voiceBarActions)
@@ -325,7 +325,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                         }
                                         MainTab.SETTINGS -> settingsPage(state, dock(page))
                                         // the classic bar's Profile is the Settings page while the bar has no Settings item
-                                        MainTab.PROFILE -> if (activityOn == page) {
+                                        MainTab.PROFILE -> BarFade(activityOn == page, Modifier.fillMaxSize()) { feed -> if (feed) {
                                             activityFeed(null)
                                         } else {
                                             chatListStateHolder.SaveableStateProvider("profile") {
@@ -345,7 +345,7 @@ class ChatListFragment : XmppFragment(), ChatListActions {
                                                 // the account's own profile, as AccountUtils.launchManageAccount; "All accounts": the account list (owner, 2026-12-04)
                                                 else ProfilePage(state.account, state.profile, { editProfile(state.profile?.key) }, ::manageAccounts, dock(page), scrollToTop, state.loaded, menu, ::toggleNightMode)
                                             }
-                                        }
+                                        } }
                                         // another account: a new selection and media tab, as the page stays composed (MainTabs)
                                         MainTab.MEDIA -> key(state.selectedAccount) {
                                             // as the search's file tabs load it: on first show, on return and with the account
@@ -628,6 +628,8 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             override fun canSave(keys: Set<String>) = files.canSave(selected(keys))
 
             override suspend fun thumbnail(key: String, sizePx: Int) = searchMediaThumbnail(key, sizePx)
+
+            override fun cachedThumbnail(key: String, sizePx: Int) = cachedSearchMediaThumbnail(key, sizePx)
         }
 
     /** A recreated screen shows its file tab before the service is bound: loaded once it is. */
@@ -643,6 +645,9 @@ class ChatListFragment : XmppFragment(), ChatListActions {
 
     override suspend fun searchMediaThumbnail(key: String, sizePx: Int): Bitmap? =
         xmppConnectionService?.let { searchMedia.thumbnail(it, key, sizePx) }
+
+    override fun cachedSearchMediaThumbnail(key: String, sizePx: Int): Bitmap? =
+        searchMedia.attachment(key)?.let { cachedMediaThumbnail(xmppConnectionService, it, sizePx) }
 
     override fun newChat() = StartConversationActivity.launch(requireContext())
 

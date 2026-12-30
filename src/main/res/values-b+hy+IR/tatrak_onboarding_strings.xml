@@ -6,8 +6,13 @@
     <string name="tatrak_onboarding_phone_text">Ընտրէք մատակարար կամ գործարկէք ձեր սեփական սպասարկիչը, ինչպէս էլ. փոստի դէպքում։ Ընկերները կարող են օգտուել ցանկացած XMPP յաւելուածից, իսկ եթէ արդէն ունէք XMPP հաշիւ, այն նոյնպէս կաշխատի։</string>
     <string name="tatrak_onboarding_encrypted_title">Զրոյցներն ու լուսանկարները գաղտնագրուած են ձեր հեռախոսում</string>
     <string name="tatrak_onboarding_encrypted_text">Դուք դրանք կարդում էք սովորականի պէս, իսկ Tatrak-ի տուեալների պատճենում միայն գաղտնագիր է։ Կայ նաեւ ծայրից ծայր գաղտնագրում։</string>
+    <string name="tatrak_onboarding_looks_title">Ընտրէք ձեր տեսքը</string>
+    <string name="tatrak_onboarding_looks_text">Ոճը, ցերեկը կամ գիշերը։ Այս ամէնը յետոյ կարելի է փոխել կարգաւորումներում։</string>
+    <string name="tatrak_onboarding_reply_title">Պատասխանէք սահեցնելով</string>
+    <string name="tatrak_onboarding_reply_text">Սահեցրէք հաղորդագրութիւնը, եւ պատասխանի դաշտը կբացուի։ Ո՞ր կողմն է ձեզ յարմար։</string>
     <string name="tatrak_onboarding_order_title">Ժամանակակից սուրհանդակների փորձառութիւնը XMPP համայնքում</string>
-    <string name="tatrak_onboarding_order_text">Պանակներ անձնական, խմբային եւ չկարդացուած զրոյցների համար։ Խումբը կարելի է տեղափոխել արխիւ՝ առանց այն լքելու։ Ընտրէք ոճը, գոյնը, ցերեկը կամ գիշերը։</string>
+    <string name="tatrak_onboarding_order_text">Պանակներ անձնական, խմբային եւ չկարդացուած զրոյցների համար։ Խումբը կարելի է տեղափոխել արխիւ՝ առանց այն լքելու։ Ի՞նչ պէտք է լինի, երբ սահեցնում էք զրոյցը։</string>
+    <string name="tatrak_onboarding_order_names">Այդ դէպքում պանակները փոխւում են անուններին հպելով։</string>
     <string name="tatrak_onboarding_backup_title">Անցնո՞ւմ էք Conversations-ից կամ monocles chat-ից։</string>
     <string name="tatrak_onboarding_backup_text">Տեղափոխէք ձեր զրոյցները պահուստային նիշով․ «Վերականգնել պահուստային պատճենը» կոճակը մուտքի ցուցադրիչին է։ Անհրաժեշտ են նիշը եւ հաշուի գաղտնաբառը։</string>
     <string name="tatrak_onboarding_anna">Աննա</string>

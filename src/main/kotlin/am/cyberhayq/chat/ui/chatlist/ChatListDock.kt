@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.ui.common.sideInsets
+import am.cyberhayq.chat.ui.common.inertWhile
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.BarBlur
 import am.cyberhayq.chat.ui.theme.LocalChatColors
@@ -45,6 +46,9 @@ import androidx.compose.foundation.layout.size
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.theme.LocalTatrakStyle
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseOutQuad
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.union
@@ -113,6 +117,7 @@ internal fun ChatListBottomBar(
         Row(
             modifier =
                 Modifier.fillMaxWidth()
+                    .inertWhile(!visible)
                     .pageDock()
                     .background(bar)
                     .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
@@ -308,6 +313,7 @@ internal fun FloatingBottomBar(
         val sides = WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal)
         Row(
             Modifier.fillMaxWidth()
+                .inertWhile(!visible)
                 .pointerInput(Unit) {}
                 .windowInsetsPadding(sides.union(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
                 .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
@@ -466,9 +472,12 @@ private fun RowScope.DockItem(
     // read only in the long press, so moving recomposes nothing
     var bounds by remember { mutableStateOf(Rect.Zero) }
     // link: the accent fitted to read on the bar (gen_accents.py); primary is only 3:1 there for light accents
-    val color = if (selected) TatrakTheme.chatColors.link else TatrakTheme.chatColors.onTopBarMuted
+    val link = TatrakTheme.chatColors.link
+    // Telegram's GlassTabView: 320 ms, decelerating
+    val fade = tween<Color>(TAB_SWITCH_MS, easing = EaseOutQuad)
+    val color by animateColorAsState(if (selected) link else TatrakTheme.chatColors.onTopBarMuted, fade, "tab")
     // [capsule] (floating bar): Telegram 13's selection, a capsule over the whole tab, icon and label; Slate: round the icon
-    val mark = if (selected) color.copy(alpha = 0.14f) else Color.Transparent
+    val mark by animateColorAsState(link.copy(alpha = if (selected) 0.14f else 0f), fade, "tab mark")
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =

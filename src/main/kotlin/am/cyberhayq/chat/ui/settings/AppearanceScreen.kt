@@ -53,6 +53,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -145,9 +146,9 @@ fun AppearanceScreen(
                     )) RadioRow(stringResource(label), option == style, stringResource(summary)) { onStyle(option) }
             }
             SwitchRow(R.string.tatrak_floating_bars, R.string.tatrak_floating_bars_summary, floatingBars, onFloatingBars)
-            if (floatingBars) SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop)
+            ChangeVisibility(floatingBars) { SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop) }
             // the bottom bar: floating, or Slate's classic one
-            if (floatingBars || style == TatrakStyle.SLATE_SEA) {
+            ChangeVisibility(floatingBars || style == TatrakStyle.SLATE_SEA) {
                 var editing by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().clickable { editing = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text(stringResource(R.string.tatrak_dock_editor), fontSize = 16.sp)

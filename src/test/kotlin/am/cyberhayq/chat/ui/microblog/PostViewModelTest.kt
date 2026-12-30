@@ -284,4 +284,64 @@ class PostViewModelTest {
     )
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** The feed's stored copy is on screen while the server is asked, and its denial takes the copy away. */
+    @Test
+    fun theStoredCopyShowsUntilTheAnswer() {
+        storeCopies()
+        val model = PostViewModel(SavedStateHandle())
+        bind(model, source = service.a.uuid)
+        idle()
+        assertEquals(PostViewModel.Phase.Loading, model.state.value.phase)
+        assertEquals("Saved", model.state.value.copy?.title)
+        assertEquals(null, model.state.value.result)
+
+        // no items: the post is gone
+        responses.single().set(Iq(Iq.Type.RESULT).apply {
+            addExtension(PubSub()).addExtension(PubSub.ItemsWrapper()).setNode(MICROBLOG_NODE)
+        })
+        idle()
+        assertEquals(PostResult.Failure.Unavailable, model.state.value.result)
+        assertEquals(null, model.state.value.copy)
+        assertEquals(0L, displayable(service.a))
+    }
+
+    /** After the author's own edit the stored copy is the old text: only the answer is shown. */
+    @Test
+    fun aReloadAfterAnEditDoesNotShowTheOldCopy() {
+        storeCopies()
+        val model = PostViewModel(SavedStateHandle())
+        bind(model, source = service.a.uuid)
+        idle()
+        model.reload(link)
+        idle()
+        assertEquals(PostViewModel.Phase.Loading, model.state.value.phase)
+        assertEquals(null, model.state.value.copy)
+        model.cancel()
+        idle()
+    }
+
+    /** The same reader opened the post a second time and was denied it there: the first screen drops its copy too. */
+    @Test
+    fun aDenialOnAnotherScreenTakesTheCopyAway() {
+        storeCopies()
+        val first = PostViewModel(SavedStateHandle())
+        bind(first, source = service.a.uuid)
+        val other = PostViewModel(SavedStateHandle())
+        bind(other, source = service.b.uuid)
+        idle()
+        assertEquals("Saved", first.copy(link, first.state.value)?.title)
+        val second = PostViewModel(SavedStateHandle())
+        bind(second, source = service.a.uuid)
+        idle()
+        responses.last().set(Iq(Iq.Type.RESULT).apply {
+            addExtension(PubSub()).addExtension(PubSub.ItemsWrapper()).setNode(MICROBLOG_NODE)
+        })
+        idle()
+        assertEquals(PostViewModel.Phase.Loading, first.state.value.phase)
+        assertEquals(null, first.copy(link, first.state.value))
+        assertEquals("Saved", other.copy(link, other.state.value)?.title)
+        listOf(first, other).forEach { it.cancel() }
+        idle()
+    }
 }

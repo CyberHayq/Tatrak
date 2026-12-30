@@ -12,6 +12,11 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -232,41 +237,47 @@ class UpdateStatusReceiver : BroadcastReceiver() {
     }
 }
 
-/** [testBuild]: this install is not release-signed, so the notes say it will not install. */
+/** One dialog for the whole flow: its text fades and resizes. [testBuild]: this install is not release-signed, so the notes say it will not install. */
 @Composable
 fun UpdateDialog(state: UpdateState, testBuild: Boolean, onUpdate: () -> Unit, onLater: () -> Unit, onClose: () -> Unit) {
-    val close = @Composable { TextButton(onClose) { Text(stringResource(R.string.tatrak_update_close)) } }
-    val cancel = @Composable { TextButton(onClose) { Text(stringResource(R.string.tatrak_update_cancel)) } }
-    when (state) {
-        UpdateState.Checking ->
-            AlertDialog(onClose, cancel, text = { Waiting(stringResource(R.string.tatrak_update_checking)) })
-        UpdateState.UpToDate ->
-            AlertDialog(onClose, close, text = { Text(stringResource(R.string.tatrak_update_up_to_date, BuildConfig.VERSION_NAME)) })
-        is UpdateState.Available ->
-            AlertDialog(
-                onClose,
-                confirmButton = { TextButton(onUpdate) { Text(stringResource(R.string.tatrak_update_action)) } },
-                dismissButton = { TextButton(onLater) { Text(stringResource(R.string.tatrak_update_later)) } },
-                title = { Text(stringResource(R.string.tatrak_update_available, state.release.version)) },
-                text = {
-                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (testBuild) Text(stringResource(R.string.tatrak_update_test_build), color = MaterialTheme.colorScheme.error)
-                        ReleaseNotesText(state.release.notes)
-                    }
-                },
-            )
-        is UpdateState.Downloading ->
-            AlertDialog(
-                onClose,
-                cancel,
-                title = { Text(stringResource(R.string.tatrak_update_downloading, state.release.version)) },
-                text = { LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth()) },
-            )
-        UpdateState.Installing ->
-            AlertDialog(onClose, close, text = { Waiting(stringResource(R.string.tatrak_update_installing)) })
-        is UpdateState.Failed ->
-            AlertDialog(onClose, close, title = { Text(stringResource(R.string.tatrak_update_failed)) }, text = { Text(state.text) })
-    }
+    val title =
+        when (state) {
+            is UpdateState.Available -> stringResource(R.string.tatrak_update_available, state.release.version)
+            is UpdateState.Downloading -> stringResource(R.string.tatrak_update_downloading, state.release.version)
+            is UpdateState.Failed -> stringResource(R.string.tatrak_update_failed)
+            else -> null
+        }
+    AlertDialog(
+        onClose,
+        confirmButton = {
+            when (state) {
+                is UpdateState.Available -> TextButton(onUpdate) { Text(stringResource(R.string.tatrak_update_action)) }
+                UpdateState.Checking, is UpdateState.Downloading -> TextButton(onClose) { Text(stringResource(R.string.tatrak_update_cancel)) }
+                else -> TextButton(onClose) { Text(stringResource(R.string.tatrak_update_close)) }
+            }
+        },
+        dismissButton =
+            if (state is UpdateState.Available) {
+                { TextButton(onLater) { Text(stringResource(R.string.tatrak_update_later)) } }
+            } else null,
+        title = title?.let { { Text(it) } },
+        text = {
+            AnimatedContent(state, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) }, contentKey = { it::class }) { shown ->
+                when (shown) {
+                    UpdateState.Checking -> Waiting(stringResource(R.string.tatrak_update_checking))
+                    UpdateState.UpToDate -> Text(stringResource(R.string.tatrak_update_up_to_date, BuildConfig.VERSION_NAME))
+                    is UpdateState.Available ->
+                        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (testBuild) Text(stringResource(R.string.tatrak_update_test_build), color = MaterialTheme.colorScheme.error)
+                            ReleaseNotesText(shown.release.notes)
+                        }
+                    is UpdateState.Downloading -> LinearProgressIndicator(progress = { shown.progress }, modifier = Modifier.fillMaxWidth())
+                    UpdateState.Installing -> Waiting(stringResource(R.string.tatrak_update_installing))
+                    is UpdateState.Failed -> Text(shown.text)
+                }
+            }
+        },
+    )
 }
 
 @Composable

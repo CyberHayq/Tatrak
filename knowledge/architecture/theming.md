@@ -65,11 +65,14 @@ sources:
   longer used but kept for upstream merges). `AppearanceFragment`: theme mode (existing
   `theme` setting and arrays), dynamic colours, accent, app-wide wallpaper with a live preview.
 - Multiline descriptions in `PreferenceList` and Appearance use 1.3 em line height (issue #27).
+- A theme change crossfades: `ThemeFade` keeps a picture of the old screen and fades it out over the recreated one in 450 ms.
+  Telegram reveals the new theme in a growing circle instead.
 - Swipe back in Settings (issue #28) has two layers. Each page wraps its view in its own
   `SwipeBackLayout` (`settingsPage`, `settingsPageAnimator` in `SettingsContent.kt`): the drag pops
   the page off the fragment back stack as in the chat, with the page below visible. The toolbar is
   shared, so it stays in place and its title changes when the drag starts; `keepTitle` restores it
-  after a cancelled one. A tap still changes pages without an animation.
+  after a cancelled one. A tapped page moves in by 48 dp in 150 ms
+  (`settingsPageAnimator`); the page an activity starts with does not.
 - The first page has `SettingsActivity`'s own layout (`fragmentTransition = false`), which checks
   at touch time that the back stack is empty (a back-stack listener left it off after a pop on API
   30). It moves the whole content, and `WindowReveal` makes the window translucent for the gesture

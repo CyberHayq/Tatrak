@@ -14,6 +14,15 @@
 - Closing a chat with a swipe to the right (Telegram's way) follows the finger exactly: no jump at the start and no small
   steps, and a cancelled swipe slides back at once. A drag that began as a scroll stays a scroll. The same swipe on
   Settings and other screens is steadier too.
+- Smoother changes: menus, the reply panel, the selection and search bars, reactions, delivery ticks and unread counts now fade
+  or move instead of jumping. The chat list keeps its place when you come back from the search or the archive.
+- A photo opens out of its thumbnail and goes back into it, a short quick flick closes it, a zoomed photo glides on after a
+  swipe, and a tap on a quote brings its message to the middle of the screen. Settings pages, theme changes, the emoji panel
+  and transfer progress are animated too.
+- The tour before the first login lets you choose: the look, light or dark, how a swipe replies, and what a swipe on a chat
+  does. Each option plays its animation when you tap it: a style shows the chat list and a chat side by side, and a reply
+  swipe also shows how you go back to the list. After the update the choices are shown once, with your present
+  settings marked; "What Tatrak can do" in Settings opens them again.
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;
   Tatrak leaves such a post alone.
 - Blogs: a published post whose Markdown holds HTML-like text such as `List<String>`, a table or an image link can be

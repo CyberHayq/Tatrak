@@ -3,6 +3,7 @@ package am.cyberhayq.chat.ui.microblog
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import am.cyberhayq.chat.microblog.BlogFeedCache
+import am.cyberhayq.chat.microblog.BlogMarkdown
 import am.cyberhayq.chat.microblog.BlogOperations
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,8 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
         val readers: List<Reader> = emptyList(),
         val selected: Reader? = null,
         val result: PostResult? = null,
+        /** The stored copy the feed shows, on screen until the server has answered. */
+        val copy: PostResult.Content? = null,
     )
 
     private val mutableState = MutableStateFlow(State())
@@ -126,6 +129,10 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
         cache?.setAlerts(account, link.publisher, alerts)
     }
 
+    /** The stored copy to show until the answer; not once another screen of this reader was denied the post. */
+    fun copy(link: PostLink.Item, state: State): PostResult.Content? =
+        state.copy?.takeUnless { state.selected?.let { reader -> cache?.hidesItem(reader.uuid, link.publisher.toString(), link.id) } == true }
+
     /** The enabled account whose post this is, once the post is shown, with its operations. Reads snapshot state. */
     fun owner(link: PostLink.Item): Pair<BlogOperations, String>? =
         cache?.operations?.takeIf { state.value.result is PostResult.Content }?.let { own -> own.owner(link.publisher)?.let { own to it.uuid } }
@@ -133,14 +140,15 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
     /** Reads the post again after its author edited it here. */
     fun reload(link: PostLink.Item) {
         cancel()
-        load(link)
+        // the stored copy is the one from before the edit
+        load(link, copy = false)
     }
 
     fun cancel() {
         request?.cancel()
     }
 
-    private fun load(link: PostLink.Item) {
+    private fun load(link: PostLink.Item, copy: Boolean = true) {
         val uuid = saved.get<String>(SELECTED) ?: return
         val account = resolve?.invoke(uuid)
         val reader = account?.reader() ?: state.value.selected
@@ -162,6 +170,11 @@ internal class PostViewModel(private val saved: SavedStateHandle) : ViewModel() 
             // Before the try: a viewer cancelled while its mark waits still undoes exactly that mark.
             val token = cache?.token()
             try {
+                // Before the mark, which hides it. The answer below replaces it, a denial too.
+                if (copy) cache?.fresh(uuid, System.currentTimeMillis(), publisher)?.firstOrNull { it.itemId == link.id }?.let { row ->
+                    val content = PostResult.Content(row.title, row.body, row.edited, row.revision, row.rich, BlogMarkdown.Format.of(row.format))
+                    if (isActive) mutableState.update { it.copy(copy = content) }
+                }
                 // The Contacts feed may hold this item: a denial below must not leave it restorable. Without
                 // the mark the read is not sent; the mark's database error shows as a connection failure.
                 if (cache != null && token != null && !cache.prepare(uuid, publisher, token, link.id)) {

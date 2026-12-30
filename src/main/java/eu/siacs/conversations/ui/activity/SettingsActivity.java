@@ -2,6 +2,7 @@ package eu.siacs.conversations.ui.activity;
 
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout;
 import am.cyberhayq.chat.ui.settings.SettingsContentKt;
+import am.cyberhayq.chat.ui.settings.ThemeFade;
 import android.app.Notification;
 import android.os.Bundle;
 import androidx.databinding.DataBindingUtil;
@@ -44,6 +45,13 @@ public class SettingsActivity extends XmppActivity {
         }
     }
 
+    // Tatrak: the old theme fades into the new one
+    @Override
+    public void recreate() {
+        ThemeFade.keep(this);
+        super.recreate();
+    }
+
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -53,6 +61,7 @@ public class SettingsActivity extends XmppActivity {
         final ActivitySettingsBinding binding =
                 DataBindingUtil.inflate(getLayoutInflater(), R.layout.activity_settings, swipeBack, true);
         setContentView(swipeBack);
+        ThemeFade.show(this);
         setSupportActionBar(binding.materialToolbar);
         Activities.setStatusAndNavigationBarColors(this, binding.getRoot());
 

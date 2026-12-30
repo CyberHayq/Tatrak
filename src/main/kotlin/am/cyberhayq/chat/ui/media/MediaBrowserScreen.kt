@@ -2,6 +2,8 @@ package am.cyberhayq.chat.ui.media
 
 import am.cyberhayq.chat.ui.chat.BlockSwipeBack
 import am.cyberhayq.chat.ui.chatlist.SwipeGate
+import am.cyberhayq.chat.ui.common.BarFade
+import am.cyberhayq.chat.ui.common.ChangeFade
 import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
@@ -12,6 +14,8 @@ import androidx.activity.compose.BackHandler
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.LocalGlassBars
 import am.cyberhayq.chat.ui.common.MenuEntry
+import am.cyberhayq.chat.ui.common.changeProgress
+import am.cyberhayq.chat.ui.common.mediaPlace
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -65,8 +69,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -127,6 +133,9 @@ interface MediaActions {
 
     /** A square preview of about [sizePx], or null; may be slow, called off the main thread. */
     suspend fun thumbnail(key: String, sizePx: Int): Bitmap?
+
+    /** The same preview if it is in memory already, for the first frame. */
+    fun cachedThumbnail(key: String, sizePx: Int): Bitmap? = null
 }
 
 /**
@@ -144,6 +153,10 @@ fun MediaBrowserScreen(
     var selection by rememberSaveable { mutableStateOf(emptySet<String>()) }
     // the main tabs' swipe only past the first and the last media tab, and never while files are selected
     SwipeGate { forward -> selection.isEmpty() && !(if (forward) pager.canScrollForward else pager.canScrollBackward) }
+    // the selection bar keeps its files while it fades out
+    val lastSelected = remember { arrayOf(selection) }
+    if (selection.isNotEmpty()) lastSelected[0] = selection
+    val selected = lastSelected[0]
     BlockSwipeBack(selection.isNotEmpty())
     // the Activity's own Back finishes it, as before; a tab's Back would otherwise go to Chats with the files still selected
     BackHandler(dock != null && selection.isNotEmpty()) { selection = emptySet() }
@@ -159,10 +172,9 @@ fun MediaBrowserScreen(
         val tabFill = if (floating || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
         TatrakScaffold(
             topBar = {
-                if (selection.isEmpty()) {
-                    TatrakTopBar(title = stringResource(if (state.allChats) R.string.tatrak_media_tab_media else R.string.media_browser), onBack = if (dock == null) actions::back else null)
-                } else {
-                    SelectionBar(selection, byTab[MediaTab.entries[pager.currentPage]].orEmpty(), actions) { selection = it }
+                BarFade(selection.isEmpty()) { none ->
+                    if (none) TatrakTopBar(title = stringResource(if (state.allChats) R.string.tatrak_media_tab_media else R.string.media_browser), onBack = if (dock == null) actions::back else null)
+                    else SelectionBar(selected, byTab[MediaTab.entries[pager.currentPage]].orEmpty(), actions) { selection = it }
                 }
             },
             bottomBar = dock,
@@ -182,6 +194,7 @@ fun MediaBrowserScreen(
                         tab,
                         shown,
                         actions::thumbnail,
+                        actions::cachedThumbnail,
                         open,
                         Modifier.listBottom(),
                         listPadding(top),
@@ -218,6 +231,7 @@ internal fun MediaList(
     tab: MediaTab,
     items: List<MediaItem>,
     thumbnail: suspend (key: String, sizePx: Int) -> Bitmap?,
+    cached: (key: String, sizePx: Int) -> Bitmap?,
     onClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     pad: PaddingValues = PaddingValues(),
@@ -233,7 +247,7 @@ internal fun MediaList(
             contentPadding = pad,
         ) {
             items(items, key = { it.key }) { item ->
-                GridCell(item, item.key in selection, thumbnail, { onClick(item.key) }, onLongClick?.let { { it(item.key) } })
+                GridCell(item, item.key in selection, thumbnail, cached, { onClick(item.key) }, onLongClick?.let { { it(item.key) } })
             }
         }
     } else {
@@ -288,14 +302,16 @@ private fun GridCell(
     item: MediaItem,
     selected: Boolean,
     thumbnail: suspend (key: String, sizePx: Int) -> Bitmap?,
+    cached: (key: String, sizePx: Int) -> Bitmap?,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
 ) {
     val px = with(LocalDensity.current) { GRID_THUMBNAIL_DP.dp.toPx().roundToInt() }
     val bitmap by
-        produceState<Bitmap?>(null, item.key, item.thumbnail) {
+        produceState(remember { if (item.thumbnail) cached(item.key, px) else null }, item.key, item.thumbnail) {
             value = if (item.thumbnail) thumbnail(item.key, px) else null
         }
+    val inset = changeProgress(selected, SELECT_MS)
     Box(
         Modifier.aspectRatio(1f)
             .background(MaterialTheme.colorScheme.surfaceVariant)
@@ -307,7 +323,12 @@ private fun GridCell(
                 remember(image) { image.asImageBitmap() },
                 null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().padding(if (selected) 10.dp else 0.dp),
+                modifier = Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1f - 20.dp.toPx() / size.width * inset()
+                        scaleY = scaleX
+                    }
+                    .mediaPlace(item.key, image, 0.dp),
             )
         } else {
             Icon(
@@ -317,20 +338,20 @@ private fun GridCell(
                 modifier = Modifier.align(Alignment.Center).size(40.dp),
             )
         }
-        if (selected) {
-            Check(Modifier.align(Alignment.TopEnd).padding(4.dp))
-        }
+        Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { ChangeFade(selected, SELECT_MS) { if (it) Check() } }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FileRow(item: MediaItem, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    val tint = changeProgress(selected, SELECT_MS)
+    val primary = MaterialTheme.colorScheme.primary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier.fillMaxWidth()
-                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                .drawBehind { drawRect(primary, alpha = 0.12f * tint()) }
                 .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
@@ -341,7 +362,7 @@ private fun FileRow(item: MediaItem, selected: Boolean, onClick: () -> Unit, onL
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(item.icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-            if (selected) Check(Modifier.align(Alignment.BottomEnd))
+            Box(Modifier.align(Alignment.BottomEnd)) { ChangeFade(selected, SELECT_MS) { if (it) Check() } }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -354,14 +375,16 @@ private fun FileRow(item: MediaItem, selected: Boolean, onClick: () -> Unit, onL
 }
 
 @Composable
-private fun Check(modifier: Modifier) {
+private fun Check() {
     Icon(
         painterResource(R.drawable.ic_check_circle_24dp),
         null,
         tint = MaterialTheme.colorScheme.primary,
-        modifier = modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface).size(22.dp),
+        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surface).size(22.dp),
     )
 }
 
 const val GRID_COLUMNS = 3
+/** Telegram's `CheckBoxBase` and `SharedPhotoVideoCell2`. */
+private const val SELECT_MS = 200
 private const val GRID_THUMBNAIL_DP = 140

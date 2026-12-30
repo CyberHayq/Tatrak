@@ -69,11 +69,12 @@ public class SignupUtils {
         Log.d(Config.LOGTAG, "setup state: " + state);
         final Intent intent;
         if (state instanceof Done) {
-            // Tatrak: existing users see two pages of the tour once after the update
+            // Tatrak: existing users see the pages of the tour that are new to them once after the update
+            final var unseen = OnboardingTour.unseen(context);
             intent =
-                    OnboardingTour.isSeen(context)
+                    unseen == null
                             ? new Intent(context, ConversationsActivity.class)
-                            : OnboardingActivity.intent(context, OnboardingTour.EXISTING);
+                            : OnboardingActivity.intent(context, unseen);
         } else if (state instanceof Pending pending) {
             final var account = pending.account();
             intent = new Intent(context, EditAccountActivity.class);

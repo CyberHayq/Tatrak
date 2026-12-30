@@ -92,6 +92,40 @@ class MediaViewerScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/viewer_photo.png")
     }
 
+    private val spinner = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+
+    /** The chat's own preview takes the spinner's place as soon as the service that has it is bound. */
+    @Test
+    fun thePreviewShowsOnceTheServiceIsBound() {
+        val bound = mutableStateOf(false)
+        val actions = object : ViewerActions by Fake {
+            override suspend fun image(key: String, maxPx: Int): ViewerImage? = kotlinx.coroutines.awaitCancellation()
+
+            override fun preview(key: String) = if (bound.value) Bitmap.createBitmap(4, 3, Bitmap.Config.ARGB_8888) else null
+        }
+        compose.setContent { TatrakTheme(darkTheme = true) { MediaViewerScreen(ViewerState(listOf(ViewerItem("a"))), actions) } }
+        compose.onNode(spinner).assertExists()
+        compose.runOnIdle { bound.value = true }
+        compose.waitForIdle()
+        compose.onNode(spinner).assertDoesNotExist()
+    }
+
+    /** The gallery grows round the open photo: it stays on screen instead of loading again. */
+    @Test
+    fun theOpenPhotoStaysWhenTheGalleryLoads() {
+        var loads = 0
+        val actions = object : ViewerActions by Fake {
+            override suspend fun image(key: String, maxPx: Int): ViewerImage? =
+                if (key == "b" && loads++ > 0) kotlinx.coroutines.awaitCancellation() else Fake.image(key, maxPx)
+        }
+        val state = mutableStateOf(ViewerState(listOf(ViewerItem("b"))))
+        compose.setContent { TatrakTheme(darkTheme = true) { MediaViewerScreen(state.value, actions) } }
+        compose.waitForIdle()
+        compose.runOnIdle { state.value = ViewerState(items, start = 1) }
+        compose.waitForIdle()
+        compose.onNode(spinner).assertDoesNotExist()
+    }
+
     @Test
     fun failed() {
         compose.setContent {

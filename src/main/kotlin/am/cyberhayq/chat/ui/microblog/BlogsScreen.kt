@@ -10,6 +10,7 @@ import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.chatlist.trackTouch
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.ui.common.changeProgress
 import am.cyberhayq.chat.ui.common.listBottom
 import am.cyberhayq.chat.ui.common.listPadding
 import am.cyberhayq.chat.ui.theme.BarBackdrop
@@ -20,7 +21,6 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,6 +64,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -76,6 +78,7 @@ import androidx.lifecycle.compose.rememberLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import eu.siacs.conversations.R
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -410,12 +413,20 @@ internal fun BlogCards(
                         ) else PostPreview(text, account, if (unread && style == BlogUnreadStyle.BOLD) FontWeight.Bold else null)
                     },
                     overlineContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (unread && style == BlogUnreadStyle.DOT) {
-                                Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val dot = changeProgress(unread && style == BlogUnreadStyle.DOT, 200)
+                            Box(
+                                Modifier.layout { measurable, constraints ->
+                                    val placeable = measurable.measure(constraints)
+                                    layout((placeable.width * dot()).roundToInt(), placeable.height) { placeable.placeRelative(0, 0) }
+                                }
+                                    .graphicsLayer { alpha = dot() }
+                                    .padding(end = 6.dp)
+                                    .size(8.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                            )
                             Text(card.post.link.publisher.toString(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (text.edited) Text(stringResource(R.string.tatrak_blog_edited))
+                            if (text.edited) Text(stringResource(R.string.tatrak_blog_edited), Modifier.padding(start = 6.dp))
                         }
                     },
                     supportingContent = if (text.title != null && text.body != null) {

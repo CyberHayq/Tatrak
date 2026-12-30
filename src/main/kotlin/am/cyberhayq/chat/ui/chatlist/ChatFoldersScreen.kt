@@ -13,6 +13,7 @@ import am.cyberhayq.chat.ui.common.SectionTitle
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.TopBarSearch
+import am.cyberhayq.chat.ui.common.reorderShift
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -211,20 +212,17 @@ private fun FolderList(setup: FolderSetup, byUuid: Map<String, ChatListItem>, ac
                             onDragEnd = {
                                 if (dragged != null && order != current.order) actions.save { it.reordered(order) }
                                 dragged = null
-                                offset = 0f
                             },
                             // a cancelled drag leaves the order as it was
-                            onDragCancel = {
-                                dragged = null
-                                offset = 0f
-                            },
+                            onDragCancel = { dragged = null },
                         )
                     }
             ) {
-                (if (dragged != null) order else setup.order).forEach { id ->
+                (if (dragged != null) order else setup.order).forEachIndexed { index, id ->
                     key(id) {
                         val folder = setup.folder(id) ?: ChatFolder(id)
                         val moving = dragged == id
+                        val shift = reorderShift(index, rowPx, moving) { offset }
                         FolderRow(
                             title = folder.label(),
                             subtitle =
@@ -233,7 +231,7 @@ private fun FolderList(setup: FolderSetup, byUuid: Map<String, ChatListItem>, ac
                             onClick = if (folder.builtIn) null else ({ onOpen(id) }),
                             modifier =
                                 Modifier.zIndex(if (moving) 1f else 0f).graphicsLayer {
-                                    translationY = if (moving) offset else 0f
+                                    translationY = shift()
                                     shadowElevation = if (moving) 8.dp.toPx() else 0f
                                 },
                         ) {

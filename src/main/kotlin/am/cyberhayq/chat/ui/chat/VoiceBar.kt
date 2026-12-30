@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.chatlist.PieceInset
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalCorners
 import am.cyberhayq.chat.ui.theme.BarBlur
@@ -96,7 +97,11 @@ private val PillRadius = 18.dp
 @Composable
 fun VoiceBar(bar: StateFlow<VoiceBarState?>, actions: VoiceBarActions, backdrop: BarBackdrop? = null) {
     val state by bar.collectAsState()
-    val shown = state ?: return
+    ChangeVisibility(state) { VoiceStrip(it, actions, backdrop) }
+}
+
+@Composable
+private fun VoiceStrip(shown: VoiceBarState, actions: VoiceBarActions, backdrop: BarBackdrop?) {
     if (LocalFloatingBars.current) {
         val shape = RoundedCornerShape(PillRadius * LocalCorners.current)
         Surface(

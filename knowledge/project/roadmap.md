@@ -169,7 +169,7 @@ see the plan; their dialogs stay classic); block list
 (`EditHistoryActivity`), 2026-11-20; the contact chooser (`ChooseContactActivity`), the two
 account choosers (`ChooseAccountForProfilePictureActivity`, `ShareViaAccountActivity`) and the
 classic chat's reaction picker (`AddReactionActivity`), 2026-12-04; the tour before the first login
-(`OnboardingActivity`), 2026-12-14.
+(`OnboardingActivity`), 2026-12-14, with the choice of the look and the swipes since 2026-12-30.
 
 Classic (20):
 - Onboarding, Compose redesign postponed, XML restyle done 2026-11-13: `WelcomeActivity`,

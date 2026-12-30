@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,9 +57,10 @@ internal fun connectionProblems(statuses: List<AccountConnection>, previous: Lis
 /** State messages come from Account, as in the existing account screen; no inferred cause. */
 @Composable
 internal fun AccountConnections(connections: List<AccountConnection>, onAccount: (String) -> Unit, modifier: Modifier = Modifier) {
-    if (connections.isEmpty()) return
-    Column(modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState())) {
-        connections.forEach { connection -> AccountConnectionRow(connection, onAccount) }
+    ChangeVisibility(connections.takeIf { it.isNotEmpty() }, modifier) { shown ->
+        Column(Modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState())) {
+            shown.forEach { connection -> AccountConnectionRow(connection, onAccount) }
+        }
     }
 }
 

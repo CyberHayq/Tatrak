@@ -7,7 +7,9 @@ import am.cyberhayq.chat.ui.chat.ChatHeader
 import am.cyberhayq.chat.ui.chat.LetterAvatar
 import am.cyberhayq.chat.ui.chatlist.FloatingTopMargin
 import am.cyberhayq.chat.ui.chatlist.floatingBar
+import am.cyberhayq.chat.ui.common.ChangeVisibility
 import am.cyberhayq.chat.ui.common.TatrakScaffold
+import am.cyberhayq.chat.ui.common.mediaPlace
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.glassBackdrop
 import am.cyberhayq.chat.ui.theme.outerShadow
@@ -205,7 +207,7 @@ fun ProfileScreen(state: ProfileState, actions: ProfileActions, modifier: Modifi
             }
             item(key = "links") {
                 Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                    if (state.media.isNotEmpty()) MediaStrip(state.media, actions)
+                    ChangeVisibility(state.media.takeIf { it.isNotEmpty() }) { MediaStrip(it, actions) }
                     LinkRow(R.drawable.ic_image_24dp, stringResource(R.string.view_media), actions::openMedia)
                     LinkRow(
                         R.drawable.ic_lock_24dp,
@@ -395,6 +397,7 @@ private fun MediaStrip(media: List<ProfileMedia>, actions: ProfileActions) {
                 contentScale = ContentScale.Crop,
                 modifier =
                     Modifier.size(MEDIA_THUMBNAIL_DP.dp)
+                        .mediaPlace(item.key, item.thumbnail, 8.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Image) { actions.openMediaItem(item.key) },
             )
