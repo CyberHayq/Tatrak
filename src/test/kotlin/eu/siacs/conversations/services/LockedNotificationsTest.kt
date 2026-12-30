@@ -416,13 +416,15 @@ class LockedNotificationsTest {
     @Test fun theNumberLeavesOutTheRepliesFromANotification() {
         val other = service.chat(service.a, Jid.of("other@example.com"))
         fun summary() = all().single { it.channelId in MESSAGES && it.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
-        fun reply(to: Conversation) = service.notificationService.pushFromDirectReply(Message(to, "mine", Message.ENCRYPTION_NONE, Message.STATUS_SEND))
+        val last = HashMap<Conversation, Message>()
+        fun reply(to: Conversation) =
+            service.notificationService.pushFromDirectReply(Message(to, "mine", Message.ENCRYPTION_NONE, Message.STATUS_SEND), last.getValue(to).uuid)
         choose("name")
-        receive()
+        last[chat] = receive()
         reply(chat)
         assertTrue("one chat: ${content(chats().single())}", "1 message" in content(chats().single()))
         receive(chat = other)
-        receive(chat = other)
+        last[other] = receive(chat = other)
         reply(other)
         assertEquals("each chat", 1 to 1, chats().count { "1 message" in content(it) } to chats().count { "2 messages" in content(it) })
         val lines = content(summary())
@@ -778,6 +780,58 @@ class LockedNotificationsTest {
             message.isRead
         }
         assertEquals("read: one chat, all chats", listOf(false, false), read)
+    }
+
+    /** The reply was still being encrypted when another message came: that one was not answered. */
+    @Test fun aMessageThatCameDuringTheReplyIsNotReadByADismissal() {
+        val clear = intent(XmppConnectionService.ACTION_CLEAR_MESSAGE_NOTIFICATION)
+        val read = listOf(clear, Intent(clear).apply { removeExtra("uuid") }).map {
+            val answered = receive()
+            val sending = SettableFuture.create<Void>()
+            service.sending = sending
+            command(reply(answered))
+            val news = receive("news")
+            sending.setFuture(Futures.immediateVoidFuture() as ListenableFuture<Void>)
+            settle()
+            assertShows("news", chats())
+            command(it)
+            service.sending = null
+            assertEquals("the notification went", 0, chats().size)
+            news.isRead
+        }
+        assertEquals("read: one chat, all chats", listOf(false, false), read)
+    }
+
+    @Test fun aReactionAfterTheAnsweredMessageDoesNotKeepItUnread() {
+        val answered = receive()
+        react()
+        command(reply(answered))
+        command(intent(XmppConnectionService.ACTION_CLEAR_MESSAGE_NOTIFICATION))
+        assertTrue(answered.isRead)
+    }
+
+    /** The answered message was retracted, or its notification swiped away before the reply was sent. */
+    @Test fun aReplyAloneIsNoNotification() {
+        choose("none")
+        val other = service.chat(service.a, Jid.of("other@example.com"))
+        repeat(2) { receive(chat = other) }
+        fun assertOnlyTheOther(how: String) {
+            assertEquals(how, listOf(true), chats().map { "2 messages" in content(it) })
+            val summary = all().filter { it.channelId in MESSAGES && it.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+            assertTrue("$how: ${summary.map(::content)}", summary.all { "2 messages" in content(it) })
+        }
+        val retracted = receive()
+        command(reply(retracted))
+        service.notificationService.clear(retracted)
+        assertOnlyTheOther("retracted")
+        val swiped = receive()
+        val sending = SettableFuture.create<Void>()
+        service.sending = sending
+        command(reply(swiped))
+        command(intent(XmppConnectionService.ACTION_CLEAR_MESSAGE_NOTIFICATION))
+        sending.setFuture(Futures.immediateVoidFuture() as ListenableFuture<Void>)
+        settle()
+        assertOnlyTheOther("swiped")
     }
 
     // --- Android drops most updates that come at once

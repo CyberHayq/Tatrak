@@ -1131,7 +1131,9 @@ public class XmppConnectionService extends Service {
                             // Tatrak: an overtaken one says nothing about what came since
                             if (latest) markRead(conversation, true);
                         } else {
-                            mNotificationService.pushFromDirectReply(message);
+                            mNotificationService.pushFromDirectReply(
+                                    message, // a correction has given the answered one a new id
+                                    inReplyTo == null ? lastMessageUuid : inReplyTo.getUuid());
                         }
                     }
 

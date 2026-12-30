@@ -550,10 +550,26 @@ public class NotificationService {
         }
     }
 
-    void pushFromDirectReply(final Message message) {
+    // Tatrak: right behind the message it answers, as others may have come while it was encrypted; those stay unanswered
+    void pushFromDirectReply(final Message message, final String answered) {
+        final var conversation = message.getConversationUuid();
         synchronized (notifications) {
-            pushToStack(message);
-            updateNotification(false);
+            final var messages = notifications.get(conversation);
+            if (messages == null) {
+                clearMessages(conversation, false); // a reply alone is no notification
+                return;
+            }
+            final int index = Iterables.indexOf(messages, m -> m.getUuid().equals(answered));
+            if (index >= 0) {
+                int position = index + 1;
+                while (position < messages.size()
+                        && (messages.get(position).getStatus() != Message.STATUS_RECEIVED
+                                || ReactionNotifications.isReaction(messages.get(position)))) {
+                    position++;
+                }
+                messages.add(position, message);
+            }
+            updateNotification(false); // also ends the reply field's spinner
         }
     }
 
@@ -961,8 +977,9 @@ public class NotificationService {
             final var conversation = message.getConversation().getUuid();
             final var list = this.notifications.get(conversation);
             if (list != null && list.remove(message)) {
-                if (list.isEmpty()) {
-                    clearMessages(conversation, false); // Tatrak: the chat's own notification goes with its last message
+                // Tatrak: the chat's own notification goes with its last message; the user's replies do not keep it
+                if (list.stream().noneMatch(m -> m.getStatus() == Message.STATUS_RECEIVED)) {
+                    clearMessages(conversation, false);
                 } else {
                     updateNotification(false);
                 }
