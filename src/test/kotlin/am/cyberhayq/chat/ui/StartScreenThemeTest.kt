@@ -17,11 +17,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
 
 /** Android draws the start screen before the app runs, so it must know Tatrak's own theme (Android 12 and later). */
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(application = ReviewFlowsTest.TestApp::class, sdk = [35], shadows = [ReviewFlowsTest.NoAxolotlStore::class])
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // the fade to a new theme draws the window into a bitmap
 class StartScreenThemeTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<ReviewFlowsTest.TestApp>()
