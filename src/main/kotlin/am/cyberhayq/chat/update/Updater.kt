@@ -254,7 +254,8 @@ object Updater {
         val app = context.applicationContext
         val prefs = prefs(app)
         if (!prefs.getBoolean(CHECK, true) || AppSettings(app).isUseTor) return
-        if (System.currentTimeMillis() - prefs.getLong(CHECKED_AT, 0) < DAY_MS) return
+        // a time in the future comes from a clock that was ahead
+        if (System.currentTimeMillis() - prefs.getLong(CHECKED_AT, 0) in 0 until DAY_MS) return
         prefs.edit().putLong(CHECKED_AT, System.currentTimeMillis()).apply()
         HttpConnectionManager.EXECUTOR.execute { runCatching { check(app) } }
     }

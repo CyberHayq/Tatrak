@@ -31,6 +31,7 @@ package eu.siacs.conversations.ui.util;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.widget.Toast;
 import androidx.annotation.StringRes;
@@ -42,8 +43,11 @@ import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.ui.ConversationsActivity;
 import eu.siacs.conversations.ui.ShareWithActivity;
 import eu.siacs.conversations.ui.XmppActivity;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 
 public class ShareUtil {
 
@@ -57,6 +61,18 @@ public class ShareUtil {
     // Tatrak: "Forward" opens the in-app chat picker (ShareWithActivity) instead of the system chooser
     public static void forward(final XmppActivity activity, final Message message) {
         share(activity, message, true);
+    }
+
+    /** Tatrak: the files of a message: its own and its further ones (XEP-0447), without deleted ones. */
+    public static List<Message> files(final Message message) {
+        final var files = new ArrayList<Message>();
+        files.add(message);
+        for (final var child : message.getChildren()) {
+            if (child.isFileOrImage() && !child.isDeleted() && child.getRelativeFilePath() != null) {
+                files.add(child);
+            }
+        }
+        return files;
     }
 
     private static void share(
@@ -73,26 +89,39 @@ public class ShareUtil {
                     ConversationsActivity.EXTRA_AS_QUOTE,
                     message.getStatus() == Message.STATUS_RECEIVED);
         } else {
-            final var file = activity.xmppConnectionService.getFileBackend().getFile(message);
-            // Tatrak: getUriForFile throws for a file outside file_paths.xml; catch it here
-            try {
-                final var uri =
-                        FileBackend.getUriForFile(activity, file)
-                                .buildUpon()
-                                .appendQueryParameter("uuid", message.getUuid())
-                                .build();
-                intent.putExtra(Intent.EXTRA_STREAM, uri);
-            } catch (final SecurityException e) {
-                Toast.makeText(
-                                activity,
-                                activity.getString(
-                                        R.string.no_permission_to_access_x, file.getAbsolutePath()),
-                                Toast.LENGTH_SHORT)
-                        .show();
-                return;
+            final var uris = new ArrayList<Uri>();
+            final var mimeTypes = new HashSet<String>();
+            for (final var part : files(message)) {
+                final var file = activity.xmppConnectionService.getFileBackend().getFile(part);
+                // Tatrak: getUriForFile throws for a file outside file_paths.xml; catch it here
+                try {
+                    uris.add(
+                            FileBackend.getUriForFile(activity, file)
+                                    .buildUpon()
+                                    .appendQueryParameter("uuid", part.getUuid())
+                                    .build());
+                } catch (final SecurityException e) {
+                    Toast.makeText(
+                                    activity,
+                                    activity.getString(
+                                            R.string.no_permission_to_access_x,
+                                            file.getAbsolutePath()),
+                                    Toast.LENGTH_SHORT)
+                            .show();
+                    return;
+                }
+                mimeTypes.add(ViewUtil.nullToWildcard(part.getMimeType()));
+            }
+            if (uris.size() == 1) {
+                intent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+            } else {
+                intent.setAction(Intent.ACTION_SEND_MULTIPLE);
+                intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                // our own forward of several files goes into the composer (ChatFragment.processExtras)
+                if (inApp) intent.putExtra(ConversationsActivity.EXTRA_AS_QUOTE, true);
             }
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            intent.setType(ViewUtil.nullToWildcard(message.getMimeType()));
+            intent.setType(mimeTypes.size() == 1 ? mimeTypes.iterator().next() : ViewUtil.WILDCARD);
         }
         try {
             if (inApp) {

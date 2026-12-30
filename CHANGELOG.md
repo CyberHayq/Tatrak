@@ -7,6 +7,7 @@
   notifications", and your setting carries over. "Name only" now has the reply and mark-as-read buttons.
 - Notifications without the message text count the messages you received; your own quick replies are left out.
 - A message that arrives while your quick reply is being sent stays unread when you dismiss the notification.
+- The unread count of a chat leaves out your own quick reply.
 - A chat's notification goes when only your own quick reply is left in it.
 - Activity can be a tab of the bottom bar: add it in the bar's editor. Its icon shows how many invitations and contact
   requests wait. A sideways swipe turns its sections first, then goes to the neighbour tab.
@@ -32,6 +33,7 @@
   edited; it opens in Markdown mode.
 - Blogs: a published post with the language of a code block or an encoded line break opens in Markdown mode, so an edit keeps both.
 - The message menu in a low window, such as a phone on its side: the actions scroll and the reactions stay in view.
+  In a very low one both scroll, each on its own, also with TalkBack.
 - Bottom bar and folder editors: a row that is only held at the edge no longer scrolls the list or changes its place.
 - Stickers made from camera photos are upright. Those added earlier stay as they are: delete them and add them again.
 - Restoring a backup: an empty list says where to choose the file, and the question before the import says that the account
@@ -46,6 +48,12 @@
 - Bottom bar: a tap on another tab while the pages still slide continues from where they are, without a jump. A slanted
   flick back no longer changes the tab.
 - Under "All accounts" the call history shows which account each call belongs to.
+- Share, Forward and Save take every photo or file of an album.
+- Deleting a message you are editing ends the edit, and a message deleted meanwhile is not sent again. "Delete" stays with
+  the message's own chat when another chat opens behind the question.
+- A chat closed with "Clear history" or by leaving the group no longer comes back into the archive when you start it again.
+- Commands: only web, XMPP, mail and phone addresses in a result open as links.
+- The daily check for updates goes on after the phone's clock was wrong.
 - Bottom bar editor: an item dragged to the edge of the screen scrolls the list, so it reaches a hidden place in one move.
 
 ## 0.9.0

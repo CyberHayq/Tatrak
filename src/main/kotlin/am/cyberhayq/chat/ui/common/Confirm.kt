@@ -113,6 +113,7 @@ fun confirmClearHistory(
             val s = service() ?: return@setPositiveButton
             s.clearConversationHistory(c)
             if (close.isChecked) {
+                c.tatrakArchivedAt = null // started again later, it must not come back into the archive
                 s.archiveConversation(c)
                 // closed like the list's Delete: it leaves its folders (issue #14)
                 ChatFolders.removeChats(activity, listOf(c.uuid))

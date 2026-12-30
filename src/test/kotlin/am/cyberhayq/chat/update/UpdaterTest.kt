@@ -8,6 +8,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.AppSettings
+import eu.siacs.conversations.BuildConfig
 import eu.siacs.conversations.R
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -21,6 +22,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -320,6 +322,21 @@ class UpdaterTest {
         // the automatic check does nothing at all, not even note the attempt
         Updater.checkIfDue(context)
         assertFalse(prefs.contains("tatrak_update_checked_at"))
+    }
+
+    /** A check noted while the clock was ahead does not stop the checks until that day comes. */
+    @Test
+    fun aCheckNotedInTheFutureIsDue() {
+        assumeTrue(BuildConfig.IN_APP_UPDATES)
+        fun checkedAt() = prefs.getLong("tatrak_update_checked_at", 0)
+        val recent = System.currentTimeMillis() - 1000
+        prefs.edit().putLong("tatrak_update_checked_at", recent).commit()
+        Updater.checkIfDue(context)
+        assertEquals("checked a second ago", recent, checkedAt())
+        val future = System.currentTimeMillis() + 400L * 24 * 3600 * 1000
+        prefs.edit().putLong("tatrak_update_checked_at", future).commit()
+        Updater.checkIfDue(context)
+        assertTrue("checked in a year", checkedAt() < future)
     }
 
     /** The test's plain Application makes HttpConnectionManager.okHttpClient() throw, as a failed TLS setup does. */

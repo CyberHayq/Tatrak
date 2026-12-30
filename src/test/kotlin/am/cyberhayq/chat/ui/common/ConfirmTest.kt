@@ -163,6 +163,23 @@ class ConfirmTest {
         assertEquals(listOf(false, true), done)
     }
 
+    /** A chat closed here and started again later must not come back into the archive. */
+    @Test
+    fun aClosedChatLeavesTheArchive() {
+        val chat = conversation(Conversational.MODE_SINGLE).apply { tatrakArchivedAt = 1L }
+        fun clear(close: Boolean) {
+            confirmClearHistory(activity(), chat, { Recorder() }) {}
+            idle()
+            val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog() as AlertDialog
+            dialog.findViewById<CheckBox>(R.id.tatrak_checkbox)!!.isChecked = close
+            dialog.click(DialogInterface.BUTTON_POSITIVE)
+        }
+        clear(close = false)
+        assertEquals(1L, chat.tatrakArchivedAt)
+        clear(close = true)
+        assertNull(chat.tatrakArchivedAt)
+    }
+
     /** The title names the chat; once its host shows another chat, the button clears nothing. */
     @Test
     fun clearHistoryNamesTheChatAndRechecksIt() {

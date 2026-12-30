@@ -399,20 +399,23 @@ private fun ReadOnlyField(field: FormField, actions: CommandScreenActions) {
     }
 }
 
-/** `jid-single`, `xs:anyURI` and `html:tel` values open as links; a long press copies any value. */
 /** XEP-0004 3.3: list-multi values go back in the offered order, not in tap order; values not offered stay last. */
 internal fun multiValues(field: FormField, values: List<String>, value: String, checked: Boolean): List<String> =
     (if (checked) values + value else values - value).sortedBy { v -> field.options.indexOfFirst { it.value == v }.takeIf { it >= 0 } ?: Int.MAX_VALUE }
+
+// a server's file: link would crash the app (FileUriExposedException)
+private val LINK_SCHEMES = setOf("https", "http", "xmpp", "mailto", "tel")
 
 internal fun linkOf(field: FormField, value: String): String? =
     when {
         value.isBlank() -> null
         field.type == "jid-single" || field.type == "jid-multi" -> "xmpp:$value"
-        field.datatype == "xs:anyURI" -> value
+        field.datatype == "xs:anyURI" -> value.takeIf { it.substringBefore(':').lowercase() in LINK_SCHEMES }
         field.datatype == "html:tel" -> "tel:$value"
         else -> null
     }
 
+/** `jid-single`, `xs:anyURI` and `html:tel` values open as links; a long press copies any value. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ValueRow(field: FormField, actions: CommandScreenActions) {

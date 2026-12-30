@@ -874,6 +874,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         val typed = viewModel.input.text
         dropDeletedReply()
+        if (c.correctingMessage?.type.let { it == Message.TYPE_RETRACTED || it == Message.TYPE_HIDDEN }) return cancelEdit()
         val reply = viewModel.reply
         val quote = if (c.correctingMessage == null) replyQuote(typed) else ""
         val body = quote + typed
@@ -1773,6 +1774,16 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         refresh()
     }
 
+    /** [message] is being deleted: Send must not bring it back as a correction. */
+    private fun endEditOf(message: Message) {
+        val c = message.conversation as Conversation
+        if (c.correctingMessage?.uuid != message.uuid) return
+        if (c === conversation) return cancelEdit()
+        c.setCorrectingMessage(null)
+        c.setNextMessage(c.draftMessage)
+        c.setDraftMessage(null)
+    }
+
     override fun copy(uuid: String) {
         val message = message(uuid) ?: return
         ShareUtil.copyToClipboard(requireXmppActivity(), message)
@@ -1819,7 +1830,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val activity = requireXmppActivity()
         messages.singleOrNull()?.let { return ShareUtil.forward(activity, it) }
         if (messages.isEmpty()) return
-        val files = messages.filter { it.isFileOrImage && !it.isGeoUri }
+        val files = messages.filter { it.isFileOrImage && !it.isGeoUri }.flatMap(ShareUtil::files)
         val uris = ArrayList<Uri>()
         for (message in files) {
             val file = activity.xmppConnectionService.fileBackend.getFile(message)
@@ -2242,14 +2253,14 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     private fun saveFileNow(uuid: String) {
         val message = message(uuid) ?: return
         val service = xmppConnectionService ?: return
-        val storageLocation = message.relativeFilePath
-        if (storageLocation == null || storageLocation.sharedStorage()) return
+        val storageLocations = ShareUtil.files(message).mapNotNull { it.relativeFilePath }.filterNot { it.sharedStorage() }
+        if (storageLocations.isEmpty()) return
         Futures.addCallback(
-            service.fileBackend.saveInternalToExternal(storageLocation),
-            object : FutureCallback<File> {
-                override fun onSuccess(result: File) {
+            service.fileBackend.saveInternalToExternal(storageLocations),
+            object : FutureCallback<List<File?>> {
+                override fun onSuccess(result: List<File?>) {
                     val context = context ?: return
-                    Toast.makeText(context, SaveResult.message(context, listOf(result)), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, SaveResult.message(context, result), Toast.LENGTH_LONG).show()
                 }
 
                 override fun onFailure(t: Throwable) {
@@ -2462,7 +2473,10 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val location = message.relativeFilePath.takeIf { message.isFileOrImage }
         if (manager?.retract(message) != true) {
             Toast.makeText(activity, R.string.tatrak_retract_failed, Toast.LENGTH_SHORT).show()
-        } else if (kept == null) {
+            return
+        }
+        endEditOf(message)
+        if (kept == null) {
             warnKeptFile(location)
         } else if (location != null && location.sharedStorage()) {
             kept += location
@@ -2481,8 +2495,9 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     /** Only this device: nothing is sent, the others keep the message. A batch collects kept files in [kept]. */
     private fun deleteLocal(message: Message, kept: MutableList<Message.StorageLocation>? = null) {
         val service = xmppConnectionService ?: return
-        val c = conversation ?: return
+        val c = message.conversation as Conversation // another chat may have opened behind the question
         val db = DatabaseBackend.getInstance(requireContext())
+        endEditOf(message)
         // an upload would still send the file, a download would write it after the row is gone
         message.transferable?.cancel()
         val location = message.relativeFilePath
@@ -2926,6 +2941,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     ),
                     R.string.leave,
                 ) {
+                    c.tatrakArchivedAt = null // as in the list's Delete
                     xmppConnectionService?.archiveConversation(c)
                     ChatFolders.removeChats(activity, listOf(c.uuid))
                 }
