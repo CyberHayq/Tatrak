@@ -1574,9 +1574,16 @@ public class NotificationService {
         setNotificationColor(builder);
     }
 
+    // Tatrak: the number shown in place of the text leaves out the user's own replies from the notification
+    private static int received(final List<Message> messages) {
+        final long count =
+                messages.stream().filter(m -> m.getStatus() == Message.STATUS_RECEIVED).count();
+        return Math.max(1, (int) count);
+    }
+
     // Tatrak: the group's summary when notifications show no names
     private Builder buildNamelessSummary(final boolean notify) {
-        final int count = notifications.values().stream().mapToInt(List::size).sum();
+        final int count = notifications.values().stream().mapToInt(NotificationService::received).sum();
         final String text =
                 tatrakLanguage()
                         .getResources()
@@ -1620,7 +1627,7 @@ public class NotificationService {
             final String name = conversation.getName().toString();
             SpannableString styledString;
             if (!allowed.text) { // Tatrak
-                int count = messages.size();
+                int count = received(messages);
                 styledString =
                         new SpannableString(
                                 name
@@ -1693,7 +1700,7 @@ public class NotificationService {
             notificationBuilder.setSubText(tatrakLanguage().getString(R.string.tatrak_lock_not_sent));
         }
         if (hidesText) {
-            int count = messages.size();
+            int count = received(messages);
             notificationBuilder.setContentText(
                     tatrakLanguage()
                             .getResources()

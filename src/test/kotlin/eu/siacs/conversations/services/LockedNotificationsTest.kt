@@ -413,6 +413,25 @@ class LockedNotificationsTest {
         assertEquals("no button", emptyList<String>(), chats().flatMap(::buttons))
     }
 
+    @Test fun theNumberLeavesOutTheRepliesFromANotification() {
+        val other = service.chat(service.a, Jid.of("other@example.com"))
+        fun summary() = all().single { it.channelId in MESSAGES && it.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+        fun reply(to: Conversation) = service.notificationService.pushFromDirectReply(Message(to, "mine", Message.ENCRYPTION_NONE, Message.STATUS_SEND))
+        choose("name")
+        receive()
+        reply(chat)
+        assertTrue("one chat: ${content(chats().single())}", "1 message" in content(chats().single()))
+        receive(chat = other)
+        receive(chat = other)
+        reply(other)
+        assertEquals("each chat", 1 to 1, chats().count { "1 message" in content(it) } to chats().count { "2 messages" in content(it) })
+        val lines = content(summary())
+        assertTrue("the summary by name: $lines", lines.any { it.endsWith(": 1 message") } && lines.any { it.endsWith(": 2 messages") })
+        choose("none")
+        reply(chat)
+        assertTrue("the summary without names: ${content(summary())}", "3 messages" in content(summary()))
+    }
+
     @Test fun namelessGroupChat() {
         choose("none")
         receive("secret", group()) { counterpart = room.withResource("anna") }
