@@ -545,11 +545,15 @@ private fun OwnCode(
     BoxWithConstraints(modifier.fillMaxSize()) {
         LaunchedEffect(Unit) { focus.requestFocus() } // in here: outside, it can run before the first layout and is refused
         val area = maxHeight / 3
-        Box(Modifier.fillMaxSize().windowInsetsPadding(ime.union(WindowInsets(bottom = held))), contentAlignment = Alignment.Center) {
+        // scrolls as a whole: a scrolling column would cut the lock while its place grows
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(ime.union(WindowInsets(bottom = held))).verticalScroll(rememberScrollState()),
+        ) {
             Column(
                 verticalArrangement = Arrangement.Bottom,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.widthIn(max = 498.dp).verticalScroll(rememberScrollState()).heightIn(min = area),
+                modifier = Modifier.widthIn(max = 498.dp).heightIn(min = area),
             ) {
                 AnimatedVisibility(
                     !keyboard,

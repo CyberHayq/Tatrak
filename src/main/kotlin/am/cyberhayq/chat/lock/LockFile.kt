@@ -114,9 +114,9 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
         return false
     }
 
-    /** False: not saved, and the old value holds. */
+    /** Only for a PIN. False: not saved, and the old value holds. */
     @Synchronized fun setShuffleDigits(on: Boolean): Boolean =
-        change((data?.takeIf { it.kind != DAMAGED } ?: return false).copy(shuffleDigits = on))
+        change((data?.takeIf { it.kind == "digits4" || it.kind == "digits6" } ?: return false).copy(shuffleDigits = on))
 
     /** After an unlock by fingerprint. */
     @Synchronized fun clearCounters() {

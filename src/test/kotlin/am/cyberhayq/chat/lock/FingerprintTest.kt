@@ -14,13 +14,16 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
@@ -425,6 +428,7 @@ class FingerprintTest {
         prompt.authorize()
         prompt.touch(late = true)
         assertStaysLocked(lock)
+        assertEquals("the key was used after leaving", 0, Keys.finished.get())
         lock.restart().resume()
         prompt(2).touch()
         assertOpens(lock)
@@ -612,6 +616,37 @@ class FingerprintTest {
         compose.mainClock.advanceTimeBy(1000)
         idle()
         assertEquals("in the end", low, top())
+    }
+
+    /** The place of the lock grows from nothing; the lock itself is whole all the time. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xxhdpi") fun theLockOverAnOwnCodeIsNotCutWhileItComes() {
+        locked("kind" to "own")
+        val lock = openLock()
+        prompt().usePin()
+        settle()
+        /** Rows of the picture above the title. */
+        fun height(): Int {
+            val image = compose.onRoot().captureToImage().toPixelMap()
+            val title = compose.onNode(hasText(app.getString(R.string.tatrak_lock_enter_own))).fetchSemanticsNode().boundsInRoot.top.toInt()
+            val middle = image.width / 2 - 90..image.width / 2 + 90
+            val rows = (0 until title).filter { y -> middle.any { x -> image[x, y] != image[5, y] } }
+            return if (rows.isEmpty()) 0 else rows.last() - rows.first() + 1
+        }
+        val whole = height()
+        assertTrue("the test does not see the lock: $whole", whole > 120)
+        keyboard(lock, 300)
+        settle()
+        assertEquals("gone over the keyboard", 0, height())
+        compose.mainClock.autoAdvance = false
+        keyboard(lock, 0)
+        val heights = List(12) {
+            compose.mainClock.advanceTimeBy(16)
+            idle()
+            height()
+        }
+        val seen = heights.dropWhile { it == 0 } // it fades in from nothing
+        assertTrue("seen too late: $heights", seen.size >= 9)
+        assertTrue("cut, $whole when whole: $heights", seen.all { it in whole - 6..whole + 6 })
     }
 
     // --- when it does not work

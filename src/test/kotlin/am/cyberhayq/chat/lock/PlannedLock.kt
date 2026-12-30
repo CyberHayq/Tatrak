@@ -142,8 +142,8 @@ internal object TestPin {
 
     private fun file(app: Application) = File(app.noBackupFilesDir, "tatrak-app-lock")
 
-    /** A PIN in the file, with other values in the named fields, and a new process that reads it: locked. */
-    fun locked(app: Application, vararg fields: Pair<String, Any>) {
+    /** A PIN in the file, with other values in the named fields, null for none, and a new process that reads it: locked. */
+    fun locked(app: Application, vararg fields: Pair<String, Any?>) {
         val file = PlannedLockFile(PlannedLockFile.folder(app), { SystemClock.elapsedRealtime() }, { 1 })
         assertTrue(file.setCode("digits6", CODE))
         val json = JSONObject(file(app).readText().substringAfter("\n"))

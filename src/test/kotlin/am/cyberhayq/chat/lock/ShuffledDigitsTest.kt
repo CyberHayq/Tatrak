@@ -134,8 +134,8 @@ class ShuffledDigitsTest {
 
     /** Every lock file written before the switch existed is one without the field. */
     @Test fun aLockFileFromBeforeOpensWithTheUsualKeypad() {
-        TestPin.locked(app)
-        assertTrue("the file of the earlier version", !saved().has(FIELD) || !saved().getBoolean(FIELD))
+        TestPin.locked(app, FIELD to null)
+        assertFalse("not a file of the earlier version", saved().has(FIELD))
         val lock = openLock()
         assertEquals(USUAL, order())
         type(TestPin.CODE)
@@ -314,6 +314,8 @@ class ShuffledDigitsTest {
         compose.onNode(hasSetTextAction()).performImeAction()
         waitFor("the menu") { there(R.string.tatrak_lock_change) }
         assertFalse("a switch for an own code", there(hasText(title)))
+        assertFalse("a menu left open in another window saves it", AppLock.setShuffleDigits(true))
+        assertFalse(saved().optBoolean(FIELD))
     }
 
     private companion object {
