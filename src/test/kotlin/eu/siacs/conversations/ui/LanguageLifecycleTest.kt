@@ -142,8 +142,9 @@ class LanguageLifecycleTest {
             // (the FragmentManager takes the leaving page out of the children and keeps drawing it)
             val below = (0 until pages.childCount).map(pages::getChildAt).single { it !== page }
             assertSame(activity.supportFragmentManager.fragments.single { it is SettingsHomeFragment }.view, below)
-            assertEquals(-0.25f * page.width * 0.85f, below.translationX, page.width / 100f) // seeked in whole ms
-            assertEquals(page.width * 0.15f, page.translationX, page.width / 100f)
+            // (they follow the finger from where the swipe started, at 0.12)
+            assertEquals(-0.25f * page.width * 0.97f, below.translationX, 0.5f)
+            assertEquals(page.width * 0.03f, page.translationX, 0.5f)
             assertEquals(0f, window.translationX, 0f)
             touch(activity, page, MotionEvent.ACTION_CANCEL, page.width * 0.15f)
             frames()
@@ -165,7 +166,7 @@ class LanguageLifecycleTest {
             // the first page: the window's content goes with the finger, then closes without jumping back
             startSwipe(activity, window)
             touch(activity, window, MotionEvent.ACTION_MOVE, window.width * 0.15f)
-            assertEquals(window.width * 0.15f, window.translationX, 2f)
+            assertEquals(window.width * 0.03f, window.translationX, 0.5f)
             touch(activity, window, MotionEvent.ACTION_CANCEL, window.width * 0.15f)
             // a tap on a row while the window settles opens nothing
             touch(activity, window, MotionEvent.ACTION_DOWN, 0f)

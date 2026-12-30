@@ -43,9 +43,14 @@ import kotlin.math.abs
  * Thresholds from Telegram's ActionBarLayout: start after 0.4 cm when |dx| / 3 > |dy|, finish
  * past a third of the width or at 3500 px/s.
  *
+ * The layout moves the chat and the list with the finger itself: the FragmentManager (API 34+) seeks
+ * their animators only by whole milliseconds, too coarse to follow a finger, and is left to run them
+ * on when the chat closes. A cancelled drag slides back here too, before back is cancelled: reversed
+ * animators stood still for 400 ms.
+ *
  * Below API 34 the FragmentManager still starts the pop when back starts (the list is added to
- * the container under the chat) but does not seek animators, so this layout moves the chat and
- * the list with the finger itself; [dragAnimator] then carries on from where they are.
+ * the container under the chat) but does not seek animators; [dragAnimator] carries on from where
+ * the layout has moved them.
  *
  * Only this drag uses the full-width slide; a tap on back gets Telegram's short push
  * ([pushAnimator]), so the fragments' animators ask [isDragging] for their window.
@@ -104,7 +109,6 @@ class SwipeBackLayout(
     private var terminalEvent = false
     private var pendingCommit = false
     private var settle: ValueAnimator? = null
-    private val cancelPreparedPop = Runnable { complete(cancelled = true) }
     private val commitPreparedPop = Runnable { complete(cancelled = false) }
     private val repairTranslation = Runnable {
         if (isAttachedToWindow && translationX != 0f) {
@@ -128,7 +132,7 @@ class SwipeBackLayout(
             }
         }
 
-    /** Below API 34 the drag is drawn here, see the class comment. */
+    /** No animators of the FragmentManager are seeked: a whole window, or below API 34. */
     private val manual = !fragmentTransition || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     /** How far left the list sits at the start of the drag, as a fraction of the width (Telegram: a quarter). */
@@ -209,12 +213,13 @@ class SwipeBackLayout(
     }
 
     /**
-     * Compose asks for this as soon as any child takes a drag past its own (smaller) slop, e.g.
-     * the swipe-to-reply detector on every bubble; children that really own horizontal drags are
-     * listed in [exclusions] instead, so this layout keeps deciding and only passes it up.
+     * Compose asks for this as soon as any child takes a drag past its own (smaller) slop, e.g. the message list once it
+     * scrolls: the rest of that gesture is the child's, as in Telegram (ActionBarLayout ends its tracking here). Children
+     * that own horizontal drags are also listed in [exclusions], since a fast drag can pass [startSlop] before they see it.
      */
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
         if (fragmentTransition) {
+            if (disallowIntercept) releaseTracking()
             parent?.requestDisallowInterceptTouchEvent(disallowIntercept)
         } else if (!disallowIntercept || overChild?.invoke() != true) {
             if (disallowIntercept) releaseTracking()
@@ -240,6 +245,8 @@ class SwipeBackLayout(
      */
     private fun start(ev: MotionEvent) {
         tracking = false
+        // the chat follows from here, without a leap over the slop (Telegram: ActionBarLayout's startedTrackingX)
+        downX = ev.rawX
         swipeWidth = width
         parent?.requestDisallowInterceptTouchEvent(true)
         val window = activity.window
@@ -309,8 +316,9 @@ class SwipeBackLayout(
         velocity?.addMovement(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                if (manual) drag(ev.rawX - downX)
                 if (fragmentTransition) dispatcher.dispatchOnBackProgressed(event(ev))
+                // after the seek, which only knows whole milliseconds: steps of 10 px on a phone
+                drag(ev.rawX - downX)
             }
             MotionEvent.ACTION_UP -> {
                 val vx = velocity?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f
@@ -327,20 +335,17 @@ class SwipeBackLayout(
         releaseTracking()
         // FragmentManager posts prepareBackStackTransition. Dispatch the terminal event after it,
         // with the gesture still owning the pop animators.
-        if (!fragmentTransition) settle(cancelled = !commit)
-        else if (commit) handler.post(commitPreparedPop)
-        else if (manual) settle(cancelled = true)
-        else handler.post(cancelPreparedPop)
+        if (fragmentTransition && commit) handler.post(commitPreparedPop) else settle(cancelled = !commit)
     }
 
     private fun complete(cancelled: Boolean) {
         if (activeSwipes[activity.window] !== this) return
         try {
             if (cancelled) {
-                if (manual) {
-                    below()?.translationX = 0f
-                    translationX = 0f
-                }
+                // the animators the FragmentManager (API 34+) now reverses are already back where they started
+                if (!manual) dispatcher.dispatchOnBackProgressed(BackEventCompat(downX, downY, 0f, BackEventCompat.EDGE_LEFT))
+                below()?.translationX = 0f
+                translationX = 0f
                 if (fragmentTransition) dispatcher.dispatchOnBackCancelled()
                 if (keepTitle) activity.title = title
             } else if (fragmentTransition) {
@@ -371,7 +376,6 @@ class SwipeBackLayout(
 
     private fun cleanup(repair: Boolean = false) {
         handler.removeCallbacks(commitPreparedPop)
-        handler.removeCallbacks(cancelPreparedPop)
         handler.removeCallbacks(repairTranslation)
         settle?.run {
             removeAllListeners()
@@ -402,10 +406,13 @@ class SwipeBackLayout(
     /**
      * The FragmentManager (API 34+) seeks the animators by this progress, and their
      * DecelerateInterpolator(1.5f) would move the chat ahead of the finger: pass the inverse of
-     * 1 - (1 - x)³ so the chat stays under it.
+     * 1 - (1 - x)³ so the chat stays under it. It cuts the time to whole milliseconds of [dragAnimator]'s 300: one more
+     * makes that the next one, so a released chat never steps back before it slides on.
      */
-    private fun event(ev: MotionEvent) =
-        BackEventCompat(ev.rawX, ev.rawY, seekProgress(progress(ev.rawX - downX, swipeWidth)), BackEventCompat.EDGE_LEFT)
+    private fun event(ev: MotionEvent): BackEventCompat {
+        val seek = seekProgress(progress(ev.rawX - downX, swipeWidth)) + 1f / 300
+        return BackEventCompat(ev.rawX, ev.rawY, seek.coerceAtMost(1f), BackEventCompat.EDGE_LEFT)
+    }
 
     companion object {
         private const val FLING_VELOCITY = 3500f
@@ -419,7 +426,7 @@ class SwipeBackLayout(
         fun seekProgress(p: Float): Float = 1f - kotlin.math.cbrt(1f - p.coerceIn(0f, 1f))
 
         fun shouldFinish(dx: Float, vx: Float, width: Int): Boolean =
-            dx > width / 3f || (vx >= FLING_VELOCITY && dx > 0)
+            dx > width / 3f || (vx >= FLING_VELOCITY && dx >= 0)
     }
 }
 

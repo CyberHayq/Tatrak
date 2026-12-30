@@ -10,6 +10,9 @@
 - Swipe to reply now works as in Signal by default: swipe a message right to reply, and leave the chat with the system
   back gesture. Telegram's way (left to reply, right to close the chat) is in Interface settings, Swipe to reply. If you
   have opened those settings before, your current way stays.
+- Closing a chat with a swipe to the right (Telegram's way) follows the finger exactly: no jump at the start and no small
+  steps, and a cancelled swipe slides back at once. A drag that began as a scroll stays a scroll. The same swipe on
+  Settings and other screens is steadier too.
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;
   Tatrak leaves such a post alone.
 - Blogs: a published post whose Markdown holds HTML-like text such as `List<String>`, a table or an image link can be

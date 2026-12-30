@@ -3156,14 +3156,15 @@ internal fun pushAnimator(view: View, enter: Boolean, moves: Boolean): Animator 
 /** The swipe-back slide from [from] to [to]; the API 34+ FragmentManager seeks it by the finger. */
 internal fun dragAnimator(fragment: Fragment, view: View, from: Float, to: Float): Animator {
     // Below API 34 SwipeBackLayout has already moved the views with the finger: carry on from
-    // there. Read on the first frame, since the animator is made when the gesture starts.
+    // there. Read on the first frame, since the animator is made when the gesture starts. From 34 on
+    // the animator runs from the start, whatever the layout has drawn over it.
     var start: Float? = null
     return ValueAnimator.ofFloat(0f, 1f).apply {
         // Telegram's chat transition curve, 1 - (1 - x)³; SwipeBackLayout.seekProgress inverts it
         duration = 300
         interpolator = DecelerateInterpolator(1.5f)
         addUpdateListener {
-            val s = start ?: (if (view.translationX != 0f) view.translationX else from).also { start = it }
+            val s = start ?: (if (Build.VERSION.SDK_INT < 34 && view.translationX != 0f) view.translationX else from).also { start = it }
             view.translationX = s + (to - s) * (it.animatedValue as Float)
         }
         addListener(

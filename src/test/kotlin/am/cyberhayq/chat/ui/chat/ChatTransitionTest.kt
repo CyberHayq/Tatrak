@@ -201,6 +201,89 @@ class ChatTransitionTest {
         assertEquals(0f, chatView.translationX, 0f)
     }
 
+    @Test
+    fun slowSwipeFollowsTheFingerFromItsStart() = followsPixelByPixel()
+
+    @Test
+    @Config(sdk = [30])
+    fun slowSwipeFollowsTheFingerFromItsStartBelowApi34() = followsPixelByPixel()
+
+    /** No jump when the swipe starts, and no steps coarser than the finger's. */
+    private fun followsPixelByPixel() {
+        val width = startSwipe()
+        for (px in 1..40) drag(width * 0.1f + px)
+    }
+
+    /** The finger moves before the FragmentManager has prepared the pop: the release still carries on from the finger. */
+    @Test
+    fun releaseCarriesOnFromTheFinger() {
+        val width = startSwipe(advanceClock = false)
+        activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, width * 0.15f))
+        idle(32)
+        drag(width * 0.6f)
+        release(width * 0.6f)
+        var before = chatView.translationX
+        repeat(30) {
+            idle(16)
+            val x = chat.view?.translationX ?: return@repeat
+            assertTrue("from $before to $x", x >= before - 1f)
+            before = x
+        }
+        assertEquals(0, fm.backStackEntryCount)
+        assertEquals(width, before, 1f)
+    }
+
+    /** So short that no move follows the one that starts the swipe: Telegram closes on the velocity alone. */
+    @Test
+    fun shortFlingCloses() {
+        time += 1_000_000 // later than the other tests' moves, which Robolectric's recycled VelocityTracker keeps
+        idle(500)
+        val layout = chatView as SwipeBackLayout
+        fun event(action: Int, ms: Long, dx: Float) = MotionEvent.obtain(time, time + ms, action, 10f + dx, 200f, 0)
+        layout.onInterceptTouchEvent(event(MotionEvent.ACTION_DOWN, 0, 0f))
+        assertFalse(layout.onInterceptTouchEvent(event(MotionEvent.ACTION_MOVE, 5, 5f)))
+        assertTrue(layout.onInterceptTouchEvent(event(MotionEvent.ACTION_MOVE, 10, layout.width * 0.2f)))
+        activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_UP, 11, layout.width * 0.2f))
+        idle(1000)
+        assertEquals(0, fm.backStackEntryCount)
+    }
+
+    @Test
+    fun cancelledSwipeGlidesBackAtOnce() = glidesBack()
+
+    @Test
+    @Config(sdk = [30])
+    fun cancelledSwipeGlidesBackAtOnceBelowApi34() = glidesBack()
+
+    /** From the finger to the start in one go: no wait, no step back towards the finger. */
+    private fun glidesBack() {
+        val width = startSwipe()
+        drag(width * 0.4f)
+        var before = chatView.translationX
+        release(width * 0.4f)
+        idle(96)
+        assertTrue("still at ${chatView.translationX}", chatView.translationX < before / 2)
+        repeat(40) {
+            idle(16)
+            assertTrue("from $before to ${chatView.translationX}", chatView.translationX <= before)
+            before = chatView.translationX
+        }
+        assertEquals(0f, before, 0f)
+        assertEquals(1, fm.backStackEntryCount)
+    }
+
+    /** Telegram's list does the same: once it scrolls, the finger is its own until it lifts. */
+    @Test
+    fun scrollingListKeepsTheGesture() {
+        idle(500)
+        val layout = chatView as SwipeBackLayout
+        layout.onInterceptTouchEvent(event(MotionEvent.ACTION_DOWN, 0f))
+        layout.requestDisallowInterceptTouchEvent(true)
+        assertFalse(layout.onInterceptTouchEvent(event(MotionEvent.ACTION_MOVE, layout.width * 0.3f)))
+        layout.onInterceptTouchEvent(event(MotionEvent.ACTION_UP, layout.width * 0.3f))
+        startSwipe()
+    }
+
     private fun settles() {
         val width = startSwipe()
         drag(width * 0.2f)
@@ -238,14 +321,15 @@ class ChatTransitionTest {
         return width
     }
 
-    /** Moves the finger [dx] from the start; the chat follows it a full width, the list at parallax. */
+    /** Moves the finger to [dx] from where it came down; the chat follows it from where the swipe started, the list at parallax. */
     private fun drag(dx: Float) {
         activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, dx))
         idle(20)
         val width = chatView.width
-        assertEquals(dx, chatView.translationX, width * 0.02f)
+        val x = dx - width * 0.1f
+        assertEquals(x, chatView.translationX, 0.5f)
         assertEquals(1f, chatView.alpha, 0f)
-        assertEquals(-0.25f * width * (1 - dx / width), list.requireView().translationX, width * 0.02f)
+        assertEquals(-0.25f * width * (1 - x / width), list.requireView().translationX, 0.5f)
     }
 
     private fun release(dx: Float) {

@@ -12,6 +12,8 @@ class SwipeBackTest {
         assertFalse(SwipeBackLayout.shouldFinish(dx = 300f, vx = 0f, width = 1080))
         assertTrue(SwipeBackLayout.shouldFinish(dx = 361f, vx = 0f, width = 1080))
         assertTrue(SwipeBackLayout.shouldFinish(dx = 100f, vx = 3500f, width = 1080))
+        // lifted where the swipe started: Telegram closes on the velocity alone
+        assertTrue(SwipeBackLayout.shouldFinish(dx = 0f, vx = 3500f, width = 1080))
         // a fast flick back to the left edge cancels
         assertFalse(SwipeBackLayout.shouldFinish(dx = -10f, vx = 5000f, width = 1080))
     }

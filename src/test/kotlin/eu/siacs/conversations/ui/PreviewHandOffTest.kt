@@ -310,7 +310,8 @@ class PreviewHandOffTest {
         idle(32)
         activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_MOVE, width * 0.6f))
         idle(20)
-        assertEquals(width * 0.6f, chat.requireView().translationX, width * 0.02f)
+        // the chat follows from where the swipe started
+        assertEquals(width * 0.5f, chat.requireView().translationX, 0.5f)
         activity.window.callback.dispatchTouchEvent(event(MotionEvent.ACTION_UP, width * 0.6f))
         idle(1000)
         assertEquals(0, fm.backStackEntryCount)

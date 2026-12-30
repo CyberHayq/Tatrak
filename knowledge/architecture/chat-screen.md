@@ -599,13 +599,19 @@ the fragments' `onCreateAnimator`: `slideAnimator` in `ChatFragment.kt` asks
 and the list comes in from −25 % over 300 ms using Telegram's `DecelerateInterpolator(1.5f)`.
 A tap uses `pushAnimator`.
 
-- **API 34+**: the FragmentManager seeks those animators with the back progress. They use a
-  `DecelerateInterpolator(1.5f)`, so the layout sends `seekProgress(p) = 1 − ∛(1 − p)`, its inverse,
-  which keeps the chat edge under the finger.
+- **The layout moves the chat and the list with the finger itself** on every API level, from the
+  point where the swipe started (as Telegram's `startedTrackingX`), so the chat does not leap over
+  the 0.4 cm slop. A third of the width is counted from there too. A cancelled drag slides back in
+  the layout (200 ms) and only then is back cancelled.
+- **API 34+**: the FragmentManager also seeks the pop animators with the back progress, so they
+  can carry on when the chat closes. The layout sends `seekProgress(p) = 1 − ∛(1 − p)`, the inverse of
+  their `DecelerateInterpolator(1.5f)`, rounded up to the next millisecond. The seek alone is too
+  coarse to follow a finger: whole milliseconds of a 300 ms animator are steps of up to 10 px at
+  1080 px, and the reversed animators of a cancelled drag stood still for 400 ms.
 - **Below API 34**: back-started already pops the fragment, but nothing seeks the animators.
-  The layout moves the chat (`translationX = dx`) and the list below it (parallax) by hand.
-  On finish `dragAnimator` starts from the current `translationX`; on cancel the layout
-  animates both back to 0 and then dispatches back-cancelled.
+  On finish `dragAnimator` starts from the current `translationX`.
+- Once a child has taken the finger (the message list scrolls), the gesture stays the child's until
+  it lifts: `requestDisallowInterceptTouchEvent` ends the tracking, as in Telegram.
 
 The gesture owns the pop animators for its window until completion or cancellation. The
 terminal event runs after FragmentManager's queued preparation. The activity resolves an
