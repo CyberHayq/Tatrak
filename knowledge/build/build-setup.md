@@ -64,11 +64,13 @@ empty folder stands for the chat list. A press ripple is caught at a random phas
 tests click through the semantics action (`SemanticsActions.OnClick`).
 
 The unit tests run in several JVMs side by side (`maxParallelForks` in `build.gradle`): one per
-~2.5 GB of `MemAvailable` when Gradle configures, at most 6, one JVM where `/proc/meminfo` is
+~2.5 GB of `MemAvailable` when Gradle configures, at most 2 (owner, 2026-12-28), one JVM where `/proc/meminfo` is
 missing. Each JVM has a 2 GB heap, so a run started next to emulators gets fewer. Measured on
 2026-11-28 (12 cores, 32 GB, `--rerun`, compile up to date): 1174 tests in 132 s with one JVM,
 78 s and 79 s with six. A test that writes a fixed path under `build/` must not share it with
 another test class: the JVMs get whole classes.
+A test that calls Compose's `waitForIdle()` with no screen open waits two seconds of real time for one:
+check first (`aScreenIsOpen()` in the lock tests; `FingerprintTest` went from 203 s to 36 s).
 
 # Signed release APK
 

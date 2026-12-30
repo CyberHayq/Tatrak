@@ -282,7 +282,7 @@ class FingerprintTest {
 
     private fun idle() {
         shadowOf(Looper.getMainLooper()).idle()
-        compose.waitForIdle()
+        if (aScreenIsOpen()) compose.waitForIdle()
     }
 
     /** For work on another thread; real time, because the clock of the test stands still. */

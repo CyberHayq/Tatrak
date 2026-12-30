@@ -5,6 +5,8 @@ import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.os.SystemClock
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import eu.siacs.conversations.services.XmppConnectionService
 import java.io.File
 import java.lang.reflect.Constructor
@@ -162,3 +164,6 @@ internal object TestPin {
         PlannedAppLock.start(app)
     }
 }
+
+/** Without one, Compose's waitForIdle waits two seconds of real time for a screen to appear. */
+internal fun aScreenIsOpen() = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).isNotEmpty()

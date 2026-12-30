@@ -73,7 +73,7 @@ class LockSettingsTest {
 
     private fun idle() {
         shadowOf(Looper.getMainLooper()).idle()
-        compose.waitForIdle()
+        if (aScreenIsOpen()) compose.waitForIdle()
     }
 
     private fun type(code: String) = code.forEach { compose.onNode(hasText("$it") and hasClickAction()).performClick() }

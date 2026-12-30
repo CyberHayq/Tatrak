@@ -81,7 +81,7 @@ class ShuffledDigitsTest {
 
     private fun idle() {
         shadowOf(Looper.getMainLooper()).idle()
-        compose.waitForIdle()
+        if (aScreenIsOpen()) compose.waitForIdle()
     }
 
     /** Codes are hashed on another thread. */
