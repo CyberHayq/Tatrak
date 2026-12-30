@@ -148,7 +148,7 @@ writes a change of more than a few lines. It holds the model table and the full 
   takes the same lock with `flock -o` and `setsid nohup` instead
   (`knowledge/ops/test-environment.md`; on 2026-11-28 a leftover emulator held the lock for half an
   hour) and, after taking the lock, needs 2 to 4 GB free for it plus 2 GB spare. Every brief says
-  so. At most two or three agents at once.
+  so. At most four or five agents at once (owner, 2026-12-30).
 - Finished work is committed (see "Commits") before new tasks start in the same tree, so
   tasks do not mix in one working tree.
 ## EGM reviews
