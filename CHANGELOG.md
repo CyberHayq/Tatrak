@@ -14,6 +14,8 @@
   Tatrak leaves such a post alone.
 - Blog editor: a pasted text that ends in an old-style line break (a lone carriage return) stays on its own line.
 - Login through the browser: the answer of the server is used once, also when you return to the account screen.
+- The start screen has the colour of Tatrak's own theme, so a dark Tatrak on a light phone starts dark (Android 12 and
+  later, from the second start after the update).
 
 ## 0.9.0
 

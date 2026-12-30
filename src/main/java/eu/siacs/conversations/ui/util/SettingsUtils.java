@@ -3,6 +3,8 @@ package eu.siacs.conversations.ui.util;
 import am.cyberhayq.chat.lock.AppLock;
 import android.app.Activity;
 import android.app.Application;
+import android.app.UiModeManager;
+import android.os.Build;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -22,8 +24,21 @@ public class SettingsUtils {
         }
     }
 
+    // Tatrak: Android draws the start screen before the app runs, so it is told the theme too
+    public static void setNightMode(final Application application, final int nightMode) {
+        AppCompatDelegate.setDefaultNightMode(nightMode);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        application.getSystemService(UiModeManager.class)
+                .setApplicationNightMode(
+                        switch (nightMode) {
+                            case AppCompatDelegate.MODE_NIGHT_YES -> UiModeManager.MODE_NIGHT_YES;
+                            case AppCompatDelegate.MODE_NIGHT_NO -> UiModeManager.MODE_NIGHT_NO;
+                            default -> UiModeManager.MODE_NIGHT_AUTO; // for an app: as the phone
+                        });
+    }
+
     public static void applyThemeSettings(final Application application) {
-        AppCompatDelegate.setDefaultNightMode(new AppSettings(application).getDesiredNightMode());
+        setNightMode(application, new AppSettings(application).getDesiredNightMode());
         var dynamicColorsOptions =
                 new DynamicColorsOptions.Builder()
                         .setPrecondition(
