@@ -57,8 +57,11 @@ for apk in "${apks[@]}"; do
     { echo "$apk is older than $commit: rebuild first" >&2; exit 1; }
   abi=${apk##*am.cyberhayq.chat-"$version"-}; abi=${abi%.apk}; abi=${abi#fdroid-}
   info=$("$BT/aapt2" dump badging "$apk")
-  grep -q "^package: name='am.cyberhayq.chat' versionCode='$((100 * base + ${offsets[$abi]:?unknown ABI}))' versionName='$version'" <<<"$info" ||
+  libs="'$abi'"; [ "$abi" != universal ] || libs="'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
+  [[ $info == "package: name='am.cyberhayq.chat' versionCode='$((100 * base + ${offsets[$abi]:?unknown ABI}))' versionName='$version' "* ]] &&
+    grep -qxF "native-code: $libs" <<<"$info" ||
     { echo "$apk holds another version or ABI than its name says: rebuild first" >&2; exit 1; }
+  ! grep -q "^application-debuggable" <<<"$info" || { echo "$apk is a debug build: rebuild first" >&2; exit 1; }
   build=fdroid; grep -q "REQUEST_INSTALL_PACKAGES" <<<"$info" && build=free
   case $apk in *conversationsFdroid/*-fdroid-*) expected=fdroid ;; *-fdroid-* | *conversationsFdroid/*) expected=misplaced ;; *) expected=free ;; esac
   [ "$build" = "$expected" ] || { echo "$apk is the $build build, not where or what its name says: rebuild first" >&2; exit 1; }

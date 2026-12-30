@@ -16,6 +16,8 @@
 - Login through the browser: the answer of the server is used once, also when you return to the account screen.
 - The start screen has the colour of Tatrak's own theme, so a dark Tatrak on a light phone starts dark (Android 12 and
   later, from the second start after the update).
+- Bottom bar: a tap on another tab while the pages still slide continues from where they are, without a jump. A slanted
+  flick back no longer changes the tab.
 
 ## 0.9.0
 

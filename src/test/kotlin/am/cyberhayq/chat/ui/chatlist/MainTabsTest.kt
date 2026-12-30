@@ -20,7 +20,9 @@ import android.os.Looper
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -58,7 +60,9 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -279,12 +283,22 @@ class MainTabsTest {
     @Test
     fun aTapDuringTheSpringBackWins() {
         show(start = MainTab.CONTACTS)
+        val home = left("Bob")
         slowDrag()
         compose.mainClock.autoAdvance = false
         compose.onRoot().performTouchInput { up() }
         frames(3)
+        var last = left("Bob")
+        assertTrue("already back", last < home)
         // the dock held in place over the sliding pages, composed after them
         compose.onAllNodes(hasText("Calls") and hasClickAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).onLast().performClick()
+        repeat(10) {
+            frames(1)
+            val now = left("Bob")
+            // the first frame may still belong to the spring back
+            assertTrue("frame $it: jumped from $last to $now", now < home && (it == 0 || now <= last))
+            last = now
+        }
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         dockItem("Calls").assertIsSelected()
@@ -319,6 +333,187 @@ class MainTabsTest {
         compose.waitForIdle()
         assertTrue(swiped.isEmpty())
         dockItem("Chats").assertIsSelected()
+    }
+
+    /** The open tab is taken out of the bar: Chats, before it in the bar, still comes in from the left. */
+    @Test
+    fun chatsComesFromItsOwnSideWhenTheOpenTabIsRemoved() {
+        var order by mutableStateOf(listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS))
+        var tab by mutableStateOf(MainTab.CALLS)
+        plainTabs({ tab }, { order }) { tab = it }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle {
+            order = order - MainTab.CALLS
+            tab = MainTab.CHATS
+        }
+        frames(6)
+        assertTrue("Chats at ${left("CHATS")}", left("CHATS") < 0.dp)
+        assertTrue("Calls at ${left("CALLS")}", left("CALLS") > 0.dp)
+        compose.mainClock.autoAdvance = true
+    }
+
+    /** Back during the slide turns it round from where the pages are. */
+    @Test
+    fun goingBackDuringTheSlideTurnsItRound() {
+        var tab by mutableStateOf(MainTab.CHATS)
+        plainTabs({ tab }, { listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS) }) { tab = it }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { tab = MainTab.CONTACTS }
+        frames(4)
+        val width = compose.onRoot().getUnclippedBoundsInRoot().width
+        val before = left("CHATS")
+        assertTrue("the slide has not begun: $before", before < 0.dp)
+        compose.runOnIdle { tab = MainTab.CHATS }
+        var last = before
+        repeat(30) {
+            frames(1)
+            val now = left("CHATS")
+            // two frames may still belong to the first slide, which takes the page no further than this by then
+            assertTrue("jumped from $last to $now of $width", now > width * -0.9f)
+            assertTrue("jumped from $last to $now", it < 2 || (now >= last && now <= 0.dp))
+            if (it == 2) assertTrue("jumped from $before to $now", now < before + 200.dp)
+            last = now
+        }
+        assertEquals(0.dp, last)
+        compose.mainClock.autoAdvance = true
+    }
+
+    private val threeTabs = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS)
+
+    /** A third tab is chosen under a swipe: the pages go back first, then the tab slides in. */
+    @Test
+    fun aThirdTabWaitsForTheSwipeToGoBack() {
+        var tab by mutableStateOf(MainTab.CHATS)
+        plainTabs({ tab }, { threeTabs }, onSwipe = { swiped += it }) { tab = it }
+        slowDrag(fraction = 0.44f)
+        compose.mainClock.autoAdvance = false
+        val held = left("CHATS")
+        compose.runOnIdle {
+            cancelSwipe()
+            tab = MainTab.CALLS
+        }
+        assertSmooth("CHATS", 18, held)
+        assertEquals("the dock shows the chosen tab", MainTab.CALLS, docked)
+        assertSmooth("CHATS", 12)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(0.dp, left("CALLS"))
+        compose.onNodeWithText("CHATS").assertDoesNotExist()
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(0.dp, left("CALLS"))
+        assertEquals(emptyList<MainTab>(), swiped)
+    }
+
+    /** The same after a tap: the second tab comes in whole before the third one follows. */
+    @Test
+    fun aThirdTabWaitsForTheSlideUnderWay() {
+        var tab by mutableStateOf(MainTab.CHATS)
+        plainTabs({ tab }, { threeTabs }) { tab = it }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { tab = MainTab.CONTACTS }
+        frames(5)
+        val sliding = left("CONTACTS")
+        assertTrue("not under way: $sliding", sliding > 0.dp && sliding < compose.onRoot().getUnclippedBoundsInRoot().width)
+        compose.runOnIdle { tab = MainTab.CALLS }
+        assertSmooth("CONTACTS", 30, sliding)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(0.dp, left("CALLS"))
+        compose.onNodeWithText("CONTACTS").assertDoesNotExist()
+    }
+
+    /** The page under the finger is taken out of the bar: the open tab comes back, and the finger holds nothing any more. */
+    @Test
+    fun aHeldSwipeGoesBackWhenItsTargetLeavesTheBar() {
+        var order by mutableStateOf(threeTabs)
+        plainTabs({ MainTab.CHATS }, { order }, onSwipe = { swiped += it }) {}
+        slowDrag(fraction = 0.44f)
+        compose.mainClock.autoAdvance = false
+        val held = left("CHATS")
+        compose.runOnIdle { order = order - MainTab.CONTACTS }
+        assertSmooth("CHATS", 30, held)
+        assertEquals(0.dp, left("CHATS"))
+        compose.mainClock.autoAdvance = true
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(0.dp, left("CHATS"))
+        assertEquals(emptyList<MainTab>(), swiped)
+    }
+
+    @Test
+    fun aForwardSettleGoesBackWhenItsTargetLeavesTheBar() {
+        var order by mutableStateOf(threeTabs)
+        plainTabs({ MainTab.CHATS }, { order }, onSwipe = { swiped += it }) {}
+        beginForwardSettle()
+        assertEquals(MainTab.CONTACTS, docked)
+        val settling = left("CHATS")
+        compose.runOnIdle { order = order - MainTab.CONTACTS }
+        assertSmooth("CHATS", 1, settling)
+        assertEquals("the dock shows a tab it no longer has", MainTab.CHATS, docked)
+        assertSmooth("CHATS", 30)
+        assertEquals(emptyList<MainTab>(), swiped)
+        assertEquals(0.dp, left("CHATS"))
+        compose.mainClock.autoAdvance = true
+    }
+
+    /** A fling back keeps the tab, also one that goes faster down than sideways. */
+    @Test
+    fun aSlantedFlingBackKeepsTheTab() {
+        plainTabs({ MainTab.CHATS }, { threeTabs }, onSwipe = { swiped += it }) {}
+        val screen = compose.onRoot().getUnclippedBoundsInRoot().width
+        // the finger must not stand still before it lifts
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.9f, height * 0.3f))
+            repeat(13) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 50) }
+            // 700 dp per second back and 900 down; the pages stay past the third that would switch
+            repeat(8) { moveBy(Offset(11.2.dp.toPx(), 14.4.dp.toPx()), delayMillis = 16) }
+        }
+        assertTrue("at ${left("CHATS")}", left("CHATS") < screen * -0.34f)
+        compose.onRoot().performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(emptyList<MainTab>(), swiped)
+        assertEquals(0.dp, left("CHATS"))
+    }
+
+    /** [n] frames in which [page], last at [start], never moves further at once than the first step of a whole slide (EaseOutQuint, 16 of 320 ms: 23 %). */
+    private fun assertSmooth(page: String, n: Int, start: Dp = left(page)) {
+        val limit = compose.onRoot().getUnclippedBoundsInRoot().width * 0.24f
+        var last = start
+        repeat(n) {
+            frames(1)
+            val now = left(page)
+            assertTrue("frame $it: $page jumped from $last to $now", now - last <= limit && last - now <= limit)
+            last = now
+        }
+    }
+
+    private fun left(page: String) = compose.onNodeWithText(page).getUnclippedBoundsInRoot().left
+
+    private var cancelSwipe = {}
+    /** The tab the dock over the sliding pages showed last. */
+    private var docked: MainTab? = null
+
+    private fun plainTabs(tab: () -> MainTab, order: () -> List<MainTab>, onSwipe: ((MainTab) -> Unit)? = null, select: (MainTab) -> Unit) {
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                MainTabs(
+                    tab(),
+                    order(),
+                    onBack = { select(MainTab.CHATS) },
+                    dock = { selected, _, cancel ->
+                        docked = selected
+                        cancelSwipe = cancel
+                    },
+                    onSwipe = onSwipe,
+                ) { page ->
+                    Box(Modifier.fillMaxSize()) { Text(page.name) }
+                }
+            }
+        }
+        compose.waitForIdle()
     }
 
     private fun beginForwardSettle() {

@@ -179,6 +179,9 @@ public class EditAccountActivity extends OmemoActivity
     private MiniUri.Xmpp pendingUri = null;
     private final PendingItem<MiniUri.Application> pendingOauth = new PendingItem<>();
     private static final String STATE_OAUTH = "tatrak_pending_oauth";
+    private static final String STATE_STATUS = "tatrak_pending_status";
+    private static final String STATE_STATUS_MESSAGE = "tatrak_pending_status_message";
+    private static final String STATE_SIGNATURE = "tatrak_pending_signature";
     private boolean mUseTor;
     private ActivityEditAccountBinding binding;
     private final OnClickListener mSaveButtonClickListener =
@@ -667,8 +670,10 @@ public class EditAccountActivity extends OmemoActivity
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         // TODO check for Camera / Scan permission
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_BATTERY_OP || requestCode == REQUEST_DATA_SAVER) {
-            updateAccountInformation(mAccount == null);
+        // Tatrak: without an account yet, onBackendConnected() fills the screen
+        if (mAccount != null
+                && (requestCode == REQUEST_BATTERY_OP || requestCode == REQUEST_DATA_SAVER)) {
+            updateAccountInformation(false);
         }
         if (requestCode == REQUEST_BATTERY_OP) {
             // the result code is always 0 even when battery permission were granted
@@ -694,7 +699,24 @@ public class EditAccountActivity extends OmemoActivity
         if (account == null) {
             return;
         }
-        account.getXmppConnection().processOauthRedirect(uri);
+        // Tatrak: only the account whose login waits for the redirect gets it
+        final var redirected = uri.getAccount();
+        if (redirected != null && !redirected.equals(account.getJid().asBareJid())) {
+            startActivity(
+                    new Intent(this, EditAccountActivity.class)
+                            .putExtra("jid", redirected.toString())
+                            .setData(uri.asUri()));
+            finish();
+            return;
+        }
+        final var connection = account.getXmppConnection();
+        if (connection == null
+                || connection.getManager(OAuthManager.class).getPendingAuthorization() == null) {
+            Toast.makeText(this, R.string.could_not_process_oauth_redirect, Toast.LENGTH_LONG)
+                    .show();
+            return;
+        }
+        connection.processOauthRedirect(uri);
     }
 
     @Override
@@ -1085,6 +1107,13 @@ public class EditAccountActivity extends OmemoActivity
         if (oauth != null) {
             savedInstanceState.putParcelable(STATE_OAUTH, oauth.asUri());
         }
+        // Tatrak: a status that waits for OpenPGP, or signed and waiting for the service
+        final var status = this.mPendingPresenceTemplate.peek();
+        if (status != null) {
+            savedInstanceState.putString(STATE_STATUS, status.getStatus().name());
+            savedInstanceState.putString(STATE_STATUS_MESSAGE, status.getStatusMessage());
+            savedInstanceState.putParcelable(STATE_SIGNATURE, mPendingSignature);
+        }
         super.onSaveInstanceState(savedInstanceState);
     }
 
@@ -1095,6 +1124,14 @@ public class EditAccountActivity extends OmemoActivity
         final Uri oauth = savedInstanceState.getParcelable(STATE_OAUTH);
         if (MiniUri.getInternalOrNull(oauth) instanceof MiniUri.Application application) {
             this.pendingOauth.push(application);
+        }
+        final String status = savedInstanceState.getString(STATE_STATUS);
+        if (status != null) {
+            this.mPendingPresenceTemplate.push(
+                    new PresenceTemplate(
+                            Presence.Availability.valueOf(status),
+                            savedInstanceState.getString(STATE_STATUS_MESSAGE)));
+            this.mPendingSignature = savedInstanceState.getParcelable(STATE_SIGNATURE);
         }
     }
 
@@ -1129,10 +1166,9 @@ public class EditAccountActivity extends OmemoActivity
                 generateSignature(mPendingSignature, status);
             }
             mPendingSignature = null;
-            final var connection = mAccount.getXmppConnection();
             final var pendingOauth = this.pendingOauth.pop();
-            if (connection != null && pendingOauth != null) {
-                connection.processOauthRedirect(pendingOauth);
+            if (pendingOauth != null) {
+                processOAuthRedirect(pendingOauth);
             }
         }
 
@@ -1353,16 +1389,18 @@ public class EditAccountActivity extends OmemoActivity
     }
 
     private void generateSignature(final Intent intent, final PresenceTemplate template) {
+        // Tatrak: the screen may have given up the service before the signature is there
+        final var service = xmppConnectionService;
+        final var account = mAccount;
         final var future =
-                xmppConnectionService
-                        .getPgpEngine()
-                        .generateSignature(intent, mAccount, template.getStatusMessage());
+                service.getPgpEngine()
+                        .generateSignature(intent, account, template.getStatusMessage());
         Futures.addCallback(
                 future,
                 new FutureCallback<>() {
                     @Override
                     public void onSuccess(final String signature) {
-                        xmppConnectionService.changeStatus(mAccount, template, signature);
+                        service.changeStatus(account, template, signature);
                     }
 
                     @Override

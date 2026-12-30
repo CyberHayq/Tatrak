@@ -122,6 +122,8 @@ internal fun SwipeableRow(
     var width by remember { mutableIntStateOf(1) }
     // how far the row has moved, in pixels, never negative
     var shift by remember { mutableFloatStateOf(0f) }
+    // the finger's whole way, which [shift] shows within the row
+    val pulled = remember { floatArrayOf(0f) }
     val settling = remember { arrayOfNulls<Job>(1) }
     // sliding out or gone: the row takes no more drags until it is back
     var leaving by remember { mutableStateOf(false) }
@@ -133,6 +135,7 @@ internal fun SwipeableRow(
     }
     suspend fun comeBack() {
         animate(shift, 0f, animationSpec = tween(RETURN_MS, easing = AccelerateDecelerate)) { value, _ -> shift = value }
+        pulled[0] = 0f
         leaving = false
     }
     fun settle() {
@@ -174,9 +177,17 @@ internal fun SwipeableRow(
             .claimHorizontalDrag(
                 // the other way and while selecting too, where nothing moves: left alone, it would end as a tap that opens the chat
                 canClaim = { true },
-                onStart = { if (!leaving) settling[0]?.cancel() },
+                onStart = {
+                    if (!leaving) {
+                        settling[0]?.cancel()
+                        pulled[0] = shift
+                    }
+                },
                 onDrag = { dx ->
-                    if (enabled && !leaving) move(shift + dx * sign)
+                    if (enabled && !leaving) {
+                        pulled[0] += dx * sign
+                        move(pulled[0])
+                    }
                 },
                 onEnd = end@{ velocity, _ ->
                     if (leaving) return@end
@@ -190,6 +201,8 @@ internal fun SwipeableRow(
                     settle()
                 },
                 onCancel = { if (!leaving) settle() },
+                // as in Telegram's list of chats
+                flingAcross = true,
             )
             // only the uncovered strip: rows may be see-through
             .drawBehind { if (shift > 0f) drawRect(fill, Offset(if (sign < 0f) size.width - shift else 0f, 0f), Size(shift, size.height)) }

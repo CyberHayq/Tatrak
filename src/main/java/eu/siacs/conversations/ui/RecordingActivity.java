@@ -104,7 +104,8 @@ public class RecordingActivity extends BaseActivity implements View.OnClickListe
     @Override
     public void onStart() {
         super.onStart();
-        if (!sharing) { // Tatrak: the attached recording is still being saved
+        // Tatrak: not while the attached recording is still being saved, nor under the app lock
+        if (!sharing && am.cyberhayq.chat.lock.AppLock.admits(this)) {
             record();
         }
     }

@@ -417,6 +417,37 @@ class ChatSwipeTest {
         assertEquals(listOf("archive [ani] true"), calls)
     }
 
+    /** Telegram's ItemTouchHelper: a flick acts only when it is faster across than down. */
+    @Test
+    fun aFlickMostlyDownDoesNothing() {
+        list("archive")
+        compose.onNodeWithText("Ani").performTouchInput {
+            down(Offset(width * 0.95f, centerY))
+            moveBy(Offset(-width * 0.1f, 0f))
+            repeat(4) { moveBy(Offset(-width * 0.06f, width * 0.15f)) }
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    /** The finger goes back past its start and returns: the row is where the finger is, not further. */
+    @Test
+    fun aRowStaysUnderAFingerThatWentBackPastItsStart() {
+        list("archive")
+        compose.onNodeWithText("Ani").performTouchInput {
+            fun move(widths: Float) = repeat(10) { moveBy(Offset(width * widths / 10, 0f), delayMillis = 50) }
+            down(Offset(width * 0.5f, centerY))
+            move(-0.1f)
+            move(0.4f)
+            move(-0.55f)
+            advanceEventTime(500)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), calls)
+    }
+
     @Test
     fun anArchivedRowSlidesOutAndTheListCloses() {
         liveList("archive")

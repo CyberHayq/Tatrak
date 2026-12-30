@@ -433,6 +433,8 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
             }
         } else if (DatabaseStorage.isReady()) {
             openLock(activity, screen)
+        } else {
+            DatabaseStorage.showGate(activity) // for a screen that does not open it itself
         }
         follow()
     }

@@ -69,7 +69,13 @@ class FdroidBuildTest {
     @Test
     fun showsNoNoticeOfAStoredRelease() {
         prefs.edit().putString(Updater.RELEASE, Release("9.9.9", "", "${Updater.DOWNLOAD_PREFIX}x", 1).toJson()).commit()
-        compose.setContent { TatrakTheme(darkTheme = false) { UpdateNotice() } }
+        var pending: Release? = null
+        compose.setContent {
+            pending = rememberPendingRelease()
+            TatrakTheme(darkTheme = false) { UpdateNotice() }
+        }
         compose.onNodeWithText("Version 9.9.9 is available").assertDoesNotExist()
+        // the chat list draws a header for it, empty or not
+        assertNull(pending)
     }
 }

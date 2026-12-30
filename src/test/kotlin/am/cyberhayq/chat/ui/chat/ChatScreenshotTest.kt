@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -1341,6 +1342,94 @@ class ChatScreenshotTest {
     @Test fun signalDiagonalReplies() = assertEquals(listOf("m7"), swipe(SwipeMethod.SIGNAL, dx = 10f, dy = 4f))
 
     @Test fun signalSwipeLeftDoesNotReply() = assertEquals(emptyList<String>(), swipe(SwipeMethod.SIGNAL, dx = -10f, dy = 0f))
+
+    /** Past its limit the bubble stands still, and a finger coming back moves it only from there on. */
+    @Test fun aBubbleStaysAtItsLimitUntilTheFingerIsBack() {
+        var replies = 0
+        swipeRow(selecting = { false }, onReply = { replies++ })
+        val text = compose.onNodeWithText("Sure, 10 works")
+        fun left() = text.fetchSemanticsNode().positionInRoot.x / compose.density.density
+        val home = left()
+        text.performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(10.dp.toPx(), 0f)) } // 200 dp, the limit is 96
+        }
+        compose.waitForIdle()
+        assertEquals("held at its limit", home + 96f, left(), 0.5f)
+        text.performTouchInput { repeat(8) { moveBy(Offset(-10.dp.toPx(), 0f)) } } // 120 dp are left
+        compose.waitForIdle()
+        assertEquals("the finger is not back yet", home + 96f, left(), 0.5f)
+        text.performTouchInput { repeat(4) { moveBy(Offset(-10.dp.toPx(), 0f)) } }
+        compose.waitForIdle()
+        assertEquals("under the finger again", home + 80f, left(), 0.5f)
+        text.performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(1, replies)
+    }
+
+    @Test fun aBubbleGoesBackWhenSelectionStartsDuringItsSwipe() {
+        var selecting by mutableStateOf(false)
+        var replies = 0
+        swipeRow(selecting = { selecting }, onReply = { replies++ })
+        val text = compose.onNodeWithText("Sure, 10 works")
+        val home = text.fetchSemanticsNode().positionInRoot.x
+        text.performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(10.dp.toPx(), 0f)) }
+        }
+        compose.waitForIdle()
+        assertTrue("the bubble did not follow", text.fetchSemanticsNode().positionInRoot.x > home)
+        selecting = true
+        compose.waitForIdle()
+        assertEquals("still aside while selecting", home, text.fetchSemanticsNode().positionInRoot.x, 0.5f)
+        text.performTouchInput { up() }
+        selecting = false
+        compose.waitForIdle()
+        assertEquals(home, text.fetchSemanticsNode().positionInRoot.x, 0.5f)
+        assertEquals(0, replies)
+    }
+
+    @Test fun telegramSwipeFollowsTheFingerInRtl() = swipeInRtl(SwipeMethod.TELEGRAM)
+
+    @Test fun signalSwipeFollowsTheFingerInRtl() = swipeInRtl(SwipeMethod.SIGNAL)
+
+    /** [SwipeMethod] names the finger's directions: the bubble goes with it and the icon shows at the edge it leaves. */
+    private fun swipeInRtl(method: SwipeMethod) {
+        swipeRow(selecting = { false }, onReply = {}, method, LayoutDirection.Rtl)
+        val text = compose.onNodeWithText("Sure, 10 works")
+        val home = text.fetchSemanticsNode().positionInRoot.x
+        text.performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(10.dp.toPx() * method.direction, 0f)) }
+        }
+        compose.waitForIdle()
+        val moved = (text.fetchSemanticsNode().positionInRoot.x - home) * method.direction
+        val after = compose.onRoot().captureToImage().toPixelMap()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/swipe_rtl_${method.name.lowercase()}.png")
+        // the icon's dark circle, above its arrow: the middle lies 12 dp of padding and half of 32 dp from the edge
+        val dp = compose.density.density
+        val inset = (28 * dp).toInt()
+        val x = if (method.direction > 0) inset else after.width - inset
+        val icon = after[x, (after.height / 2 - 11 * dp).toInt()].luminance() < 0.5f
+        assertEquals("(with the finger, icon at the edge left); moved $moved px", true to true, (moved > 0f) to icon)
+    }
+
+    private fun swipeRow(
+        selecting: () -> Boolean,
+        onReply: () -> Unit,
+        method: SwipeMethod = SwipeMethod.SIGNAL,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+    ) {
+        compose.setContent {
+            CompositionLocalProvider(LocalSwipeMethod provides method, LocalLayoutDirection provides direction) {
+                TatrakTheme(darkTheme = false) {
+                    val m7 = privateChat(Samples(currentTextPalette())).items.first { it.key == "m7" } as MessageItem
+                    MessageRow(m7, false, FakeActions, voice, onMenu = { _, _ -> }, onSelect = {}, onSwipeReply = { onReply() }, selecting = selecting())
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
 
     /** Drags message m7 in ten steps of ([dx], [dy]) dp; returns the messages replied to. */
     private fun swipe(method: SwipeMethod, dx: Float, dy: Float, cancel: Boolean = false): List<String> {

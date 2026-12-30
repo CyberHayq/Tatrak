@@ -387,8 +387,10 @@ own.
   first or last tab and not while its tab strip can scroll under the finger; Blogs the same with its
   sections (since 2026-12-28), where a section shown only by a swipe loads nothing and marks nothing
   read until the swipe settles on it; Contacts unless
-  searching; Media while no file is selected (its first Back clears the selection). A tap on the dock during a swipe aborts it before handling the tap, including when
-  the current tab is tapped. Back on Chats aborts an active swipe and keeps Chats open.
+  searching; Media while no file is selected (its first Back clears the selection). A tap on the dock during a swipe, or during the slide after it, continues from where
+  the pages are: a tap on one of the two sliding turns them round if needed, a third tab waits until
+  the slide under way ends. When the tab being swiped in leaves the bar, the pages spring back. Back
+  on Chats aborts an active swipe and keeps Chats open.
   A cancelled touch springs back, and
   until the swipe settles its target is only drawn (CREATED, no semantics), so Back and TalkBack
   stay with the selected tab. Nothing else claims the drag first: with a row action

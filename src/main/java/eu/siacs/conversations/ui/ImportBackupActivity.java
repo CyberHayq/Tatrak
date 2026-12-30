@@ -59,6 +59,8 @@ public class ImportBackupActivity extends ActionBarActivity
     private ImportBackupWorker.OmemoImport currentRestoreOmemo = ImportBackupWorker.OmemoImport.FULL;
     private UUID currentWorkRequest;
     private boolean reopenRestoreDialog;
+    // Tatrak: another app opened the file, so cancelling goes back to it
+    private boolean currentRestoreFinish;
 
     private final ActivityResultLauncher<String[]> requestPermissions =
             registerForActivityResult(
@@ -109,6 +111,7 @@ public class ImportBackupActivity extends ActionBarActivity
             }
             this.currentRestoreOmemo = ImportBackupWorker.OmemoImport.of(
                     savedInstanceState.getString("current-restore-omemo"));
+            this.currentRestoreFinish = savedInstanceState.getBoolean("tatrak_restore_finish");
             // Tatrak: a new process gets the first intent again, also when its file was already opened
             if (savedInstanceState.getBoolean("tatrak_intent_used")) {
                 setIntent(new Intent(Intent.ACTION_MAIN));
@@ -141,6 +144,7 @@ public class ImportBackupActivity extends ActionBarActivity
         if (this.currentRestoreDialog != null) {
             bundle.putString("current-restore-dialog", this.currentRestoreDialog.toString());
             bundle.putString("current-restore-omemo", this.currentRestoreOmemo.name());
+            bundle.putBoolean("tatrak_restore_finish", this.currentRestoreFinish);
         }
         final var intent = getIntent();
         bundle.putBoolean(
@@ -154,10 +158,7 @@ public class ImportBackupActivity extends ActionBarActivity
         super.onStart();
         // Tatrak: the backup to open stays in the intent until the app lock is open
         if (!am.cyberhayq.chat.lock.AppLock.admits(this)) return;
-        if (this.reopenRestoreDialog) {
-            this.reopenRestoreDialog = false;
-            openBackupFileFromUri(this.currentRestoreDialog, false, this.currentRestoreOmemo);
-        }
+        reopenRestoreDialog();
 
         final var intent = getIntent();
         final var action = intent == null ? null : intent.getAction();
@@ -196,6 +197,20 @@ public class ImportBackupActivity extends ActionBarActivity
         } else {
             Log.d(Config.LOGTAG, "Manifest is lacking some desired permission. not requesting");
         }
+    }
+
+    // Tatrak: back from the file picker in time, the lock opens only here
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (am.cyberhayq.chat.lock.AppLock.admits(this)) reopenRestoreDialog();
+    }
+
+    private void reopenRestoreDialog() {
+        if (!this.reopenRestoreDialog) return;
+        this.reopenRestoreDialog = false;
+        openBackupFileFromUri(
+                this.currentRestoreDialog, this.currentRestoreFinish, this.currentRestoreOmemo);
     }
 
     private Set<String> getDeclaredPermission() {
@@ -276,18 +291,29 @@ public class ImportBackupActivity extends ActionBarActivity
     // Tatrak: omemoImport restores the choice when the dialog asks for a lost password again
     private void openBackupFileFromUri(
             final Uri uri, final boolean finishOnCancel, final ImportBackupWorker.OmemoImport omemoImport) {
+        if (uri == null) return; // Tatrak: nothing was picked
+        // Tatrak: kept from here on, so the file is asked for again when the screen ends before it is read
+        this.currentRestoreDialog = uri;
+        this.currentRestoreOmemo = omemoImport;
+        this.currentRestoreFinish = finishOnCancel;
+        if (!am.cyberhayq.chat.lock.AppLock.admits(this)) {
+            this.reopenRestoreDialog = true;
+            return;
+        }
         final var backupFileFuture = BackupFile.readAsync(this, uri);
         Futures.addCallback(
                 backupFileFuture,
                 new FutureCallback<>() {
                     @Override
                     public void onSuccess(final BackupFile backupFile) {
+                        if (isFinishing() || isDestroyed()) return; // Tatrak: the next screen reads it
                         if (QuickConversationsService.isQuicksy()) {
                             if (!backupFile
                                     .getHeader()
                                     .getJid()
                                     .getDomain()
                                     .equals(Config.QUICKSY_DOMAIN)) {
+                                currentRestoreDialog = null;
                                 Snackbar.make(
                                                 binding.coordinator,
                                                 R.string.non_quicksy_backup,
@@ -302,6 +328,8 @@ public class ImportBackupActivity extends ActionBarActivity
                     @Override
                     public void onFailure(@NonNull final Throwable throwable) {
                         Log.d(Config.LOGTAG, "could not open backup file " + uri, throwable);
+                        if (isFinishing() || isDestroyed()) return;
+                        currentRestoreDialog = null;
                         showBackupThrowable(throwable);
                     }
                 },
@@ -344,6 +372,7 @@ public class ImportBackupActivity extends ActionBarActivity
         // Tatrak: full screen, so the password field stays in view below the three OMEMO choices
         builder.setBackgroundInsetTop(0).setBackgroundInsetBottom(0).setBackgroundInsetStart(0).setBackgroundInsetEnd(0);
         this.currentRestoreOmemo = omemoImport;
+        this.currentRestoreFinish = finishOnCancel;
         enterPasswordBinding.omemoImport.check(omemoButton(omemoImport));
         enterPasswordBinding.omemoImport.setOnCheckedChangeListener(
                 (group, checked) -> this.currentRestoreOmemo = omemoImport(checked));

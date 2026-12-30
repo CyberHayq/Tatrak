@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -268,6 +268,8 @@ fun MessageRow(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     // distance in the reply direction; tracked here, not read back from offset: snapTo runs later in a launched coroutine
                     var d = 0f
+                    // the finger's whole way, of which d is the part within the limit
+                    var pulled = 0f
                     var claimed = false
                     while (true) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
@@ -292,10 +294,11 @@ fun MessageRow(
                             }
                             claimed = true
                             // ItemTouchHelper moves the item by the whole drag, Telegram from where the swipe started
-                            if (!telegram) d = along.coerceAtMost(max)
+                            if (!telegram) pulled = along
                         } else {
-                            d = (d + change.positionChange().x * method.direction).coerceIn(0f, max)
+                            pulled += change.positionChange().x * method.direction
                         }
+                        d = pulled.coerceIn(0f, max)
                         change.consume()
                         if (d == before) continue
                         if (before < threshold && d >= threshold) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -338,7 +341,7 @@ fun MessageRow(
             if (swiping) {
                 val left = method.direction > 0
                 Box(
-                    Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd)
+                    Modifier.align(if (left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
                         .padding(horizontal = 12.dp)
                         .size(32.dp)
                         .graphicsLayer { alpha = (abs(offset.value) / threshold).coerceIn(0f, 1f) }
@@ -360,7 +363,8 @@ fun MessageRow(
             verticalAlignment = Alignment.Bottom,
             modifier =
                 Modifier.fillMaxWidth()
-                    .offset { IntOffset(offset.value.roundToInt(), 0) }
+                    // the finger's way, in RTL too
+                    .absoluteOffset { IntOffset(offset.value.roundToInt(), 0) }
                     // room for the check mark; outgoing bubbles sit at the other end
                     .padding(start = if (selecting && !item.isOutgoing) 40.dp else 6.dp, end = 6.dp),
         ) {

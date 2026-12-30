@@ -206,54 +206,20 @@ fun MainTabs(
     // [0]: the claimed gesture still owns the pages, [1] its settle job
     val gesture = remember { booleanArrayOf(false) }
     val settle = remember { arrayOfNulls<Job>(1) }
-    /** A tap or Back during a swipe: the swipe gives the pages back to the committed tab at once. */
-    fun abortSwipe() {
-        if (!swiping) return
-        gesture[0] = false
-        settle[0]?.cancel()
-        drag = null
-        from?.let { shown = it }
-        from = null
-        swiping = false
-    }
-    // Composed before the pages, so their handlers win.
-    BackHandler(enabled = tab != MainTab.CHATS || swiping) {
-        abortSwipe()
-        if (tab != MainTab.CHATS) onBack()
-    }
-    LaunchedEffect(tab) {
-        abortSwipe()
-        if (tab == shown) return@LaunchedEffect
-        // a page left is no longer disposed, so its focused field (search) would keep the keyboard
-        focus.clearFocus()
-        visited += tab
-        // first, so no frame draws the new page in place before it slides
-        progress.snapTo(0f)
-        from = shown
-        shown = tab
-        progress.animateTo(1f, tween(TAB_SWITCH_MS, easing = EaseOutQuint))
-        from = null
+    val lastOrder = remember { arrayOf(order) }
+    // of the slide under way, +1: the new page comes in from the end side and the old one leaves to the start
+    var side by remember { mutableFloatStateOf(1f) }
+    fun side(old: MainTab, new: MainTab): Float {
+        val places = if (old in currentOrder) currentOrder else lastOrder[0]
+        return (if (places.indexOf(new) > places.indexOf(old)) 1f else -1f) * (if (rtl) -1f else 1f)
     }
     val scope = rememberCoroutineScope()
     val swipe by rememberUpdatedState(onSwipe)
-    val gates = remember { mutableMapOf<MainTab, TabSwipeGate>() }
-    val target = remember { arrayOfNulls<MainTab>(1) }
-    /** +1: the new page comes in from the end side and the old one leaves to the start. */
-    fun direction(old: MainTab): Float =
-        (if (currentOrder.indexOf(shown) > currentOrder.indexOf(old)) 1f else -1f) * (if (rtl) -1f else 1f)
-    fun offset(p: MainTab): Float {
-        val old = from ?: return 0f
-        val dir = direction(old)
-        val t = drag ?: progress.value
-        return if (p == old) -dir * width * t else dir * width * (1f - t)
-    }
-    val switching = remember { { from != null } }
-    // the dock shows the tab the swipe would settle on, as Telegram's moves along, its spring back included
-    val dockTab by remember { derivedStateOf { if (swiping && (drag ?: progress.value) < 0.5f) from ?: shown else shown } }
     fun settleSwipe(done: Boolean) {
         val old = from ?: return
-        val at = drag ?: 0f
+        val at = drag ?: progress.value
         gesture[0] = false
+        settle[0]?.cancel()
         settle[0] = scope.launch {
             progress.snapTo(at)
             drag = null
@@ -268,6 +234,69 @@ fun MainTabs(
             }
         }
     }
+    /** A tap or Back during a swipe: the pages go back to the committed tab from where they are. */
+    fun abortSwipe() {
+        if (swiping) settleSwipe(false)
+    }
+    /** The host chose a tab during a swipe: from here on it is the slide back to the tab the swipe left. */
+    suspend fun swipeToSlide() {
+        val old = from ?: return
+        val at = drag ?: progress.value
+        gesture[0] = false
+        settle[0]?.cancel()
+        // holds the pages while the progress turns round
+        drag = at
+        progress.snapTo(1f - at)
+        drag = null
+        side = -side
+        from = shown
+        shown = old
+        swiping = false
+    }
+    // Composed before the pages, so their handlers win.
+    BackHandler(enabled = tab != MainTab.CHATS || swiping) {
+        abortSwipe()
+        if (tab != MainTab.CHATS) onBack()
+    }
+    LaunchedEffect(tab) {
+        if (swiping) swipeToSlide()
+        // a page left is no longer disposed, so its focused field (search) would keep the keyboard
+        if (tab != shown) focus.clearFocus()
+        // now, while the place of a tab just removed is still known
+        val nextSide = side(shown, tab)
+        if (from != null && tab != from) {
+            // a third page has no place beside the two sliding, so it waits for them
+            progress.animateTo(1f, tween(TAB_SWITCH_MS, easing = EaseOutQuint))
+            from = null
+        }
+        if (tab == shown) return@LaunchedEffect
+        visited += tab
+        // back to the page still leaving: the same slide turns round where it is
+        val back = tab == from
+        // first, so no frame draws the new page in place before it slides
+        progress.snapTo(if (back) 1f - progress.value else 0f)
+        side = if (back) -side else nextSide
+        from = shown
+        shown = tab
+        progress.animateTo(1f, tween(TAB_SWITCH_MS, easing = EaseOutQuint))
+        from = null
+    }
+    // after the slide's own effect, which still needs the place of a tab just removed
+    LaunchedEffect(order) {
+        lastOrder[0] = order
+        // the page being swiped in left the bar
+        if (swiping && shown !in order) abortSwipe()
+    }
+    val gates = remember { mutableMapOf<MainTab, TabSwipeGate>() }
+    val target = remember { arrayOfNulls<MainTab>(1) }
+    fun offset(p: MainTab): Float {
+        val old = from ?: return 0f
+        val t = drag ?: progress.value
+        return if (p == old) -side * width * t else side * width * (1f - t)
+    }
+    val switching = remember { { from != null } }
+    // the dock shows the tab the swipe would settle on, as Telegram's moves along, its spring back included
+    val dockTab by remember { derivedStateOf { if (swiping && ((drag ?: progress.value) < 0.5f || shown !in currentOrder)) from ?: shown else shown } }
     // the dock over the pages blurs both, as each page's own blurs its page
     // (glass bars without floating ones have no dock)
     val backdrop = if (LocalFloatingBars.current) rememberBarBackdrop() else null
@@ -282,6 +311,7 @@ fun MainTabs(
             onStart = {
                 val next = target[0]!!
                 visited += next
+                side = side(shown, next)
                 from = shown
                 shown = next
                 drag = 0f
@@ -289,12 +319,11 @@ fun MainTabs(
                 gesture[0] = true
             },
             onDrag = { dx ->
-                val old = from
-                if (gesture[0] && old != null) drag = ((drag ?: 0f) - dx * direction(old) / width).coerceIn(0f, 1f)
+                if (gesture[0] && from != null) drag = ((drag ?: 0f) - dx * side / width).coerceIn(0f, 1f)
             },
             onEnd = { velocity, _ ->
                 // the menu's rule, as Telegram's pager: a fling decides, else a third of the way switches
-                if (gesture[0]) from?.let { settleSwipe(drawerOpensOnRelease(drag ?: 0f, -velocity * direction(it), false)) }
+                if (gesture[0]) settleSwipe(drawerOpensOnRelease(drag ?: 0f, -velocity * side, false))
             },
             onCancel = { if (gesture[0]) settleSwipe(false) },
         )
@@ -305,7 +334,7 @@ fun MainTabs(
                     key(p) {
                         val placed = p == shown || p == from
                         // a swipe's target is only drawn until it settles: its Back handlers and TalkBack stay with the committed tab
-                        val live = p == tab || (placed && !swiping)
+                        val live = p == tab || (placed && (!swiping || p == from))
                         val lifecycle = rememberLifecycleOwner(if (live) Lifecycle.State.RESUMED else Lifecycle.State.CREATED)
                         Box(
                             Modifier.fillMaxSize().then(
@@ -322,6 +351,6 @@ fun MainTabs(
                 }
             }
         }
-        if (from != null) Box(Modifier.align(Alignment.BottomCenter)) { dock(dockTab, backdrop, ::abortSwipe) }
+        if (from != null) Box(Modifier.align(Alignment.BottomCenter)) { dock(if (swiping) dockTab else tab, backdrop, ::abortSwipe) }
     }
 }

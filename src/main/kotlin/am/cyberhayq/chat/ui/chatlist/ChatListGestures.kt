@@ -510,7 +510,7 @@ internal fun Modifier.trackTouch(touched: BooleanArray): Modifier =
 /**
  * Claims a mostly horizontal drag once it passes the touch slop, if [canClaim] agrees with its direction
  * (total movement so far); vertical drags, drags after a long press and unclaimed ones are left to the children untouched.
- * [onEnd] gets the velocity (dp per second) and the total horizontal movement. A cancelled touch (Compose's
+ * [onEnd] gets the velocity (dp per second; with [flingAcross] 0 when the finger went faster up or down) and the total horizontal movement. A cancelled touch (Compose's
  * consumed synthetic up, or the pointer gone) calls [onCancel] instead when given.
  */
 @Composable
@@ -520,6 +520,7 @@ internal fun Modifier.claimHorizontalDrag(
     onDrag: (dx: Float) -> Unit = {},
     onEnd: (velocityDpPerSecond: Float, totalDx: Float) -> Unit,
     onCancel: (() -> Unit)? = null,
+    flingAcross: Boolean = false,
 ): Modifier {
     val claim by rememberUpdatedState(canClaim)
     val start by rememberUpdatedState(onStart)
@@ -564,7 +565,10 @@ internal fun Modifier.claimHorizontalDrag(
             }
             val onCancel = cancel
             if (claimed && cancelled && onCancel != null) onCancel()
-            else if (claimed) end(tracker.calculateVelocity().x / density, total.x)
+            else if (claimed) {
+                val velocity = tracker.calculateVelocity()
+                end(if (!flingAcross || abs(velocity.x) > abs(velocity.y)) velocity.x / density else 0f, total.x)
+            }
         }
     }
 }

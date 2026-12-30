@@ -28,7 +28,6 @@ import eu.siacs.conversations.R
 /** The chat list's notice of a newer release; shows while [Updater.pending] has one. */
 @Composable
 fun UpdateNotice() {
-    if (!BuildConfig.IN_APP_UPDATES) return
     val context = LocalContext.current
     val release = rememberPendingRelease() ?: return
     UpdateNoticeRow(
@@ -59,9 +58,10 @@ fun UpdateNoticeRow(version: String, onUpdate: () -> Unit, onLater: () -> Unit) 
     }
 }
 
-/** [Updater.pending], read as state so a finished check or "Later" shows or hides the notice at once. */
+/** [Updater.pending] (none in a build without the updater), read as state so a finished check or "Later" shows or hides the notice at once. */
 @Composable
 fun rememberPendingRelease(): Release? {
+    if (!BuildConfig.IN_APP_UPDATES) return null
     val context = LocalContext.current
     val stored = rememberStringPreference(Updater.RELEASE)
     val dismissed = rememberStringPreference(Updater.DISMISSED)
