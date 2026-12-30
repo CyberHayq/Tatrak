@@ -802,6 +802,29 @@ class LockedNotificationsTest {
         assertEquals("read: one chat, all chats", listOf(false, false), read)
     }
 
+    /** The answered message was swiped away while the reply was sent: what came since is not answered. */
+    @Test fun aMessageAfterASwipedAnsweredOneIsNotReadByADismissal() {
+        val clear = intent(XmppConnectionService.ACTION_CLEAR_MESSAGE_NOTIFICATION)
+        val sending = SettableFuture.create<Void>()
+        service.sending = sending
+        command(reply(receive()))
+        command(clear)
+        val news = receive("news")
+        sending.setFuture(Futures.immediateVoidFuture() as ListenableFuture<Void>)
+        settle()
+        assertShows("news", chats())
+        command(clear)
+        assertFalse(news.isRead)
+    }
+
+    /** A reply sent after a newer message came stands behind it in the chat, unread like it: it is no news to its author. */
+    @Test fun theUnreadCountLeavesOutTheUsersOwnLateReply() {
+        receive()
+        receive("news")
+        chat.add(Message(chat, "my answer", Message.ENCRYPTION_NONE, Message.STATUS_SEND).apply { markUnread() })
+        assertEquals(2, chat.unreadCount())
+    }
+
     @Test fun aReactionAfterTheAnsweredMessageDoesNotKeepItUnread() {
         val answered = receive()
         react()

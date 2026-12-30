@@ -1123,7 +1123,8 @@ public class Conversation extends AbstractEntity
                     }
                     return count;
                 }
-                ++count;
+                // Tatrak: a reply from the notification is unread until the message it stands behind is
+                if (message.getStatus() == Message.STATUS_RECEIVED) ++count;
             }
             return count;
         }
