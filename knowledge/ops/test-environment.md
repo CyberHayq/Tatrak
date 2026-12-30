@@ -183,6 +183,13 @@ podman exec tatrak-prosody python3 /send.py friend tester --bulk 3000  # one thi
 podman exec tatrak-prosody python3 /send.py friend tester --file /path/in/container.webp   # upload + OOB link
 ```
 
+When every `podman` command fails with "invalid internal status" while the server still answers (2026-12-31), enter the container without it; `podman system migrate`
+would stop the container, so ask the owner first:
+
+```sh
+timeout 25 nsenter --preserve-credentials -U -m -n -t $(pgrep -x lua5.4 | head -1) python3 /send.py friend tester "Hi"
+```
+
 Copy a file into the container first with `podman cp file.webp tatrak-prosody:/tmp/`.
 `--file` uploads through `upload.10.0.2.2`, trusting only the server's own certificate (slixmpp's
 built-in upload rejects it as self-signed). It PUTs to the container's own `127.0.0.1:5281`
