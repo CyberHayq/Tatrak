@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import eu.siacs.conversations.R
+import kotlin.math.abs
 
 interface ChatFoldersActions {
     /** Applies [change] to the stored folders. */
@@ -145,6 +146,7 @@ private fun FolderList(setup: FolderSetup, byUuid: Map<String, ChatListItem>, ac
     val scroll = rememberScrollState()
     // the finger and the visible part of the list, in window pixels, for scrolling at the edges
     var fingerY by remember { mutableFloatStateOf(0f) }
+    var moved by remember { mutableStateOf(false) } // a row that is only held does not scroll the list
     var rows by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var view by remember { mutableStateOf(Rect.Zero) }
     // moves the dragged row a place for every half row it is away from its own (a fast move crosses several)
@@ -171,6 +173,7 @@ private fun FolderList(setup: FolderSetup, byUuid: Map<String, ChatListItem>, ac
             while (dragged != null) {
                 val step =
                     when {
+                        !moved -> 0f
                         fingerY < view.top + topPx + rowPx -> -rowPx / 8
                         fingerY > view.bottom - rowPx -> rowPx / 8
                         else -> 0f
@@ -200,12 +203,14 @@ private fun FolderList(setup: FolderSetup, byUuid: Map<String, ChatListItem>, ac
                                 order = current.order
                                 dragged = order.getOrNull((at.y / rowPx).toInt())
                                 offset = 0f
+                                moved = false
                                 fingerY = rows?.localToWindow(at)?.y ?: 0f
                             },
                             onDrag = { change, amount ->
                                 if (dragged == null) return@detectDragGesturesAfterLongPress
                                 change.consume()
                                 offset += amount.y
+                                if (abs(offset) > viewConfiguration.touchSlop) moved = true
                                 fingerY = rows?.localToWindow(change.position)?.y ?: fingerY
                                 follow()
                             },

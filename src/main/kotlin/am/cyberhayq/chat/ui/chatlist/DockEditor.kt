@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import eu.siacs.conversations.R
+import kotlin.math.abs
 
 /** The list edits behind [DockEditorSheet], kept apart for tests. */
 internal object DockEdits {
@@ -84,6 +85,7 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
     var dragged by remember { mutableStateOf<MainTab?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     var fingerY by remember { mutableFloatStateOf(0f) }
+    var moved by remember { mutableStateOf(false) } // a row that is only held does not scroll the list
     var viewport by remember { mutableStateOf(Rect.Zero) }
     var rows by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val scroll = rememberScrollState()
@@ -111,7 +113,7 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
     LaunchedEffect(dragged != null) {
         while (true) {
             val tab = dragged ?: break
-            if (viewport.height > 0f) {
+            if (moved && viewport.height > 0f) {
                 val edge = minOf(rowPx, viewport.height / 3f)
                 val step = when {
                     fingerY < viewport.top + edge && tab != order.firstOrNull() -> -rowPx / 8
@@ -157,12 +159,14 @@ internal fun DockEditorSheet(floating: Boolean, onDismiss: () -> Unit) {
                             order = current
                             dragged = order.getOrNull((at.y / rowPx).toInt())
                             offset = 0f
+                            moved = false
                             fingerY = rows?.localToWindow(at)?.y ?: 0f
                         },
                         onDrag = { change, amount ->
                             if (dragged == null) return@detectDragGesturesAfterLongPress
                             change.consume()
                             offset += amount.y
+                            if (abs(offset) > viewConfiguration.touchSlop) moved = true
                             fingerY = rows?.localToWindow(change.position)?.y ?: fingerY
                             follow()
                         },

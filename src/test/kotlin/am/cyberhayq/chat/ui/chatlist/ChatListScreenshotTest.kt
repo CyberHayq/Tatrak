@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import org.junit.Assert.assertNotEquals
+import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
@@ -106,6 +107,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
@@ -2409,6 +2411,29 @@ class ChatListScreenshotTest {
         val row = compose.onNodeWithText("Dev team").fetchSemanticsNode().boundsInRoot
         val box = androidx.compose.ui.geometry.Offset(row.right - with(compose.density) { 28.dp.toPx() }, row.center.y)
         compose.assertWhiteGlyph("picker", box, 14.dp)
+    }
+
+    /** Holding a folder at the edge without moving it is no drag: the list does not run away under the finger. */
+    @Test
+    @Config(qualifiers = "w411dp-h260dp-xxhdpi")
+    fun aFolderAtTheEdgeThatIsOnlyHeldStaysInItsPlace() {
+        compose.setContent { TatrakTheme(darkTheme = false) { ChatFoldersScreen(folders, allChats(), NoFolderActions) } }
+        val home = compose.onNodeWithText("Home").performScrollTo() // now the last row in view
+        val work = compose.onNodeWithText("Work")
+        val place = work.getUnclippedBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+        try {
+            home.performTouchInput { down(center) }
+            // frame by frame: the scrolling starts in an effect, which runs on the main looper
+            repeat(90) {
+                compose.mainClock.advanceTimeByFrame()
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            assertEquals(place, work.getUnclippedBoundsInRoot())
+            compose.onRoot().performTouchInput { cancel() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     /** Save waits for a change to an existing folder, and for a name and a chat in a new one. */

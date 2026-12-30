@@ -136,8 +136,9 @@ fun MessageMenu(
         val bottom = height - insets.getBottom(this) - margin
         val loose = Constraints(maxWidth = (width - 2 * margin).coerceAtLeast(0), maxHeight = (bottom - top).coerceAtLeast(0))
         val strip = stripMeasurables.firstOrNull()?.measure(loose)
-        val menu = actionMeasurables.first().measure(loose)
         val stripSpace = strip?.let { it.height + gap } ?: 0
+        // in a low window the actions scroll in what the reactions leave
+        val menu = actionMeasurables.first().measure(loose.copy(maxHeight = (loose.maxHeight - stripSpace - gap).coerceAtLeast(0)))
         val menuSpace = menu.height + gap
         val anchored = anchor != null && anchor.width > 0f
         val bubbleWidth =

@@ -83,6 +83,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.TextRange
 import eu.siacs.conversations.utils.UIHelper
@@ -677,6 +678,18 @@ class ChatScreenshotTest {
                 )
             }
         }
+
+    /** A window too low for the whole menu: the actions scroll, the reactions stay in it. */
+    @Test
+    @Config(qualifiers = "w891dp-h250dp-land-xxhdpi")
+    fun chatTapMenuInALowWindow() {
+        capture("chat_menu_low", darkTheme = false, tap = "Hey! Did you push") { s -> privateChat(s).let { it.copy(items = it.items.takeLast(2)) } }
+        val window = compose.onRoot().getBoundsInRoot()
+        val reactions = compose.onNodeWithContentDescription("More reactions").getBoundsInRoot()
+        assertTrue("reactions $reactions in $window", reactions.bottom <= window.bottom && reactions.top >= window.top)
+        compose.onNodeWithText("Share").performScrollTo().assertIsDisplayed()
+        assertReactionsUnderActions()
+    }
 
     /** Near the top: the actions, then the reactions go under the message, the message does not move. */
     @Test

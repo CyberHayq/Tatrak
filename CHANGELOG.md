@@ -28,6 +28,9 @@
   Tatrak leaves such a post alone.
 - Blogs: a published post whose Markdown holds HTML-like text such as `List<String>`, a table or an image link can be
   edited; it opens in Markdown mode.
+- Blogs: a published post with the language of a code block or an encoded line break opens in Markdown mode, so an edit keeps both.
+- The message menu in a low window, such as a phone on its side: the actions scroll and the reactions stay in view.
+- Bottom bar and folder editors: a row that is only held at the edge no longer scrolls the list or changes its place.
 - Stickers made from camera photos are upright. Those added earlier stay as they are: delete them and add them again.
 - Restoring a backup: an empty list says where to choose the file, and the question before the import says that the account
   will be switched off and when to switch it on.
@@ -37,7 +40,7 @@
 - Blog editor: a pasted text that ends in an old-style line break (a lone carriage return) stays on its own line.
 - Login through the browser: the answer of the server is used once, also when you return to the account screen.
 - The start screen has the colour of Tatrak's own theme, so a dark Tatrak on a light phone starts dark (Android 12 and
-  later, from the second start after the update).
+  later, from the second start after the update). A theme chosen in the tour counts too.
 - Bottom bar: a tap on another tab while the pages still slide continues from where they are, without a jump. A slanted
   flick back no longer changes the tab.
 - Under "All accounts" the call history shows which account each call belongs to.

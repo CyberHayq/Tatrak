@@ -753,6 +753,27 @@ class MainTabsTest {
         compose.runOnIdle { assertEquals(listOf(MainTab.PROFILE) + order.dropLast(1), DockItems.get(app)) }
     }
 
+    /** Holding a row at the edge without moving it is no drag: nothing scrolls and the order stays. */
+    @Test
+    @Config(qualifiers = "w411dp-h230dp-xxhdpi")
+    fun dockEditorKeepsTheOrderWhenARowAtTheEdgeIsOnlyHeld() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val order = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.SETTINGS, MainTab.PROFILE)
+        DockItems.set(app, order)
+        compose.setContent { TatrakTheme(darkTheme = false, barBlur = BarBlur.OFF) { DockEditorSheet(floating = true) {} } }
+        compose.onNodeWithText("Activity").performScrollTo()
+        val calls = compose.onNodeWithText("Calls").performScrollTo() // now the first row in view
+        compose.mainClock.autoAdvance = false
+        try {
+            calls.performTouchInput { down(center) }
+            frames(90)
+            compose.onAllNodes(isRoot()).onLast().performTouchInput { up() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle { assertEquals(order, DockItems.get(app)) }
+    }
+
     /** Each page of a dock style, in its order (Profile and Settings open a screen of their own); on the other tabs the dock is the same, only the selection moves. */
     private fun tabs(style: TatrakStyle, dark: Boolean, name: String, labels: List<String>) {
         show(style, dark)
