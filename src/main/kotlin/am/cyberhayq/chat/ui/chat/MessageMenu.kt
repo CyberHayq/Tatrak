@@ -84,8 +84,8 @@ internal val LocalMenuMessage = staticCompositionLocalOf<State<String?>> { mutab
 
 /**
  * Long-press overlay: the message stays where it was in the list ([anchor], in this overlay's
- * coordinates, which fill the chat screen) and the quick reactions and actions go around it, above or below, wherever there
- * is room (see [MenuPlacement]). Only when neither side has room (a very long message, or one
+ * coordinates, which fill the chat screen) and the actions and quick reactions go around it, above or below, wherever there
+ * is room, the reactions always lowest, near the thumb (see [MenuPlacement]). Only when neither side has room (a very long message, or one
  * mostly scrolled off) the message moves, animated, and scrolls inside if still too tall.
  * Without an [anchor] the message is centred.
  */
@@ -179,13 +179,9 @@ fun MessageMenu(
                 val y = anchorY
                 val below = y + bubble.height + gap
                 when (placement) {
-                    MenuPlacement.AROUND -> {
-                        strip?.place(sideX(strip.width), y - stripSpace)
-                        menu.place(sideX(menu.width), below)
-                    }
                     MenuPlacement.BELOW -> {
-                        strip?.place(sideX(strip.width), below)
-                        menu.place(sideX(menu.width), below + stripSpace)
+                        menu.place(sideX(menu.width), below)
+                        strip?.place(sideX(strip.width), below + menuSpace)
                     }
                     MenuPlacement.ABOVE -> {
                         strip?.place(sideX(strip.width), y - stripSpace)
@@ -199,12 +195,12 @@ fun MessageMenu(
                 bubble.place(bubbleX, y)
             } else {
                 // no room on either side: move the message as little as needed
-                val fromY = anchorY ?: ((top + bottom - total) / 2 + stripSpace)
-                val toY = (fromY - stripSpace).coerceIn(top, (bottom - total).coerceAtLeast(top)) + stripSpace
+                val fromY = anchorY ?: ((top + bottom - total) / 2)
+                val toY = fromY.coerceIn(top, (bottom - total).coerceAtLeast(top))
                 val y = (fromY + (toY - fromY) * appear.value).roundToInt()
-                strip?.place(sideX(strip.width), y - stripSpace)
                 bubble.place(bubbleX, y)
                 menu.place(sideX(menu.width), y + bubble.height + gap)
+                strip?.place(sideX(strip.width), y + bubble.height + gap + menuSpace)
             }
         }
     }
@@ -296,11 +292,9 @@ fun SendMenu(anchor: () -> Rect, onSchedule: () -> Unit, onDismiss: () -> Unit) 
 /** Telegram's: 2 dp above the button plus the 8 dp of shadow around its popup (ChatActivityEnterView.onSendLongClick). */
 private val SendMenuGap = 10.dp
 
-/** Where the reactions and actions go around an unmoved message. */
+/** Where the actions and reactions go around an unmoved message; the reactions are always the lower of the two. */
 internal enum class MenuPlacement {
-    /** Reactions above, actions below: the usual case. */
-    AROUND,
-    /** Message near the top: reactions, then actions, below it. */
+    /** Actions, then reactions, below the message: the usual case. */
     BELOW,
     /** Message near the bottom: actions, then reactions, above it. */
     ABOVE,
@@ -316,10 +310,9 @@ internal enum class MenuPlacement {
             val above = bubbleTop - top
             val below = bottom - (bubbleTop + bubbleHeight)
             return when {
-                strip <= above && menu <= below -> AROUND
                 strip + menu <= below -> BELOW
-                strip + menu <= above -> ABOVE
                 menu <= above && strip <= below -> SWAPPED
+                strip + menu <= above -> ABOVE
                 else -> null
             }
         }

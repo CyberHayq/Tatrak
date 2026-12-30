@@ -10,6 +10,7 @@
 - Swipe to reply now works as in Signal by default: swipe a message right to reply, and leave the chat with the system
   back gesture. Telegram's way (left to reply, right to close the chat) is in Interface settings, Swipe to reply. If you
   have opened those settings before, your current way stays.
+- The reactions in a message's menu are now under the actions, closer to the thumb.
 - Closing a chat with a swipe to the right (Telegram's way) follows the finger exactly: no jump at the start and no small
   steps, and a cancelled swipe slides back at once. A drag that began as a scroll stays a scroll. The same swipe on
   Settings and other screens is steadier too.

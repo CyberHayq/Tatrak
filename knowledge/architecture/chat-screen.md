@@ -334,9 +334,11 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   live server failures and attachment retries on a device remain to be checked.
   The menu (`MessageMenu`)
   draws the bubble exactly where it was in the list and hides the original (`LocalMenuMessage`,
-  read in a graphics layer, so no row recomposes); the reactions and actions go around it where
-  there is room (`MenuPlacement`: reactions above and actions below, both below, both above, or
-  swapped). Only when no side has room does the message move, animated, scrolling inside if still
+  read in a graphics layer, so no row recomposes); the actions and reactions go around it where
+  there is room, the reactions always under the actions, near the thumb (2026-12-26, owner;
+  `MenuPlacement`, in this order: both below, actions above and reactions below, both above).
+  Rejected: reactions right under the message with the actions below them (farther from the
+  thumb). Only when no side has room does the message move, animated, scrolling inside if still
   too tall. Before 2026-10-31 a copy was centred while the original stayed visible, which looked
   like a duplicate. One vibration only: `combinedClickable` vibrates on long press by itself
   (Compose foundation 1.7+), the extra manual one is gone.

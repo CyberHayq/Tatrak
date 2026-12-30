@@ -606,6 +606,27 @@ class ChatScreenshotTest {
         capture("chat_menu", darkTheme = false, tap = "Yes, an hour ago") { privateChat(it) }
         compose.onNodeWithContentDescription("More reactions").assertExists()
         compose.onNodeWithContentDescription("Cancel selection").assertDoesNotExist()
+        assertReactionsUnderActions()
+    }
+
+    /** The reactions are the lowest part of the menu, near the thumb (owner, 2026-12-26). */
+    private fun assertReactionsUnderActions() {
+        val reactions = compose.onNodeWithContentDescription("More reactions").getBoundsInRoot()
+        val reply = compose.onNodeWithText("Reply").getBoundsInRoot()
+        assertTrue("reactions $reactions, reply $reply", reactions.top >= reply.bottom)
+    }
+
+    /** No room around a very long message: it moves, and the reactions still come last. */
+    @Test
+    fun chatTapMenuLongMessage() {
+        val long = "Long message. " + "Many words in it. ".repeat(80)
+        capture("chat_menu_long", darkTheme = false, tap = "Long message.") { s ->
+            privateChat(s).let { st ->
+                // the newest message: its end is at the bottom of the screen, its start above the top
+                st.copy(items = st.items.drop(6).map { if (it is MessageItem && it.key == "m4") it.copy(text = AnnotatedString(long)) else it })
+            }
+        }
+        assertReactionsUnderActions()
     }
 
     /** The user's frequently used reactions form a second row under the six suggestions; a tap reacts with one. */
@@ -657,10 +678,15 @@ class ChatScreenshotTest {
             }
         }
 
-    /** Near the top: the reactions go under the message, the message does not move. */
+    /** Near the top: the actions, then the reactions go under the message, the message does not move. */
     @Test
-    fun chatTapMenuNearTop() =
-        capture("chat_menu_top", darkTheme = false, tap = "Hey! Did you push") { privateChat(it) }
+    fun chatTapMenuNearTop() {
+        capture("chat_menu_top", darkTheme = false, tap = "Hey! Did you push") { s ->
+            // newest first: without the last four messages the first one is on screen
+            privateChat(s).let { it.copy(items = it.items.drop(4)) }
+        }
+        assertReactionsUnderActions()
+    }
 
     /** A received message with a known time received: "Message info" closes the menu; no times in the menu itself. */
     @Test
@@ -1451,11 +1477,14 @@ class ChatScreenshotTest {
     fun menuPlacement() {
         // screen 0..1000, reactions 60, actions 300 (gaps included)
         fun at(top: Int, height: Int = 100) = MenuPlacement.of(top, height, strip = 60, menu = 300, top = 0, bottom = 1000)
-        assertEquals(MenuPlacement.AROUND, at(400))
+        assertEquals(MenuPlacement.BELOW, at(400))
         assertEquals(MenuPlacement.BELOW, at(20))
+        assertEquals(MenuPlacement.SWAPPED, at(600))
         assertEquals(MenuPlacement.ABOVE, at(850))
         assertEquals(MenuPlacement.SWAPPED, at(320, height = 600))
         assertEquals(null, at(100, height = 850))
+        // only "reactions above, actions below" would fit: the message moves instead
+        assertEquals(null, at(250, height = 400))
     }
 
     @Test
