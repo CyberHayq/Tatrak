@@ -174,6 +174,12 @@ internal object AppLock : Application.ActivityLifecycleCallbacks {
         return attempt
     }
 
+    /** See [LockFile.shuffleDigits]. */
+    val shuffleDigits: Boolean get() = file?.shuffleDigits == true
+
+    /** Off the main thread. False: not saved. */
+    fun setShuffleDigits(on: Boolean): Boolean = file?.setShuffleDigits(on) == true
+
     // The fingerprint. Off the main thread too, except the state and [openedByFinger].
 
     /** See [LockFile.fingerprint]. */

@@ -52,6 +52,8 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
 
     /** "off", "on", or "question": the phone's fingerprints have changed and the user has not answered yet. */
     val fingerprint: String get() = data?.fingerprint ?: "off"
+    /** Whether the PIN keypad shows its digits in a random order. */
+    val shuffleDigits: Boolean get() = data?.shuffleDigits == true
 
     /** [pinPauseMs] at a glance for the first frame: writes nothing, so a pause of an earlier boot may show wrong. */
     val pinPauseShownMs: Long
@@ -111,6 +113,10 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
         if (state != "on") data = next
         return false
     }
+
+    /** False: not saved, and the old value holds. */
+    @Synchronized fun setShuffleDigits(on: Boolean): Boolean =
+        change((data?.takeIf { it.kind != DAMAGED } ?: return false).copy(shuffleDigits = on))
 
     /** After an unlock by fingerprint. */
     @Synchronized fun clearCounters() {
@@ -219,6 +225,7 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
         val kind: String = DAMAGED, val salt: ByteArray = ByteArray(0), val hash: ByteArray = ByteArray(0),
         val memoryKb: Int = MEMORY_KB, val passes: Int = PASSES, val lanes: Int = LANES,
         val recovery: String = ACCOUNT, val autoLockSeconds: Int = 60, val pickerReturn: String = "minute", val showText: Boolean = false,
+        val shuffleDigits: Boolean = false,
         val fingerprint: String = "off", val pausesFrom: Int = 5, val longestPauseSeconds: Int = 3600,
         val action: String = NONE, val actionAt: Int = 10, val countPasswords: Boolean = false,
         val pin: Counter = Counter(), val password: Counter = Counter(), val pending: String = NONE,
@@ -244,7 +251,7 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
             val json = JSONObject().put("version", VERSION).put("kind", kind)
             if (kind != DAMAGED) json.put("salt", Base64.getEncoder().encodeToString(salt)).put("hash", Base64.getEncoder().encodeToString(hash))
             json.put("memoryKb", memoryKb).put("passes", passes).put("lanes", lanes)
-                .put("recovery", recovery).put("autoLockSeconds", autoLockSeconds).put("pickerReturn", pickerReturn).put("showText", showText)
+                .put("recovery", recovery).put("autoLockSeconds", autoLockSeconds).put("pickerReturn", pickerReturn).put("showText", showText).put("shuffleDigits", shuffleDigits)
                 .put("fingerprint", fingerprint).put("pausesFrom", pausesFrom).put("longestPauseSeconds", longestPauseSeconds)
                 .put("action", action).put("actionAt", actionAt).put("countPasswords", countPasswords)
                 .put("pin", pin.toJson()).put("password", password.toJson()).put("pending", pending)
@@ -314,6 +321,7 @@ internal class LockFile(folder: File, private val elapsed: () -> Long, private v
                 autoLockSeconds = json.oneOf("autoLockSeconds", setOf(0, 60, 300, 3600)),
                 pickerReturn = json.oneOf("pickerReturn", setOf("minute", "always", "never")),
                 showText = json.get("showText") as Boolean,
+                shuffleDigits = json.has("shuffleDigits") && json.get("shuffleDigits") as Boolean, // newer than the first lock files
                 fingerprint = json.oneOf("fingerprint", setOf("off", "on", "question")),
                 pausesFrom = json.oneOf("pausesFrom", setOf(0, 3, 5, 10)),
                 longestPauseSeconds = json.oneOf("longestPauseSeconds", setOf(60, 900, 3600)),

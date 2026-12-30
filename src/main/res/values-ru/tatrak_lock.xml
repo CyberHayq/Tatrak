@@ -42,4 +42,5 @@
     <string name="tatrak_lock_fingerprint_failed">Не удалось включить. Проверьте блокировку экрана в настройках телефона и попробуйте ещё раз</string>
     <string name="tatrak_lock_fingerprint_none">На этом телефоне нет сохранённых отпечатков. Сначала добавьте отпечаток в настройках телефона</string>
     <string name="tatrak_lock_fingerprint_or_face_none">На этом телефоне нет отпечатка или лица, которые Android считает надёжными. Сначала добавьте их в настройках телефона</string>
+    <string name="tatrak_lock_shuffle">Перемешивать цифры</string>
 </resources>

@@ -89,6 +89,7 @@ class LockSettingsFragment : Fragment() {
             Step.Menu -> Rows {
                 PageRow(R.string.tatrak_lock_change, R.string.tatrak_lock_on) { step = Step.Choose }
                 FingerprintRow()
+                if (AppLock.kind != "own") ShuffleRow()
                 PageRow(R.string.tatrak_lock_turn_off) { askTurnOff { step = Step.Choose } }
             }
             Step.Choose -> Rows {
@@ -125,15 +126,33 @@ class LockSettingsFragment : Fragment() {
         if (remember { FingerprintKey.sensor(context) } == BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE) return
         var on by remember { mutableStateOf(AppLock.fingerprint == "on") }
         val title = FingerprintKey.text(context, R.string.tatrak_lock_fingerprint, R.string.tatrak_lock_fingerprint_or_face)
+        SwitchRow(title, on) { turnOn ->
+            if (turnOn) askFingerprintOn { on = it }
+            else lifecycleScope.launch {
+                on = false
+                on = !withContext(Dispatchers.IO) { AppLock.turnFingerprintOff() }
+            }
+        }
+    }
+
+    @Composable
+    private fun ShuffleRow() {
+        var on by remember { mutableStateOf(AppLock.shuffleDigits) }
+        SwitchRow(R.string.tatrak_lock_shuffle, on) { turnOn ->
+            on = turnOn
+            lifecycleScope.launch {
+                val saved = withContext(Dispatchers.IO) { AppLock.setShuffleDigits(turnOn) }
+                on = AppLock.shuffleDigits
+                if (!saved) context?.let { Toast.makeText(it, R.string.tatrak_lock_not_saved, Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    @Composable
+    private fun SwitchRow(@StringRes title: Int, on: Boolean, onChange: (Boolean) -> Unit) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().toggleable(on, role = Role.Switch) { turnOn ->
-                if (turnOn) askFingerprintOn { on = it }
-                else lifecycleScope.launch {
-                    on = false
-                    on = !withContext(Dispatchers.IO) { AppLock.turnFingerprintOff() }
-                }
-            }.padding(horizontal = 20.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Text(stringResource(title), fontSize = 16.sp, modifier = Modifier.weight(1f))
             Switch(checked = on, onCheckedChange = null)

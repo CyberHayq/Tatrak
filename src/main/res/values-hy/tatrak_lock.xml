@@ -42,4 +42,5 @@
     <string name="tatrak_lock_fingerprint_failed">Չհաջողվեց միացնել։ Ստուգեք էկրանի կողպումը հեռախոսի կարգավորումներում և կրկին փորձեք</string>
     <string name="tatrak_lock_fingerprint_none">Այս հեռախոսում պահված մատնահետք չկա։ Նախ ավելացրեք այն հեռախոսի կարգավորումներում</string>
     <string name="tatrak_lock_fingerprint_or_face_none">Այս հեռախոսում չկա պահված մատնահետք կամ դեմք, որը Android-ը համարում է ապահով։ Նախ ավելացրեք այն հեռախոսի կարգավորումներում</string>
+    <string name="tatrak_lock_shuffle">Խառնել թվանշանները</string>
 </resources>

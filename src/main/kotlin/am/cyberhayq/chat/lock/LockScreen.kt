@@ -105,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
+import java.security.SecureRandom
 import kotlin.math.ceil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -136,6 +137,7 @@ private val LETTERS = listOf("+", "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS",
 internal fun LockScreen(modifier: Modifier = Modifier, note: String? = null, asking: Boolean = false, onFinger: (() -> Unit)? = null, onRight: () -> Unit = {}) {
     val kind = remember { AppLock.kind } ?: return
     if (kind == LockFile.DAMAGED) return Damaged(modifier)
+    val digits = remember { if (AppLock.shuffleDigits) UsualDigits.shuffled(SecureRandom()) else UsualDigits }
     var pauseMs by remember { mutableLongStateOf(AppLock.pinPauseShownMs) }
     var tries by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf<Int?>(null) }
@@ -155,6 +157,7 @@ internal fun LockScreen(modifier: Modifier = Modifier, note: String? = null, ask
             message = message?.let { stringResource(it) } ?: note,
             shown = !paused && (kind == "own" || !asking),
             asking = asking,
+            digits = digits,
             onFinger = onFinger,
         ) { code ->
             message = null
@@ -225,6 +228,7 @@ internal fun CodeEntry(
     modifier: Modifier = Modifier,
     shown: Boolean = true,
     asking: Boolean = false,
+    digits: List<Int> = UsualDigits,
     onFinger: (() -> Unit)? = null,
     onCode: suspend (String) -> Boolean,
 ) {
@@ -259,7 +263,7 @@ internal fun CodeEntry(
         return
     }
     val length = if (kind == "digits4") 4 else 6
-    PinCode(typed, length, title, message, shaken, modifier, shown, finger) { key ->
+    PinCode(typed, length, title, message, shaken, modifier, shown, digits, finger) { key ->
         if (busy || !shown) return@PinCode
         when (key) {
             Key.Delete -> typed = typed.dropLast(1)
@@ -271,6 +275,9 @@ internal fun CodeEntry(
         }
     }
 }
+
+/** Row by row, the last one alone in the bottom row. */
+private val UsualDigits = (1..9) + 0
 
 private sealed interface Key {
     data class Digit(val digit: Int) : Key
@@ -287,6 +294,7 @@ private fun PinCode(
     shaken: Modifier,
     modifier: Modifier,
     shown: Boolean,
+    digits: List<Int>,
     onFinger: (() -> Unit)?,
     onKey: (Key) -> Unit,
 ) {
@@ -299,7 +307,7 @@ private fun PinCode(
                     LockIcon(height / 2 - 100.dp)
                     Digits(typed, length, Modifier.offset(y = min(79.dp, height / 2 - 25.dp)))
                 }
-                Keypad(typed.isEmpty(), title, message, 52.dp, shaken, Modifier.weight(1f).fillMaxHeight(), shown, onFinger, onKey)
+                Keypad(typed.isEmpty(), title, message, 52.dp, shaken, Modifier.weight(1f).fillMaxHeight(), shown, digits, onFinger, onKey)
             }
         } else {
             val area = (if (large) min(height, 528.dp) else height) / 3 + 40.dp
@@ -311,7 +319,7 @@ private fun PinCode(
                 }
                 Keypad(
                     typed.isEmpty(), title, message, 82.dp, shaken,
-                    Modifier.fillMaxWidth().height(keypad), shown, onFinger, onKey,
+                    Modifier.fillMaxWidth().height(keypad), shown, digits, onFinger, onKey,
                 )
             }
         }
@@ -394,6 +402,7 @@ private fun Keypad(
     shaken: Modifier,
     modifier: Modifier,
     shown: Boolean,
+    digits: List<Int>,
     onFinger: (() -> Unit)?,
     onKey: (Key) -> Unit,
 ) {
@@ -421,7 +430,7 @@ private fun Keypad(
                     CompositionLocalProvider(
                         LocalDensity provides Density(LocalDensity.current.density * scale, 1f),
                         LocalLayoutDirection provides LayoutDirection.Ltr,
-                    ) { Keys(onFinger, onKey) }
+                    ) { Keys(digits, onFinger, onKey) }
                 }
             }
         }
@@ -441,15 +450,16 @@ private fun Message(message: String?) {
 }
 
 @Composable
-private fun Keys(onFinger: (() -> Unit)?, onKey: (Key) -> Unit) {
+private fun Keys(digits: List<Int>, onFinger: (() -> Unit)?, onKey: (Key) -> Unit) {
     val color = MaterialTheme.colorScheme.onBackground
+    val usual = digits == UsualDigits // the letters belong to the usual places
     Column(verticalArrangement = Arrangement.spacedBy(KeyGapY)) {
-        for (row in listOf(1..3, 4..6, 7..9)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(KeyGapX)) { for (digit in row) DigitKey(digit, onKey) }
+        for (row in digits.take(9).chunked(3)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(KeyGapX)) { for (digit in row) DigitKey(digit, usual, onKey) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(KeyGapX)) {
             FingerButton(onFinger)
-            DigitKey(0, onKey)
+            DigitKey(digits.last(), usual, onKey)
             val delete = stringResource(R.string.tatrak_lock_delete)
             KeyButton({ onKey(Key.Delete) }, { onKey(Key.Clear) }) {
                 Icon(painterResource(R.drawable.tatrak_ic_backspace_24dp), delete, tint = color)
@@ -471,11 +481,11 @@ private fun FingerButton(onClick: (() -> Unit)?) {
 }
 
 @Composable
-private fun DigitKey(digit: Int, onKey: (Key) -> Unit) {
+private fun DigitKey(digit: Int, letters: Boolean, onKey: (Key) -> Unit) {
     val color = MaterialTheme.colorScheme.onBackground
     KeyButton({ onKey(Key.Digit(digit)) }) {
         Text("$digit", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold), color = color, modifier = Modifier.offset(y = (-5.33).dp))
-        Text(
+        if (letters) Text(
             LETTERS[digit], style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = color.copy(alpha = .5f),
             modifier = Modifier.offset(y = 14.dp).clearAndSetSemantics {},
         )
