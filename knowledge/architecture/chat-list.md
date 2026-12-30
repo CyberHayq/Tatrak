@@ -429,6 +429,8 @@ own.
   The list activity serializes the Contacts and notification permission requests. An interrupted
   Contacts request can be retried by returning to or tapping Contacts.
 - **Calls** is `CallsScreen` over `CallList` (moved out of `CallsActivity`, which uses it too).
+  Under All accounts, with more than one account, each row shows its account by the label the chat search uses
+  (`ChatListSnapshot.accountLabel`).
 - **Dock pages (2026-12-19, owner; not yet verified on a device).** Settings, Media and Profile
   are pages with the dock under them, as Telegram's Settings and Profile tabs (`DockPages.kt`, each a `TatrakScaffold` with the dock as its bottom
   bar and no back arrow):
@@ -482,7 +484,8 @@ own.
   Appearance → Bottom bar and from a dock item's long press: "Remove from bar" (not for Chats) and
   "Customize bar…"; the long press of Chats, and of the classic bar's Profile (or the Settings it stands for),
   opens the editor at once; the floating bar's Profile keeps the account switcher. In the sheet rows reorder by long press and drag (the folder list's gesture), TalkBack
-  gets Move up / Move down actions, "−" removes and "+" adds before a trailing Profile. A removed
+  gets Move up / Move down actions, "−" removes and "+" adds before a trailing Profile. A drag near the
+  top or bottom edge scrolls the sheet, as in the folder editor. A removed
   item that is the shown tab sends the list back to Chats, and a restored state does not bring it
   back (`onStart` would ask for the contacts permission behind Chats). Classic Slate users see Contacts and
   Calls swap places after the update (one default for both bars). Telegram 13 only offers hiding

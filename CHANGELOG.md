@@ -30,6 +30,8 @@
   later, from the second start after the update).
 - Bottom bar: a tap on another tab while the pages still slide continues from where they are, without a jump. A slanted
   flick back no longer changes the tab.
+- Under "All accounts" the call history shows which account each call belongs to.
+- Bottom bar editor: an item dragged to the edge of the screen scrolls the list, so it reaches a hidden place in one move.
 
 ## 0.9.0
 

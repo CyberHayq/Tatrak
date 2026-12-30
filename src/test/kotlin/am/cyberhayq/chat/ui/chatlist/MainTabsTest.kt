@@ -42,6 +42,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -52,6 +53,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -692,6 +694,28 @@ class MainTabsTest {
         compose.setContent { TatrakTheme(darkTheme = false, style = TatrakStyle.SLATE_SEA, floatingBars = false) { DockEditorSheet(floating = false) {} } }
         compose.onNodeWithText("Bottom bar").assertIsDisplayed()
         compose.onNodeWithText("Profile").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h230dp-xxhdpi")
+    fun dockEditorScrollsUpWhileDraggingInAShortWindow() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val order = listOf(MainTab.CHATS, MainTab.CONTACTS, MainTab.CALLS, MainTab.SETTINGS, MainTab.PROFILE)
+        DockItems.set(app, order)
+        compose.setContent { TatrakTheme(darkTheme = false, barBlur = BarBlur.OFF) { DockEditorSheet(floating = true) {} } }
+        val profile = compose.onNodeWithText("Profile").performScrollTo()
+        val sheetRoot = compose.onAllNodes(isRoot()).onLast()
+        compose.mainClock.autoAdvance = false
+        try {
+            profile.performTouchInput { down(center) }
+            frames(45)
+            sheetRoot.performTouchInput { moveTo(Offset(centerX, 42.dp.toPx())) }
+            frames(45)
+            sheetRoot.performTouchInput { up() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.runOnIdle { assertEquals(listOf(MainTab.PROFILE) + order.dropLast(1), DockItems.get(app)) }
     }
 
     /** Each page of a dock style, in its order (Profile and Settings open a screen of their own); on the other tabs the dock is the same, only the selection moves. */
