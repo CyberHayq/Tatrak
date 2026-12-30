@@ -32,9 +32,9 @@
     <string name="tatrak_lock_fingerprints_question">Այս հեռախոսում նոր մատնահետք է աւելացուել։ Եթէ շարունակէք, այն նոյնպէս կբացի Tatrak-ը։ Դո՞ւք էք աւելացրել այն։</string>
     <string name="tatrak_lock_fingerprints_or_faces_question">Այս հեռախոսում նոր մատնահետք կամ դէմք է աւելացուել։ Եթէ շարունակէք, այն նոյնպէս կբացի Tatrak-ը։ Դո՞ւք էք աւելացրել այն։</string>
     <string name="tatrak_lock_fingerprints_yes">Այո, ընդունել</string>
-    <string name="tatrak_lock_fingerprints_no">Ոչ, միայն PIN</string>
-    <string name="tatrak_lock_fingerprints_advice">Այժմ Tatrak-ը բացւում է միայն PIN-ով։ Ստուգէք այս հեռախոսում պահուած մատնահետքերը եւ փոխէք էկրանի կողպման ծածկագիրը․ հնարաւոր է՝ այն գիտի ուրիշը։</string>
-    <string name="tatrak_lock_fingerprints_or_faces_advice">Այժմ Tatrak-ը բացւում է միայն PIN-ով։ Ստուգէք այս հեռախոսում պահուած մատնահետքերն ու դէմքերը եւ փոխէք էկրանի կողպման ծածկագիրը․ հնարաւոր է՝ այն գիտի ուրիշը։</string>
+    <string name="tatrak_lock_fingerprints_no">Ոչ, միայն ծածկագիր</string>
+    <string name="tatrak_lock_fingerprints_advice">Այժմ Tatrak-ը բացւում է միայն իր ծածկագրով։ Ստուգէք այս հեռախոսում պահուած մատնահետքերը եւ փոխէք էկրանի կողպման ծածկագիրը․ հնարաւոր է՝ այն գիտի ուրիշը։</string>
+    <string name="tatrak_lock_fingerprints_or_faces_advice">Այժմ Tatrak-ը բացւում է միայն իր ծածկագրով։ Ստուգէք այս հեռախոսում պահուած մատնահետքերն ու դէմքերը եւ փոխէք էկրանի կողպման ծածկագիրը․ հնարաւոր է՝ այն գիտի ուրիշը։</string>
     <string name="tatrak_lock_fingerprint">Մատնահետք</string>
     <string name="tatrak_lock_fingerprint_or_face">Մատնահետք կամ դէմք</string>
     <string name="tatrak_lock_fingerprint_warning">Tatrak-ը կբացուի այս հեռախոսում պահուած ցանկացած մատնահետքով, ոչ միայն ձերով։</string>

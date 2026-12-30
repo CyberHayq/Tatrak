@@ -19,10 +19,12 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -539,7 +541,11 @@ private fun OwnCode(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.widthIn(max = 498.dp).verticalScroll(rememberScrollState()).heightIn(min = area),
             ) {
-                AnimatedVisibility(!keyboard, enter = fadeIn(tween(320, easing = EaseOutQuint)), exit = fadeOut(tween(320, easing = EaseOutQuint))) {
+                AnimatedVisibility(
+                    !keyboard,
+                    enter = fadeIn(tween(320, easing = EaseOutQuint)) + expandVertically(tween(320, easing = EaseOutQuint), clip = false),
+                    exit = fadeOut(tween(320, easing = EaseOutQuint)) + shrinkVertically(tween(320, easing = EaseOutQuint), clip = false),
+                ) {
                     Icon(painterResource(R.drawable.ic_lock_24dp), null, tint = color, modifier = Modifier.padding(bottom = 42.dp).size(58.dp))
                 }
                 Text(

@@ -99,7 +99,7 @@ class FingerprintTest {
             /** A saved finger. [late]: Android had sent it before it heard of the cancelling. */
             fun touch(late: Boolean = false) {
                 assertTrue("cancelled", late || !cancel.isCanceled)
-                if (!late) Keys.touched = true
+                if (!late) authorize()
                 val constructor = BiometricPrompt.AuthenticationResult::class.java.declaredConstructors.first()
                 constructor.isAccessible = true
                 val args = constructor.parameterTypes.map { type ->
@@ -111,6 +111,9 @@ class FingerprintTest {
                 }
                 executor.execute { callback.onAuthenticationSucceeded(constructor.newInstance(*args.toTypedArray()) as BiometricPrompt.AuthenticationResult) }
             }
+
+            /** As the phone does for a finger: only the cipher of this very prompt may finish. */
+            fun authorize() { Keys.touched = crypto!!.cipher!!.iv }
 
             /** "Use PIN" on the prompt. */
             fun usePin() {
@@ -159,12 +162,16 @@ class FingerprintTest {
     private object Keys {
         val saved = HashMap<String, PhoneKey>()
         val asked = ArrayList<KeyGenParameterSpec>()
-        var touched = false
+        /** The IV of the one cipher that may finish. */
+        var touched: ByteArray? = null
+        val ciphers = java.util.concurrent.atomic.AtomicInteger()
+        /** Ciphers asked to finish, allowed or not. */
+        val finished = java.util.concurrent.atomic.AtomicInteger()
         var fails = false
         /** A slow Keystore answers when it opens. */
         @Volatile var gate: java.util.concurrent.CountDownLatch? = null
 
-        fun reset() { saved.clear(); asked.clear(); touched = false; fails = false; gate?.countDown(); gate = null }
+        fun reset() { saved.clear(); asked.clear(); touched = null; finished.set(0); fails = false; gate?.countDown(); gate = null }
         fun invalidate() = saved.values.forEach { it.invalid = true }
     }
 
@@ -205,6 +212,7 @@ class FingerprintTest {
     }
 
     private class PhoneCipher : CipherSpi() {
+        private val iv = java.nio.ByteBuffer.allocate(12).putInt(Keys.ciphers.incrementAndGet()).array()
         override fun engineInit(mode: Int, key: Key, random: SecureRandom?) {
             if ((key as PhoneKey).invalid) throw KeyPermanentlyInvalidatedException()
         }
@@ -212,8 +220,9 @@ class FingerprintTest {
         override fun engineInit(mode: Int, key: Key, params: AlgorithmParameters?, random: SecureRandom?) = engineInit(mode, key, random)
         /** As the real one: once for each touch. */
         override fun engineDoFinal(input: ByteArray?, offset: Int, length: Int): ByteArray {
-            if (!Keys.touched) throw IllegalBlockSizeException("not authenticated")
-            Keys.touched = false
+            Keys.finished.incrementAndGet()
+            if (!iv.contentEquals(Keys.touched)) throw IllegalBlockSizeException("not authenticated")
+            Keys.touched = null
             return ByteArray(length + 16)
         }
         override fun engineDoFinal(input: ByteArray?, offset: Int, length: Int, output: ByteArray, at: Int) = engineDoFinal(input, offset, length).size
@@ -223,7 +232,7 @@ class FingerprintTest {
         override fun engineSetPadding(padding: String) = Unit
         override fun engineGetBlockSize() = 16
         override fun engineGetOutputSize(length: Int) = length + 16
-        override fun engineGetIV() = ByteArray(12)
+        override fun engineGetIV() = iv.clone()
         override fun engineGetParameters(): AlgorithmParameters? = null
     }
 
@@ -401,6 +410,7 @@ class FingerprintTest {
         locked()
         val lock = openLock()
         prompt().touch(late = true)
+        waitFor("the cipher is asked") { Keys.finished.get() == 1 }
         assertStaysLocked(lock)
         type(TestPin.CODE)
         assertOpens(lock)
@@ -412,7 +422,7 @@ class FingerprintTest {
         val prompt = prompt()
         leave(lock)
         assertTrue("not cancelled", prompt.cancel.isCanceled)
-        Keys.touched = true
+        prompt.authorize()
         prompt.touch(late = true)
         assertStaysLocked(lock)
         lock.restart().resume()
@@ -580,6 +590,28 @@ class FingerprintTest {
         keyboard(lock, 0)
         second.usePin()
         waitFor("the field goes down") { compose.mainClock.advanceTimeBy(200); place() == low }
+    }
+
+    /** In a low window the lock above the field takes part in its place. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xxhdpi") fun theFieldOfAnOwnCodeMovesGraduallyInALowWindow() {
+        locked("kind" to "own")
+        val lock = openLock()
+        prompt().usePin()
+        settle()
+        fun top() = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot.top
+        val low = top()
+        keyboard(lock, 300)
+        settle()
+        val over = top()
+        assertTrue("the test's keyboard moves nothing: $low, $over", over < low)
+        compose.mainClock.autoAdvance = false
+        keyboard(lock, 0)
+        compose.mainClock.advanceTimeBy(48)
+        idle()
+        assertTrue("jumped: $over, ${top()}, $low", top() < low - 30)
+        compose.mainClock.advanceTimeBy(1000)
+        idle()
+        assertEquals("in the end", low, top())
     }
 
     // --- when it does not work
@@ -858,8 +890,11 @@ class FingerprintTest {
         lock.pause().stop().destroy() // as Android does; its button would be found below
         settle()
         assertTrue("asks for the PIN", there(hasText(app.getString(R.string.tatrak_lock_enter_pin))))
+        assertFalse("the menu without the PIN", there(hasText(app.getString(R.string.tatrak_lock_change))))
         assertEquals("prompts", 1, Prompt.shown.size)
         assertFalse(there(button()))
+        type(TestPin.CODE)
+        waitFor("the menu") { there(hasText(app.getString(R.string.tatrak_lock_change))) }
     }
 
     @Test fun turningTheLockOffEndsTheFingerprintToo() {

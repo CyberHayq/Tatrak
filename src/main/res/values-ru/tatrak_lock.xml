@@ -32,9 +32,9 @@
     <string name="tatrak_lock_fingerprints_question">На этот телефон добавлен новый отпечаток пальца. Если продолжить, он тоже будет открывать Tatrak. Это вы его добавили?</string>
     <string name="tatrak_lock_fingerprints_or_faces_question">На этот телефон добавлен новый отпечаток пальца или лицо. Если продолжить, они тоже будут открывать Tatrak. Это вы их добавили?</string>
     <string name="tatrak_lock_fingerprints_yes">Да, принять</string>
-    <string name="tatrak_lock_fingerprints_no">Нет, только PIN-код</string>
-    <string name="tatrak_lock_fingerprints_advice">Теперь Tatrak открывается только PIN-кодом. Проверьте, какие отпечатки сохранены на телефоне, и смените код блокировки экрана: его может знать кто-то ещё.</string>
-    <string name="tatrak_lock_fingerprints_or_faces_advice">Теперь Tatrak открывается только PIN-кодом. Проверьте, какие отпечатки и лица сохранены на телефоне, и смените код блокировки экрана: его может знать кто-то ещё.</string>
+    <string name="tatrak_lock_fingerprints_no">Нет, только код</string>
+    <string name="tatrak_lock_fingerprints_advice">Теперь Tatrak открывается только своим кодом. Проверьте, какие отпечатки сохранены на телефоне, и смените код блокировки экрана: его может знать кто-то ещё.</string>
+    <string name="tatrak_lock_fingerprints_or_faces_advice">Теперь Tatrak открывается только своим кодом. Проверьте, какие отпечатки и лица сохранены на телефоне, и смените код блокировки экрана: его может знать кто-то ещё.</string>
     <string name="tatrak_lock_fingerprint">Отпечаток пальца</string>
     <string name="tatrak_lock_fingerprint_or_face">Отпечаток пальца или лицо</string>
     <string name="tatrak_lock_fingerprint_warning">Tatrak будет открываться любым отпечатком, сохранённым на этом телефоне, а не только вашим.</string>

@@ -32,9 +32,9 @@
     <string name="tatrak_lock_fingerprints_question">A new fingerprint was added to this phone. If you continue, it will open Tatrak too. Did you add it?</string>
     <string name="tatrak_lock_fingerprints_or_faces_question">A new fingerprint or face was added to this phone. If you continue, it will open Tatrak too. Did you add it?</string>
     <string name="tatrak_lock_fingerprints_yes">Yes, accept</string>
-    <string name="tatrak_lock_fingerprints_no">No, PIN only</string>
-    <string name="tatrak_lock_fingerprints_advice">Tatrak now opens with the PIN only. Check the fingerprints saved on this phone and change the phone\'s screen code: someone else may know it.</string>
-    <string name="tatrak_lock_fingerprints_or_faces_advice">Tatrak now opens with the PIN only. Check the fingerprints and faces saved on this phone and change the phone\'s screen code: someone else may know it.</string>
+    <string name="tatrak_lock_fingerprints_no">No, code only</string>
+    <string name="tatrak_lock_fingerprints_advice">Tatrak now opens with its code only. Check the fingerprints saved on this phone and change the phone\'s screen code: someone else may know it.</string>
+    <string name="tatrak_lock_fingerprints_or_faces_advice">Tatrak now opens with its code only. Check the fingerprints and faces saved on this phone and change the phone\'s screen code: someone else may know it.</string>
     <string name="tatrak_lock_fingerprint">Fingerprint</string>
     <string name="tatrak_lock_fingerprint_or_face">Fingerprint or face</string>
     <string name="tatrak_lock_fingerprint_warning">Every fingerprint saved on this phone will open Tatrak, not only yours.</string>
