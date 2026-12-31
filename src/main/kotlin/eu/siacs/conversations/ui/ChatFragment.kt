@@ -1637,7 +1637,9 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     override fun reply(uuid: String) = replyWith(uuid) { replyQuote(requireContext(), it) }
 
-    override fun quote(uuid: String, text: String) = replyWith(uuid) { text }
+    // cut as in Telegram (quoteLengthMax); the reply leads to the whole message
+    override fun quote(uuid: String, text: String) =
+        replyWith(uuid) { text.take(1024).run { if (lastOrNull()?.isHighSurrogate() == true) dropLast(1) else this } }
 
     private fun replyWith(uuid: String, quoted: (Message) -> String) {
         val c = conversation ?: return

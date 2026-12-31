@@ -1728,6 +1728,20 @@ class ReviewFlowsTest {
 
     @Test
     @Config(qualifiers = "w1100dp-h760dp")
+    fun aLongQuoteIsCutButNotInsideAnEmoji() {
+        val (chat, first) = twoChats()
+        val asked = Message(first, "a".repeat(3000), Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply { counterpart = peer; remoteMsgId = "r1" }
+        first.add(asked)
+        chat.quote(asked.uuid, "a".repeat(2000))
+        assertEquals("a".repeat(1024), model(chat).reply?.text)
+        chat.quote(asked.uuid, "a".repeat(1023) + "\uD83D\uDE00")
+        assertEquals("a".repeat(1023), model(chat).reply?.text)
+        chat.quote(asked.uuid, "")
+        assertEquals("nothing to quote: the panel stays as it was", "a".repeat(1023), model(chat).reply?.text)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
     fun aPartOfACaptionIsQuoted() {
         val (chat, first) = twoChats()
         val photo = Message(first, "", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
