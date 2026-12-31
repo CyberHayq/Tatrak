@@ -1,40 +1,79 @@
 package am.cyberhayq.chat.ui.common
 
 import am.cyberhayq.chat.ui.chatlist.trackTouch
+import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /** The tab row's indicator line, for tests. */
 internal const val TAB_INDICATOR_TAG = "tatrak_folder_tab_indicator"
 
-/** Material's own padding on each side of a tab's text. */
-private val TAB_TEXT_PADDING = 16.dp
+/**
+ * A tab's title, the same size in every tab row. Telegram's 24 dp per tab (TAB_PADDING_WIDTH); floating: a pill near its 36 dp
+ * (FILTER_TABS_HEIGHT) with 14 sp titles. [badge] follows the title.
+ */
+@Composable
+internal fun TabLabel(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    muted: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    badge: @Composable RowScope.() -> Unit = {},
+) {
+    val floating = LocalFloatingBars.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        // the badge stays clear of the 3 dp indicator (owner, 2026-12-08: they touched)
+        modifier = modifier.padding(horizontal = 12.dp, vertical = if (floating) 6.dp else 12.dp),
+    ) {
+        Text(
+            text,
+            color = animateColorAsState(if (active) MaterialTheme.colorScheme.primary else muted, tween(BAR_FADE_MS), label = "title").value,
+            fontSize = if (floating) 14.sp else 15.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.sp,
+            maxLines = 1,
+        )
+        badge()
+    }
+}
+
+/** A text tab for any tab row; Material's own is taller and has another font. [widen] goes on the title. */
+@Composable
+internal fun TextTab(text: String, selected: Boolean, onClick: () -> Unit, widen: Modifier = Modifier, muted: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
+    Box(Modifier.selectable(selected, role = Role.Tab, onClick = onClick), contentAlignment = Alignment.Center) {
+        TabLabel(text, selected, widen, muted)
+    }
 
 /**
  * Telegram's FilterTabsView: tabs that fit share the leftover width equally, so few tabs fill the row; too many scroll.
@@ -52,15 +91,14 @@ internal fun FillingTabRow(
     /** [0] is true while a finger that went down on the row is held. */
     touched: BooleanArray,
     containerColor: Color,
-    edgePadding: Dp,
-    /** How much shorter than its tab's own width the indicator is on each side. */
-    indicatorInset: Dp,
     natural: @Composable (index: Int) -> Unit,
     modifier: Modifier = Modifier,
     divider: @Composable () -> Unit = {},
     tab: @Composable (index: Int, widen: Modifier) -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    // floating: clear of the tab pill's round ends, Telegram's listViewPaddingH
+    val edgePadding = if (LocalFloatingBars.current) 11.5.dp else 8.dp
 
     /** The row, each tab widened by [extra] px around its label. */
     @Composable
@@ -81,16 +119,15 @@ internal fun FillingTabRow(
                         val from = positions[at.toInt()]
                         val to = positions.getOrElse(at.toInt() + 1) { from }
                         val fraction = at - at.toInt()
-                        val inset = indicatorInset.roundToPx()
                         // under the label, not the extra width, like Telegram's
-                        val width = (lerp(from.width, to.width, fraction).roundToPx() - extra - 2 * inset).coerceAtLeast(0)
+                        val width = (lerp(from.width, to.width, fraction).roundToPx() - extra).coerceAtLeast(0)
                         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                         // Material3 1.4 sizes this box to the selected tab's content and places it at
                         // max(0, (that tab's width - box width) / 2): take that offset back out
                         val selected = positions[selectedIndex.coerceIn(positions.indices)]
                         val rowX = maxOf(0, (selected.width.roundToPx() - constraints.maxWidth) / 2)
                         layout(constraints.maxWidth, placeable.height) {
-                            placeable.placeRelative(lerp(from.left, to.left, fraction).roundToPx() + extra / 2 + inset - rowX, 0)
+                            placeable.placeRelative(lerp(from.left, to.left, fraction).roundToPx() + extra / 2 - rowX, 0)
                         }
                     }
                         .testTag(TAB_INDICATOR_TAG)
@@ -131,11 +168,10 @@ internal fun PagerTabRow(
     touched: BooleanArray,
     containerColor: Color,
     modifier: Modifier = Modifier,
+    muted: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     divider: @Composable () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.titleSmall
     FillingTabRow(
         count = labels.size,
         selectedIndex = pager.currentPage,
@@ -143,21 +179,10 @@ internal fun PagerTabRow(
         scrollState = scrollState,
         touched = touched,
         containerColor = containerColor,
-        edgePadding = 0.dp,
-        indicatorInset = TAB_TEXT_PADDING,
-        natural = {
-            val text = measurer.measure(stringResource(labels[it]), style, maxLines = 1).size.width
-            Spacer(Modifier.width(with(LocalDensity.current) { text.toDp() } + TAB_TEXT_PADDING * 2))
-        },
+        natural = { TabLabel(stringResource(labels[it]), active = false) },
         modifier = modifier,
         divider = divider,
     ) { index, widen ->
-        Tab(
-            selected = index == pager.currentPage,
-            onClick = { scope.launch { pager.animateScrollToPage(index) } },
-            text = { Text(stringResource(labels[index]), widen, style = style, maxLines = 1) },
-            selectedContentColor = MaterialTheme.colorScheme.primary,
-            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        TextTab(stringResource(labels[index]), index == pager.currentPage, { scope.launch { pager.animateScrollToPage(index) } }, widen, muted)
     }
 }

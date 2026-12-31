@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chatlist
 
 import am.cyberhayq.chat.ui.common.FillingTabRow
+import am.cyberhayq.chat.ui.common.TabLabel
 import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.common.CheckMark
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -33,7 +34,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import am.cyberhayq.chat.ui.common.sideInsets
 import am.cyberhayq.chat.ui.common.SectionTitle
@@ -597,9 +597,6 @@ fun ChatListScreen(
                                 onHide = { folder -> actions.saveFolders { it.hide(folder.id) } },
                                 onDelete = { folderDelete = it.id },
                                 onSettings = { actions.editFolders() },
-                                // floating: clear of the tab pill's round ends, Telegram's listViewPaddingH
-                                edgePadding = if (floating) 11.5.dp else 8.dp,
-                                floating = floating,
                                 scrollState = tabScroll,
                                 touched = onTabs,
                             )
@@ -1184,8 +1181,6 @@ private fun FolderTabs(
     onHide: (ChatFolder) -> Unit,
     onDelete: (ChatFolder) -> Unit,
     onSettings: () -> Unit,
-    edgePadding: Dp,
-    floating: Boolean,
     scrollState: ScrollState,
     /** [0] is true while a finger that went down on the row is held. */
     touched: BooleanArray,
@@ -1201,20 +1196,7 @@ private fun FolderTabs(
 
     @Composable
     fun Label(index: Int, active: Boolean, modifier: Modifier = Modifier) =
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            // Telegram's 24 dp per tab (TAB_PADDING_WIDTH); floating: a pill near its 36 dp (FILTER_TABS_HEIGHT) with 14 sp
-            // titles, the badge clear of the 3 dp indicator (owner, 2026-12-08: they touched)
-            modifier = modifier.padding(horizontal = 12.dp, vertical = if (floating) 6.dp else 12.dp),
-        ) {
-            Text(
-                tabs[index].label(),
-                color = animateColorAsState(if (active) accent else chatColors.onTopBarMuted, tween(BAR_FADE_MS), label = "title").value,
-                fontSize = if (floating) 14.sp else 15.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.sp,
-                maxLines = 1,
-            )
+        TabLabel(tabs[index].label(), active, modifier, chatColors.onTopBarMuted) {
             // kept while the badge leaves
             val count = remember(tabs[index].id) { intArrayOf(0) }
             if (unread[index] > 0) count[0] = unread[index]
@@ -1237,8 +1219,6 @@ private fun FolderTabs(
         scrollState = scrollState,
         touched = touched,
         containerColor = chatColors.topBar,
-        edgePadding = edgePadding,
-        indicatorInset = 0.dp,
         natural = { if (it in tabs.indices) Label(it, active = false) },
     ) { index, widen ->
         val folder = tabs.getOrNull(index) ?: return@FillingTabRow

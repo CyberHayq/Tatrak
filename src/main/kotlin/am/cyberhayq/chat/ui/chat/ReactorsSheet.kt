@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.ui.common.EntryMenuBox
+import am.cyberhayq.chat.ui.common.TextTab
 import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -76,15 +76,7 @@ internal fun ReactorsSheetContent(
                 edgePadding = 0.dp,
             ) {
                 tabs.forEach { (emoji, count) ->
-                    Tab(
-                        selected = emoji == selected,
-                        onClick = { chosen = emoji },
-                        text = {
-                            Text(if (emoji == null) stringResource(R.string.tatrak_reactors_all, count) else "$emoji $count", maxLines = 1)
-                        },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    TextTab(if (emoji == null) stringResource(R.string.tatrak_reactors_all, count) else "$emoji $count", emoji == selected, { chosen = emoji })
                 }
             }
         }

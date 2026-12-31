@@ -37,6 +37,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import am.cyberhayq.chat.ui.commands.CommandsButton
 import am.cyberhayq.chat.ui.commands.LocalCommandsButton
+import am.cyberhayq.chat.ui.common.TextTab
 import am.cyberhayq.chat.ui.common.ChangeFade
 import am.cyberhayq.chat.ui.common.ChangeVisibility
 import am.cyberhayq.chat.ui.common.changeProgress
@@ -113,7 +114,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1135,8 +1135,8 @@ private fun EmojiPanel(
     Column(Modifier.fillMaxWidth().height(height)) {
         if (stickers) {
             TabRow(selectedTabIndex = if (stickerTab) 1 else 0, containerColor = container) {
-                Tab(selected = !stickerTab, onClick = { stickerTab = false }, text = { Text(stringResource(R.string.tatrak_chat_emoji)) })
-                Tab(selected = stickerTab, onClick = { stickerTab = true }, text = { Text(stringResource(R.string.tatrak_stickers)) })
+                TextTab(stringResource(R.string.tatrak_chat_emoji), !stickerTab, { stickerTab = false })
+                TextTab(stringResource(R.string.tatrak_stickers), stickerTab, { stickerTab = true })
             }
         }
         if (showStickers) {

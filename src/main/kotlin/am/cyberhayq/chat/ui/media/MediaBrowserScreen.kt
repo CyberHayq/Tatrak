@@ -5,6 +5,8 @@ import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.common.BarFade
 import am.cyberhayq.chat.ui.common.ChangeFade
 import am.cyberhayq.chat.ui.common.EmptyText
+import am.cyberhayq.chat.ui.common.PagerTabRow
+import androidx.compose.foundation.rememberScrollState
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.listBottom
@@ -46,14 +48,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,7 +62,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 /** Telegram's shared-media tabs; the legacy filter types map onto them. */
 enum class MediaTab(@StringRes val label: Int) {
@@ -208,22 +205,9 @@ fun MediaBrowserScreen(
 }
 
 /** The tabs over [pager]'s pages; a tap scrolls it there. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PagerTabs(labels: List<Int>, pager: PagerState, fill: Color, muted: Color, divider: @Composable () -> Unit) {
-    val scope = rememberCoroutineScope()
-    PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = fill, divider = divider) {
-        labels.forEachIndexed { index, label ->
-            Tab(
-                selected = index == pager.currentPage,
-                onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                text = { Text(stringResource(label)) },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = muted,
-            )
-        }
-    }
-}
+internal fun PagerTabs(labels: List<Int>, pager: PagerState, fill: Color, muted: Color, divider: @Composable () -> Unit) =
+    PagerTabRow(labels, pager, rememberScrollState(), remember { booleanArrayOf(false) }, fill, muted = muted, divider = divider)
 
 /** [items] of [tab]: the photo and video grid, or the file rows. Without [onLongClick] nothing is selected. */
 @Composable

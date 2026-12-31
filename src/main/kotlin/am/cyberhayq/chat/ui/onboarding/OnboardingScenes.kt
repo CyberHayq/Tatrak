@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.onboarding
 
+import am.cyberhayq.chat.ui.common.TabLabel
 import am.cyberhayq.chat.ui.chat.Bubble
 import am.cyberhayq.chat.ui.chat.ChatActions
 import am.cyberhayq.chat.ui.chat.ContextPanel
@@ -702,7 +703,7 @@ private fun BoxScope.StyleList(progress: () -> Float) {
             onNavigation = if (hasMainTabs()) null else ({}), onSearch = {}, showSearch = !floating || searchOnTop,
         )
     }
-    val tabs = @Composable { StyleTabs(floating) }
+    val tabs = @Composable { StyleTabs() }
     Column(Modifier.fillMaxSize().backdropSource(backdrop).background(colors.background).padding(top = if (floating) 104.dp else 108.dp)) {
         chats.forEachIndexed { index, chat -> SceneRow(chat, Modifier.coming(index, progress)) }
     }
@@ -722,20 +723,16 @@ private fun BoxScope.StyleList(progress: () -> Float) {
 
 /** The first folder tabs, still: the real row needs the list's own pager. */
 @Composable
-private fun StyleTabs(floating: Boolean) {
+private fun StyleTabs() {
     val accent = MaterialTheme.colorScheme.primary
     // the free width shared as the real row does
     Row(Modifier.fillMaxWidth().background(TatrakTheme.chatColors.topBar).padding(horizontal = 8.dp), Arrangement.SpaceAround) {
         listOf(R.string.tatrak_tab_all, R.string.tatrak_tab_personal, R.string.tatrak_tab_groups).forEachIndexed { index, name ->
-            Text(
+            TabLabel(
                 stringResource(name),
-                fontSize = if (floating) 14.sp else 15.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                color = if (index == 0) accent else TatrakTheme.chatColors.onTopBarMuted,
-                modifier = Modifier
-                    .drawBehind { if (index == 0) drawRect(accent, Offset(12.dp.toPx(), size.height - 3.dp.toPx()), Size(size.width - 24.dp.toPx(), 3.dp.toPx())) }
-                    .padding(horizontal = 12.dp, vertical = if (floating) 6.dp else 12.dp),
+                active = index == 0,
+                Modifier.drawBehind { if (index == 0) drawRect(accent, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 3.dp.toPx())) },
+                TatrakTheme.chatColors.onTopBarMuted,
             )
         }
     }

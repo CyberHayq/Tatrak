@@ -262,7 +262,8 @@ class MainTabsTest {
         }
         for (label in listOf("Subscriptions", "Contacts", "My blog")) {
             val layouts = mutableListOf<TextLayoutResult>()
-            compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            // the merged tree: the unmerged one also has the copy the row measures
+            compose.onNodeWithText(label).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertEquals(label, 1, layouts.single().lineCount)
         }
     }
