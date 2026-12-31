@@ -232,5 +232,10 @@ tools/run-heavy.sh -- ./gradlew assembleConversationsFreeBenchmark    # optimise
 - Don't use `pkill -f` or `pgrep -f` with a pattern that also matches its own command line:
   write the pattern as `[g]radle-wrapper.jar`, so the shell running it does not match itself (on
   2026-11-20 a wait loop with the plain pattern waited for itself for 45 minutes).
+- Once at session start, before the first longer command, check which shell runs your commands:
+  `echo "${ZSH_VERSION:+zsh}${BASH_VERSION:+bash}"`; write for that one, and name it in briefs (owner,
+  2026-12-31). In every shell keep a command with its arguments in an array, `A=(adb -s X); "${A[@]}" shell`,
+  not in a string (zsh does not split `$A`), and give functions long names (`g` may be an alias, which
+  breaks `g(){`). Run bash-only code (`mapfile`, arrays from 0) through `bash <<'EOF'`.
 - Every shell command an agent runs has a time limit (owner, 2026-11-20): a `timeout` on waits,
   loops and long scripts, and the tool's own timeout on Gradle runs; never an unbounded wait.
