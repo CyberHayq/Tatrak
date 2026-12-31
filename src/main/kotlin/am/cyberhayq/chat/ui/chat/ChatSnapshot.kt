@@ -1151,7 +1151,7 @@ object ChatSnapshot {
                     reactions = reactions(message, reactionList, reactors),
                     reactors = reactors,
                     actions = if (message in compressing) MessageActions.NONE else actions(message),
-                    compressing = message.transferable is AttachFileToConversationRunnable,
+                    compressing = message in compressing,
                     reply = replyHeader(message),
                     receivedAt = receivedAt,
                     sentAt = if (receivedAt != null) message.timeSent else 0L,

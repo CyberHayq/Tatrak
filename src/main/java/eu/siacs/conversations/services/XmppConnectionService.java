@@ -427,6 +427,13 @@ public class XmppConnectionService extends Service {
         }
     }
 
+    /** Tatrak: a removed account sends nothing more; a video finished after it would leave its file behind. */
+    void cancelVideoCompressions(final Account account) {
+        for (final var video : compressingVideos) {
+            if (video.getMessage().getConversation().getAccount() == account) video.cancel();
+        }
+    }
+
     /** Tatrak: a compressed video is now a message of its chat; it stays where its row was. */
     private void replaceCompressingRow(final Conversation conversation, final Message message) {
         final var files = MessageGenerator.albumFiles(message);
@@ -3120,6 +3127,7 @@ public class XmppConnectionService extends Service {
         final boolean connected = account.getStatus() == Account.State.ONLINE;
         // Tatrak: the account's conversations, to delete their messages and files below
         final var removed = new ArrayList<Conversation>();
+        cancelVideoCompressions(account);
         synchronized (this.conversations) {
             if (connected) {
                 account.getAxolotlService().deleteOmemoIdentity();

@@ -1050,7 +1050,8 @@ private fun MessageList(
                     null
                 } else {
                     listState.layoutInfo.shownItems(padded).firstNotNullOfOrNull {
-                        (items.getOrNull(it.index) as? MessageItem)?.key
+                        // a video that is not a message yet is no place to have read up to
+                        (items.getOrNull(it.index) as? MessageItem)?.takeUnless { m -> m.compressing }?.key
                     }
                 }
             }

@@ -431,6 +431,7 @@ fun MessageRow(
                             onClick =
                                 when {
                                     // a call record has no other action: the tap calls back (ChatScreen's onMenu)
+                                    item.compressing && selecting -> ({})
                                     !item.actions.any -> if (item.kind == MessageKind.CALL && !isGroup && !selecting) openMenu else open ?: {}
                                     selecting -> select
                                     else -> open ?: openMenu
@@ -1333,7 +1334,7 @@ private fun FileContent(item: MessageItem, textColor: Color, secondary: Color, s
                 // the bubble tap cancels only when the transfer is cancelable
                 FileState.DOWNLOADING,
                 FileState.UPLOADING ->
-                    if (item.actions.canCancel) R.drawable.ic_close_24dp else R.drawable.ic_description_24dp
+                    if (item.actions.canCancel || item.compressing) R.drawable.ic_close_24dp else R.drawable.ic_description_24dp
                 FileState.LOCAL -> R.drawable.ic_description_24dp
             }
         val cancel = stringResource(R.string.cancel_transmission)

@@ -41,6 +41,7 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
     private volatile boolean started;
     private volatile boolean cancelled;
     private volatile Future<Void> transcoding;
+    private boolean usesExistingFile; // the file of another message: not this one's to delete
     // Tatrak: the transcoder needs a seekable file, so it writes a plain temporary one here; the
     // result is encrypted into the media store and this file deleted on every outcome
     private File transcodeFile;
@@ -325,9 +326,11 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
                 message.setTransferable(null); // Tatrak: too late for a cancel
             }
             if (cancelled) {
-                mXmppConnectionService.getFileBackend().deleteFile(message);
+                if (!usesExistingFile) mXmppConnectionService.getFileBackend().deleteFile(message);
                 throw new CancellationException();
             }
+            // Tatrak: a video of an album waits for the others without its X
+            if (isVideoMessage()) mXmppConnectionService.updateConversationUi();
         } catch (final RuntimeException | Error e) {
             hide();
             throw e;
@@ -348,6 +351,7 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
                         FileBackend.getUriForFile(mXmppConnectionService, storageLocation.file());
                 if (sanityCheck.getPath() != null && sanityCheck.getPath().equals(uri.getPath())) {
                     Log.d(Config.LOGTAG, "using existing file"); // Tatrak: no stored file name in the log (it carries the generation id)
+                    usesExistingFile = true;
                     message.setRelativeFilePath(storageLocation);
                     mXmppConnectionService.getFileBackend().updateFileParams(message);
                     return;

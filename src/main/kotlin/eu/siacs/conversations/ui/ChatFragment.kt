@@ -2571,7 +2571,8 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val transferable = message.transferable
         if (transferable != null) {
             transferable.cancel()
-        } else if (message.status != Message.STATUS_RECEIVED) {
+        } else if (message.status in listOf(Message.STATUS_WAITING, Message.STATUS_UNSEND, Message.STATUS_OFFERED) && message.needsUploading()) {
+            // as the menu shows Cancel: a late tap must not make a sent file "failed"
             xmppConnectionService?.markMessage(
                 message,
                 Message.STATUS_SEND_FAILED,

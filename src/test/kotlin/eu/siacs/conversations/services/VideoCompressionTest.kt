@@ -3,6 +3,7 @@ package eu.siacs.conversations.services
 import am.cyberhayq.chat.storage.JvmDurable
 import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.storage.media.MediaKeyTable
+import am.cyberhayq.chat.storage.media.MediaProvider
 import am.cyberhayq.chat.ui.chat.ChatSnapshot
 import am.cyberhayq.chat.ui.chat.FormattedTextCache
 import am.cyberhayq.chat.ui.chat.MentionTracker
@@ -13,11 +14,14 @@ import android.app.Application
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.ProviderInfo
 import android.database.MatrixCursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.util.LruCache
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.util.concurrent.ListenableFuture
 import com.otaliastudios.transcoder.Transcoder
@@ -134,13 +138,25 @@ class VideoCompressionTest {
             stored += message.uuid
         }
 
+        @Implementation fun getIndividualMessage(uuid: String): Message? = known.firstOrNull { it.uuid == uuid }
+
         companion object {
             val stored = CopyOnWriteArrayList<String>()
+            val known = CopyOnWriteArrayList<Message>()
+            private val backend by lazy { DatabaseBackend.isolated(ApplicationProvider.getApplicationContext(), "unused", ByteArray(0)) }
+
+            @JvmStatic @Implementation fun getInstance(context: Context): DatabaseBackend = backend
         }
     }
 
     class TestFiles(service: XmppConnectionService) : FileBackend(service) {
         @Volatile var full = false
+        @Volatile var whileMeasured: (Message) -> Unit = {}
+
+        override fun updateFileParams(message: Message) {
+            whileMeasured(message)
+            super.updateFileParams(message)
+        }
 
         override fun copyFileToPrivateStorage(message: Message, uri: Uri, type: String?) {
             if (full) throw ReflectionHelpers.callConstructor(FileCopyException::class.java, ClassParameter.from(Int::class.javaPrimitiveType, R.string.error_out_of_memory))
@@ -162,6 +178,17 @@ class VideoCompressionTest {
         override fun getAccounts(): List<Account> = listOf(account)
 
         override fun getFileBackend(): FileBackend = files
+
+        private val bitmaps = LruCache<String, Bitmap>(1_000_000)
+
+        override fun getBitmapCache() = bitmaps
+
+        @Volatile var refreshes = 0
+
+        override fun updateConversationUi() {
+            refreshes++
+            super.updateConversationUi()
+        }
     }
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
@@ -175,6 +202,7 @@ class VideoCompressionTest {
         JvmDurable.install()
         jobs.clear()
         Store.stored.clear()
+        Store.known.clear()
         service = TestService(app)
         EncryptedMediaStore.install(
             EncryptedMediaStore(app.filesDir, app.cacheDir, object : EncryptedMediaStore.KeySource {
@@ -349,6 +377,65 @@ class VideoCompressionTest {
         val message = chat.findMessageWithUuid(rows().single().key)!!
         assertEquals(Message.STATUS_WAITING, message.status)
         assertFalse(service.files.getFile(message).length() == 0L)
+    }
+
+    /** A forward uses the stored file of the first message: that file is not the forward's to delete. */
+    @Test
+    fun aCancelledForwardLeavesTheFileOfTheFirstMessage() {
+        val sent = attach("a")
+        until("row") { jobs.size == 1 && rows().size == 1 }
+        // large enough to be compressed once more
+        jobs[0].finish(SIZE - 1)
+        until("sent") { sent.isDone }
+        val first = chat.findMessageWithUuid(rows().single().key)!!
+        val file = service.files.getFile(first)
+        Store.known += first
+        val shared = FileBackend.getUriForFile(app, file).buildUpon().appendQueryParameter("uuid", first.uuid).build()
+        service.files.whileMeasured = { if (it.uuid != first.uuid) service.cancelVideoCompression(it.uuid) }
+        val other = chat("other@example.com")
+        Robolectric.buildContentProvider(MediaProvider::class.java).create(
+            ProviderInfo().apply { authority = MediaProvider.authority(app); grantUriPermissions = true },
+        )
+        val forward = service.attachFileToConversation(other, shared, "video/mp4").also { attached += it }
+        assertCancelled(forward)
+        assertTrue(rows(other).isEmpty())
+        assertTrue("the first message still has its video", file.exists())
+    }
+
+    /** One file of an album is ready, the next is compressed: the ready one has nothing left to cancel. */
+    @Test
+    fun aReadyVideoOfAnAlbumLosesItsCrossAtOnce() {
+        val prepared = listOf("a", "b").map { service.prepareFileMessage(chat, video(it), "video/mp4") }
+        until("rows") { jobs.size == 1 && rows().size == 2 }
+        val a = rows().last().key
+        val before = service.refreshes
+        jobs[0].finish()
+        until("the first") { prepared[0].isDone }
+        assertTrue("the chat is told", service.refreshes > before)
+        val ready = rows().last()
+        assertEquals(a, ready.key)
+        assertTrue("still not a message", ready.compressing)
+        assertEquals("nothing runs, so no cross", -1, ready.run { media?.progress ?: file?.progress })
+        jobs.last().cancel(true)
+        until("the second") { jobs.forEach { it.cancel(true) }; prepared[1].isDone }
+    }
+
+    @Test
+    fun aVideoOfARemovedAccountIsNotCompressedFurther() {
+        val sent = attach("a")
+        until("row") { jobs.size == 1 && rows().size == 1 }
+        service.cancelVideoCompressions(service.account)
+        assertCancelled(sent)
+        assertTrue(Store.stored.isEmpty())
+        assertTrue(File(app.filesDir, "attachments").walk().none { it.isFile })
+    }
+
+    /** Else the black stand-in would stay after the stored video can be read. */
+    @Test
+    fun thePictureOfAnUnreadableVideoIsNotKept() {
+        val message = Message(chat, "", Message.ENCRYPTION_NONE)
+        service.files.getVideoThumbnail(message, Uri.parse("content://test.videos/none.mp4"), 48)
+        assertNull(service.bitmapCache.get(message.uuid))
     }
 
     private companion object {

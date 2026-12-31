@@ -203,6 +203,11 @@ class ReviewFlowsTest {
         val sent = ArrayList<Message>()
         val attached = ArrayList<android.net.Uri>()
         val resent = ArrayList<Message>()
+        val failed = ArrayList<String>()
+
+        override fun markMessage(message: Message, status: Int, errorMessage: String?) {
+            if (status == Message.STATUS_SEND_FAILED) failed += message.uuid else super.markMessage(message, status, errorMessage)
+        }
 
         override fun resendFailedMessages(message: Message, forceP2P: Boolean) {
             resent += message
@@ -1411,6 +1416,21 @@ class ReviewFlowsTest {
         (secondary as ChatFragment).cancelTransfer(message.uuid)
         assertTrue(snapshot(c).items.filterIsInstance<am.cyberhayq.chat.ui.chat.MessageItem>().isEmpty())
         assertTrue(service.sent.isEmpty())
+    }
+
+    /** The ring can still be on the screen when the file is up: its X must not offer to send the file twice. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
+    fun aLateTapOnTheCrossLeavesASentFileAlone() {
+        val c = service.chat(service.a, peer)
+        activity.switchToConversation(c)
+        fm.executePendingTransactions()
+        fun file(body: String, state: Int) = Message(c, body, Message.ENCRYPTION_NONE).apply { type = Message.TYPE_FILE; status = state }.also(c::add)
+        val sent = file("https://example.com/a.mp4|2000", Message.STATUS_SEND)
+        val unacknowledged = file("https://example.com/b.mp4|2000", Message.STATUS_UNSEND)
+        val waiting = file("|2000", Message.STATUS_WAITING)
+        for (message in listOf(sent, unacknowledged, waiting)) (secondary as ChatFragment).cancelTransfer(message.uuid)
+        assertEquals(listOf(waiting.uuid), service.failed)
     }
 
     private fun trustScreenAfterSend(chat: ChatFragment): Intent {

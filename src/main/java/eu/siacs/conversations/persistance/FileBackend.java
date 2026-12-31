@@ -286,12 +286,17 @@ public class FileBackend {
     private static Dimensions getVideoDimensions(Context context, Uri uri)
             throws NotAVideoFile, IOException {
         MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
+        // Tatrak: released on every path
         try {
-            mediaMetadataRetriever.setDataSource(context, uri);
-        } catch (RuntimeException e) {
-            throw new NotAVideoFile(e);
+            try {
+                mediaMetadataRetriever.setDataSource(context, uri);
+            } catch (RuntimeException e) {
+                throw new NotAVideoFile(e);
+            }
+            return getVideoDimensions(mediaMetadataRetriever);
+        } finally {
+            releaseQuietly(mediaMetadataRetriever);
         }
-        return getVideoDimensions(mediaMetadataRetriever);
     }
 
     private static Dimensions getVideoDimensionsOfFrame(
@@ -340,7 +345,6 @@ public class FileBackend {
         } catch (Exception e) {
             width = -1;
         }
-        metadataRetriever.release();
         Log.d(Config.LOGTAG, "extracted video dims " + width + "x" + height);
         return rotated ? new Dimensions(width, height) : new Dimensions(height, width);
     }
@@ -1196,7 +1200,7 @@ public class FileBackend {
                 releaseQuietly(retriever);
             }
             thumbnail = videoPreview(frame, size);
-            cache.put(message.getUuid(), thumbnail);
+            if (frame != null) cache.put(message.getUuid(), thumbnail); // the stored video may be readable
             return thumbnail;
         }
     }

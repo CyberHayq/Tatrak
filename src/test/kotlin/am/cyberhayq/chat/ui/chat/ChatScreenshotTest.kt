@@ -2709,6 +2709,40 @@ class ChatScreenshotTest {
         assertEquals(setOf("waits", "runs", "uploads"), cancelled.toSet())
     }
 
+    /** A video that is not a message yet cannot be the place the chat is read up to: the whole chat would count as read. */
+    @Test fun aVideoBeforeItsSendingIsNoReadMark() {
+        val read = mutableListOf<String>()
+        val actions = object : ChatActions by FakeActions {
+            override fun markRead(uuid: String) { read += uuid }
+        }
+        capture("chat_compressing_read_mark", darkTheme = false, actions = actions) { s ->
+            val chat = compressingChat(s)
+            chat.copy(items = chat.items.take(2) + s.text("real", false, GroupPosition.SINGLE, "Hello", "11:01"))
+        }
+        assertEquals(listOf("real"), read)
+    }
+
+    /** A video without a readable size and shape is a file row: it shows its X, which rests while messages are selected. */
+    @Test fun aVideoWithoutAShapeCanBeCancelledByItsCross() {
+        val cancelled = mutableListOf<String>()
+        val actions = object : NoChatActions() {
+            override fun cancelTransfer(uuid: String) { cancelled += uuid }
+        }
+        capture("chat_compressing_file", darkTheme = false, actions = actions) { s ->
+            mediaChat(s).copy(items = listOf(
+                s.base("runs", true, GroupPosition.SINGLE, "11:02", DeliveryStatus.SENDING)
+                    .copy(kind = MessageKind.FILE, file = FileInfo("video.mp4", "60 MB", FileState.UPLOADING, 40), compressing = true),
+                s.text("real", false, GroupPosition.SINGLE, "Hello", "11:01"),
+            ))
+        }
+        val cross = compose.onNodeWithContentDescription("Cancel transmission", useUnmergedTree = true)
+        cross.performTouchInput { click() }
+        assertEquals(listOf("runs"), cancelled)
+        compose.onNodeWithText("Hello").performTouchInput { longClick() }
+        cross.performTouchInput { click() }
+        assertEquals(listOf("runs"), cancelled)
+    }
+
     @Test fun chatCompressingVideoLight() = compressing("chat_compressing_video_light", dark = false)
 
     @Test
