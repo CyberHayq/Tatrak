@@ -3,6 +3,7 @@ package am.cyberhayq.chat.storage.media
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.Config
 import eu.siacs.conversations.persistance.FileBackend
 import eu.siacs.conversations.ui.util.Attachment
@@ -58,12 +59,13 @@ object TemporaryMedia {
         File(context.cacheDir, CAMERA).listFiles()?.forEach { if (now - it.lastModified() > ABANDONED) it.delete() }
     }
 
-    /** Encrypts [plain] into a new attachment of the store, under its extension; the plain file stays. */
+    /** Encrypts [plain] into a new attachment of the store, under its extension, if wanted without its metadata; the plain file stays. */
     @Throws(IOException::class)
-    internal fun copyIntoStore(store: EncryptedMediaStore, plain: File): File {
+    internal fun copyIntoStore(store: EncryptedMediaStore, plain: File, removeMetadata: Boolean = false): File {
         val writer = store.createAttachment(store.attachmentFile(plain.name))
         try {
-            plain.inputStream().use { it.copyTo(writer.outputStream) }
+            if (removeMetadata) MediaMetadata.copy(plain::inputStream, writer.outputStream)
+            else plain.inputStream().use { it.copyTo(writer.outputStream) }
             return writer.commit()
         } finally {
             writer.abort() // nothing after a commit
@@ -73,13 +75,14 @@ object TemporaryMedia {
     /**
      * Encrypts the camera's capture [plain] into the store, then deletes it. The store file, or null
      * when that failed: the plain file then stays as the draft (a dropped draft deletes it, the send
-     * encrypts it, and the 24-hour cleanup bounds one left by a process death).
+     * encrypts it, and the 24-hour cleanup bounds one left by a process death). Without its metadata
+     * already here: a photo sent without compression is this very file.
      */
     @JvmStatic
     fun encryptCapture(context: Context, plain: File): File? {
         val stored =
             try {
-                copyIntoStore(EncryptedMediaStore.get(context), plain)
+                copyIntoStore(EncryptedMediaStore.get(context), plain, AppSettings(context).isRemoveMetadata(false))
             } catch (e: Exception) {
                 Log.w(Config.LOGTAG, "camera: the capture stays plain until it is sent: ${e.javaClass.simpleName}")
                 return null

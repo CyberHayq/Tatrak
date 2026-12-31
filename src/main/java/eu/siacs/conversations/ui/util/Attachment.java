@@ -52,12 +52,14 @@ public final class Attachment implements Parcelable {
     private final Type type;
     private final UUID uuid;
     private final String mime;
+    private boolean chosenAsFile; // Tatrak
 
     Attachment(final Parcel in) {
         this.uri = in.readParcelable(Uri.class.getClassLoader());
         this.mime = in.readString();
         this.uuid = UUID.fromString(in.readString());
         this.type = Type.valueOf(in.readString());
+        this.chosenAsFile = in.readInt() != 0;
     }
 
     private Attachment(final UUID uuid, final Uri uri, final Type type, final String mime) {
@@ -77,6 +79,7 @@ public final class Attachment implements Parcelable {
         dest.writeString(mime);
         dest.writeString(uuid.toString());
         dest.writeString(type.toString());
+        dest.writeInt(chosenAsFile ? 1 : 0);
     }
 
     @Override
@@ -96,6 +99,23 @@ public final class Attachment implements Parcelable {
                     return new Attachment[size];
                 }
             };
+
+    /** Tatrak: whether the user chose it with "Choose file", not in the gallery. */
+    public boolean isChosenAsFile() {
+        return chosenAsFile;
+    }
+
+    /** Tatrak: the files the user chose with "Choose file". */
+    public static List<Attachment> ofChosenFile(final Context context, final Uri uri) {
+        return asChosenFiles(of(context, uri, Type.FILE));
+    }
+
+    public static List<Attachment> asChosenFiles(final List<Attachment> attachments) {
+        for (final Attachment attachment : attachments) {
+            attachment.chosenAsFile = true;
+        }
+        return attachments;
+    }
 
     public String getMime() {
         return mime;

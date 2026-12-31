@@ -33,6 +33,7 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
     private final Message message;
     private final Uri uri;
     private final String type;
+    private final boolean chosenAsFile; // Tatrak
     private final SettableFuture<Void> callbackHandler = SettableFuture.create();
     private final boolean isVideoMessage;
     private final long originalFileSize;
@@ -50,9 +51,11 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
             final XmppConnectionService xmppConnectionService,
             final Uri uri,
             final String type,
-            final Message message) {
+            final Message message,
+            final boolean chosenAsFile) {
         this.uri = uri;
         this.type = type;
+        this.chosenAsFile = chosenAsFile;
         this.mXmppConnectionService = xmppConnectionService;
         this.appSettings = new AppSettings(xmppConnectionService.getApplicationContext());
         this.message = message;
@@ -145,7 +148,8 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
     }
 
     private void processAsFile() {
-        mXmppConnectionService.getFileBackend().copyFileToPrivateStorage(message, uri, type);
+        mXmppConnectionService.getFileBackend()
+                .copyFileToPrivateStorage(message, uri, type, chosenAsFile);
         mXmppConnectionService.getFileBackend().updateFileParams(message);
     }
 
@@ -295,7 +299,7 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
             // encrypted into the media store by the generic copy
             mXmppConnectionService
                     .getFileBackend()
-                    .copyFileToPrivateStorage(message, Uri.fromFile(transcodeFile), "video/mp4");
+                    .copyFileToPrivateStorage(message, Uri.fromFile(transcodeFile), "video/mp4", chosenAsFile);
             mXmppConnectionService.getFileBackend().updateFileParams(message);
         } finally {
             deleteTranscodeFile();

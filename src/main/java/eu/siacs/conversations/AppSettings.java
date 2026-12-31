@@ -56,6 +56,8 @@ public class AppSettings {
     public static final String OMEMO = "omemo";
     public static final String ALLOW_SCREENSHOTS = "allow_screenshots";
     public static final String HISTORY_NOTICES = "tatrak_history_notices";
+    public static final String REMOVE_METADATA_GALLERY = "tatrak_remove_metadata_gallery";
+    public static final String REMOVE_METADATA_FILES = "tatrak_remove_metadata_files";
     public static final String CONFIRM_CALLS = "tatrak_confirm_calls";
     // Tatrak: the switch NOTIFICATION_CONTENT replaced; it counts until there is a choice
     public static final String HIDE_NOTIFICATION_TEXT = "tatrak_hide_notification_text";
@@ -172,6 +174,12 @@ public class AppSettings {
         return preferences.getBoolean(BACKUP_CONVERSATIONS_COMPATIBLE, false)
                 ? BACKUP_FORMAT_CONVERSATIONS
                 : BACKUP_FORMAT_TATRAK;
+    }
+
+    /** Tatrak: whether photos and videos are sent without their metadata; two switches, by the way they were chosen. */
+    public boolean isRemoveMetadata(final boolean chosenAsFile) {
+        return PreferenceManager.getDefaultSharedPreferences(context)
+                .getBoolean(chosenAsFile ? REMOVE_METADATA_FILES : REMOVE_METADATA_GALLERY, true);
     }
 
     public boolean isHistoryNotices() {

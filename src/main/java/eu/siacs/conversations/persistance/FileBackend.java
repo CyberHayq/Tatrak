@@ -659,7 +659,8 @@ public class FileBackend {
         return context.getContentResolver().openInputStream(uri);
     }
 
-    private void copyFileToPrivateStorage(final File file, final Uri uri) throws FileCopyException {
+    private void copyFileToPrivateStorage(
+            final File file, final Uri uri, final boolean removeMetadata) throws FileCopyException {
         final var parent = file.getParentFile();
         if (parent != null && parent.mkdirs()) {
             Log.d(Config.LOGTAG, "created parent directory: " + parent.getAbsolutePath());
@@ -677,11 +678,21 @@ public class FileBackend {
                 throw new FileCopyException(R.string.error_file_not_found);
             }
             try {
-                ByteStreams.copy(is, writer.getOutputStream());
+                if (removeMetadata) {
+                    am.cyberhayq.chat.storage.media.MediaMetadata.copy(
+                            () -> openDecrypted(mXmppConnectionService, uri),
+                            writer.getOutputStream());
+                } else {
+                    ByteStreams.copy(is, writer.getOutputStream());
+                }
+            } catch (final am.cyberhayq.chat.storage.media.MediaMetadata.DamagedMediaException e) {
+                throw e;
             } catch (final IOException e) {
                 throw new FileWriterException(file);
             }
             writer.commit();
+        } catch (final am.cyberhayq.chat.storage.media.MediaMetadata.DamagedMediaException e) {
+            throw new FileCopyException(R.string.tatrak_metadata_not_removed);
         } catch (final FileNotFoundException e) {
             throw new FileCopyException(R.string.error_file_not_found);
         } catch (final FileWriterException e) {
@@ -704,7 +715,9 @@ public class FileBackend {
         }
     }
 
-    public void copyFileToPrivateStorage(final Message message, final Uri uri, final String type)
+    /** Tatrak: a photo or video chosen as a file has its own switch for the removal of metadata. */
+    public void copyFileToPrivateStorage(
+            final Message message, final Uri uri, final String type, final boolean chosenAsFile)
             throws FileCopyException {
         // Tatrak: a published attachment of the media store is adopted by its path, not copied
         final var stored = getFile(uri);
@@ -738,7 +751,10 @@ public class FileBackend {
             }
             setupRelativeFilePath(message, String.format("%s.%s", message.getUuid(), extension));
         }
-        copyFileToPrivateStorage(mXmppConnectionService.getFileBackend().getFile(message), uri);
+        copyFileToPrivateStorage(
+                mXmppConnectionService.getFileBackend().getFile(message),
+                uri,
+                new AppSettings(mXmppConnectionService).isRemoveMetadata(chosenAsFile));
     }
 
     private String getExtensionFromUri(final Uri uri) {

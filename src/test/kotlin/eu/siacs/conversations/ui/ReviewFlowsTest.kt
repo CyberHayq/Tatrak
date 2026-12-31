@@ -231,10 +231,10 @@ class ReviewFlowsTest {
         val copies = HashMap<String, com.google.common.util.concurrent.ListenableFuture<*>>()
 
         /** Without compression, as with "never": MimeUtils' List.of rejects null here, the app's desugared one does not. */
-        override fun prepareImageMessage(conversation: Conversation, uri: android.net.Uri, type: String?) = prepareFileMessage(conversation, uri, type)
+        override fun prepareImageMessage(conversation: Conversation, uri: android.net.Uri, type: String?) = prepareFileMessage(conversation, uri, type, false)
 
         /** The message part of the real method, without copying the file; its body is the file's name. */
-        override fun prepareFileMessage(conversation: Conversation, uri: android.net.Uri, type: String?): com.google.common.util.concurrent.ListenableFuture<Message> {
+        override fun prepareFileMessage(conversation: Conversation, uri: android.net.Uri, type: String?, chosenAsFile: Boolean): com.google.common.util.concurrent.ListenableFuture<Message> {
             attached += uri
             val message = Message(conversation, uri.lastPathSegment, conversation.nextEncryption)
             if (!Message.configurePrivateFileMessage(message)) {
@@ -1407,6 +1407,7 @@ class ReviewFlowsTest {
             ClassParameter.from(android.net.Uri::class.java, android.net.Uri.parse("content://gallery/a.mp4")),
             ClassParameter.from(String::class.java, "video/mp4"),
             ClassParameter.from(Message::class.java, message),
+            ClassParameter.from(Boolean::class.javaPrimitiveType, false),
         )
         ReflectionHelpers.callInstanceMethod<Unit>(video, "show")
         controller.recreate()

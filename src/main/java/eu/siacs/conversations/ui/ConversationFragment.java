@@ -978,7 +978,10 @@ public class ConversationFragment extends XmppFragment
     }
 
     private void attachFileToConversation(
-            final Conversation conversation, final Uri uri, final String type) {
+            final Conversation conversation,
+            final Uri uri,
+            final String type,
+            final boolean chosenAsFile) {
         if (conversation == null) {
             return;
         }
@@ -989,7 +992,7 @@ public class ConversationFragment extends XmppFragment
         final var future =
                 requireXmppActivity()
                         .xmppConnectionService
-                        .attachFileToConversation(conversation, uri, type);
+                        .attachFileToConversation(conversation, uri, type, chosenAsFile);
         Futures.addCallback(
                 future,
                 new FutureCallback<>() {
@@ -1187,6 +1190,9 @@ public class ConversationFragment extends XmppFragment
             case ATTACHMENT_CHOICE_RECORD_VIDEO:
                 final List<Attachment> fileUris =
                         Attachment.extractAttachments(requireContext(), data, Attachment.Type.FILE);
+                if (requestCode == ATTACHMENT_CHOICE_CHOOSE_FILE) {
+                    Attachment.asChosenFiles(fileUris); // Tatrak
+                }
                 mediaPreviewAdapter.addMediaPreviews(fileUris);
                 toggleInputMethod();
                 break;
@@ -1282,7 +1288,10 @@ public class ConversationFragment extends XmppFragment
                                     "ConversationsActivity.commitAttachments() - attaching file to"
                                         + " conversations. CHOOSE_FILE/RECORD_VOICE/RECORD_VIDEO");
                             attachFileToConversation(
-                                    conversation, attachment.getUri(), attachment.getMime());
+                                    conversation,
+                                    attachment.getUri(),
+                                    attachment.getMime(),
+                                    attachment.isChosenAsFile());
                         }
                     }
                     mediaPreviewAdapter.notifyDataSetChanged();

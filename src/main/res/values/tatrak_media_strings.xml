@@ -4,4 +4,10 @@
     <string name="tatrak_voice_plain_warning">Encrypted voice recording did not start on this device. If it fails again, the voice message is kept unencrypted while it is recorded and is encrypted right after.</string>
     <string name="tatrak_voice_record">Record</string>
     <string name="tatrak_voice_plain_mark">Recording is not encrypted yet</string>
+    <string name="tatrak_remove_metadata_gallery">Remove metadata: gallery</string>
+    <string name="tatrak_remove_metadata_gallery_summary">Photos and videos from the gallery, the camera and other apps are sent without place, device and time</string>
+    <string name="tatrak_remove_metadata_files">Remove metadata: files</string>
+    <string name="tatrak_remove_metadata_files_summary">The same for photos and videos chosen as a file. Documents are not changed</string>
+    <!-- a toast shows two lines, about 80 characters -->
+    <string name="tatrak_metadata_not_removed">Not sent: its metadata cannot be removed. See Settings → Attachments</string>
 </resources>

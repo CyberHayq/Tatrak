@@ -4,4 +4,9 @@
     <string name="tatrak_voice_plain_warning">Այս սարքում գաղտնագրուած ձայնագրումը չսկսուեց։ Եթէ դա կրկնուի, ձայնային հաղորդագրութիւնը ձայնագրման ընթացքում կը մնայ չգաղտնագրուած եւ կը գաղտնագրուի անմիջապէս յետոյ։</string>
     <string name="tatrak_voice_record">Ձայնագրել</string>
     <string name="tatrak_voice_plain_mark">Ձայնագրութիւնը դեռ գաղտնագրուած չէ</string>
+    <string name="tatrak_remove_metadata_gallery">Հեռացնել թաքնուած տուեալները՝ պատկերասրահ</string>
+    <string name="tatrak_remove_metadata_gallery_summary">Պատկերասրահից, տեսախցիկից եւ այլ յաւելուածներից լուսանկարներն ու տեսանիւթերն ուղարկւում են առանց տեղի, սարքի եւ ժամանակի մասին տուեալների</string>
+    <string name="tatrak_remove_metadata_files">Հեռացնել թաքնուած տուեալները՝ նիշեր</string>
+    <string name="tatrak_remove_metadata_files_summary">Նոյնը որպէս նիշ ընտրուած լուսանկարների եւ տեսանիւթերի համար։ Փաստաթղթերը չեն փոփոխւում</string>
+    <string name="tatrak_metadata_not_removed">Չի ուղարկուել. թաքնուած տուեալները չեն հեռացւում։ Կարգաւորումներ → Կցորդներ</string>
 </resources>

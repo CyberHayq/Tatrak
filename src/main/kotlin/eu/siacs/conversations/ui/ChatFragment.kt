@@ -298,7 +298,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     private val openDocumentsLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             val chat = resultChat(RESULT_FILES)
-            if (uris.isNotEmpty()) addPreviews(uris.flatMap { Attachment.of(requireContext(), it, Attachment.Type.FILE) }, chat)
+            if (uris.isNotEmpty()) addPreviews(uris.flatMap { Attachment.ofChosenFile(requireContext(), it) }, chat)
         }
 
     /** Where the camera app writes the photo; kept across recreation like the classic STATE_PHOTO_URI. */
@@ -1256,7 +1256,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         }
         for (recording in recordings) {
             Futures.addCallback(
-                service.attachFileToConversation(c, recording.uri, recording.mime),
+                service.attachFileToConversation(c, recording.uri, recording.mime, false),
                 object : FutureCallback<Void?> {
                     override fun onSuccess(result: Void?) = Unit
 
@@ -1392,7 +1392,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                                 }
                             } else {
                                 attach(R.string.preparing_file, attachment.uri) {
-                                    service.prepareFileMessage(c, attachment.uri, attachment.mime)
+                                    service.prepareFileMessage(c, attachment.uri, attachment.mime, attachment.isChosenAsFile)
                                 }
                             }
                         }
@@ -1414,7 +1414,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                             }?.let(sent::add)
                         else ->
                             attach(R.string.preparing_file, attachment.uri) {
-                                send(service.prepareFileMessage(c, attachment.uri, attachment.mime))
+                                send(service.prepareFileMessage(c, attachment.uri, attachment.mime, attachment.isChosenAsFile))
                             }?.let(sent::add)
                     }
                 }

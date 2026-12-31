@@ -77,6 +77,16 @@ class PreferenceListTest {
 
     private fun capture(name: String) = compose.onRoot().captureRoboImage("build/outputs/roborazzi/preferences_$name.png")
 
+    /** Photos and videos lose their metadata unless the user turns it off, for the gallery and for files apart. */
+    @Test
+    fun metadataHasTwoSwitchesThatAreOn() {
+        val screen = PreferenceManager(context).inflateFromResource(context, R.xml.preferences_attachments, null)
+        for (key in listOf("tatrak_remove_metadata_gallery", "tatrak_remove_metadata_files")) {
+            val switch = screen.findPreference<SwitchPreferenceCompat>(key)
+            assertTrue(key, switch != null && switch.isChecked)
+        }
+    }
+
     @Test
     fun pages() {
         for ((name, xml) in

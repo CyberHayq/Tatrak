@@ -33,6 +33,19 @@
             android:key="video_compression"
             android:title="@string/pref_video_compression"
             app:useSimpleSummaryProvider="true" />
+        <!-- Tatrak: MediaMetadata; one switch for each way a photo or video is chosen -->
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_image_24dp"
+            android:key="tatrak_remove_metadata_gallery"
+            android:summary="@string/tatrak_remove_metadata_gallery_summary"
+            android:title="@string/tatrak_remove_metadata_gallery" />
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:icon="@drawable/ic_attach_file_24dp"
+            android:key="tatrak_remove_metadata_files"
+            android:summary="@string/tatrak_remove_metadata_files_summary"
+            android:title="@string/tatrak_remove_metadata_files" />
         <SwitchPreferenceCompat
             android:defaultValue="@bool/auto_send_recording"
             android:icon="@drawable/ic_mic_24dp"

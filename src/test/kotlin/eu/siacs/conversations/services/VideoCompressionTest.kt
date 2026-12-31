@@ -158,9 +158,9 @@ class VideoCompressionTest {
             super.updateFileParams(message)
         }
 
-        override fun copyFileToPrivateStorage(message: Message, uri: Uri, type: String?) {
+        override fun copyFileToPrivateStorage(message: Message, uri: Uri, type: String?, chosenAsFile: Boolean) {
             if (full) throw ReflectionHelpers.callConstructor(FileCopyException::class.java, ClassParameter.from(Int::class.javaPrimitiveType, R.string.error_out_of_memory))
-            super.copyFileToPrivateStorage(message, uri, type)
+            super.copyFileToPrivateStorage(message, uri, type, chosenAsFile)
         }
     }
 
@@ -238,7 +238,7 @@ class VideoCompressionTest {
     }
 
     private fun attach(name: String, to: Conversation = chat): ListenableFuture<Void> =
-        service.attachFileToConversation(to, video(name), "video/mp4").also { attached += it }
+        service.attachFileToConversation(to, video(name), "video/mp4", false).also { attached += it }
 
     /** Waits for the attach threads; the listeners run on the main thread. */
     private fun until(what: String, met: () -> Boolean) {
@@ -396,7 +396,7 @@ class VideoCompressionTest {
         Robolectric.buildContentProvider(MediaProvider::class.java).create(
             ProviderInfo().apply { authority = MediaProvider.authority(app); grantUriPermissions = true },
         )
-        val forward = service.attachFileToConversation(other, shared, "video/mp4").also { attached += it }
+        val forward = service.attachFileToConversation(other, shared, "video/mp4", false).also { attached += it }
         assertCancelled(forward)
         assertTrue(rows(other).isEmpty())
         assertTrue("the first message still has its video", file.exists())
@@ -405,7 +405,7 @@ class VideoCompressionTest {
     /** One file of an album is ready, the next is compressed: the ready one has nothing left to cancel. */
     @Test
     fun aReadyVideoOfAnAlbumLosesItsCrossAtOnce() {
-        val prepared = listOf("a", "b").map { service.prepareFileMessage(chat, video(it), "video/mp4") }
+        val prepared = listOf("a", "b").map { service.prepareFileMessage(chat, video(it), "video/mp4", false) }
         until("rows") { jobs.size == 1 && rows().size == 2 }
         val a = rows().last().key
         val before = service.refreshes

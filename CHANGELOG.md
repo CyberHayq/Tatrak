@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Privacy
+- Photos and videos sent without compression no longer carry the place, the phone, the time, previews and the hidden video of a
+  motion photo. The picture and the sound stay as they are, nothing is encoded again. Documents, music and GIFs are not changed.
+- Settings → Attachments → Sending has two switches for this, both on: one for the gallery, the camera and Share, one for
+  "Choose file". A photo or video that cannot be cleaned is not sent, and the message says where the switch is.
+
 ### Chats
 - Quote a part of a message: select the message, hold its text, pick the words and tap "Quote". The reply still leads to the message.
 - A video that starts black shows a later picture as its preview.

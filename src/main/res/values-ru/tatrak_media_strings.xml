@@ -4,4 +4,9 @@
     <string name="tatrak_voice_plain_warning">Зашифрованная запись голоса на этом устройстве не запустилась. Если это повторится, голосовое сообщение во время записи будет храниться незашифрованным и зашифруется сразу после неё.</string>
     <string name="tatrak_voice_record">Записать</string>
     <string name="tatrak_voice_plain_mark">Запись пока не зашифрована</string>
+    <string name="tatrak_remove_metadata_gallery">Удалять метаданные: галерея</string>
+    <string name="tatrak_remove_metadata_gallery_summary">Фото и видео из галереи, камеры и других приложений уходят без места, устройства и времени съёмки</string>
+    <string name="tatrak_remove_metadata_files">Удалять метаданные: файлы</string>
+    <string name="tatrak_remove_metadata_files_summary">То же для фото и видео, выбранных как файл. Документы не меняются</string>
+    <string name="tatrak_metadata_not_removed">Не отправлено: метаданные не удалить. См. Настройки → Вложения</string>
 </resources>

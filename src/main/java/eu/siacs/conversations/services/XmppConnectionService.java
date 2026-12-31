@@ -393,16 +393,22 @@ public class XmppConnectionService extends Service {
     }
 
     public ListenableFuture<Void> attachFileToConversation(
-            final Conversation conversation, final Uri uri, final String type) {
+            final Conversation conversation,
+            final Uri uri,
+            final String type,
+            final boolean chosenAsFile) {
         return Futures.transformAsync(
-                prepareFileMessage(conversation, uri, type),
+                prepareFileMessage(conversation, uri, type, chosenAsFile),
                 this::encryptIfNeededAndSend,
                 MoreExecutors.directExecutor());
     }
 
     /** Tatrak: {@link #attachFileToConversation} without the send, for an album (XEP-0447). */
     public ListenableFuture<Message> prepareFileMessage(
-            final Conversation conversation, final Uri uri, final String type) {
+            final Conversation conversation,
+            final Uri uri,
+            final String type,
+            final boolean chosenAsFile) {
         final Message message;
         if (conversation.getNextEncryption() == Message.ENCRYPTION_PGP) {
             message = new Message(conversation, "", Message.ENCRYPTION_DECRYPTED);
@@ -413,7 +419,7 @@ public class XmppConnectionService extends Service {
             message.setCounterpart(conversation.getNextCounterpart());
             message.setType(Message.TYPE_FILE);
         }
-        final var future = submitAttachToConversation(uri, type, message);
+        final var future = submitAttachToConversation(uri, type, message, chosenAsFile);
         return Futures.transform(future, v -> message, MoreExecutors.directExecutor());
     }
 
@@ -448,9 +454,12 @@ public class XmppConnectionService extends Service {
     }
 
     private ListenableFuture<Void> submitAttachToConversation(
-            final Uri uri, final String type, final Message message) {
+            final Uri uri,
+            final String type,
+            final Message message,
+            final boolean chosenAsFile) {
         final AttachFileToConversationRunnable runnable =
-                new AttachFileToConversationRunnable(this, uri, type, message);
+                new AttachFileToConversationRunnable(this, uri, type, message, chosenAsFile);
         if (runnable.isVideoMessage()) {
             // Tatrak: the chat shows it first; OpenPGP chats have only the classic screen
             if (message.getEncryption() == Message.ENCRYPTION_DECRYPTED) {
@@ -481,7 +490,7 @@ public class XmppConnectionService extends Service {
             final Conversation conversation, final Uri uri, final String type) {
         final var messageUuid = FileBackend.getMessageUuid(this, uri);
         if (messageUuid.isPresent()) {
-            return prepareFileMessage(conversation, uri, type);
+            return prepareFileMessage(conversation, uri, type, false);
         }
         final String mimeType = MimeUtils.guessMimeTypeFromUriAndMime(this, uri, type);
         final String compressPictures = getCompressPicturesPreference();
@@ -493,7 +502,7 @@ public class XmppConnectionService extends Service {
                     Config.LOGTAG,
                     conversation.getAccount().getJid().asBareJid()
                             + ": not compressing picture. sending as file");
-            return prepareFileMessage(conversation, uri, mimeType);
+            return prepareFileMessage(conversation, uri, mimeType, false);
         }
         final Message message;
         if (conversation.getNextEncryption() == Message.ENCRYPTION_PGP) {
@@ -519,7 +528,7 @@ public class XmppConnectionService extends Service {
                             if (message.getType() != Message.TYPE_PRIVATE_FILE) {
                                 message.setType(Message.TYPE_FILE);
                             }
-                            return submitAttachToConversation(uri, type, message);
+                            return submitAttachToConversation(uri, type, message, false);
                         },
                         MoreExecutors.directExecutor());
         return Futures.transform(future, v -> message, MoreExecutors.directExecutor());

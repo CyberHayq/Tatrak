@@ -77,10 +77,10 @@ public class ForwardStoreFileTest {
     // the writer behind copyFileToPrivateStorage(Message, Uri, String); that one first guesses the
     // type with MimeUtils, whose List.of(..).contains(null) throws on the JVM (D8 backports it on a device)
     private void copy(final File target, final Uri source) throws Throwable {
-        final var method = FileBackend.class.getDeclaredMethod("copyFileToPrivateStorage", File.class, Uri.class);
+        final var method = FileBackend.class.getDeclaredMethod("copyFileToPrivateStorage", File.class, Uri.class, boolean.class);
         method.setAccessible(true);
         try {
-            method.invoke(service.getFileBackend(), target, source);
+            method.invoke(service.getFileBackend(), target, source, false);
         } catch (final InvocationTargetException e) {
             throw e.getCause();
         }
@@ -128,7 +128,7 @@ public class ForwardStoreFileTest {
         writer.getOutputStream().write("voice".getBytes());
         final File stored = writer.commit();
         final Message message = message();
-        service.getFileBackend().copyFileToPrivateStorage(message, Uri.fromFile(stored), "audio/ogg");
+        service.getFileBackend().copyFileToPrivateStorage(message, Uri.fromFile(stored), "audio/ogg", false);
         assertEquals(new Message.StorageLocation(stored, false), message.getRelativeFilePath());
         assertArrayEquals(new String[] {stored.getName()}, attachments.list());
         assertArrayEquals("voice".getBytes(), read(stored));
