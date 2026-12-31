@@ -21,7 +21,7 @@ pointer here. When every rule earns its place, the owner raises the limit.
 - A question is not an instruction: "what if we commit X?" gets an answer (can it be done, pros,
   cons, a recommendation) and a wait; nothing is moved, edited or staged until the owner says so.
 - A short approval approves only the action it names: "write" approves writing, not launching
-  the agents; Codex runs, pushes and installs need their own yes (on 2026-11-10 a "write" also
+  the agents; Codex runs, public pushes and installs need their own yes (on 2026-11-10 a "write" also
   launched two Codex reviews and spent the owner's limit). For commits see "Commits".
 - Decisions go to the owner one at a time: one question, an example, every difference, a
   recommendation. The `knowledge/` page that records one keeps the rejected options and why.
@@ -32,7 +32,8 @@ pointer here. When every rule earns its place, the owner raises the limit.
 
 - The main session commits finished, re-checked work (tests run, the checks below done) on its
   own judgement, in focused commits (owner, 2026-11-26); other agents commit only when asked.
-  Pushes and releases need the owner's yes. Before every commit go through
+  Pushes to the private Tatrak-dev need no question (owner, 2026-12-31); pushes to the public repository
+  and releases need the owner's yes. Before every commit go through
   `knowledge/ops/done-checklist.md`.
 - Before every release, check the latest upstream changes in Conversations and monocles chat.
   Compare them with the last release review and the code Tatrak carries. Record the revisions
