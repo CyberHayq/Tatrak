@@ -2315,6 +2315,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
         val service = xmppConnectionService
         // the activity's scope: leaving the chat destroys this fragment, the link still goes to the draft
         requireActivity().lifecycleScope.launch {
+            var failure = R.string.tatrak_stickers_share_failed
             val link =
                 withContext(Dispatchers.IO) {
                     try {
@@ -2324,11 +2325,12 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                         manager.uploadSticker(json, "application/json").get().toString()
                     } catch (e: Exception) {
                         Log.d(Config.LOGTAG, "could not share stickers", e)
+                        if (e.cause is HttpUploadManager.WithoutTls) failure = R.string.tatrak_stickers_share_without_tls
                         null
                     }
                 }
             if (link == null) {
-                Toast.makeText(context, R.string.tatrak_stickers_share_failed, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, failure, Toast.LENGTH_LONG).show()
             } else {
                 if (isAdded && conversation === c && view != null) {
                     onInputChange(viewModel.input.insertLinkAtCursor(link))

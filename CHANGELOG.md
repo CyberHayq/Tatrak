@@ -21,6 +21,8 @@
   HTTPS does not follow a redirect to plain HTTP. `.onion` links download as before, through Tor.
 - The notification about a received file offers Download also when the sender gave the file's size. A file you chose to download
   no longer comes back as a new notification when it turns out to be large.
+- "Share my stickers" sends nothing when the server gives an address without TLS for the set, and says so. A received sticker set
+  was HTTPS only already.
 - The TLS library, Conscrypt, is updated to 2.10.0.
 
 ### Interface

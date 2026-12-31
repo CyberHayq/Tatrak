@@ -83,8 +83,19 @@ public class HttpUploadManager extends AbstractManager {
                                 service.getKey(), file.getName(), mime, size, new Permanent());
         return Futures.transformAsync(
                 slotFuture,
-                slot -> upload(storedBody(file, mime, size), slot),
+                slot -> {
+                    // Tatrak: packs are HTTPS only, received ones too
+                    if (!slot.put.isHttps() || !slot.get.isHttps()) throw new WithoutTls();
+                    return upload(storedBody(file, mime, size), slot);
+                },
                 MoreExecutors.directExecutor());
+    }
+
+    /** Tatrak: the server names an address without TLS for a sticker. */
+    public static class WithoutTls extends IOException {
+        WithoutTls() {
+            super("no TLS in the sticker's upload slot");
+        }
     }
 
     /** Tatrak: [file]'s plaintext, read through the media store whenever OkHttp sends the body. */

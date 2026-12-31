@@ -52,6 +52,7 @@
     <string name="tatrak_sticker_added">Ավելացվեց ձեր sticker-ներին</string>
     <string name="tatrak_stickers_sharing">Sticker-ները վերբեռնվում են…</string>
     <string name="tatrak_stickers_share_failed">Չհաջողվեց վերբեռնել sticker-ները</string>
+    <string name="tatrak_stickers_share_without_tls">Sticker-ները չեն վերբեռնվել․ սպասարկիչը դրանց համար տալիս է անպաշտպան հասցե (HTTP, առանց TLS)։</string>
     <string name="tatrak_stickers_pack_title">Ավելացնե՞լ «%1$s» sticker-ների փաթեթը (%2$d)։</string>
     <string name="tatrak_stickers_pack_added">Sticker-ների փաթեթն ավելացվեց</string>
     <string name="tatrak_stickers_pack_failed">Չհաջողվեց բեռնել sticker-ների փաթեթը։ Ստուգեք կապը․ եթե խնդիրը չվերանա, հնարավոր է՝ հղման ժամկետն անցել է։ Խնդրեք կրկին կիսվել դրանով։</string>

@@ -196,7 +196,7 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   from the photo picker as webp ≤ 512 px with transparency, upright by their EXIF orientation, tap sends as a plain file (an image
   attachment would be re-encoded as JPEG), long press deletes. A received sticker's menu has
   "Add to my stickers". "Share my stickers" uploads the own set and a pack JSON
-  (`tatrak-stickers.json`, the Cheogram / monocles format) over HTTP upload and puts the link into
+  (`tatrak-stickers.json`, the Cheogram / monocles format) over HTTP upload, to HTTPS addresses only (`HttpUploadManager.WithoutTls`), and puts the link into
   the composer; tapping such a link (or a `stickers.cheogram.com/*.json` one) asks and then adds
   the pack as its own section. Paths never come from the JSON (content hashes), at most 120
   stickers of 1 MiB, HTTPS only (the pack link and every image; no redirect down to HTTP; a plain

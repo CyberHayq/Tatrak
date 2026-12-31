@@ -52,6 +52,7 @@
     <string name="tatrak_sticker_added">Added to your stickers</string>
     <string name="tatrak_stickers_sharing">Uploading your stickers…</string>
     <string name="tatrak_stickers_share_failed">Couldn’t upload the stickers</string>
+    <string name="tatrak_stickers_share_without_tls">Stickers not shared: the server gives an unprotected address for them (HTTP, no TLS).</string>
     <string name="tatrak_stickers_pack_title">Add sticker pack «%1$s» (%2$d)?</string>
     <string name="tatrak_stickers_pack_added">Sticker pack added</string>
     <string name="tatrak_stickers_pack_failed">Could not load the sticker pack. Check the connection; if it still fails, the link may have expired: ask to share it again.</string>
