@@ -33,4 +33,6 @@
     <string name="tatrak_restore_empty_hint">Tap the icon at the top to choose a backup file</string>
     <string name="tatrak_restore_account_off">The account will be switched off. Switch it on when the old device is no longer in use</string>
     <string name="tatrak_backup_left_out">Not included in a backup: scheduled messages, chat folders, sticker packs, own wallpapers, followed blogs, blog drafts and app settings. The old device may still send its scheduled messages</string>
+    <string name="tatrak_backup_failed">Backup failed</string>
+    <string name="tatrak_backup_failed_text">The backup could not be completed. Check the free space and the backup folder, then try again.</string>
 </resources>

@@ -5,6 +5,9 @@
 ### Backups and connection
 - A backup is written to its file piece by piece, so its size, media included, no longer depends on the phone's memory.
   The format is the same.
+- A backup that fails says so in a notification, automatic backups included.
+- When the app is closed in the middle of a backup, the repeated backup deletes the unfinished file.
+- "Restore backup" shows the time and size of each backup.
 - With an always-on VPN and no Wi-Fi or mobile data, an account says "No internet" and no connection error notification comes.
 - The question about a server certificate that has expired or is not valid yet says that it cannot be remembered, and offers
   only "Once".

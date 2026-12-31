@@ -46,9 +46,10 @@ branch `upstream/master`); fork work happens on branch `main`.
 # Commits
 
 Since 2026-11-26 the main agent session commits finished, re-checked work in focused commits;
-other agents commit only when asked. Pushes and releases need the owner's yes. Commits are signed
-with the owner's hardware key; when the key does not answer, they are made unsigned and re-signed
-before any push (`AGENTS.md`, "Commits").
+other agents commit only when asked. Commits are signed with the owner's hardware key; when the key does
+not answer, they are made unsigned. Since 2026-12-31 the private Tatrak-dev takes unsigned commits and
+needs no question before a push; in the public repository every commit is signed, and pushes there and
+releases need the owner's yes (`AGENTS.md`, "Commits").
 
 [^worktree]: Working tree state on 2026-10-29
 [^build-gradle]: Gradle build script

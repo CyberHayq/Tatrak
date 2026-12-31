@@ -27,6 +27,10 @@ binding. `AGENTS.md` keeps the short form; "Parallel work" there has the heavy-j
   `orca terminal send --terminal <handover agent's handle> --text '<report>' --enter`).
 - The report names the changed files, the test and build results, and what was not checked.
   The handing-over agent then re-checks the changes before telling the owner they are done.
+- The brief gives the agent the recorded decisions and principles (`knowledge/decisions/`) that bear on the task,
+  and asks its report to list each decision of its own that changes what the user sees, stored data or an earlier
+  choice: chosen, rejected, why; "none" when there were none. The main session checks them and passes them on to
+  the owner (owner, 2026-12-31).
 - A log in a report (Gradle, tests, logcat, emulator) is quoted, not retold: verbatim lines
   with line numbers and the path to the full log, starting from the first failure that looks
   causal; no diagnosis in the quote, "uncertain" when the log shows no clear failure. A log is

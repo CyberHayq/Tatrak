@@ -56,7 +56,14 @@ public class BackupFileAdapter
                         DateUtils.formatDateTime(
                                 backupFileViewHolder.binding.getRoot().getContext(),
                                 header.getTimestamp(),
-                                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_YEAR)));
+                                // Tatrak: time and size tell the backups of one day apart
+                                DateUtils.FORMAT_SHOW_DATE
+                                        | DateUtils.FORMAT_SHOW_YEAR
+                                        | DateUtils.FORMAT_SHOW_TIME
+                                        | DateUtils.FORMAT_ABBREV_MONTH))
+                        + (backupFile.getSize() == 0
+                                ? ""
+                                : " · " + UIHelper.filesizeToString(backupFile.getSize())));
         backupFileViewHolder.binding.tglAccountStatus.setVisibility(View.GONE);
         backupFileViewHolder
                 .binding

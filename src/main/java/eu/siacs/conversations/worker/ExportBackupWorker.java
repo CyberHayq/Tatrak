@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.app.NotificationCompat;
 import androidx.documentfile.provider.DocumentFile;
+import androidx.preference.PreferenceManager;
 import androidx.work.ForegroundInfo;
 import androidx.work.WorkManager;
 import androidx.work.Worker;
@@ -74,6 +75,8 @@ public class ExportBackupWorker extends Worker {
 
     public static final String MIME_TYPE = "application/vnd.conversations.backup";
 
+    private static final String UNFINISHED = "tatrak_unfinished_backup_";
+
     private static final int NOTIFICATION_ID = 19;
     private static final int BACKUP_CREATED_NOTIFICATION_ID = 23;
 
@@ -89,6 +92,7 @@ public class ExportBackupWorker extends Worker {
     private final java.util.Map<String, String> portablePaths = new java.util.HashMap<>();
     // Tatrak: attachments the media store refused to open, named in the success notification
     @VisibleForTesting int leftOut;
+    private int failure = R.string.tatrak_backup_failed_text;
     // Tatrak: photos and files, only in one-off backups in Tatrak's format
     private final boolean includeMedia;
 
@@ -199,6 +203,7 @@ public class ExportBackupWorker extends Worker {
         setForegroundAsync(getForegroundInfo());
         final List<Uri> files;
         try {
+            deleteUnfinished();
             files = export();
         } catch (final RuntimeException | IOException
                 | InvalidKeySpecException
@@ -206,8 +211,10 @@ public class ExportBackupWorker extends Worker {
                 | InvalidKeyException
                 | NoSuchPaddingException
                 | NoSuchAlgorithmException
-                | NoSuchProviderException e) {
-            Log.d(Config.LOGTAG, "could not create backup");
+                | NoSuchProviderException
+                | OutOfMemoryError e) {
+            Log.d(Config.LOGTAG, "could not create backup", e);
+            notifyFailure();
             return Result.failure();
         } finally {
             getApplicationContext()
@@ -258,9 +265,7 @@ public class ExportBackupWorker extends Worker {
         final var backupLocation = appSettings.getBackupLocation();
         final var database = DatabaseBackend.getInstance(context);
         if (AppSettings.BACKUP_FORMAT_CONVERSATIONS.equals(format) && hasImportedPq(database)) {
-            final var notice = getNotification().setContentText(context.getString(R.string.tatrak_backup_compatible_pq))
-                    .setProgress(0, 0, false);
-            context.getSystemService(NotificationManager.class).notify(BACKUP_CREATED_NOTIFICATION_ID, notice.build());
+            failure = R.string.tatrak_backup_compatible_pq;
             throw new IOException("PQ provenance requires native backup format");
         }
         final var accounts = database.getAccounts();
@@ -377,6 +382,7 @@ public class ExportBackupWorker extends Worker {
             location = file.getUri();
         }
         // Tatrak: a failed export deletes its file, so no truncated backup is offered for restore
+        setUnfinished(location);
         boolean written = false;
         try {
         final OutputStream outputStream =
@@ -426,6 +432,7 @@ public class ExportBackupWorker extends Worker {
         written = true;
         } finally {
             if (!written) deletePartial(location);
+            setUnfinished(null);
         }
         final var path = location.getPath();
         if ("file".equalsIgnoreCase(location.getScheme()) && path != null) {
@@ -461,6 +468,28 @@ public class ExportBackupWorker extends Worker {
         if (isStopped()) {
             throw new WorkStoppedException();
         }
+    }
+
+    /**
+     * Tatrak: the file this work is writing, or null. When the app is killed meanwhile, WorkManager starts the
+     * same work (same id) again, which then deletes that file.
+     */
+    @VisibleForTesting
+    void setUnfinished(final Uri location) {
+        // commit: the entry must be on disk before the app can be killed
+        PreferenceManager.getDefaultSharedPreferences(getApplicationContext())
+                .edit()
+                .putString(UNFINISHED + getId(), location == null ? null : location.toString())
+                .commit();
+    }
+
+    private void deleteUnfinished() {
+        final String location =
+                PreferenceManager.getDefaultSharedPreferences(getApplicationContext())
+                        .getString(UNFINISHED + getId(), null);
+        if (location == null) return;
+        deletePartial(Uri.parse(location));
+        setUnfinished(null);
     }
 
     private void deletePartial(final Uri location) {
@@ -812,6 +841,22 @@ public class ExportBackupWorker extends Worker {
         }
         return factory.generateSecret(new PBEKeySpec(password.toCharArray(), salt, 1024, 128))
                 .getEncoded();
+    }
+
+    private void notifyFailure() {
+        final var context = getApplicationContext();
+        final String text = context.getString(failure);
+        context.getSystemService(NotificationManager.class)
+                .notify(
+                        BACKUP_CREATED_NOTIFICATION_ID,
+                        new NotificationCompat.Builder(context, "backup")
+                                .setContentTitle(context.getString(R.string.tatrak_backup_failed))
+                                .setContentText(text)
+                                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                                .setAutoCancel(true)
+                                .setLocalOnly(true)
+                                .setSmallIcon(R.drawable.ic_archive_24dp)
+                                .build());
     }
 
     private void notifySuccess(final List<Uri> locations) {

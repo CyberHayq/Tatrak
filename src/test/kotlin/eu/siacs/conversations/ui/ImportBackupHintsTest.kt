@@ -98,7 +98,8 @@ class ImportBackupHintsTest {
         val header = BackupFileHeader("Tatrak", Jid.of("tester@example.org"), 1L, ByteArray(12), ByteArray(16))
         return ReflectionHelpers.callConstructor(BackupFile::class.java,
             ClassParameter.from(Uri::class.java, Uri.parse("content://files/test.ceb")),
-            ClassParameter.from(BackupFileHeader::class.java, header))
+            ClassParameter.from(BackupFileHeader::class.java, header),
+            ClassParameter.from(Long::class.javaPrimitiveType!!, 0L))
     }
 
     @Test fun anEmptyRefreshBringsTheHintBack() {

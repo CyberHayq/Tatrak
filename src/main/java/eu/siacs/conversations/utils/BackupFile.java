@@ -39,10 +39,12 @@ public class BackupFile implements Comparable<BackupFile> {
 
     private final Uri uri;
     private final BackupFileHeader header;
+    private final long size; // Tatrak: shown in the list, 0 when unknown
 
-    private BackupFile(Uri uri, BackupFileHeader header) {
+    private BackupFile(Uri uri, BackupFileHeader header, long size) {
         this.uri = uri;
         this.header = header;
+        this.size = size;
     }
 
     public static ListenableFuture<BackupFile> readAsync(final Context context, final Uri uri) {
@@ -54,10 +56,15 @@ public class BackupFile implements Comparable<BackupFile> {
         final DataInputStream dataInputStream = new DataInputStream(fileInputStream);
         BackupFileHeader backupFileHeader = BackupFileHeader.read(dataInputStream);
         fileInputStream.close();
-        return new BackupFile(Uri.fromFile(file), backupFileHeader);
+        return new BackupFile(Uri.fromFile(file), backupFileHeader, file.length());
     }
 
     public static BackupFile read(final Context context, final Uri uri) throws IOException {
+        return read(context, uri, 0);
+    }
+
+    private static BackupFile read(final Context context, final Uri uri, final long size)
+            throws IOException {
         final InputStream inputStream = context.getContentResolver().openInputStream(uri);
         if (inputStream == null) {
             throw new FileNotFoundException();
@@ -65,11 +72,15 @@ public class BackupFile implements Comparable<BackupFile> {
         final DataInputStream dataInputStream = new DataInputStream(inputStream);
         final BackupFileHeader backupFileHeader = BackupFileHeader.read(dataInputStream);
         inputStream.close();
-        return new BackupFile(uri, backupFileHeader);
+        return new BackupFile(uri, backupFileHeader, size);
     }
 
     public BackupFileHeader getHeader() {
         return header;
+    }
+
+    public long getSize() {
+        return size;
     }
 
     public Uri getUri() {
@@ -105,7 +116,8 @@ public class BackupFile implements Comparable<BackupFile> {
                                     || (name != null && name.endsWith(".ceb")))) {
                         try {
                             final BackupFile backupFile =
-                                    BackupFile.read(context, documentFile.getUri());
+                                    BackupFile.read(
+                                            context, documentFile.getUri(), documentFile.length());
                             if (accounts.contains(backupFile.getHeader().getJid())) {
                                 Log.d(
                                         Config.LOGTAG,
