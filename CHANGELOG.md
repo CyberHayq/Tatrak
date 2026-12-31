@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.10.0-beta.1
 
+### Notifications
 - Notifications: choose what they show in Settings, Notifications: name and message, only the name, or neither. With
   neither, incoming calls show no name either; the call screen still does. This replaces "Hide message text in
   notifications", and your setting carries over. "Name only" now has the reply and mark-as-read buttons.
@@ -9,15 +10,25 @@
 - A message that arrives while your quick reply is being sent stays unread when you dismiss the notification.
 - The unread count of a chat leaves out your own quick reply.
 - A chat's notification goes when only your own quick reply is left in it.
-- Activity can be a tab of the bottom bar: add it in the bar's editor. Its icon shows how many invitations and contact
-  requests wait. A sideways swipe turns its sections first, then goes to the neighbour tab.
+
+### Chats and gestures
 - Swipe to reply now works as in Signal by default: swipe a message right to reply, and leave the chat with the system
   back gesture. Telegram's way (left to reply, right to close the chat) is in Interface settings, Swipe to reply. If you
   have opened those settings before, your current way stays.
-- The reactions in a message's menu are now under the actions, closer to the thumb.
 - Closing a chat with a swipe to the right (Telegram's way) follows the finger exactly: no jump at the start and no small
   steps, and a cancelled swipe slides back at once. A drag that began as a scroll stays a scroll. The same swipe on
   Settings and other screens is steadier too.
+- The reactions in a message's menu are now under the actions, closer to the thumb.
+- The message menu in a low window, such as a phone on its side: the actions scroll and the reactions stay in view.
+  In a very low one both scroll, each on its own, also with TalkBack.
+- Share, Forward and Save take every photo or file of an album.
+- Deleting a message you are editing ends the edit, and a message deleted meanwhile is not sent again. "Delete" stays with
+  the message's own chat when another chat opens behind the question.
+- A chat closed with "Clear history" or by leaving the group no longer comes back into the archive when you start it again.
+
+### Interface
+- Activity can be a tab of the bottom bar: add it in the bar's editor. Its icon shows how many invitations and contact
+  requests wait. A sideways swipe turns its sections first, then goes to the neighbour tab.
 - Smoother changes: menus, the reply panel, the selection and search bars, reactions, delivery ticks and unread counts now fade
   or move instead of jumping. The chat list keeps its place when you come back from the search or the archive.
 - A photo opens out of its thumbnail and goes back into it, a short quick flick closes it, a zoomed photo glides on after a
@@ -27,34 +38,34 @@
   does. Each option plays its animation when you tap it: a style shows the chat list and a chat side by side, and a reply
   swipe also shows how you go back to the list. After the update the choices are shown once, with your present
   settings marked; "What Tatrak can do" in Settings opens them again.
+- The start screen has the colour of Tatrak's own theme, so a dark Tatrak on a light phone starts dark (Android 12 and
+  later, from the second start after the update). A theme chosen in the tour counts too.
+- Bottom bar: a tap on another tab while the pages still slide continues from where they are, without a jump. A slanted
+  flick back no longer changes the tab.
+- Bottom bar and folder editors: a row that is only held at the edge no longer scrolls the list or changes its place.
+- Bottom bar editor: an item dragged to the edge of the screen scrolls the list, so it reaches a hidden place in one move.
+- Under "All accounts" the call history shows which account each call belongs to.
+
+### Blogs
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;
   Tatrak leaves such a post alone.
 - Blogs: a published post whose Markdown holds HTML-like text such as `List<String>`, a table or an image link can be
   edited; it opens in Markdown mode.
 - Blogs: a published post with the language of a code block or an encoded line break opens in Markdown mode, so an edit keeps both.
-- The message menu in a low window, such as a phone on its side: the actions scroll and the reactions stay in view.
-  In a very low one both scroll, each on its own, also with TalkBack.
-- Bottom bar and folder editors: a row that is only held at the edge no longer scrolls the list or changes its place.
-- Stickers made from camera photos are upright. Those added earlier stay as they are: delete them and add them again.
+- Blogs: opening a post the visual editor cannot show in full, such as a list with three levels, leaves its text as it was.
+- Blog editor: a pasted text that ends in an old-style line break (a lone carriage return) stays on its own line.
+
+### Backup and login
 - Restoring a backup: an empty list says where to choose the file, and the question before the import says that the account
   will be switched off and when to switch it on.
 - Backups: the backup settings and the question before a restore say what a backup leaves out, such as scheduled
   messages, chat folders and stickers.
-- Blogs: opening a post the visual editor cannot show in full, such as a list with three levels, leaves its text as it was.
-- Blog editor: a pasted text that ends in an old-style line break (a lone carriage return) stays on its own line.
 - Login through the browser: the answer of the server is used once, also when you return to the account screen.
-- The start screen has the colour of Tatrak's own theme, so a dark Tatrak on a light phone starts dark (Android 12 and
-  later, from the second start after the update). A theme chosen in the tour counts too.
-- Bottom bar: a tap on another tab while the pages still slide continues from where they are, without a jump. A slanted
-  flick back no longer changes the tab.
-- Under "All accounts" the call history shows which account each call belongs to.
-- Share, Forward and Save take every photo or file of an album.
-- Deleting a message you are editing ends the edit, and a message deleted meanwhile is not sent again. "Delete" stays with
-  the message's own chat when another chat opens behind the question.
-- A chat closed with "Clear history" or by leaving the group no longer comes back into the archive when you start it again.
+
+### Fixes
+- Stickers made from camera photos are upright. Those added earlier stay as they are: delete them and add them again.
 - Commands: only web, XMPP, mail and phone addresses in a result open as links.
 - The daily check for updates goes on after the phone's clock was wrong.
-- Bottom bar editor: an item dragged to the edge of the screen scrolls the list, so it reaches a hidden place in one move.
 
 ## 0.9.0
 

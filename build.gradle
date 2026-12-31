@@ -141,8 +141,8 @@ android {
 
     defaultConfig {
         minSdk = 26
-        versionCode = 50037
-        versionName = '0.9.0'
+        versionCode = 50038
+        versionName = '0.10.0-beta.1'
         applicationId = 'am.cyberhayq.chat'
         resValue('string', 'applicationId', applicationId)
         def appName = "Tatrak"
