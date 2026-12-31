@@ -74,15 +74,6 @@ class TatrakStyleTest {
         assertEquals(NightBackground.AMOLED, NightBackground.of("amoled"))
     }
 
-    /** The FAB fill takes a white pencil at 4.5:1 or more (luminance <= 0.1833); an accent dark enough stays as it is. */
-    @Test
-    fun fabFillTakesWhiteAtFourAndAHalfToOne() {
-        for (accent in listOf(Color(0xFF5DA7E8), Color(0xFFE1BC5D), Color(0xFFFFFFFF), Color(0xFF56BCC8))) {
-            assertTrue(fabFill(accent).luminance() <= 0.1833f)
-        }
-        assertEquals(Color(0xFF247BB8), fabFill(Color(0xFF247BB8)))
-    }
-
     /** The fill under a white icon carries it at 3:1 (luminance <= 0.30) and stays the accent where white already reads. */
     @Test
     fun iconFillTakesWhiteAtThreeToOne() {
@@ -90,6 +81,22 @@ class TatrakStyleTest {
             assertTrue(contrast(iconFill(fill), Color.White) >= 2.98f)
         }
         assertEquals(Color(0xFF298ACF), iconFill(Color(0xFF298ACF)))
+    }
+
+    /** The new chat button is the accent as the picker shows it by day, and the night primary in the dark; a white icon reads on both. */
+    @Test
+    fun theNewChatButtonIsTheAccentItself() {
+        val fabs = mutableMapOf<Pair<Accent, Boolean>, Color>()
+        compose.setContent {
+            for (accent in Accent.entries) for (dark in listOf(false, true)) {
+                TatrakTheme(darkTheme = dark, accent = accent, dynamicColors = false) { fabs[accent to dark] = TatrakTheme.chatColors.fab }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(Color(0xFF298ACF), fabs[Accent.BLUE to false])
+        assertEquals(Color(0xFFE05A8D), fabs[Accent.PINK to false])
+        assertEquals(iconFill(Color(0xFF5DA7E8)), fabs[Accent.BLUE to true])
+        for ((key, fab) in fabs) assertTrue("$key", contrast(fab, Color.White) >= 2.98f)
     }
 
     /** Unset, the avatar shape follows the style; a stored choice wins in either style. */

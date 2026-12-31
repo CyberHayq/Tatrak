@@ -13,7 +13,7 @@ import am.cyberhayq.chat.ui.common.TopBarSearch
 import am.cyberhayq.chat.ui.common.changeProgress
 import am.cyberhayq.chat.ui.common.inertWhile
 import am.cyberhayq.chat.ui.common.listBottom
-import am.cyberhayq.chat.ui.theme.fabFill
+import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -241,7 +241,7 @@ fun ChooseContactScreen(state: ChooseContactState, actions: ChooseContactActions
                 FloatingActionButton(
                     onClick = actions::fab,
                     shape = CircleShape,
-                    containerColor = fabFill(MaterialTheme.colorScheme.primary),
+                    containerColor = TatrakTheme.chatColors.fab,
                     contentColor = Color.White,
                     modifier = Modifier.navigationBarsPadding().imePadding().padding(16.dp).inertWhile(!fab),
                 ) {

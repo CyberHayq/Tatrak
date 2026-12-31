@@ -51,6 +51,8 @@ data class ChatColors(
     /** Icons and progress in received / sent bubbles (play buttons, file icons). */
     val accentIn: Color,
     val accentOut: Color,
+    /** The round button for a new chat, a new contact or a block; its icon is white. */
+    val fab: Color,
     /** Overrides of the neutrals (night; day for the chips) for the date chips and unread divider; null = default. */
     val nightServiceBackground: Color? = null,
     val nightUnreadDivider: Color? = null,
@@ -78,6 +80,7 @@ private val LightChatColors =
         online = Color(0xFF4BCB1C),
         accentIn = Color(0xFF3A8DDA),
         accentOut = Color(0xFF59B159),
+        fab = Color(0xFF298ACF),
     )
 
 private val DarkChatColors =
@@ -102,6 +105,7 @@ private val DarkChatColors =
         online = Color(0xFF5DC2FF),
         accentIn = Color(0xFF64B5EF),
         accentOut = Color(0xFF5FA6E6),
+        fab = Color(0xFF569AD5),
     )
 
 /** The style's or night background's neutral surfaces ([neutralsOf]) over the default day / night colours. */
@@ -214,22 +218,14 @@ internal fun readableLink(fill: Color, candidates: List<Color>): Color =
     candidates.firstOrNull { contrast(fill, it) >= 4.5f } ?: listOf(Color.Black, Color.White).maxBy { contrast(fill, it) }
 
 /**
- * The chat list FAB fill: [accent] darkened (in sRGB, as `mix(c, K, t)` in gen_accents.py) until a white pencil reaches 4.5:1,
- * i.e. luminance <= 1.05 / 4.5 - 0.05 = 0.1833; owner's choice 2026-11-15 (Telegram's white pencil without lowering contrast). Already dark accents
- * are returned unchanged; `fab_fill()` in check_contrast.py mirrors it.
+ * The fill under a white icon, the new chat button included: [accent] darkened (in sRGB, as `mix(c, K, t)` in gen_accents.py) until
+ * white reaches 3:1 (luminance <= 1.05 / 3 - 0.05 = 0.30), so icons are light in both themes, as in Telegram (owner, 2026-12-27);
+ * `icon_fill()` in check_contrast.py mirrors it.
  */
-fun fabFill(accent: Color): Color = darkenedTo(accent, 0.1833f)
-
-/**
- * The fill under a white icon: [accent] darkened the same way until white reaches 3:1 (luminance <= 1.05 / 3 - 0.05 = 0.30), so icons
- * are light in both themes, as in Telegram (owner, 2026-12-27); `icon_fill()` in check_contrast.py mirrors it.
- */
-fun iconFill(accent: Color): Color = darkenedTo(accent, 0.30f)
-
-private fun darkenedTo(accent: Color, luminance: Float): Color {
+fun iconFill(accent: Color): Color {
     var t = 0f
     var c = accent
-    while (c.luminance() > luminance && t < 1f) {
+    while (c.luminance() > 0.30f && t < 1f) {
         t += 0.01f
         c = Color(accent.red * (1 - t), accent.green * (1 - t), accent.blue * (1 - t), accent.alpha)
     }
@@ -280,6 +276,8 @@ fun TatrakTheme(
                 unreadBadge = colors.unreadBadge,
                 accentIn = colors.accentIn,
                 accentOut = colors.accentOut,
+                // by day the primary is darkened for text, so the button starts from the accent as the picker shows it
+                fab = iconFill(if (darkTheme || dynamic) colors.primary else accent.swatch),
             ).let { if (dynamic) it.copy(textOutgoing = readableOn(it.bubbleOutgoing, it.textOutgoing)) else it }
         }
     val scheme =

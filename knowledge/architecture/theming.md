@@ -259,21 +259,22 @@ sources:
   2026-11-15 that includes `colorSurfaceContainer*` (dialogs and bottom sheets lost the wallpaper
   tint and use the Telegram containers, as Compose does).
 - Icons on accent fills are white in both themes (owner, 2026-12-27): the fill is `iconFill(accent)`,
-  the accent darkened (as `fabFill` does) just until white reaches 3:1, e.g. night blue `5DA7E8` ->
+  the accent darkened just until white reaches 3:1, e.g. night blue `5DA7E8` ->
   `569AD5`; an accent that already carries white is unchanged. Used by the round buttons in bubbles,
   the recording microphone, "Commands", "All accounts", the strip under a swiped chat, the tick on
   the chosen swatch and check boxes (`ui/common/CheckMark.kt`). Classic check boxes take it from
   `tatrakIconFill` and `Widget.Tatrak.CheckBox` in the accent overlays; under dynamic colours these
   stay the system's. The "Delete" strip at night is Telegram's `E56555` (`key_dialogSwipeRemove`, 3.3:1;
   owner), because the night error colour darkened for white came out a dull pink. Telegram's icons on such fills are white in all its themes. Rejected: white on
-  the unchanged accent (down to 1.8:1 on gold) and the darker 4.5:1 of the FAB everywhere.
+  the unchanged accent (down to 1.8:1 on gold) and 4.5:1.
 - Text on accent fills (unread badges, folder-tab counters, scroll-down counter, own reaction counts)
   uses `contentOn(fill)`: near-black `1A1A1A` on a fill with luminance > 0.30, white otherwise (was
   0.45 until 2026-11-15). At 0.30 any fill reaches 3:1 (white at least 3.0 below, near-black at least
   5.8 above); `glyph()` in the generator mirrors it. Effect: the night accents and the grey muted
   badges take dark text; blue's day badge `229AF0` keeps white (3.0).
-  The chat list FAB (owner, 2026-11-15) instead has a white pencil on `fabFill(primary)`: the
-  primary darkened until white reaches 4.5:1 (most day primaries unchanged; night blue `447AA9`).
+  The round buttons for a new chat, a new contact and blocking have a white icon on `ChatColors.fab` (owner, 2026-12-31): `iconFill` of
+  the accent as the picker shows it (`Accent.swatch`) by day, of `primary` at night and under dynamic colours. The day `primary` is darkened
+  for text, so it is not used. Rejected: 4.5:1 (2026-11-15 to 2026-12-31; too dark by day) and the accent unchanged (2.4:1 on gold).
 
 ## Slate and Sea style (2026-11-03)
 

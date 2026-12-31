@@ -62,7 +62,6 @@ import am.cyberhayq.chat.ui.theme.rememberBarBackdrop
 import androidx.compose.animation.AnimatedVisibility
 import am.cyberhayq.chat.ui.theme.StatusBarIcons
 import am.cyberhayq.chat.ui.theme.contentOn
-import am.cyberhayq.chat.ui.theme.fabFill
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -1157,7 +1156,7 @@ internal fun NewChatButton(onClick: () -> Unit, modifier: Modifier, shape: Shape
     FloatingActionButton(
         onClick = onClick,
         shape = shape,
-        containerColor = fabFill(MaterialTheme.colorScheme.primary),
+        containerColor = TatrakTheme.chatColors.fab,
         contentColor = Color.White,
         modifier = modifier,
     ) {

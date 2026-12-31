@@ -9,6 +9,9 @@
 - The question about a server certificate that has expired or is not valid yet says that it cannot be remembered, and offers
   only "Once".
 
+### Interface
+- The new chat button is lighter, closer to the accent colour, in the light and the dark theme.
+
 ### Languages
 - Armenian: one word for certificate everywhere, վկայագիր.
 

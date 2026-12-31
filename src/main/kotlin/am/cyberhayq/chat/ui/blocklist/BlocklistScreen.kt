@@ -5,7 +5,7 @@ import am.cyberhayq.chat.ui.common.AvatarRow
 import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.TopBarSearch
-import am.cyberhayq.chat.ui.theme.fabFill
+import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -147,7 +147,7 @@ fun BlocklistScreen(state: BlocklistState, actions: BlocklistActions, initialSea
             FloatingActionButton(
                 onClick = actions::block,
                 shape = CircleShape,
-                containerColor = fabFill(MaterialTheme.colorScheme.primary),
+                containerColor = TatrakTheme.chatColors.fab,
                 contentColor = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(16.dp),
             ) {

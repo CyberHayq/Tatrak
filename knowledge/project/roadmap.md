@@ -55,7 +55,7 @@ Implementation is largely complete; successful builds and Roborazzi checks do no
 
 Current priorities:
 
-- 0.10.0-beta.2 follows beta.1 (2026-12-31) with a fix of the tour; the stable 0.10.0 follows once the update from 0.9.0 was tried on a phone and the audit's
+- 0.10.0-beta.2 is out (2026-12-31); the stable 0.10.0 follows once the update from 0.9.0 was tried on a phone and the audit's
   points 7 and 9 are fixed (backlog).
 - App lock with a PIN and fingerprint: steps 1 to 3 of the plan are built and only debug
   builds show it; recovery, the action after wrong PINs and the guarded actions are left.
