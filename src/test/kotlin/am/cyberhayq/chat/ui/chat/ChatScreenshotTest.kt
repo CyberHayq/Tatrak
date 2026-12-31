@@ -3,6 +3,12 @@ package am.cyberhayq.chat.ui.chat
 import am.cyberhayq.chat.ui.common.center
 import am.cyberhayq.chat.ui.common.assertWhiteGlyph
 import am.cyberhayq.chat.ui.common.assertOneSelectionBar
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuItem
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuSession
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
+import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
 import androidx.compose.ui.platform.LocalView
 import android.view.View
 import am.cyberhayq.chat.ui.sideNavigationBar
@@ -1260,6 +1266,49 @@ class ChatScreenshotTest {
         compose.onNodeWithContentDescription("More reactions").assertDoesNotExist()
     }
 
+    /** The text selection toolbar's items, as the system would be handed them. */
+    private class SelectionMenu : TextContextMenuProvider {
+        var data: (() -> TextContextMenuData)? = null
+        val items get() = data?.invoke()?.components.orEmpty().filterIsInstance<TextContextMenuItem>()
+        fun tap(label: String) = items.single { it.label == label }.onClick(object : TextContextMenuSession { override fun close() = Unit })
+        override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
+            data = dataProvider::data
+            try { kotlinx.coroutines.awaitCancellation() } finally { data = null }
+        }
+    }
+
+    /** Selects the message, then a word of its text; [check] runs with the toolbar shown. */
+    private fun selectAWord(canReply: Boolean, check: (SelectionMenu, List<Pair<String, String>>) -> Unit) {
+        val quoted = mutableListOf<Pair<String, String>>()
+        val actions = object : ChatActions by FakeActions {
+            override fun quote(uuid: String, text: String) { quoted += uuid to text }
+        }
+        val menu = SelectionMenu()
+        capture("chat_quote_part", darkTheme = false, actions = actions, selectionMenu = menu, act = {
+            compose.onNodeWithText("Yes, an hour ago", substring = true).performTouchInput { longClick() }
+        }) { s -> privateChat(s).let { st -> st.copy(items = st.items.map { if (it is MessageItem) it.copy(actions = it.actions.copy(canReply = canReply)) else it }) } }
+        assertSelected(1)
+        compose.onNodeWithText("Yes, an hour ago", substring = true, useUnmergedTree = true).performTouchInput { longClick(Offset(5f, 15f)) }
+        compose.waitForIdle()
+        check(menu, quoted)
+    }
+
+    /** API 27: see [longPressOnSelectedTextKeepsTheSelection]. */
+    @Test @Config(sdk = [27])
+    fun quoteTakesTheSelectedWordAndOpensTheField() = selectAWord(canReply = true) { menu, quoted ->
+        compose.runOnIdle { menu.tap("Quote") }
+        compose.waitForIdle()
+        assertEquals(listOf("m3" to "Yes"), quoted.map { it.first to it.second.trimEnd(',') })
+        assertSelected(null)
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
+    @Test @Config(sdk = [27])
+    fun noQuoteWhereOneCannotReply() = selectAWord(canReply = false) { menu, _ ->
+        assertTrue(menu.items.isNotEmpty())
+        assertEquals(emptyList<String>(), menu.items.map { it.label }.filter { it == "Quote" })
+    }
+
     /** m3 to m5 passes the "Today" chip and the unread divider, which are not selectable; the bar hands them over oldest first. */
     @Test
     fun longPressDragSelectsAndCopies() {
@@ -1948,11 +1997,14 @@ class ChatScreenshotTest {
         privateTo: String? = null,
         rtl: Boolean = false,
         corners: Int = Corners.DEFAULT,
+        /** Stands in for the system's text selection toolbar. */
+        selectionMenu: TextContextMenuProvider? = null,
         state: @Composable (Samples) -> ChatState,
     ) {
         compose.setContent {
             TatrakTheme(darkTheme = darkTheme, style = style, accent = accent, nightBackground = nightBackground, floatingBars = floating, barBlur = blur, corners = corners) {
-              CompositionLocalProvider(LocalSwipeMethod provides swipe, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LocalLayoutDirection.current) {
+              CompositionLocalProvider(LocalSwipeMethod provides swipe, LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LocalLayoutDirection.current,
+                  LocalTextContextMenuToolbarProvider provides (selectionMenu ?: LocalTextContextMenuToolbarProvider.current)) {
                 backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                 val samples = Samples(currentTextPalette())
                 val chat = state(samples)

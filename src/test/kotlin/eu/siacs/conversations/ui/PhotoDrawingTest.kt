@@ -1,5 +1,6 @@
 package eu.siacs.conversations.ui
 
+import am.cyberhayq.chat.lock.aScreenIsOpen
 import am.cyberhayq.chat.storage.media.EncryptedMediaStore
 import am.cyberhayq.chat.storage.JvmDurable
 import am.cyberhayq.chat.storage.media.MediaKeyTable
@@ -139,16 +140,10 @@ class PhotoDrawingTest {
 
     // --- photos and steps ---------------------------------------------------------------------
 
-    private fun settle() {
-        val until = System.nanoTime() + 20_000_000_000
-        var calm = 0 // rounds in a row with nothing read or saved
-        while (calm < 20 && System.nanoTime() < until) {
-            val open = runCatching { model.drawing }.getOrNull()
-            calm = if (open != null && (open.photo == null || open.saving)) 0 else calm + 1
-            shadowOf(Looper.getMainLooper()).idle()
-            compose.waitForIdle()
-            Thread.sleep(5) // decoding and saving run off the main thread
-        }
+    /** Decoding and saving run off the main thread. */
+    private fun settle() = untilQuiet(20_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        if (aScreenIsOpen()) compose.waitForIdle()
     }
 
     /** White with a blue top left quarter, so a turned or mirrored picture is told apart. */

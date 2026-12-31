@@ -339,13 +339,7 @@ internal abstract class BlogPublishFixture {
     protected fun publishedItem(n: Int = 0): Element =
         server.sent(Kind.PUBLISH)[n].iq.findChild("pubsub")!!.findChild("publish")!!.findChild("item")!!
 
-    protected fun settle() {
-        val end = System.nanoTime() + 300 * 1_000_000L
-        while (System.nanoTime() < end) {
-            compose.waitForIdle()
-            Thread.sleep(10)
-        }
-    }
+    protected fun settle() = untilQuiet { compose.waitForIdle() }
 
     /** Idles the UI until [done] or three seconds; false when it timed out, so a missing result fails as an assertion. */
     protected fun eventually(done: () -> Boolean): Boolean {

@@ -120,7 +120,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
 - `ChatFragment.commitAttachments` keeps the upload size check for individual files.
   Only two or more eligible attachments trigger the additional album check. This avoids
   decoding a video frame a second time just to rule out a one-file album.
-- Video previews use the first frame. File thumbnails and the viewer share
+- Video previews use the first frame, or the one at one second when at least 98 % of the first (shrunk to 32 by 32) is
+  darker than 19 of 255 and the later one is not (`FileBackend.firstVisibleFrame`). File thumbnails and the viewer share
   `FileBackend.getFirstVideoFrame`, which releases the retriever and closes the media
   source even on setup failure. Square previews also release their URI retriever on
   failure. A missing frame yields a black preview with a play icon or no viewer image.
@@ -153,7 +154,12 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   and adds `<reply>` (stanza-id in channels, message id otherwise, the `ReactionManager` rule).
   Bubbles show a header with the answered message's sender and first line instead of the quote;
   the parent is looked up only in the same conversation, and tapping the header scrolls to it.
-  Without a parent the header shows the quote's first line. Edits keep the quote; copy and edit
+  Without a parent the header shows the quote's first line.
+  "Quote" in the text selection toolbar of a selected message (`MessageText`, `ChatActions.quote`) replies with only the selected
+  part: the reference is the same, the fallback holds that part. The header shows it when the answered text or caption
+  really contains it (`quotedPart`, ignoring spaces and styling marks), otherwise the first line, because the fallback is the
+  sender's own text. The selection ends and the keyboard opens, as in Telegram. A tap on the header highlights the whole message.
+  Edits keep the quote; copy and edit
   use `Message.getBodyWithoutReplyFallback`.
   For a received OMEMO reply, `ReplyTo.coversQuote` checks that the fallback starts at zero and
   covers complete quoted lines. It scans trailing line feeds directly and requires an actual

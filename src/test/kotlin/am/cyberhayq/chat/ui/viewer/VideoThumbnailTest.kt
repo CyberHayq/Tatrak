@@ -48,12 +48,17 @@ class VideoThumbnailTest {
         var source: MediaDataSource? = null
         var rejectSource = false
         var full: () -> Bitmap? = { frame(640, 360) }
+        /** The frame at any other time than 0; the first one while null. */
+        var later: (() -> Bitmap?)? = null
     }
 
     private companion object {
         var probe = Probe()
 
-        fun frame(w: Int, h: Int) = Bitmap.createBitmap(IntArray(w * h) { Color.BLUE }, w, h, Bitmap.Config.ARGB_8888)
+        fun frame(w: Int, h: Int, color: Int = Color.BLUE) = Bitmap.createBitmap(IntArray(w * h) { color }, w, h, Bitmap.Config.ARGB_8888)
+
+        /** Black but for lit windows on a twentieth of the picture. */
+        fun night() = Bitmap.createBitmap(IntArray(640 * 360) { if (it % 640 < 32) Color.YELLOW else Color.BLACK }, 640, 360, Bitmap.Config.ARGB_8888)
     }
 
     // Leave the source open as a decoder that rejects it before taking ownership would.
@@ -70,7 +75,7 @@ class VideoThumbnailTest {
 
         @Implementation fun getFrameAtTime(time: Long, option: Int): Bitmap? {
             probe.requests += "full($time,$option)"
-            return probe.full()
+            return (probe.later?.takeIf { time > 0 } ?: probe.full)()
         }
 
         @Implementation(minSdk = 27)
@@ -220,5 +225,61 @@ class VideoThumbnailTest {
         probe.full = { null }
         assertNull(viewer())
         assertClosed()
+    }
+
+    // issue #30: a black first frame says nothing about the video
+    private val atOneSecond = listOf("full(0,$OPTION_CLOSEST_SYNC)", "full(1000000,$OPTION_CLOSEST_SYNC)")
+
+    @Test fun aBlackStartShowsTheFrameAtOneSecondInTheChat() {
+        probe.full = { frame(640, 360, Color.BLACK) }
+        probe.later = { frame(640, 360) }
+        assertPreview(thumbnail(), 160, 90)
+        assertEquals(atOneSecond, probe.requests)
+        assertEquals(1, probe.releases)
+    }
+
+    @Test fun aBlackStartShowsTheFrameAtOneSecondInTheViewer() {
+        probe.full = { frame(640, 360, Color.BLACK) }
+        probe.later = { frame(640, 360) }
+        assertEquals(Color.BLUE, viewer()!!.getPixel(0, 0))
+    }
+
+    @Test fun aBlackStartShowsTheFrameAtOneSecondInTheSquarePreview() {
+        probe.full = { frame(640, 360, Color.BLACK) }
+        probe.later = { frame(640, 360) }
+        assertPreview(square(), 90, 90)
+    }
+
+    @Test fun aNearlyBlackStartCountsAsBlack() {
+        probe.full = { frame(640, 360, Color.rgb(12, 12, 12)) }
+        probe.later = { frame(640, 360) }
+        assertEquals(Color.BLUE, viewer()!!.getPixel(0, 0))
+    }
+
+    @Test fun aNightSceneKeepsItsFirstFrame() {
+        probe.full = { night() }
+        probe.later = { frame(640, 360) }
+        assertEquals(Color.YELLOW, viewer()!!.getPixel(0, 0))
+        assertReleased()
+    }
+
+    @Test fun aVideoDarkThroughoutKeepsItsFirstFrame() {
+        probe.full = { frame(640, 360, Color.rgb(12, 12, 12)) }
+        probe.later = { frame(640, 360, Color.BLACK) }
+        assertEquals(Color.rgb(12, 12, 12), viewer()!!.getPixel(0, 0))
+    }
+
+    @Test fun aBlackVideoShorterThanASecondKeepsItsFirstFrame() {
+        probe.full = { frame(640, 360, Color.BLACK) }
+        probe.later = { null }
+        val bitmap = viewer()!!
+        assertEquals(160 to 90, bitmap.width to bitmap.height)
+    }
+
+    @Test fun aFailureAtOneSecondKeepsTheFirstFrame() {
+        probe.full = { frame(640, 360, Color.BLACK) }
+        probe.later = { throw IllegalStateException() }
+        val bitmap = viewer()!!
+        assertEquals(160 to 90, bitmap.width to bitmap.height)
     }
 }

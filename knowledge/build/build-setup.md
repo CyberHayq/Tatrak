@@ -70,7 +70,12 @@ missing. Each JVM has a 2 GB heap, so a run started next to emulators gets fewer
 78 s and 79 s with six. A test that writes a fixed path under `build/` must not share it with
 another test class: the JVMs get whole classes.
 A test that calls Compose's `waitForIdle()` with no screen open waits two seconds of real time for one:
-check first (`aScreenIsOpen()` in the lock tests; `FingerprintTest` went from 203 s to 36 s).
+check first (`aScreenIsOpen()` in the lock tests; `FingerprintTest` went from 203 s to 36 s). The same two
+seconds pass when the open screen has no Compose view, so `aScreenIsOpen()` looks for one.
+
+Before a check that something did not happen, use `untilQuiet { … }` (`ui/Quiet.kt`), not a fixed pause: it ends when no
+thread of the app works and the queues of `Dispatchers.IO` and `Default` have passed. It does not see a timer that
+has not fired or a task a test holds back; a check whose wrong pass would hide an open lock keeps its full pause.
 
 # Signed release APK
 

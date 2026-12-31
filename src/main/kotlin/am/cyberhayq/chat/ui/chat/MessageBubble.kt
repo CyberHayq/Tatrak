@@ -254,6 +254,8 @@ fun MessageRow(
     selectProgress: () -> Float = { if (selecting) 1f else 0f },
     /** Long press on a reaction chip (the message and the chip's emoji): the "who reacted" sheet. Null: the chips have no long press. */
     onReactors: ((MessageItem, String) -> Unit)? = null,
+    /** "Quote" on a selected part of the text. */
+    onQuote: (MessageItem, String) -> Unit = { _, _ -> },
 ) {
     ReportComposition(item.key)
     val scope = rememberCoroutineScope()
@@ -403,7 +405,8 @@ fun MessageRow(
             }
             val open = primaryAction(item, actions)
             val menuMessage = LocalMenuMessage.current
-            CompositionLocalProvider(LocalChipPress provides chipPress, LocalTextSelectable provides textSelectable) {
+            val quote: ((String) -> Unit)? = if (textSelectable && item.actions.canReply) { { onQuote(item, it) } } else null
+            CompositionLocalProvider(LocalChipPress provides chipPress, LocalTextSelectable provides textSelectable, LocalQuotePart provides quote) {
             Bubble(
                 item = item,
                 actions = actions,

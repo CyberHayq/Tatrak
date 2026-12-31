@@ -1123,7 +1123,7 @@ public class FileBackend {
         final var metadataRetriever = new MediaMetadataRetriever();
         try {
             metadataRetriever.setDataSource(mXmppConnectionService, uri);
-            final Bitmap frame = metadataRetriever.getFrameAtTime(0);
+            final Bitmap frame = firstVisibleFrame(metadataRetriever);
             return frame == null ? blackVideoPreview(size) : cropCenterSquare(frame, size);
         } catch (Exception e) {
             return blackVideoPreview(size);
@@ -1138,13 +1138,41 @@ public class FileBackend {
         return frame;
     }
 
+    // Tatrak: a video that starts black shows the frame at one second instead, unless that is black too.
+    private static Bitmap firstVisibleFrame(final MediaMetadataRetriever retriever) {
+        final Bitmap first = retriever.getFrameAtTime(0);
+        if (first == null || !isBlack(first)) {
+            return first;
+        }
+        try {
+            final Bitmap later = retriever.getFrameAtTime(1_000_000);
+            return later == null || isBlack(later) ? first : later;
+        } catch (final RuntimeException e) {
+            return first;
+        }
+    }
+
+    // Tatrak: ffmpeg's blackframe: 98 % of the points darker than 32 on the video scale, 19 of 255 here.
+    private static boolean isBlack(final Bitmap frame) {
+        final int side = 32;
+        final int[] points = new int[side * side];
+        Bitmap.createScaledBitmap(frame, side, side, true).getPixels(points, 0, side, 0, 0, side, side);
+        int dark = 0;
+        for (final int point : points) {
+            if (Color.red(point) * 0.299 + Color.green(point) * 0.587 + Color.blue(point) * 0.114 < 19) {
+                dark++;
+            }
+        }
+        return dark >= points.length * 0.98;
+    }
+
     // Tatrak: both the viewer and thumbnails must close the reader even if setup fails.
     public static Bitmap getFirstVideoFrame(final File file) throws IOException {
         try (final var source = am.cyberhayq.chat.storage.media.EncryptedMediaStore.get().dataSource(file)) {
             final var retriever = new MediaMetadataRetriever();
             try {
                 retriever.setDataSource(source);
-                return retriever.getFrameAtTime(0);
+                return firstVisibleFrame(retriever);
             } finally {
                 releaseQuietly(retriever);
             }

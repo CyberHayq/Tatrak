@@ -14,18 +14,23 @@ import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
 import androidx.annotation.ColorInt
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.ParagraphStyle
@@ -45,6 +50,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.gultsch.common.Linkify
 import eu.siacs.conversations.Config
+import eu.siacs.conversations.R
 import eu.siacs.conversations.entities.Message
 import eu.siacs.conversations.utils.Emoticons
 import eu.siacs.conversations.utils.ImStyleParser
@@ -258,6 +264,9 @@ private fun TypefaceSpan.toFontFamily(): FontFamily =
 /** The row's message is selected: a long press on its text selects part of it (Telegram: `checkTextSelection` on a checked cell). */
 internal val LocalTextSelectable = compositionLocalOf { false }
 
+/** Replies with the selected part of the row's message; null: it cannot be replied to. */
+internal val LocalQuotePart = compositionLocalOf<((String) -> Unit)?> { null }
+
 /** Message body text with quote bars drawn next to [QUOTE_TAG] paragraphs. */
 @Composable
 fun MessageText(
@@ -270,7 +279,20 @@ fun MessageText(
     if (LocalTextSelectable.current) {
         // a link's click handler takes the press ahead of the selection; links do not open while selecting anyway
         val plain = remember(text) { text.mapAnnotations { r -> (r.item as? LinkAnnotation)?.let { AnnotatedString.Range(it.styles?.style ?: SpanStyle(), r.start, r.end) } ?: r } }
-        SelectionContainer(modifier) { QuotedText(plain, style, quoteColor, Modifier, onTextLayout) }
+        val selection = rememberSelectionState()
+        val quote by rememberUpdatedState(LocalQuotePart.current)
+        val label = stringResource(R.string.quote)
+        // the system selection toolbar, after Copy / Select all
+        val menu = Modifier.appendTextContextMenuComponents {
+            val quotePart = quote ?: return@appendTextContextMenuComponents
+            separator()
+            item(key = LocalQuotePart, label = label) {
+                val part = selection.selectedTexts.joinToString("\n") { it.text }.trim()
+                close()
+                if (part.isNotEmpty()) quotePart(part)
+            }
+        }
+        SelectionContainer(selection, modifier.then(menu)) { QuotedText(plain, style, quoteColor, Modifier, onTextLayout) }
     } else {
         QuotedText(text, style, quoteColor, modifier, onTextLayout)
     }

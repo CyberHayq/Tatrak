@@ -1390,9 +1390,16 @@ object ChatSnapshot {
                 } else {
                     parent.bodyWithoutReplyFallback
                 }
+            val held =
+                when {
+                    parent.type == Message.TYPE_RETRACTED || parent.type == Message.TYPE_HIDDEN ||
+                        parent.encryption == Message.ENCRYPTION_PGP || parent.isGeoUri -> null
+                    isAttachment(parent) -> parent.caption
+                    else -> text
+                }
             return ReplyHeader(
                 name,
-                text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty(),
+                held?.let { quotedPart(message, reply, it) } ?: text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty(),
                 UIHelper.getColorForName(name),
                 parent.uuid,
                 hasReplyThumbnail(parent),
@@ -1741,6 +1748,19 @@ internal fun replyQuote(context: Context, message: Message): String =
  */
 internal fun replyId(parent: Message, group: Boolean): String? =
     if (group && !parent.isPrivateMessage) parent.serverMsgId else parent.messageId
+
+/**
+ * The first line of the part of a message that [message] quotes; null when it quotes all of [held], the text of that message,
+ * or words [held] does not have: the quote is the sender's own text and could claim anything.
+ */
+internal fun quotedPart(message: Message, reply: ReplyTo, held: String): String? {
+    val body = message.body ?: return null
+    // styling marks are not in the selected text, and quoting changes spaces and ">"
+    fun String.bare() = filterNot { it.isWhitespace() || it in ">*_~`" }
+    val quote = body.removeSuffix(reply.stripFallback(body)).bare()
+    val whole = held.bare()
+    return if (quote.isEmpty() || quote == whole || quote !in whole) null else fallbackQuote(message, reply)
+}
 
 /** The first quoted line of the XEP-0428 fallback, without its "> " markers. */
 internal fun fallbackQuote(message: Message, reply: ReplyTo): String {

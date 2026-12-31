@@ -1707,6 +1707,55 @@ class ReviewFlowsTest {
         assertEquals(null, model(chat).reply)
     }
 
+    /** Issue #35: the reply carries only the selected part, and still names the message it answers. */
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
+    fun aPartOfAMessageIsQuoted() {
+        val (chat, first) = twoChats()
+        val asked = Message(first, "Hello\nbe there \uD83D\uDE00 at six\nor later\nbye", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply { counterpart = peer; remoteMsgId = "r1" }
+        first.add(asked)
+        chat.quote(asked.uuid, "\uD83D\uDE00 at six\nor later")
+        assertEquals("\uD83D\uDE00 at six\nor later", model(chat).reply?.text)
+        typeInto(chat, "ok")
+        chat.send()
+        idle()
+        val sent = service.sent.single()
+        assertEquals("> \uD83D\uDE00 at six\n> or later\nok", sent.body)
+        assertEquals("r1", sent.replyTo?.id)
+        assertEquals("ok", sent.bodyWithoutReplyFallback)
+        assertEquals(null, model(chat).reply)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
+    fun aPartOfACaptionIsQuoted() {
+        val (chat, first) = twoChats()
+        val photo = Message(first, "", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply {
+            counterpart = peer; remoteMsgId = "r1"; type = Message.TYPE_FILE; caption = "the lake at dawn"
+        }
+        first.add(photo)
+        chat.quote(photo.uuid, "at dawn")
+        typeInto(chat, "nice")
+        chat.send()
+        idle()
+        assertEquals("> at dawn\nnice", service.sent.single().body)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp")
+    fun aPartOfAMessageDeletedMeanwhileIsNotSent() {
+        val (chat, first) = twoChats()
+        val asked = Message(first, "Hello there", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply { counterpart = peer; remoteMsgId = "r1" }
+        first.add(asked)
+        chat.quote(asked.uuid, "there")
+        typeInto(chat, "ok")
+        asked.type = Message.TYPE_RETRACTED
+        chat.send()
+        idle()
+        assertEquals("ok", service.sent.single().body)
+        assertEquals(null, service.sent.single().replyTo)
+    }
+
     /** As before: files picked during an edit go alone, the edit stays open. */
     @Test
     @Config(qualifiers = "w1100dp-h760dp", shadows = [UploadSizeChecks::class])

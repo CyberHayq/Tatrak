@@ -1635,10 +1635,14 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     private fun message(uuid: String): Message? = conversation?.findMessageOrChild(uuid)
 
-    override fun reply(uuid: String) {
+    override fun reply(uuid: String) = replyWith(uuid) { replyQuote(requireContext(), it) }
+
+    override fun quote(uuid: String, text: String) = replyWith(uuid) { text }
+
+    private fun replyWith(uuid: String, quoted: (Message) -> String) {
         val c = conversation ?: return
         val message = message(uuid) ?: return
-        val quote = replyQuote(requireContext(), message)
+        val quote = quoted(message)
         if (quote.isEmpty()) return
         // a private message is answered privately: received, to its sender; sent, to its recipient (the snapshot offers
         // Reply only with that full JID)

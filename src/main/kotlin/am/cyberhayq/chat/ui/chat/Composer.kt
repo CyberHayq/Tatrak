@@ -226,6 +226,8 @@ fun Composer(
     onScheduled: () -> Unit = {},
     /** Opened by a long press on the send button; the caller draws the [SendMenu]. */
     sendMenu: SendMenuState,
+    /** Each new value opens the keyboard. */
+    typeRequest: Int = 0,
 ) {
     val unencrypted = stringResource(R.string.send_unencrypted_message)
     @Suppress("NAME_SHADOWING")
@@ -269,6 +271,13 @@ fun Composer(
     // a private message is text only: the attach panel is never shown, also in the frame before it is closed
     val shown = (if (panel != KeyboardPanel.NONE) panel else leaving).takeUnless { privateTo != null && it == KeyboardPanel.ATTACH } ?: KeyboardPanel.NONE
     val panelShown = shown != KeyboardPanel.NONE && !recActive && composer.canWrite && !composer.requiresClassic
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(typeRequest) {
+        if (typeRequest == 0 || recActive || !composer.canWrite || composer.requiresClassic) return@LaunchedEffect
+        onPanel(KeyboardPanel.NONE)
+        focus.requestFocus()
+        keyboard?.show()
+    }
     val panelPx = if (keyboardPx > 0) keyboardPx else with(density) { 280.dp.roundToPx() }
     val panelHeight = with(density) { panelPx.toDp() }
     // at once also under a held mic (a composer that moves counts as a slide of the finger) and in a private message
@@ -1405,7 +1414,7 @@ internal fun ContextPanel(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text,
+                text.replace('\n', ' '), // else the one line shown is cut as wide as the first
                 color = colors.onSurface,
                 fontSize = 14.sp,
                 maxLines = 1,

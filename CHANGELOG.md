@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Chats
+- Quote a part of a message: select the message, hold its text, pick the words and tap "Quote". The reply still leads to the message.
+- A video that starts black shows a later picture as its preview.
+
 ### Backups and connection
 - A backup is written to its file piece by piece, so its size, media included, no longer depends on the phone's memory.
   The format is the same.

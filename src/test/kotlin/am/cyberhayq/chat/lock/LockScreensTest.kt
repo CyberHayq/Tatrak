@@ -11,6 +11,7 @@ import android.Manifest
 import android.content.ContextWrapper
 import androidx.activity.result.ActivityResultLauncher
 import com.google.common.util.concurrent.SettableFuture
+import eu.siacs.conversations.ui.untilQuiet
 import java.util.concurrent.CountDownLatch
 import eu.siacs.conversations.utils.BackupFile
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -479,7 +480,7 @@ class LockScreensTest {
     /** Some frames: the messages are laid out and the chat slides in. */
     private fun settle() {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
-        compose.waitForIdle()
+        if (aScreenIsOpen()) compose.waitForIdle()
         idle()
     }
 
@@ -494,7 +495,7 @@ class LockScreensTest {
 
     /** Long enough for a read marker that must not leave. */
     private fun assertNotRead() {
-        repeat(30) { Thread.sleep(10); settle() }
+        untilQuiet { settle() }
         assertEquals("read markers", emptyList<String>(), service.readMarkers)
     }
 
@@ -631,11 +632,11 @@ class LockScreensTest {
         back(first)
         assertEquals("seen under the lock", 0, passwordQuestions().size)
         lockedThrough(first, ImportBackupActivity::class.java, then) {
-            repeat(30) { Thread.sleep(10); idle() } // the file is read on another thread
+            untilQuiet { idle() } // the file is read on another thread
             assertEquals("seen under the lock", 0, passwordQuestions().size)
         }
         waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         val question = passwordQuestions().single()
         assertTrue(question.findViewById<TextView>(R.id.explain).text.contains(ACCOUNT))
     }
@@ -666,7 +667,7 @@ class LockScreensTest {
             read()
         }
         waitFor("the file's password question") { passwordQuestions().any { it.of(screen.get()) } }
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         val question = passwordQuestions().single() as AlertDialog // none of the screen that is gone
         assertTrue(question.of(screen.get()))
         question.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
@@ -677,7 +678,7 @@ class LockScreensTest {
     @Test fun aBackupPickedUnderTheLockIsReadAfterUnlocking() {
         pin("autoLockSeconds" to 0, "pickerReturn" to "always")
         val screen = backupPicked()
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         assertEquals("read under the lock", emptyList<Dialog>(), ShadowDialog.getShownDialogs())
         unlock(lockOver(screen), screen)
         waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
@@ -704,7 +705,7 @@ class LockScreensTest {
 
     private fun onlyTheSecondIsAskedFor(screen: ActivityController<ImportBackupActivity>) {
         waitFor("the file's password question") { passwordQuestions().any { it.of(screen.get()) } }
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         val question = passwordQuestions().single()
         assertTrue(question.of(screen.get()))
         assertTrue(question.findViewById<TextView>(R.id.explain).text.contains("bob@example.com"))
@@ -716,7 +717,7 @@ class LockScreensTest {
         val (screen, read) = twoFiles(Intent(Intent.ACTION_VIEW, Uri.fromFile(broken)))
         try {
             read[0]()
-            repeat(30) { Thread.sleep(10); idle() }
+            untilQuiet { idle() }
             assertNull("about a file no longer wanted", screen.get().snackbar)
             screen.recreate()
         } finally {
@@ -746,7 +747,7 @@ class LockScreensTest {
 
     @Test fun aBackupReadWhileThePickerIsOpenIsStillAskedForWhenNothingIsPicked() {
         readUnderThePicker(null)
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         assertTrue(passwordQuestions().single().findViewById<TextView>(R.id.explain).text.contains(ACCOUNT))
     }
 
@@ -784,16 +785,16 @@ class LockScreensTest {
         val screen = open(ImportBackupActivity::class.java, file)
         leave(screen)
         read()
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         assertEquals("over another app or the lock", emptyList<Dialog>(), ShadowDialog.getShownDialogs().filter { it.isShowing })
         later(61)
         back(screen)
         lockedThrough(screen, ImportBackupActivity::class.java, Then.SAME) {
-            repeat(30) { Thread.sleep(10); idle() }
+            untilQuiet { idle() }
             assertEquals("seen under the lock", 0, passwordQuestions().size)
         }
         waitFor("the file's password question") { passwordQuestions().isNotEmpty() }
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         assertEquals(1, passwordQuestions().size)
     }
 
@@ -809,7 +810,7 @@ class LockScreensTest {
         val screen = restoreEnded(WorkInfo.State.FAILED, result, then)
         waitFor("the result") { screen.get().snackbar == string("unable_to_decrypt_backup") }
         screen.recreate()
-        repeat(30) { Thread.sleep(10); idle() }
+        untilQuiet { idle() }
         assertNull("told again", screen.get().snackbar)
     }
 
@@ -837,7 +838,7 @@ class LockScreensTest {
         screen.resume()
         idle()
         return lockedThrough(screen, ImportBackupActivity::class.java, then) { current ->
-            repeat(30) { Thread.sleep(10); idle() }
+            untilQuiet { idle() }
             nothingSaid(current)
         }
     }
@@ -1924,7 +1925,7 @@ class LockScreensTest {
         val lock = lockOver(screen)
         type(CODE)
         leave(lock)
-        repeat(200) { Thread.sleep(10); idle() } // the attempt ends in the background
+        untilQuiet(2000) { idle() } // the attempt ends in the background
         back(lock)
         settle()
         if (lock.get().isFinishing) throw AssertionError("the test needs the lock to be still there")
@@ -1944,7 +1945,7 @@ class LockScreensTest {
         key("1").assertDoesNotExist()
         later(31)
         waitFor("the keys") { compose.mainClock.advanceTimeBy(200); settle(); compose.onAllNodes(hasText("1") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
-        repeat(50) { Thread.sleep(10); settle() } // the end is stored on another thread
+        untilQuiet(500) { settle() } // the end is stored on another thread
         val restarted = PlannedLockFile(PlannedLockFile.folder(app), { 1_000 }, { 2 })
         assertEquals("the pause after the restart", 0L, restarted.pinPauseMs)
     }

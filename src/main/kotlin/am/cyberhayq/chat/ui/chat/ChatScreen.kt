@@ -225,6 +225,9 @@ interface ChatActions {
 
     fun reply(uuid: String)
 
+    /** Reply to [uuid] with only [text], the part of it that was selected. */
+    fun quote(uuid: String, text: String) {}
+
     /** The message [uuid] answers is not loaded: load older history until it is, then show it. */
     fun openReply(uuid: String) {}
 
@@ -515,6 +518,8 @@ fun ChatScreen(
     // vanished keys go from the saved selection too, so they neither block the menu nor come back selected
     LaunchedEffect(selected) { if (state.items.isNotEmpty() && selected.size != selection.size) selection = selected.map { it.key } }
     BackHandler(enabled = selecting) { selection = emptyList() }
+    // parts of messages quoted so far: each one opens the keyboard (Telegram). Not saved: a rotation does not open it again
+    var quotes by remember { mutableIntStateOf(0) }
     BlockSwipeBack(selecting)
     val uriHandler = remember(actions) {
         object : UriHandler {
@@ -579,6 +584,11 @@ fun ChatScreen(
                             state, actions, voice, focus, onFocused, seenMentions,
                             selection = remember(selected) { selected.map { it.key } },
                             onSelectionChange = { if (!preview) selection = it },
+                            onQuote = { item, text ->
+                                actions.quote(item.key, text)
+                                selection = emptyList()
+                                quotes++
+                            },
                             onMenu = { item, bubble ->
                                 if (selecting || preview) Unit
                                 // a call record's only action is the call back, and that asks for confirmation itself (RtpCallStarter)
@@ -613,6 +623,7 @@ fun ChatScreen(
                             scheduled = state.scheduled,
                             onScheduled = { scheduledOpen = true },
                             sendMenu = sendMenu,
+                            typeRequest = quotes,
                         )
                     }
                 }
@@ -993,6 +1004,7 @@ private fun MessageList(
     /** Selected message keys, newest first. */
     selection: List<String>,
     onSelectionChange: (List<String>) -> Unit,
+    onQuote: (MessageItem, String) -> Unit,
     onMenu: (MessageItem, LayoutCoordinates?) -> Unit,
     /** Long press on a reaction chip; null (the preview): the chips have none. */
     onReactors: ((MessageItem, String) -> Unit)?,
@@ -1148,6 +1160,7 @@ private fun MessageList(
                                 checks = checks || selection.isNotEmpty(),
                                 selectProgress = selectProgress,
                                 onReactors = onReactors,
+                                onQuote = onQuote,
                             )
                         is DateItem -> DateChip(item.day, Modifier.animateItem().padding(vertical = 6.dp))
                         is UnreadItem -> UnreadDivider(Modifier.animateItem())

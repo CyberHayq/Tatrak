@@ -2848,13 +2848,7 @@ class BlogHistoryTest {
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     /** Lets writes and reads in flight finish before a check that something did not happen. */
-    private fun settle() {
-        val end = System.nanoTime() + 300 * 1_000_000L
-        while (System.nanoTime() < end) {
-            compose.waitForIdle()
-            Thread.sleep(10)
-        }
-    }
+    private fun settle() = untilQuiet { compose.waitForIdle() }
 
     /** Idles the UI until [done] or three seconds; false when it timed out, so a missing result fails as an assertion. */
     private fun eventually(done: () -> Boolean): Boolean {

@@ -1265,13 +1265,7 @@ class BlogReadMarkersTest {
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     /** Lets writes and reads in flight finish before a check that something did not happen. */
-    private fun settle() {
-        val end = System.nanoTime() + QUIET * 1_000_000
-        while (System.nanoTime() < end) {
-            compose.waitForIdle()
-            Thread.sleep(10)
-        }
-    }
+    private fun settle() = untilQuiet { compose.waitForIdle() }
 
     /** Idles the UI until [done] or [timeoutMs]; false when it timed out, so a missing result fails as an assertion. */
     private fun eventually(timeoutMs: Long = 3_000, done: () -> Boolean): Boolean {
@@ -1285,9 +1279,6 @@ class BlogReadMarkersTest {
     }
 
     private companion object {
-        /** How long a negative check waits for work that must not happen. */
-        const val QUIET = 300L
-
         /** The card the timer tests watch: early in the list, so the next card can be scrolled to the top. */
         const val T = 3
     }

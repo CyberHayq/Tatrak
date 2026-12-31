@@ -5,6 +5,10 @@ import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.ui.platform.AbstractComposeView
+import androidx.core.view.children
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import eu.siacs.conversations.services.XmppConnectionService
@@ -165,5 +169,8 @@ internal object TestPin {
     }
 }
 
-/** Without one, Compose's waitForIdle waits two seconds of real time for a screen to appear. */
-internal fun aScreenIsOpen() = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).isNotEmpty()
+/** One that Compose draws; without it, Compose's waitForIdle waits two seconds of real time for it to appear. */
+internal fun aScreenIsOpen() = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+    .any { activity -> activity.window.decorView.hasCompose() }
+
+private fun View.hasCompose(): Boolean = this is AbstractComposeView || this is ViewGroup && children.any { it.hasCompose() }
