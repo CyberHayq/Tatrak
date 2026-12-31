@@ -3,4 +3,10 @@
     <string name="tatrak_reaction_notifications">Реакции</string>
     <string name="tatrak_reaction_notifications_summary">Уведомлять, когда на ваше сообщение реагируют</string>
     <string name="tatrak_reaction_to_your_message">%1$s на ваше сообщение «%2$s»</string>
+    <plurals name="tatrak_x_reactions">
+        <item quantity="one">%d реакция</item>
+        <item quantity="few">%d реакции</item>
+        <item quantity="many">%d реакций</item>
+        <item quantity="other">%d реакций</item>
+    </plurals>
 </resources>

@@ -3,4 +3,8 @@
     <string name="tatrak_reaction_notifications">Արձագանքներ</string>
     <string name="tatrak_reaction_notifications_summary">Ծանուցել, երբ արձագանքում են ձեր հաղորդագրութեանը</string>
     <string name="tatrak_reaction_to_your_message">%1$s ձեր «%2$s» հաղորդագրութեանը</string>
+    <plurals name="tatrak_x_reactions">
+        <item quantity="one">%d արձագանք</item>
+        <item quantity="other">%d արձագանք</item>
+    </plurals>
 </resources>

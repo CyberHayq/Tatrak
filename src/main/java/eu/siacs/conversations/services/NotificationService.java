@@ -1591,20 +1591,28 @@ public class NotificationService {
         setNotificationColor(builder);
     }
 
-    // Tatrak: the number shown in place of the text leaves out the user's own replies from the notification
-    private static int received(final List<Message> messages) {
-        final long count =
-                messages.stream().filter(m -> m.getStatus() == Message.STATUS_RECEIVED).count();
-        return Math.max(1, (int) count);
+    // Tatrak: the numbers shown in place of the text: messages without the user's own replies, and reactions
+    private String received(final List<Message> messages) {
+        final int reactions =
+                (int) messages.stream().filter(ReactionNotifications::isReaction).count();
+        final int count =
+                (int) messages.stream().filter(m -> m.getStatus() == Message.STATUS_RECEIVED).count()
+                        - reactions;
+        final var texts = tatrakLanguage().getResources();
+        final String reacted =
+                texts.getQuantityString(R.plurals.tatrak_x_reactions, reactions, reactions);
+        if (reactions > 0 && count == 0) {
+            return reacted;
+        }
+        final int shown = Math.max(1, count);
+        final String received = texts.getQuantityString(R.plurals.x_messages, shown, shown);
+        return reactions == 0 ? received : received + ", " + reacted;
     }
 
     // Tatrak: the group's summary when notifications show no names
     private Builder buildNamelessSummary(final boolean notify) {
-        final int count = notifications.values().stream().mapToInt(NotificationService::received).sum();
         final String text =
-                tatrakLanguage()
-                        .getResources()
-                        .getQuantityString(R.plurals.x_messages, count, count);
+                received(ImmutableList.copyOf(Iterables.concat(notifications.values())));
         return new NotificationCompat.Builder(
                         mXmppConnectionService,
                         notify ? MESSAGES_NOTIFICATION_CHANNEL : "silent_messages")
@@ -1644,15 +1652,7 @@ public class NotificationService {
             final String name = conversation.getName().toString();
             SpannableString styledString;
             if (!allowed.text) { // Tatrak
-                int count = received(messages);
-                styledString =
-                        new SpannableString(
-                                name
-                                        + ": "
-                                        + tatrakLanguage()
-                                                .getResources()
-                                                .getQuantityString(
-                                                        R.plurals.x_messages, count, count));
+                styledString = new SpannableString(name + ": " + received(messages));
                 styledString.setSpan(new StyleSpan(Typeface.BOLD), 0, name.length(), 0);
                 style.addLine(styledString);
             } else {
@@ -1717,11 +1717,7 @@ public class NotificationService {
             notificationBuilder.setSubText(tatrakLanguage().getString(R.string.tatrak_lock_not_sent));
         }
         if (hidesText) {
-            int count = received(messages);
-            notificationBuilder.setContentText(
-                    tatrakLanguage()
-                            .getResources()
-                            .getQuantityString(R.plurals.x_messages, count, count));
+            notificationBuilder.setContentText(received(messages));
         } else {
             final Message message;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P

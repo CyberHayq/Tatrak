@@ -5,4 +5,9 @@
     <string name="tatrak_reaction_notifications_summary">Notify when someone reacts to your message</string>
     <!-- 1: the emoji, 2: the start of the message or its kind (photo, file) -->
     <string name="tatrak_reaction_to_your_message">%1$s to your message \"%2$s\"</string>
+    <!-- a notification that hides the text; alone or after "2 messages, " -->
+    <plurals name="tatrak_x_reactions">
+        <item quantity="one">%d reaction</item>
+        <item quantity="other">%d reactions</item>
+    </plurals>
 </resources>

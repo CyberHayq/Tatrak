@@ -8,6 +8,7 @@
   notifications", and your setting carries over. "Name only" now has the reply and mark-as-read buttons.
 - Notifications without the message text count the messages you received; your own quick replies are left out.
 - A message that arrives while your quick reply is being sent stays unread when you dismiss the notification.
+- Notifications without the message text say "1 reaction" for a reaction, not "1 message" (issue #36).
 - The unread count of a chat leaves out your own quick reply.
 - A chat's notification goes when only your own quick reply is left in it.
 

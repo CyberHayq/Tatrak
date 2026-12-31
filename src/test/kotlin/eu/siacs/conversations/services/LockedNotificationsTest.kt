@@ -36,6 +36,7 @@ import eu.siacs.conversations.entities.Account
 import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.Conversation
 import eu.siacs.conversations.entities.Message
+import eu.siacs.conversations.entities.Reaction
 import eu.siacs.conversations.entities.MucOptions
 import eu.siacs.conversations.entities.RtpSessionStatus
 import eu.siacs.conversations.persistance.DatabaseBackend
@@ -432,6 +433,22 @@ class LockedNotificationsTest {
         choose("none")
         reply(chat)
         assertTrue("the summary without names: ${content(summary())}", "3 messages" in content(summary()))
+    }
+
+    /** Issue #36: with the text hidden, a reaction is counted as one and not as a message. */
+    @Test fun hiddenTextTellsReactionsFromMessages() {
+        val other = service.chat(service.a, Jid.of("other@example.com"))
+        fun summary() = content(all().single { it.channelId in MESSAGES && it.flags and Notification.FLAG_GROUP_SUMMARY != 0 })
+        choose("name")
+        react()
+        assertTrue("a reaction: ${content(chats().single())}", "1 reaction" in content(chats().single()))
+        repeat(2) { receive() }
+        assertTrue("both: ${content(chats().single())}", "2 messages, 1 reaction" in content(chats().single()))
+        react(other)
+        assertTrue("the summary by name: ${summary()}", summary().any { it.endsWith(": 2 messages, 1 reaction") } && summary().any { it.endsWith(": 1 reaction") })
+        choose("none")
+        service.notificationService.updateNotification()
+        assertTrue("the summary without names: ${summary()}", "2 messages, 2 reactions" in summary())
     }
 
     @Test fun namelessGroupChat() {

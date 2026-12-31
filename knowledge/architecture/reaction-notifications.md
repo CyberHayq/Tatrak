@@ -80,6 +80,9 @@ each one), are:
 - A message that is removed (moderation, deletion) takes the reaction notifications quoting it, through
   `NotificationService.clear(Message)`.
 
+- When notifications hide the text, reactions are counted apart from messages: "1 reaction", "2 messages, 1 reaction"
+  (`NotificationService.received`; public issue #36, 2026-12-31). The emoji and the message stay hidden.
+
 ## How the notification is built
 
 Each notification is a `Message` that is never stored: its body is the text above, its counterpart the
