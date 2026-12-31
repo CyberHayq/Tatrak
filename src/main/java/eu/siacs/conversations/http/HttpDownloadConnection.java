@@ -387,6 +387,7 @@ public class HttpDownloadConnection implements Transferable {
             } else {
                 changeStatus(STATUS_OFFER);
                 HttpDownloadConnection.this.acceptedAutomatically = false;
+                if (interactive) return; // Tatrak: the user knows the message, the chat offers the file
                 HttpDownloadConnection.this
                         .mXmppConnectionService
                         .getNotificationService()

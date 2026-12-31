@@ -8,9 +8,14 @@ import android.os.Looper
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import eu.siacs.conversations.R
+import eu.siacs.conversations.entities.Contact
 import eu.siacs.conversations.entities.Message
+import eu.siacs.conversations.entities.Transferable
 import eu.siacs.conversations.http.HttpConnectionManager
+import eu.siacs.conversations.persistance.DatabaseBackend
+import eu.siacs.conversations.services.DownloadOfferNoticeTest
 import eu.siacs.conversations.services.MemorizingTrustManager
+import eu.siacs.conversations.services.NotificationService
 import eu.siacs.conversations.xmpp.Jid
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -38,7 +43,7 @@ import org.robolectric.shadows.ShadowDialog
 @Config(
     application = ReviewFlowsTest.TestApp::class,
     sdk = [35],
-    shadows = [ReviewFlowsTest.NoAxolotlStore::class, SavedMessagesFlowsTest.NoPush::class],
+    shadows = [ReviewFlowsTest.NoAxolotlStore::class, SavedMessagesFlowsTest.NoPush::class, DownloadOfferNoticeTest.NoMessageRows::class],
 )
 class DownloadWithoutTlsTest {
     private lateinit var controller: ActivityController<ReviewFlowsTest.Host>
@@ -50,6 +55,7 @@ class DownloadWithoutTlsTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val service = ReviewFlowsTest.TestService(app)
         ReviewFlowsTest.Host.service = service
+        service.databaseBackend = DatabaseBackend.isolated(app, "unused", ByteArray(0))
         JvmDurable.install()
         EncryptedMediaStore.install(EncryptedMediaStore(app.filesDir, app.cacheDir, object : EncryptedMediaStore.KeySource {
             override fun generation() = GENERATION
@@ -130,6 +136,27 @@ class DownloadWithoutTlsTest {
         assertEquals(true, message.treatAsDownloadable())
         service.httpConnectionManager.createNewDownloadConnection(received("https://127.0.0.1:${server.localPort}/photo.jpg"))
         assertEquals("with TLS", true, fetched())
+    }
+
+    /** The user knows the message: a server that answers late and names a big file makes no news of it. */
+    @Test
+    fun aBigFileTheUserAskedForIsNoNews() {
+        val service = checkNotNull(ReviewFlowsTest.Host.service)
+        val chat = service.chat(service.a, Jid.of("friend@example.com"))
+        chat.contact.setOption(Contact.Options.IN_ROSTER)
+        val message = Message(chat, "http://127.0.0.1:${server.localPort}/photo.jpg", Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED)
+            .apply { setOob(true) }
+        chat.add(message)
+        service.httpConnectionManager.createNewDownloadConnection(message, true)
+        server.accept().use {
+            it.getInputStream().bufferedReader().run { while (readLine().isNotEmpty()) Unit }
+            it.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 1048576\r\n\r\n".toByteArray())
+        }
+        untilQuiet(3000) { idle() }
+        assertEquals("the chat offers it", Transferable.STATUS_OFFER, message.transferable?.status)
+        val stack = NotificationService::class.java.getDeclaredField("notifications").apply { isAccessible = true }
+            .get(service.notificationService) as Map<*, *>
+        assertEquals(emptyMap<Any, Any>(), stack)
     }
 
     /** Tor protects the way to an onion host; an unreadable link is the downloader's to refuse. */

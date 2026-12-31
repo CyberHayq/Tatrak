@@ -17,6 +17,8 @@
   only "Once".
 - A received file whose link is `http://` (no TLS) is no longer downloaded by itself: a tap asks first. A download that starts over
   HTTPS does not follow a redirect to plain HTTP. `.onion` links download as before, through Tor.
+- The notification about a received file offers Download also when the sender gave the file's size. A file you chose to download
+  no longer comes back as a new notification when it turns out to be large.
 - The TLS library, Conscrypt, is updated to 2.10.0.
 
 ### Interface
