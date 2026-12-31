@@ -81,6 +81,7 @@ def media():
             out.write(data)
     server = ThreadingHTTPServer((HOST, 8443), partial(SimpleHTTPRequestHandler, directory="/tmp/media"))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain("/tmp/x.crt", "/tmp/x.key")
     server.socket = context.wrap_socket(server.socket, server_side=True)
     server.log_message = lambda *args: None
