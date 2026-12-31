@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.theme
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -59,8 +60,11 @@ object FloatingBars {
     fun set(context: Context, on: Boolean) =
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, on).apply()
 
-    @Composable fun remember(style: TatrakStyle): Boolean =
-        effective(style, rememberPreference(KEY) { if (it.contains(KEY)) it.getBoolean(KEY, false) else null })
+    fun read(context: Context, style: TatrakStyle): Boolean = effective(style, stored(PreferenceManager.getDefaultSharedPreferences(context)))
+
+    private fun stored(preferences: SharedPreferences): Boolean? = if (preferences.contains(KEY)) preferences.getBoolean(KEY, false) else null
+
+    @Composable fun remember(style: TatrakStyle): Boolean = effective(style, rememberPreference(KEY, ::stored))
 }
 
 /** Whether the chat list's and the chat's bars float over their content, provided by [TatrakTheme]. */

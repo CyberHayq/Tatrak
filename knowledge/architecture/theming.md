@@ -64,6 +64,10 @@ sources:
   header + grouped rows into the unchanged preference pages; `MainSettingsFragment` is no
   longer used but kept for upstream merges). `AppearanceFragment`: theme mode (existing
   `theme` setting and arrays), dynamic colours, accent, app-wide wallpaper with a live preview.
+- Search in the settings (2026-12-31, issue #32): `SettingsSearch.kt` holds the matching and the list of results; `settingsSearchIndex`
+  (`SettingsHomeFragment.kt`) reads the entries from the preference screens themselves and from `appearanceRows()`, so a new setting is found
+  without a second list. A result opens its page with a target; `PreferenceList` and `AppearanceScreen` scroll to it and light it once.
+  A new row of Appearance goes into `appearanceRows()`.
 - Multiline descriptions in `PreferenceList` and Appearance use 1.3 em line height (issue #27).
 - A theme change crossfades: `ThemeFade` keeps a picture of the old screen and fades it out over the recreated one in 450 ms.
   The picture also covers the old screen until it goes: the preference is written before the recreate and redraws it, so it flashed new,

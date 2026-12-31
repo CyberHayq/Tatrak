@@ -2,6 +2,7 @@ package eu.siacs.conversations.ui.activity;
 
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout;
 import am.cyberhayq.chat.ui.settings.SettingsContentKt;
+import am.cyberhayq.chat.ui.settings.SettingsSearchKt;
 import am.cyberhayq.chat.ui.settings.ThemeFade;
 import android.app.Notification;
 import android.os.Bundle;
@@ -76,7 +77,7 @@ public class SettingsActivity extends XmppActivity {
         } else {
             // Tatrak: a row of the chat list's Settings page opens its page as the first one; an unknown value opens home
             preferenceFragment = null;
-            page = intent == null ? null : SettingsHomeFragment.page(intent.getIntExtra(EXTRA_PAGE, 0));
+            page = intent == null ? null : SettingsHomeFragment.page(intent.getIntExtra(EXTRA_PAGE, 0), intent.getStringExtra(SettingsSearchKt.SettingsSearchTarget));
         }
 
         final var fragmentManager = getSupportFragmentManager();
@@ -95,7 +96,10 @@ public class SettingsActivity extends XmppActivity {
         }
         binding.materialToolbar.setNavigationOnClickListener(
                 view -> {
-                    if (fragmentManager.getBackStackEntryCount() == 0) {
+                    // Tatrak: as the system's back, which closes an open settings search first
+                    if (getOnBackPressedDispatcher().hasEnabledCallbacks()) {
+                        getOnBackPressedDispatcher().onBackPressed();
+                    } else if (fragmentManager.getBackStackEntryCount() == 0) {
                         finish();
                     } else {
                         fragmentManager.popBackStack();

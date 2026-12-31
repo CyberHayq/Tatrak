@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,8 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,7 +74,11 @@ fun preferenceListView(fragment: PreferenceFragmentCompat, classic: View): View 
                 SettingsContent {
                     // first composed once the view lifecycle is CREATED, after onViewCreated() set the adapter
                     // shortcut: a screen replaced after the view exists gets a new adapter we do not follow; none of the pages does that
-                    fragment.preferenceScreen?.let { PreferenceList(it, fragment.listView.adapter) }
+                    fragment.preferenceScreen?.let { screen ->
+                        // the argument goes once the row is shown: a view made again (rotation, back from a page above) stays as it was
+                        val target = remember { fragment.arguments?.getString(SettingsSearchTarget) }
+                        PreferenceList(screen, fragment.listView.adapter, target = target) { fragment.arguments?.remove(SettingsSearchTarget) }
+                    }
                 }
             }
         }
@@ -91,7 +98,9 @@ private data class PreferenceRow(
     val tinted: Boolean,
     val checked: Boolean?,
     val enabled: Boolean,
-)
+) {
+    val searchTarget get() = preference.key ?: title
+}
 
 @Immutable private class Section(val title: String?, val rows: List<PreferenceRow>)
 
@@ -100,7 +109,14 @@ private data class PreferenceRow(
  * a title, summary, state or visibility, so it is the one signal to redraw.
  */
 @Composable
-fun PreferenceList(screen: PreferenceGroup, adapter: RecyclerView.Adapter<*>?, modifier: Modifier = Modifier) {
+fun PreferenceList(
+    screen: PreferenceGroup,
+    adapter: RecyclerView.Adapter<*>?,
+    modifier: Modifier = Modifier,
+    /** The row a search result opened the page at ([SettingsSearchTarget]): scrolled to and lit once, then [onTargetShown]. */
+    target: String? = null,
+    onTargetShown: () -> Unit = {},
+) {
     var version by remember { mutableIntStateOf(0) }
     DisposableEffect(adapter) {
         val observer =
@@ -115,19 +131,44 @@ fun PreferenceList(screen: PreferenceGroup, adapter: RecyclerView.Adapter<*>?, m
         onDispose { adapter?.unregisterAdapterDataObserver(observer) }
     }
     val sections = remember(screen, version) { sections(screen) }
+    val list = rememberLazyListState()
+    var searched by remember { mutableStateOf(target) }
+    val targetTop = with(LocalDensity.current) { SearchTargetTop.roundToPx() }
+    LaunchedEffect(Unit) {
+        val index = searched?.let { itemIndex(sections, it) } ?: return@LaunchedEffect
+        list.scrollToItem(index, -targetTop)
+    }
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-        LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground).navigationBarsPadding()) {
+        LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground).navigationBarsPadding(), state = list) {
             sections.forEachIndexed { index, section ->
                 if (section.title != null) item { SectionHeader(section.title) }
                 // an icon in any row keeps the titles of the section in one column
                 val iconSpace = section.rows.any { it.icon != null }
                 // stable keys: a row hidden by fragment code must not shift the saved scroll position onto another setting
-                itemsIndexed(section.rows, key = { _, row -> row.preference.key ?: row.preference.hashCode() }) { i, row -> PreferenceRowItem(row, iconSpace, divider = i != section.rows.lastIndex) }
+                itemsIndexed(section.rows, key = { _, row -> row.preference.key ?: row.preference.hashCode() }) { i, row ->
+                    val flash = Modifier.searchFlash(searched != null && row.searchTarget == searched) {
+                        searched = null
+                        onTargetShown()
+                    }
+                    PreferenceRowItem(row, iconSpace, divider = i != section.rows.lastIndex, flash)
+                }
                 if (index != sections.lastIndex) item { Spacer(Modifier.height(10.dp)) }
             }
         }
     }
+}
+
+/** The list item of [target]'s row: a section is its title, its rows and the gap before the next one. */
+private fun itemIndex(sections: List<Section>, target: String): Int? {
+    var index = 0
+    for (section in sections) {
+        if (section.title != null) index++
+        val row = section.rows.indexOfFirst { it.searchTarget == target }
+        if (row >= 0) return index + row
+        index += section.rows.size + 1
+    }
+    return null
 }
 
 /** Visible preferences only; loose top-level rows share one untitled section, a category without visible rows is left out. */
@@ -173,7 +214,7 @@ private fun SectionHeader(title: String) {
 // performClick() is the call the classic row makes: change listeners, dialogs, intents and app:fragment run as before
 @SuppressLint("RestrictedApi")
 @Composable
-private fun PreferenceRowItem(row: PreferenceRow, iconSpace: Boolean, divider: Boolean) {
+private fun PreferenceRowItem(row: PreferenceRow, iconSpace: Boolean, divider: Boolean, flash: Modifier) {
     val click = { row.preference.performClick() }
     val preference = row.preference
     // a key-less plain Preference with nothing to open (UnifiedPush's explanation) is text, not a button;
@@ -183,7 +224,7 @@ private fun PreferenceRowItem(row: PreferenceRow, iconSpace: Boolean, divider: B
         if (inert) Modifier
         else if (row.checked != null) Modifier.toggleable(row.checked, enabled = row.enabled, role = Role.Switch) { click() }
         else Modifier.clickable(enabled = row.enabled, role = Role.Button, onClick = click)
-    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surface).then(flash)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),

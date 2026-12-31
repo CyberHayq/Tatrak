@@ -26,6 +26,7 @@
 - The TLS library, Conscrypt, is updated to 2.10.0.
 
 ### Interface
+- Search in the settings: the magnifier finds a setting by its name or description, and a tap opens its page and highlights it.
 - The new chat button is lighter, closer to the accent colour, in the light and the dark theme.
 
 ### Languages

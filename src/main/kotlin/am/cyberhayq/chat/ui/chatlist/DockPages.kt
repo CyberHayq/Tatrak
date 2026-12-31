@@ -6,10 +6,14 @@ import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.common.ScrollToTopOn
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
+import am.cyberhayq.chat.ui.common.TopBarSearch
 import am.cyberhayq.chat.ui.settings.SettingsHomeScreen
 import am.cyberhayq.chat.ui.settings.SettingsRow
+import am.cyberhayq.chat.ui.settings.SettingsSearchEntry
+import am.cyberhayq.chat.ui.settings.SettingsSearchable
 import am.cyberhayq.chat.ui.theme.BarBackdrop
 import am.cyberhayq.chat.ui.theme.LocalFloatingBars
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -20,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -50,6 +56,8 @@ fun SettingsPage(
     /** The classic bar's Profile: [menuSections] above the settings, with [onToggleTheme]'s button and the version. */
     menu: List<List<SettingsRow>> = emptyList(),
     onToggleTheme: (() -> Unit)? = null,
+    /** What the bar's search finds, built from [sections]. */
+    searchIndex: (List<List<SettingsRow>>) -> List<SettingsSearchEntry> = { emptyList() },
 ) {
     var rows by remember { mutableStateOf(sections()) }
     LifecycleResumeEffect(Unit) {
@@ -58,12 +66,29 @@ fun SettingsPage(
     }
     val list = rememberLazyListState()
     ScrollToTopOn(scrollToTop, list)
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val closeSearch = { query = null }
+    BackHandler(enabled = query != null, onBack = closeSearch)
+    val focus = LocalFocusManager.current
     TatrakScaffold(
-        topBar = { TatrakTopBar(title = stringResource(R.string.title_activity_settings), onBack = null) { ThemeButton(onToggleTheme) } },
+        topBar = {
+            TatrakTopBar(
+                title = stringResource(R.string.title_activity_settings),
+                onBack = if (query == null) null else closeSearch,
+                search = query?.let { TopBarSearch(it, stringResource(R.string.search), { text -> query = text }, onDone = focus::clearFocus) },
+            ) {
+                if (query == null) {
+                    IconButton({ query = "" }) { Icon(painterResource(R.drawable.ic_search_24dp), stringResource(R.string.search)) }
+                    ThemeButton(onToggleTheme)
+                }
+            }
+        },
         bottomBar = dock,
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground),
     ) { top ->
-        SettingsHomeScreen(account?.headerRow(), onAccount, menu + rows, top = top, list = list, footer = if (menu.isEmpty()) null else appVersion())
+        SettingsSearchable(query, rows, searchIndex, top) {
+            SettingsHomeScreen(account?.headerRow(), onAccount, menu + rows, top = top, list = list, footer = if (menu.isEmpty()) null else appVersion())
+        }
     }
 }
 

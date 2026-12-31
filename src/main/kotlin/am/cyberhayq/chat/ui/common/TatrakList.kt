@@ -277,13 +277,12 @@ fun ScrollToTopOn(signal: Int, list: LazyListState) {
 
 /** The search field of a top bar's title: [TatrakTopBar]'s, and the chat list's in the floating header. */
 @Composable
-internal fun BarSearchField(search: TopBarSearch) {
-    val onBar = TatrakTheme.chatColors.onTopBar
+internal fun BarSearchField(search: TopBarSearch, onBar: Color = TatrakTheme.chatColors.onTopBar, muted: Color = TatrakTheme.chatColors.onTopBarMuted) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(search.focusRequest) { focus.requestFocus() }
     Box(contentAlignment = Alignment.CenterStart) {
         if (search.needle.isEmpty()) {
-            Text(search.hint, color = TatrakTheme.chatColors.onTopBarMuted, fontSize = 18.sp, maxLines = 1)
+            Text(search.hint, color = muted, fontSize = 18.sp, maxLines = 1)
         }
         BasicTextField(
             value = search.needle,

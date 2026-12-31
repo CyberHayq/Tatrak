@@ -15,6 +15,7 @@ import am.cyberhayq.chat.ui.chatlist.SearchOnTop
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.settings.SettingsContent
+import am.cyberhayq.chat.ui.settings.SettingsSearchTarget
 import am.cyberhayq.chat.ui.settings.settingsPage
 import am.cyberhayq.chat.ui.settings.settingsPageAnimator
 import android.animation.Animator
@@ -77,7 +78,11 @@ class AppearanceFragment : Fragment() {
                     val theme = rememberStringPreference(AppSettings.THEME) ?: getString(R.string.theme)
                     var dynamicColors by remember { mutableStateOf(settings.isDynamicColorsDesired) }
                     val style = TatrakStyle.remember()
+                    // a search result's row; the argument goes once it is shown (as preferenceListView's)
+                    val searchTarget = remember { arguments?.getString(SettingsSearchTarget)?.toIntOrNull() }
                     AppearanceScreen(
+                        searchTarget = searchTarget,
+                        onSearchTargetShown = { arguments?.remove(SettingsSearchTarget) },
                         style = style,
                         onStyle = { TatrakStyle.set(requireContext(), it); activity?.recreate() },
                         themes = themes,

@@ -63,14 +63,51 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
+
+/**
+ * What [AppearanceScreen] shows, in its order: the title of each row and section and its description, if it has one. The one
+ * list for the screen and the settings search, so the search finds what is there.
+ */
+internal fun appearanceRows(style: TatrakStyle, floatingBars: Boolean, dynamicColorsAvailable: Boolean, dynamicColors: Boolean): Map<Int, Int?> {
+    val dynamic = dynamicColorsAvailable && dynamicColors
+    return buildMap {
+        put(R.string.tatrak_appearance_style, null)
+        put(R.string.tatrak_corners, R.string.tatrak_corners_summary)
+        // dynamic colours drop the style's surfaces, so the tint would change nothing
+        if (style.isGlass && !dynamic) put(R.string.tatrak_glass_tint, null)
+        put(R.string.tatrak_floating_bars, R.string.tatrak_floating_bars_summary)
+        if (floatingBars) put(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary)
+        // the bottom bar: floating, or Slate's classic one
+        if (floatingBars || style == TatrakStyle.SLATE_SEA) put(R.string.tatrak_dock_editor, R.string.tatrak_dock_editor_summary)
+        // glass bars of either shape; the blur needs API 31 (RenderEffect), below it there is none
+        if (style.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) put(R.string.tatrak_bar_blur, null)
+        put(R.string.tatrak_new_chat_fab, R.string.tatrak_new_chat_fab_summary)
+        put(R.string.tatrak_show_contact_local_time, R.string.tatrak_show_contact_local_time_summary)
+        put(R.string.tatrak_show_contact_local_time_at_night, R.string.tatrak_show_contact_local_time_at_night_summary)
+        put(R.string.tatrak_appearance_theme, null)
+        if (dynamicColorsAvailable) put(R.string.pref_dynamic_colors, R.string.tatrak_appearance_dynamic_summary)
+        // dynamic colours win over the night background, so the choice (and its stored value) stays out of the way
+        if (!dynamic) put(R.string.tatrak_night_background, null)
+        put(R.string.tatrak_avatar_shape, null)
+        put(R.string.tatrak_account_mark, R.string.tatrak_account_mark_note)
+        put(R.string.tatrak_read_marks, null)
+        put(R.string.tatrak_call_buttons, null)
+        if (!dynamic) put(R.string.tatrak_appearance_accent, null)
+        put(R.string.tatrak_wallpaper, null)
+    }
+}
 
 /** Theme mode, accent and the app-wide chat wallpaper, with a live preview. */
 @Composable
@@ -112,13 +149,31 @@ fun AppearanceScreen(
     onShowContactTime: (Boolean) -> Unit = {},
     showContactTimeAtNight: Boolean = true,
     onShowContactTimeAtNight: (Boolean) -> Unit = {},
+    /** The title of the row a search result opened the page at: scrolled to and lit once, then [onSearchTargetShown]. */
+    searchTarget: Int? = null,
+    onSearchTargetShown: () -> Unit = {},
 ) {
+    val shown = appearanceRows(style, floatingBars, dynamicColorsAvailable, dynamicColors)
+    val scroll = rememberScrollState()
+    var searched by remember { mutableStateOf(searchTarget) }
+    val page = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val targetTop = with(LocalDensity.current) { SearchTargetTop.toPx() }
+    val target =
+        SearchTarget(
+            searched,
+            reveal = { row -> page[0]?.let { scroll.scrollTo((scroll.value + it.localPositionOf(row).y - targetTop).roundToInt()) } },
+            shown = {
+                searched = null
+                onSearchTargetShown()
+            },
+        )
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalSearchTarget provides target) {
         Column(
             Modifier.fillMaxSize()
+                .onPlaced { page[0] = it }
                 .background(MaterialTheme.colorScheme.surface)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .navigationBarsPadding()
         ) {
             val dynamic = dynamicColorsAvailable && dynamicColors
@@ -135,8 +190,7 @@ fun AppearanceScreen(
                 )
             }
             CornersRow(corners, onCorners)
-            // dynamic colours drop the style's surfaces, so the tint would change nothing
-            if (style.isGlass && !dynamic) {
+            if (R.string.tatrak_glass_tint in shown) {
                 Section(R.string.tatrak_glass_tint)
                 for ((option, label, summary) in
                     listOf(
@@ -146,11 +200,10 @@ fun AppearanceScreen(
                     )) RadioRow(stringResource(label), option == style, stringResource(summary)) { onStyle(option) }
             }
             SwitchRow(R.string.tatrak_floating_bars, R.string.tatrak_floating_bars_summary, floatingBars, onFloatingBars)
-            ChangeVisibility(floatingBars) { SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop) }
-            // the bottom bar: floating, or Slate's classic one
-            ChangeVisibility(floatingBars || style == TatrakStyle.SLATE_SEA) {
+            ChangeVisibility(R.string.tatrak_search_on_top in shown) { SwitchRow(R.string.tatrak_search_on_top, R.string.tatrak_search_on_top_summary, searchOnTop, onSearchOnTop) }
+            ChangeVisibility(R.string.tatrak_dock_editor in shown) {
                 var editing by remember { mutableStateOf(false) }
-                Column(Modifier.fillMaxWidth().clickable { editing = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Column(Modifier.fillMaxWidth().searchTarget(R.string.tatrak_dock_editor).clickable { editing = true }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text(stringResource(R.string.tatrak_dock_editor), fontSize = 16.sp)
                     Text(
                         stringResource(R.string.tatrak_dock_editor_summary),
@@ -161,8 +214,7 @@ fun AppearanceScreen(
                 }
                 if (editing) DockEditorSheet(floatingBars) { editing = false }
             }
-            // glass bars of either shape; the blur needs API 31 (RenderEffect), below it there is none
-            if (style.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (R.string.tatrak_bar_blur in shown) {
                 Section(R.string.tatrak_bar_blur)
                 for ((option, label, summary) in
                     listOf(
@@ -186,11 +238,10 @@ fun AppearanceScreen(
             )
             Section(R.string.tatrak_appearance_theme)
             for ((value, label) in themes) RadioRow(label, value == theme) { onTheme(value) }
-            if (dynamicColorsAvailable) {
+            if (R.string.pref_dynamic_colors in shown) {
                 SwitchRow(R.string.pref_dynamic_colors, R.string.tatrak_appearance_dynamic_summary, dynamicColors, onDynamicColors)
             }
-            // dynamic colours win over the night background, so the choice (and its stored value) stays out of the way
-            if (!dynamic) {
+            if (R.string.tatrak_night_background in shown) {
                 Section(R.string.tatrak_night_background)
                 for ((option, label) in
                     listOf(
@@ -232,7 +283,7 @@ fun AppearanceScreen(
                     CallButtons.VIDEO to R.string.tatrak_call_buttons_video,
                     CallButtons.BOTH to R.string.tatrak_call_buttons_both,
                 )) RadioRow(stringResource(label), option == callButtons) { onCallButtons(option) }
-            if (!dynamic) {
+            if (R.string.tatrak_appearance_accent in shown) {
                 Section(R.string.tatrak_appearance_accent)
                 AccentRow(accent, onAccent)
             }
@@ -245,7 +296,7 @@ fun AppearanceScreen(
 /** Telegram's "Message corners": a slider with the value at its end; the preview above follows it. */
 @Composable
 private fun CornersRow(corners: Int, onCorners: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().searchTarget(R.string.tatrak_corners).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.tatrak_corners), fontSize = 16.sp)
@@ -271,6 +322,7 @@ private fun SwitchRow(@StringRes title: Int, @StringRes summary: Int, checked: B
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier.fillMaxWidth()
+                .searchTarget(title)
                 .toggleable(checked, role = Role.Switch, onValueChange = onChange)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
@@ -345,7 +397,7 @@ private fun Section(title: Int) {
         stringResource(title),
         color = MaterialTheme.colorScheme.primary,
         fontSize = 14.sp,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+        modifier = Modifier.fillMaxWidth().searchTarget(title).semantics { heading() }.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
     )
 }
 

@@ -49,6 +49,7 @@ import am.cyberhayq.chat.ui.chatlist.MainTabs
 import am.cyberhayq.chat.ui.chatlist.hasMainTabs
 import am.cyberhayq.chat.ui.chatlist.menuSections
 import am.cyberhayq.chat.ui.settings.SettingsRow
+import am.cyberhayq.chat.ui.settings.SettingsSearchTarget
 import am.cyberhayq.chat.ui.chatlist.TabDock
 import am.cyberhayq.chat.ui.chatlist.profileIsSettings
 import am.cyberhayq.chat.ui.chatlist.ProfilePage
@@ -61,6 +62,7 @@ import am.cyberhayq.chat.ui.microblog.ContactsFeedInput
 import androidx.compose.runtime.key
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import am.cyberhayq.chat.ui.chatlist.ChatListState
+import eu.siacs.conversations.ui.fragment.settings.settingsSearchIndex
 import eu.siacs.conversations.ui.fragment.settings.settingsSections
 import am.cyberhayq.chat.ui.chatlist.showArchiveUndo
 import am.cyberhayq.chat.ui.newchat.NewChatScreen
@@ -770,14 +772,20 @@ class ChatListFragment : XmppFragment(), ChatListActions {
             state.account,
             ::manageAccounts,
             {
-                settingsSections(requireContext()) { title ->
-                    startActivity(Intent(requireContext(), SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, title))
-                }
+                settingsSections(requireContext()) { openSettingsPage(it, null) }
             },
             dock,
             scrollToTop,
             menu,
             onToggleTheme = if (menu.isEmpty()) null else ::toggleNightMode,
+            searchIndex = { settingsSearchIndex(requireContext(), it, open = ::openSettingsPage) },
+        )
+
+    private fun openSettingsPage(page: Int, target: String?) =
+        startActivity(
+            Intent(requireContext(), SettingsActivity::class.java)
+                .putExtra(SettingsActivity.EXTRA_PAGE, page)
+                .putExtra(SettingsSearchTarget, target)
         )
 
     /** Same two calls as the Appearance screen's theme choice. */
