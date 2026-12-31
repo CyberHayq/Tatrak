@@ -2,6 +2,7 @@ package eu.siacs.conversations.ui
 
 import am.cyberhayq.chat.ui.common.MenuEntry
 import am.cyberhayq.chat.ui.common.confirmAction
+import am.cyberhayq.chat.ui.participants.isKnownContact
 import am.cyberhayq.chat.ui.participants.Participant
 import am.cyberhayq.chat.ui.participants.ParticipantsActions
 import am.cyberhayq.chat.ui.participants.ParticipantsScreen
@@ -81,7 +82,7 @@ internal class MucUsersCompose(private val activity: MucUsersActivity) : Partici
         val pgpKey =
             if (user.mucOptions.isPrivateAndNonAnonymous && user.pgpKeyId != 0L) OpenPgpUtils.convertKeyIdToHex(user.pgpKeyId)
             else null
-        return Participant(key, user.displayName, details.joinToString(" · "), role, pgpKey, user.avatar)
+        return Participant(key, user.displayName, details.joinToString(" · "), role, pgpKey, user.avatar, user.isKnownContact)
     }
 
     // --- actions ------------------------------------------------------------------------------

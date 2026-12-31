@@ -447,6 +447,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   the "@" (XMPP clients highlight the bare nick). An "@" button above "scroll down" jumps to the
   oldest unread message that matches our nick pattern (`NotificationService`'s highlight pattern)
   through the search-result jump. monocles' "@" completion needs a third-party library, not used.
+- Contact mark (2026-12-31): a sender on the user's contact list has a 14 dp icon after the name in public channels, and a 16 dp one in
+  the participants list of every group (`ContactMark`, `isKnownContact`). Not in the chat of private groups, where nearly everyone is a contact, nor for
+  the user. Without the member's real address there is no mark, so a missing mark does not prove a stranger.
 - Participant menu (2026-11-21): a tap on a sender's avatar in a group opens the classic participant
   menu, built as the group branch of `onContactPictureLongClicked` (`getUserOrStub`, the message's
   fingerprint or `"pgp"`, `muc_details_context` configured by `MucDetailsContextMenuHelper` and

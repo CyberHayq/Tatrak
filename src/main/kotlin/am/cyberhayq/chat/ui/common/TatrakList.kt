@@ -422,6 +422,8 @@ fun AvatarRow(
     subtitleLines: Int = 1,
     trailing: (@Composable () -> Unit)? = null,
     topEnd: String? = null,
+    /** Right after the name; a long name is cut before it. */
+    nameEnd: (@Composable () -> Unit)? = null,
     menuOnLongPress: (() -> List<MenuEntry>)? = null,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
@@ -468,14 +470,17 @@ fun AvatarRow(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        name,
-                        fontSize = 16.sp,
-                        fontWeight = if (topEnd != null) FontWeight.Medium else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name,
+                            fontSize = 16.sp,
+                            fontWeight = if (topEnd != null) FontWeight.Medium else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        nameEnd?.invoke()
+                    }
                     if (topEnd != null) {
                         Spacer(Modifier.width(8.dp))
                         Text(topEnd, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

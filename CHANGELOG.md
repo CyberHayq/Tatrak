@@ -11,6 +11,8 @@
 ### Chats
 - Quote a part of a message: select the message, hold its text, pick the words and tap "Quote". The reply still leads to the message.
 - A video that starts black shows a later picture as its preview.
+- In public channels a person from your contacts has a small icon after the name, so a stranger who took the same name can be told
+  apart; the participants list has it in every group. It needs a channel that shows you the members' addresses.
 - A video is in the chat at once, with "Compressing 40%" while it is made smaller. The X on it cancels that, and nothing is sent.
 - The X on a photo or video that is being sent cancels the sending; before, only the message's menu did.
 

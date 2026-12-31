@@ -167,4 +167,5 @@
     <string name="tatrak_download_without_tls">Download without protection?</string>
     <string name="tatrak_download_without_tls_explained">The server sends this file over an unprotected connection (HTTP, no TLS). Others on the network can see or replace it.</string>
     <string name="tatrak_download_without_tls_confirm">Download</string>
+    <string name="tatrak_in_your_contacts">In your contacts</string>
 </resources>

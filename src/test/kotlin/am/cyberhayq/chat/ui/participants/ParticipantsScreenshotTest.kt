@@ -36,20 +36,6 @@ class ParticipantsScreenshotTest {
 
     @get:Rule val compose = createComposeRule()
 
-    private open class NoActions : ParticipantsActions {
-        override fun back() {}
-
-        override fun search(needle: String) {}
-
-        override fun open(key: String) {}
-
-        override fun menu(key: String): List<MenuEntry> = emptyList()
-
-        override fun cachedAvatar(key: String, sizePx: Int): Bitmap? = null
-
-        override suspend fun avatar(key: String, sizePx: Int): Bitmap? = null
-    }
-
     private val state =
         ParticipantsState(
             listOf(
@@ -77,21 +63,21 @@ class ParticipantsScreenshotTest {
 
     @Test
     fun list() {
-        compose.setContent { TatrakTheme(darkTheme = false) { ParticipantsScreen(state, NoActions()) } }
+        compose.setContent { TatrakTheme(darkTheme = false) { ParticipantsScreen(state, NoParticipantsActions()) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/participants.png")
     }
 
     @Test
     @Config(qualifiers = "+night")
     fun listDark() {
-        compose.setContent { TatrakTheme(darkTheme = true) { ParticipantsScreen(state, NoActions()) } }
+        compose.setContent { TatrakTheme(darkTheme = true) { ParticipantsScreen(state, NoParticipantsActions()) } }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/participants_dark.png")
     }
 
     @Test
     fun searching() {
         var searched: String? = null
-        val actions = object : NoActions() {
+        val actions = object : NoParticipantsActions() {
             override fun search(needle: String) {
                 searched = needle
             }
@@ -106,7 +92,7 @@ class ParticipantsScreenshotTest {
     @Test
     fun tapShowsTheHostMenu() {
         var picked: String? = null
-        val actions = object : NoActions() {
+        val actions = object : NoParticipantsActions() {
             override fun menu(key: String) =
                 listOf(
                     MenuEntry("Make admin") { picked = key },
@@ -124,7 +110,7 @@ class ParticipantsScreenshotTest {
     @Test
     fun longPressMentions() {
         var opened: String? = null
-        val actions = object : NoActions() {
+        val actions = object : NoParticipantsActions() {
             override fun open(key: String) {
                 opened = key
             }
@@ -139,7 +125,7 @@ class ParticipantsScreenshotTest {
     @Test
     fun keyIdOpensTheKey() {
         var opened: String? = null
-        val actions = object : NoActions() {
+        val actions = object : NoParticipantsActions() {
             override fun openPgpKey(key: String) {
                 opened = key
             }
@@ -162,7 +148,7 @@ class ParticipantsScreenshotTest {
 
     private fun floating(dark: Boolean, blur: BarBlur, file: String, scrolled: Boolean = false) {
         compose.setContent {
-            TatrakTheme(darkTheme = dark, style = TatrakStyle.GLASS, barBlur = blur) { ParticipantsScreen(if (scrolled) state.copy(participants = (1..12).map { i -> state.participants[i % 6].copy(key = "k$i") }) else state, NoActions()) }
+            TatrakTheme(darkTheme = dark, style = TatrakStyle.GLASS, barBlur = blur) { ParticipantsScreen(if (scrolled) state.copy(participants = (1..12).map { i -> state.participants[i % 6].copy(key = "k$i") }) else state, NoParticipantsActions()) }
         }
         if (scrolled) {
             compose.onRoot().performTouchInput { swipeUp(startY = centerY + 300f, endY = centerY - 100f, durationMillis = 800) }
@@ -170,4 +156,18 @@ class ParticipantsScreenshotTest {
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$file.png")
     }
+}
+
+internal open class NoParticipantsActions : ParticipantsActions {
+    override fun back() {}
+
+    override fun search(needle: String) {}
+
+    override fun open(key: String) {}
+
+    override fun menu(key: String): List<MenuEntry> = emptyList()
+
+    override fun cachedAvatar(key: String, sizePx: Int): Bitmap? = null
+
+    override suspend fun avatar(key: String, sizePx: Int): Bitmap? = null
 }

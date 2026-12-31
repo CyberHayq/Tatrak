@@ -13,6 +13,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
@@ -44,8 +45,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import eu.siacs.conversations.R
+import eu.siacs.conversations.entities.MucOptions
 import im.conversations.android.xmpp.model.muc.Affiliation
 import im.conversations.android.xmpp.model.muc.Role
 import kotlin.math.roundToInt
@@ -63,7 +66,13 @@ data class Participant(
     val pgpKey: String? = null,
     /** The avatar hash ([MucOptions.User.getAvatar]): a new one reloads the picture. */
     val avatar: String? = null,
+    /** [isKnownContact]; anyone else may take the same name. */
+    val isContact: Boolean = false,
 )
+
+/** On the user's contact list, and not the user; false too when the room hides the address. */
+val MucOptions.User.isKnownContact: Boolean
+    get() = !realJidMatchesAccount() && contact?.showInContactList() == true
 
 @Immutable
 data class ParticipantsState(
@@ -166,6 +175,7 @@ fun ParticipantsScreen(state: ParticipantsState, actions: ParticipantsActions, i
                         menuOnTap = true,
                         onClickLabel = stringResource(R.string.tatrak_participant_actions),
                         longClickLabel = stringResource(R.string.tatrak_chat_mention_sender),
+                        nameEnd = if (participant.isContact) ({ ContactMark(16.dp) }) else null,
                         trailing = participant.pgpKey?.let { keyId -> { PgpKey(keyId) { actions.openPgpKey(participant.key) } } },
                     )
                 }
@@ -175,6 +185,17 @@ fun ParticipantsScreen(state: ParticipantsState, actions: ParticipantsActions, i
             }
         }
     }
+}
+
+/** After the name of a participant who is in the user's contacts; Signal has this icon, at 16 dp, in its member list. */
+@Composable
+fun ContactMark(size: Dp) {
+    Icon(
+        painterResource(R.drawable.tatrak_ic_contact_24dp),
+        stringResource(R.string.tatrak_in_your_contacts),
+        Modifier.padding(start = 4.dp).size(size),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** The classic row's clickable key id. */

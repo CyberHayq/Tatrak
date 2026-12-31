@@ -1326,7 +1326,12 @@ private fun previewSpeech(item: MessageItem): String {
                 listOf(stringResource(R.string.tatrak_stickers_pack_card), item.text.text.toHttpUrlOrNull()?.host)
         }
     return (
-        listOf(item.trustWarning, item.senderName, item.reply?.let { "${it.name}: ${it.text}" }) +
+        listOf(
+            item.trustWarning,
+            item.senderName,
+            if (item.senderIsContact) stringResource(R.string.tatrak_in_your_contacts) else null,
+            item.reply?.let { "${it.name}: ${it.text}" },
+        ) +
             content +
             listOf(
                 item.caption?.text,

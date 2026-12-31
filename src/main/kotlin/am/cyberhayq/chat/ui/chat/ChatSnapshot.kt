@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui.chat
 
 import am.cyberhayq.chat.scheduled.ScheduledStore
+import am.cyberhayq.chat.ui.participants.isKnownContact
 import am.cyberhayq.chat.ui.accounts.AccountFilter
 import am.cyberhayq.chat.ui.chatlist.chatTitle
 import am.cyberhayq.chat.ui.chatlist.styledChatTitle
@@ -234,6 +235,8 @@ data class MessageItem(
     /** Group chats: name above the first bubble of a run of received messages. */
     val senderName: String? = null,
     val senderColor: Int = 0,
+    /** Public channels: the sender is in the user's contacts; anyone else may take the same name. */
+    val senderIsContact: Boolean = false,
     /** Group chats: avatar next to the last bubble of a run of received messages. */
     val showAvatar: Boolean = false,
     val avatar: Bitmap? = null,
@@ -1143,6 +1146,10 @@ object ChatSnapshot {
                     edited = showsEdited(message),
                     senderName = if (showSender) name else null,
                     senderColor = if (name != null) UIHelper.getColorForName(name) else 0,
+                    // in a private group nearly everyone is a contact
+                    senderIsContact =
+                        showSender && !conversation.mucOptions.isPrivateAndNonAnonymous &&
+                            conversation.mucOptions.getUserOrStub(message).isKnownContact,
                     showAvatar = showAvatar,
                     avatar = if (showAvatar) avatar(message) else null,
                     avatarLetter = name?.firstOrNull()?.uppercase() ?: "",

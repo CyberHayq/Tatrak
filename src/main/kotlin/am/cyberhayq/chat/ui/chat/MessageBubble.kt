@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chat
 
+import am.cyberhayq.chat.ui.participants.ContactMark
 import am.cyberhayq.chat.ui.common.BAR_FADE_MS
 import am.cyberhayq.chat.ui.common.ChangeFade
 import am.cyberhayq.chat.ui.common.ChangeVisibility
@@ -593,15 +594,18 @@ fun Bubble(
                 RetractUnverified(item.isOutgoing, headerPadding)
             }
             if (item.senderName != null) {
-                Text(
-                    item.senderName,
-                    color = screenColors.senderName(Color(item.senderColor)),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = headerPadding.padding(bottom = 1.dp),
-                )
+                Row(headerPadding.padding(bottom = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        item.senderName,
+                        color = screenColors.senderName(Color(item.senderColor)),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (item.senderIsContact) ContactMark(14.dp)
+                }
             }
             item.reply?.let { ReplyQuote(it, item.key, item.isOutgoing, actions, headerPadding) }
             BubbleContent(item, actions, voice, stretch, selecting)
