@@ -63,9 +63,9 @@
     <string name="tatrak_setup_title">Ինչպե՞ս եք ցանկանում սկսել։</string>
     <string name="tatrak_setup_subtitle">Սա կարող եք փոխել ավելի ուշ՝ Կարգավորումներ → Անվտանգություն բաժնում։</string>
     <string name="tatrak_setup_easy_title">Հեշտ</string>
-    <string name="tatrak_setup_easy_text">Ձեր կապի անձանց նոր OMEMO բանալիներն ինքնաշխատ վստահելի են համարվում մինչև դրանք ստուգելը, իսկ համակարգի հավաստագրման կենտրոնները վստահելի են։</string>
+    <string name="tatrak_setup_easy_text">Ձեր կապի անձանց նոր OMEMO բանալիներն ինքնաշխատ վստահելի են համարվում մինչև դրանք ստուգելը, իսկ համակարգի վկայագրման կենտրոնները վստահելի են։</string>
     <string name="tatrak_setup_advanced_title">Ընդլայնված</string>
-    <string name="tatrak_setup_advanced_text">OMEMO բանալիները վստահելի չեն համարվում մինչև դրանք ստուգելը, իսկ համակարգի հավաստագրման կենտրոնները վստահելի չեն․ յուրաքանչյուր սպասարկչի հավաստագիր հաստատում եք ինքներդ։</string>
+    <string name="tatrak_setup_advanced_text">OMEMO բանալիները վստահելի չեն համարվում մինչև դրանք ստուգելը, իսկ համակարգի վկայագրման կենտրոնները վստահելի չեն․ յուրաքանչյուր սպասարկչի վկայագիր հաստատում եք ինքներդ։</string>
     <string name="tatrak_cb_title">Սպասարկիչը չի աջակցում channel binding-ին</string>
     <string name="tatrak_cb_message">%1$s-ը չի առաջարկում channel binding, որը պաշտպանում է ձեր մուտքը TLS-ի միջնորդավորված որոշ հարձակումներից։\n\nԵթե անջատեք այս պահանջը, կկարողանաք միանալ, սակայն կապը որսացող հարձակվողը որոշ դեպքերում կարող է կարդալ կամ փոփոխել այն՝ առանց ձեր նկատելու։ Այս կարգավորումը վերաբերում է բոլոր հաշիվներին և կարող եք այն կրկին միացնել Կարգավորումներ → Անվտանգություն բաժնում։</string>
     <string name="tatrak_cb_accept">Անջատել և ընդունել ռիսկը</string>
@@ -121,4 +121,5 @@
     <string name="tatrak_autoplay_videos_summary">Ինքնաշխատ նվագարկել տեսանյութերը, երբ թերթելով հասնում եք դրանց</string>
     <string name="tatrak_presence_in_app">Հավելվածում</string>
     <string name="tatrak_presence_online_idle">Առցանց · %s</string>
+    <string name="tatrak_cert_not_remembered">Այս վկայագրի ժամկետը լրացել է կամ դեռ չի սկսվել, ուստի Tatrak-ը չի կարող այն հիշել։ Կարող եք ընդունել այն միայն մեկ անգամ։</string>
 </resources>

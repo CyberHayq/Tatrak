@@ -138,4 +138,5 @@
     <string name="tatrak_autoplay_videos_summary">Play videos automatically when you swipe to them in the media viewer</string>
     <string name="tatrak_presence_in_app">In the app</string>
     <string name="tatrak_presence_online_idle">Online · %s</string>
+    <string name="tatrak_cert_not_remembered">This certificate has expired or is not valid yet, so Tatrak cannot remember it. You can accept it only once.</string>
 </resources>

@@ -67,13 +67,15 @@ public class MemorizingActivity extends AppCompatActivity implements OnClickList
 		int titleId = i.getIntExtra(MemorizingTrustManager.DECISION_TITLE_ID, R.string.mtm_accept_cert);
 		String cert = i.getStringExtra(MemorizingTrustManager.DECISION_INTENT_CERT);
 		LOGGER.log(Level.FINE, "onResume with " + i.getExtras() + " decId=" + decisionId + " data: " + i.getData());
-		dialog = new MaterialAlertDialogBuilder(this).setTitle(titleId)
+		final var builder = new MaterialAlertDialogBuilder(this).setTitle(titleId)
 			.setMessage(cert)
-			.setPositiveButton(R.string.always, this)
 			.setNeutralButton(R.string.once, this)
 			.setNegativeButton(R.string.cancel, this)
-			.setOnCancelListener(this)
-			.create();
+			.setOnCancelListener(this);
+		if (i.getBooleanExtra(MemorizingTrustManager.DECISION_CAN_REMEMBER, true)) { // Tatrak
+			builder.setPositiveButton(R.string.always, this);
+		}
+		dialog = builder.create();
 		dialog.show();
 	}
 

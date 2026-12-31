@@ -37,7 +37,6 @@ import eu.siacs.conversations.persistance.DatabaseBackend;
 import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.services.QuickConversationsService;
 import eu.siacs.conversations.utils.BackupFileHeader;
-import eu.siacs.conversations.utils.Compatibility;
 import eu.siacs.conversations.utils.Random;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -58,22 +57,20 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.zip.GZIPOutputStream;
-import javax.crypto.Cipher;
-import javax.crypto.CipherOutputStream;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKeyFactory;
-import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
-import javax.crypto.spec.SecretKeySpec;
+import org.bouncycastle.crypto.engines.AESEngine;
+import org.bouncycastle.crypto.io.CipherOutputStream;
+import org.bouncycastle.crypto.modes.AEADBlockCipher;
+import org.bouncycastle.crypto.modes.GCMBlockCipher;
+import org.bouncycastle.crypto.params.AEADParameters;
+import org.bouncycastle.crypto.params.KeyParameter;
 
 public class ExportBackupWorker extends Worker {
 
     private static final SimpleDateFormat DATE_FORMAT =
             new SimpleDateFormat("yyyy-MM-dd-HH-mm", Locale.US);
-
-    private static final String KEY_TYPE = "AES";
-    private static final String CIPHER_MODE = "AES/GCM/NoPadding";
-    private static final String PROVIDER = "BC";
 
     public static final String MIME_TYPE = "application/vnd.conversations.backup";
 
@@ -392,18 +389,11 @@ public class ExportBackupWorker extends Worker {
         backupFileHeader.write(dataOutputStream);
         dataOutputStream.flush();
 
-        final Cipher cipher =
-                Compatibility.twentyEight()
-                        ? Cipher.getInstance(CIPHER_MODE)
-                        : Cipher.getInstance(CIPHER_MODE, PROVIDER);
         final byte[] key =
                 backupFileHeader.getVersion() == BackupFileHeader.LEGACY_VERSION
                         ? getLegacyKey(password, salt)
                         : getKey(password, salt);
-        SecretKeySpec keySpec = new SecretKeySpec(key, KEY_TYPE);
-        IvParameterSpec ivSpec = new IvParameterSpec(IV);
-        cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
-        CipherOutputStream cipherOutputStream = new CipherOutputStream(outputStream, cipher);
+        final OutputStream cipherOutputStream = encrypting(outputStream, key, IV);
 
         final GZIPOutputStream gzipOutputStream = new GZIPOutputStream(cipherOutputStream);
         try (final JsonWriter jsonWriter =
@@ -443,6 +433,14 @@ public class ExportBackupWorker extends Worker {
         }
         Log.d(Config.LOGTAG, "written backup to " + location);
         return location;
+    }
+
+    // Tatrak: BouncyCastle writes as it goes, as the import reads
+    @VisibleForTesting
+    static OutputStream encrypting(final OutputStream out, final byte[] key, final byte[] iv) {
+        final AEADBlockCipher cipher = GCMBlockCipher.newInstance(AESEngine.newInstance());
+        cipher.init(true, new AEADParameters(new KeyParameter(key), 128, iv));
+        return new CipherOutputStream(out, cipher);
     }
 
     private NotificationCompat.Builder getNotification() {

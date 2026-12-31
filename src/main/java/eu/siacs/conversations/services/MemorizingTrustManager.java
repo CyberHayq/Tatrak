@@ -104,6 +104,7 @@ public class MemorizingTrustManager {
     public static final String DECISION_INTENT_ID = DECISION_INTENT + ".decisionId";
     public static final String DECISION_INTENT_CERT = DECISION_INTENT + ".cert";
     public static final String DECISION_TITLE_ID = DECISION_INTENT + ".titleId";
+    public static final String DECISION_CAN_REMEMBER = DECISION_INTENT + ".canRemember";
     static final String NO_TRUST_ANCHOR = "Trust anchor for certification path not found.";
     private static final Pattern PATTERN_IPV4 =
             Pattern.compile(
@@ -573,6 +574,16 @@ public class MemorizingTrustManager {
         si.append("\n");
     }
 
+    // Tatrak: isCertKnown accepts a stored certificate only while it is valid
+    private static boolean canRemember(final X509Certificate cert) {
+        try {
+            cert.checkValidity();
+            return true;
+        } catch (final CertificateExpiredException | CertificateNotYetValidException e) {
+            return false;
+        }
+    }
+
     private String certChainMessage(final X509Certificate[] chain, CertificateException cause) {
         Throwable e = cause;
         LOGGER.log(Level.FINE, "certChainMessage for " + e);
@@ -587,6 +598,10 @@ public class MemorizingTrustManager {
             si.append("\n");
         }
         si.append("\n");
+        if (!canRemember(chain[0])) {
+            si.append(master.getString(R.string.tatrak_cert_not_remembered));
+            si.append("\n\n");
+        }
         si.append(master.getString(R.string.mtm_connect_anyway));
         si.append("\n\n");
         si.append(master.getString(R.string.mtm_cert_details));
@@ -606,7 +621,7 @@ public class MemorizingTrustManager {
         return (foregroundAct != null) ? foregroundAct : master;
     }
 
-    int interact(final String message, final int titleId) {
+    int interact(final String message, final int titleId, final boolean canRemember) {
         /* prepare the MTMDecision blocker object */
         final MTMDecision choice = new MTMDecision();
         final int myId = createDecisionId(choice);
@@ -620,6 +635,7 @@ public class MemorizingTrustManager {
                         ni.putExtra(DECISION_INTENT_ID, myId);
                         ni.putExtra(DECISION_INTENT_CERT, message);
                         ni.putExtra(DECISION_TITLE_ID, titleId);
+                        ni.putExtra(DECISION_CAN_REMEMBER, canRemember);
 
                         // we try to directly start the activity and fall back to
                         // making a notification
@@ -645,7 +661,10 @@ public class MemorizingTrustManager {
 
     void interactCert(final X509Certificate[] chain, String authType, CertificateException cause)
             throws CertificateException {
-        switch (interact(certChainMessage(chain, cause), R.string.mtm_accept_cert)) {
+        switch (interact(
+                certChainMessage(chain, cause),
+                R.string.mtm_accept_cert,
+                canRemember(chain[0]))) {
             case MTMDecision.DECISION_ALWAYS:
                 // only store the server cert, not the whole chain. The stored cert is only ever
                 // matched exactly against chain[0]; it is never used as a trust anchor.

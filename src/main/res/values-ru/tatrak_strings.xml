@@ -133,4 +133,5 @@
     <string name="tatrak_autoplay_videos_summary">Автоматически запускать видео при перелистывании в просмотрщике</string>
     <string name="tatrak_presence_in_app">В приложении</string>
     <string name="tatrak_presence_online_idle">В сети · %s</string>
+    <string name="tatrak_cert_not_remembered">Срок действия этого сертификата истёк или ещё не начался, поэтому Tatrak не может его запомнить. Принять его можно только на один раз.</string>
 </resources>

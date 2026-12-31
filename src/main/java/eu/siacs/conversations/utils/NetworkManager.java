@@ -37,10 +37,10 @@ public class NetworkManager {
                 if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
                     return Hint.NO_INTERNET;
                 }
-                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    if (isAirplaneMode()) {
-                        return Hint.AIRPLANE_MODE;
-                    }
+                // Tatrak: an always-on VPN stays active with no network under it
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                        && !hasInternetWithoutVpn(connectivityManager)) {
+                    return getNoInternetOrAirplaneMode();
                 }
                 return Hint.ACTIVE;
             } else {
@@ -57,6 +57,18 @@ public class NetworkManager {
             Log.d(Config.LOGTAG, "unable to check for internet connection", e);
             return Hint.ACTIVE;
         }
+    }
+
+    private static boolean hasInternetWithoutVpn(final ConnectivityManager connectivityManager) {
+        for (final Network network : connectivityManager.getAllNetworks()) {
+            final var capabilities = connectivityManager.getNetworkCapabilities(network);
+            if (capabilities != null
+                    && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isAirplaneMode() {

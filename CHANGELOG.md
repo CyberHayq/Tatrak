@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Backups and connection
+- A backup is written to its file piece by piece, so its size, media included, no longer depends on the phone's memory.
+  The format is the same.
+- With an always-on VPN and no Wi-Fi or mobile data, an account says "No internet" and no connection error notification comes.
+- The question about a server certificate that has expired or is not valid yet says that it cannot be remembered, and offers
+  only "Once".
+
+### Languages
+- Armenian: one word for certificate everywhere, վկայագիր.
+
 ## 0.10.0-beta.2
 
 ### Interface
