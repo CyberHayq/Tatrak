@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Claude Code PreToolUse hook: a `git push` asks the owner, unless it clearly goes to a private repository's origin.
 
-Permission rules see only the text `git push origin main`, not the repository it runs in. Anything unclear asks.
+Permission rules see only the text `git push origin main`, not the repository it runs in. Only one plain form passes:
+[cd DIR at the start] ... git [-C DIR] push [known flags] origin [refs]. It stops mistakes, not intent.
 Self-check: ask-before-push.py --test
 """
 import json, os, re, subprocess, sys
 
 PRIVATE = re.compile(r"[:/](CyberHayq/Tatrak-dev|TMelik/tatrak-private-findings)(\.git)?$", re.I)
-STEP = re.compile(r"""(?:^|[\s;&|('"`])(?:cd\s+([^\s;&|)]+)|git((?:\s+-\S+(?:\s+[^-\s]\S*)??)*)\s+push\b([^;&|\n)]*))""")
+PUSH = re.compile(r"\bgit(?:\s+-\S+(?:\s+[^-\s]\S*)??)*\s+[\"'\\]?push\b")
+PLAIN = re.compile(r"(?<![\w./-])git(?:[ ]+-C[ ]+([\w./~-]+))?[ ]+push(?:[ ]+(?:-u|--set-upstream|--tags|-q|--quiet|-v|--dry-run))*"
+                   r"[ ]+origin(?:[ ]+[\w.][\w./:-]*)*(?:[ ]+2>(?:&1|/dev/null))?[ ]*(?=$|\n|;|&&|\|)")
+START = re.compile(r"\s*cd[ ]+([\w./~-]+)[ ]*(?:;|&&|\n)")
+# what could move the push elsewhere
+UNCLEAR = re.compile(r"\b(?:cd|pushd|popd|eval|source|alias)\s|\bGIT_\w+=|\bgit\b[^;&|\n]*\s(?:remote|config)\s")
 
 
 def origin(folder):
@@ -17,56 +23,39 @@ def origin(folder):
 
 
 def asks(command, folder, urls=origin):
-    steps = list(STEP.finditer(command))
-    if not any(step.group(1) is None for step in steps):
+    pushes = PUSH.findall(command)
+    if not pushes:
         return False
-    if re.search(r"\(\s*cd\s|\bpushd\b|\bpopd\b", command):
+    folders = [folder]  # also the first one: the cd may fail
+    start = START.match(command)
+    if start:
+        folders.append(os.path.join(folder, os.path.expanduser(start.group(1))))
+        command = command[start.end():]
+    plain = PLAIN.findall(command)
+    if len(plain) != len(pushes) or UNCLEAR.search(command):
         return True
-    enter = lambda path: os.path.join(folder, os.path.expanduser(path.strip("'\"")))
-    for step in steps:
-        if step.group(1):
-            folder = enter(step.group(1))
-            continue
-        where, options = folder, step.group(2).split()
-        if options:
-            if len(options) != 2 or options[0] != "-C":
-                return True
-            where = enter(options[1])
-        words = [w.strip("'\"") for w in step.group(3).split() if not re.match(r"\d*>", w)]
-        if any(w.startswith(("--repo", "-o", "--push-option", "--receive-pack", "--exec")) for w in words):
-            return True
-        names = [w for w in words if w and not w.startswith("-")]
-        if names and names[0] != "origin":
-            return True
-        found = urls(where)
-        if not found or not all(PRIVATE.search(url) for url in found):
-            return True
-    return False
+    folders += [os.path.join(f, os.path.expanduser(p)) for p in plain if p for f in list(folders)]
+    found = [urls(f) for f in folders]
+    return not all(found) or not all(PRIVATE.search(url) for each in found for url in each)
 
 
 def test():
     urls = lambda f: {"/w/dev": ["https://github.com/CyberHayq/Tatrak-dev.git"],
                       "/w/pub": ["https://github.com/CyberHayq/Tatrak.git"]}.get(os.path.normpath(f), [])
-    for command, folder, expected in [
-        ("git push origin main", "/w/dev", False),
-        ("git add a && timeout 60 git push origin main 2>&1 | tail -1", "/w/dev", False),
-        ("git push", "/w/dev", False),
-        ("cd /w/dev; git push origin main", "/w/pub", False),
-        ("ls; git log", "/w/pub", False),
-        ("git push origin main", "/w/pub", True),
-        ("cd ../pub; timeout 100 git push origin main", "/w/dev", True),
-        ("git -C ../pub push origin v1", "/w/dev", True),
-        ("git push origin main; git -C ../pub push", "/w/dev", True),
-        ("cd $P\ngit push origin main", "/w/dev", True),
-        ("bash -c 'cd /w/pub; git push'", "/w/dev", True),
-        ("(cd /w/dev; ls); git push", "/w/pub", True),
-        ("git push https://github.com/CyberHayq/Tatrak.git main", "/w/dev", True),
-        ("git push upstream main", "/w/dev", True),
-        ("git commit -m 'no push here'", "/w/pub", False),
-        ("git --git-dir /w/pub/.git push origin", "/w/dev", True),
-        ("git -c remote.origin.pushurl=x push origin", "/w/dev", True),
-    ]:
-        assert asks(command, folder, urls) == expected, command
+    silent = ["git push origin main", "git add a && timeout 60 git push origin main 2>&1 | tail -1", "git push -u origin a:b",
+              "cd /w/dev; git push origin main", "cd /w/dev && ls\ngit -C /w/dev push origin main", "git commit -m 'no push here'"]
+    ask = ["git push", "cd ../pub; timeout 100 git push origin main", "git -C ../pub push origin v1", "cd $P\ngit push origin main",
+           "git push origin main; git -C ../pub push origin main", "bash -c 'cd /w/pub; git push origin main'",
+           "(cd /w/pub; git push origin main)", "ls && cd /w/pub && git push origin main", "git push upstream main",
+           "git push https://github.com/CyberHayq/Tatrak.git main", "git push --rep=https://x origin", "git push --receive=x origin",
+           "git push 2>&1 https://x main", "git push >/dev/null upstream", "git push origin main 2>&1 --repo=x", 'git "push" upstream',
+           "git -c remote.origin.pushurl=x push origin main", "git --git-dir /w/pub/.git push origin main",
+           "git remote set-url origin x; git push origin main", "GIT_DIR=/w/pub/.git git push origin main", "git push origin $X"]
+    for command in silent:
+        assert not asks(command, "/w/dev", urls), command
+    for command in ask:
+        assert asks(command, "/w/dev", urls), command
+    assert asks("git push origin main", "/w/pub", urls) and not asks("ls; git log", "/w/pub", urls)
     print("ok")
 
 
