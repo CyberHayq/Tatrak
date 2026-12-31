@@ -8,6 +8,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.EaseOutQuint
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.DisposableEffect
@@ -122,6 +124,8 @@ fun MessageMenu(
                         propagateMinConstraints = true,
                     ) {
                         Bubble(item, actions, voice)
+                        // over the bubble's own taps (a photo, a link): as in Telegram, a tap on the message only closes the menu
+                        Spacer(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { onDismiss() } })
                     }
                 },
                 { MenuActions(item, actions, ::run, onInfo, pop) },

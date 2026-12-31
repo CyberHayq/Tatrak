@@ -86,6 +86,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.TextRange
@@ -611,6 +612,33 @@ class ChatScreenshotTest {
         compose.onNodeWithContentDescription("More reactions").assertExists()
         compose.onNodeWithContentDescription("Cancel selection").assertDoesNotExist()
         assertReactionsUnderActions()
+    }
+
+    /** As in Telegram: with the menu open a tap on the message itself only closes it, also where the bubble has a tap of its own. */
+    @Test
+    fun aSecondTapOnTheMessageClosesTheMenu() {
+        capture("chat_menu_tap_again", darkTheme = false, tap = "Yes, an hour ago") { privateChat(it) }
+        tapTheCopy("Yes, an hour ago")
+    }
+
+    @Test
+    fun aTapOnThePhotoInTheMenuOnlyClosesIt() {
+        val actions = SelectionActions()
+        capture("chat_menu_photo_tap_again", darkTheme = false, actions = actions, act = {
+            val bubble = compose.onNodeWithText("11:00").fetchSemanticsNode().boundsInRoot
+            compose.onRoot().performTouchInput { click(Offset(width - 20f, bubble.center.y)) }
+        }) { photoChat(it) }
+        tapTheCopy("11:00", above = 200f)
+        assertEquals(emptyList<String>(), actions.calls)
+    }
+
+    /** The menu's copy lies over the row's own bubble; a real touch goes to whatever is on top. */
+    private fun tapTheCopy(text: String, above: Float = 0f) {
+        compose.onNodeWithContentDescription("More reactions").assertExists()
+        val at = compose.onAllNodesWithText(text, substring = true).onLast().fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { click(at - Offset(0f, above)) }
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithContentDescription("More reactions").assertDoesNotExist()
     }
 
     /** The reactions are the lowest part of the menu, near the thumb (owner, 2026-12-26). */

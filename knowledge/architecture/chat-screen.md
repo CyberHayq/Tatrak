@@ -341,7 +341,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   Rejected: reactions right under the message with the actions below them (farther from the
   thumb). Only when no side has room does the message move, animated, scrolling inside if still
   too tall. Before 2026-10-31 a copy was centred while the original stayed visible, which looked
-  like a duplicate. One vibration only: `combinedClickable` vibrates on long press by itself
+  like a duplicate. A tap on the message in the menu only closes it (owner, 2026-12-31), also on a photo, a link
+  or a voice message: a layer over the copy takes the touches, and a long one still scrolls. Telegram's popup closes at any touch outside it.
+  One vibration only: `combinedClickable` vibrates on long press by itself
   (Compose foundation 1.7+), the extra manual one is gone.
 - Message info (2026-11-17, owner): the long-press menu no longer starts with info lines; its last
   entry "Message info" (`tatrak_chat_message_info`, Material "info outline" icon, Apache-2.0) is shown
