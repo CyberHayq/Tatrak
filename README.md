@@ -77,10 +77,17 @@ added hardening, and replaces the interface. monocles chat is a separate fork, b
 |---|---|---|---|
 | Interface | Jetpack Compose, Telegram-style | Views, Material 3 | Views, Material |
 | Message database encrypted by the app | ✅ | ❌ | ✅ |
-| Stored attachments encrypted by the app | ✅ | ❌ | ❌ |
+| Stored attachments encrypted by the app | ✅ | ❌ | ✅ |
 | Own password for the database | planned | ❌ | ✅ optional |
 | Replies, delete for everyone, stickers | ✅ | ❌ | ✅ |
+| App lock | PIN and fingerprint, in development | ❌ | ✅ PIN |
 | Archive that keeps the chat active | ✅ | ❌ | ❌ |
+| Chat folders, built-in and own | ✅ | ❌ | ❌ |
+| Scheduled messages | ✅ | ❌ | ✅ |
+| Pinned messages | ❌ | ❌ | ✅ |
+| Notifications for reactions | ✅ | ❌ | ✅ |
+| Videos play in the app | ✅ | ❌ | ✅ |
+| Blogs (XEP-0277) | ✅ text posts | ❌ | ✅ with media and comments |
 | Channel binding required by default | ✅ | ✅ | ❌ |
 | Stories | ❌ | ❌ | ✅ |
 | Post-quantum OMEMO | ❌ | ❌ | ✅ own variant, not interoperable |
@@ -267,7 +274,7 @@ Planned features have no release dates.
 | "Invite a friend" where people look for it: contacts, not only the Profile page | 🗓️ Planned |
 | Plain words on the main screens ("address" instead of "JID") | 🗓️ Planned |
 | A clear warning before a message goes out without end-to-end encryption | 🗓️ Planned |
-| App lock (PIN or biometric) | 🗓️ Planned |
+| App lock (PIN and fingerprint) | 🛠️ In development |
 | Blogs: photos, video and files, blog profiles, comments, sync between devices | 🗓️ Planned |
 | Password mode for local encryption | 🗓️ Planned |
 | OMEMO 2 | 🗓️ Planned |

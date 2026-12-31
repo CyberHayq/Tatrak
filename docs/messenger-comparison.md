@@ -1,6 +1,6 @@
 # Tatrak messenger comparison
 
-This document retains the source-based feature comparison and its evidence limits, split out from the [product README](../README.md). The tables are snapshots of inspected Android source and project documentation, not a hands-on audit. Tatrak column last updated 2026-12-18 (Tatrak 0.8.1 plus unreleased changes); other columns date from the earlier inspections.
+This document retains the source-based feature comparison and its evidence limits, split out from the [product README](../README.md). The tables are snapshots of inspected Android source and project documentation, not a hands-on audit. Tatrak column last updated 2026-12-31 (Tatrak 0.10.0-beta.1); other columns date from the earlier inspections, except the rows marked ⁴, read that day in Conversations `edb9f06b6` and monocles chat `f2bfba88d`; for ⁵ only monocles chat was read again.
 
 ## How it compares
 
@@ -44,7 +44,7 @@ features that can be understood independently of a particular messaging protocol
 | Multi-select actions in the chat list | ✅ | ✅ | ✅ | not found in chat-list UI | not found for room list; message selection exists |
 | Themes and accent colours | own themes, accent picker, house palettes, corner rounding setting (in testing) | light/dark; chat colours | light/dark; chat colours | custom themes, colours and wallpapers | system/light/dark/black; no accent picker found |
 | Chat wallpapers | ✅ | ✅ | ✅ | ✅ | not found in appearance settings |
-| Swipe back to the chat list | ✅ | system Back; custom full-screen swipe not established | system Back; custom full-screen swipe not established | system Back; custom full-screen swipe not found | system Back; custom full-screen swipe not established |
+| Swipe back to the chat list | ✅ optional; the system back gesture by default | system Back; custom full-screen swipe not established | system Back; custom full-screen swipe not established | system Back; custom full-screen swipe not found | system Back; custom full-screen swipe not established |
 | **Messaging** |  |  |  |  |  |
 | Replies | ✅ swipe to reply | ✅ | ✅ | ✅ quoted replies | ✅ |
 | Reactions | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -88,7 +88,7 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | Multi-select actions in the chat list | ✅ | ◐ | not found in overview UI | ◐ | not found in overview UI | ✅ selectedJids / bulk actions |
 | Themes and accent colours | own themes, accent picker, house palettes, corner rounding setting (in testing) | dynamic colours | dynamic colours | dynamic colours | system/light/dark themes; no accent picker found | system/light/dark; themed colour schemes |
 | Chat wallpapers | ✅ | ❌ | not found in interface settings | ✅ | not found in interface settings | no wallpaper option found |
-| Swipe back to the chat list | ✅ | ❌ | ❌ | ❌ | not found; list swipe archives a chat | ✅ adaptive swipe-back transition |
+| Swipe back to the chat list | ✅ optional; the system back gesture by default | ❌ | ❌ | ❌ | not found; list swipe archives a chat | ✅ adaptive swipe-back transition |
 | **Messaging** |  |  |  |  |  |  |
 | Replies (XMPP: XEP-0461) | ✅ swipe to reply | ❌ | ✅ | ✅ | ❌ no reply-reference implementation found | ✅ |
 | Reactions | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -103,10 +103,15 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | Search across all chats | ✅ | ✅ | ✅ | ✅ | ✅ SearchActivity | ✅ chats, email, calendar |
 | Search tabs for media, files and audio of all chats | ✅ (in testing) | ❔ | ❔ | ❔ | ❔ | ❔ |
 | Albums: several photos / videos in one message (XEP-0447) | ◐ in testing: send in one-to-one chats; receive in chats and groups | ❔ | ❔ | ❔ | ❔ | ❔ |
+| Scheduled messages ⁴ | ✅ | ❌ | ❔ | ✅ | ❔ | ❔ |
+| Pinned messages ⁴ | ❌ | ❌ | ❔ | ✅ | ❔ | ❔ |
+| Notifications for reactions ⁴ | ✅ to your own messages | ❌ | ❔ | ✅ | ❔ | ❔ |
+| Videos play in the app ⁴ | ✅ | ❌ | ❔ | ✅ | ❔ | ❔ |
+| Blogs (XEP-0277) ⁴ | ✅ text posts and articles | ❌ | ❔ | ✅ with media and comments | ❔ | ❔ |
 | **Calls** |  |  |  |  |  |  |
 | Encrypted audio / video calls | ✅ | ✅ | ✅ | ✅ | ✅ Jingle / DTLS-SRTP | planned |
 | Tatrak call list / screen redesign | ✅ | ❌ | ❌ | ❌ | N/A Tatrak-specific design | N/A Tatrak-specific design |
-| SMS / phone calls through a gateway | ◐ (via commands, legacy screen) | ❌ | ✅ | ◐ (via commands) | no dedicated gateway UI found | no dedicated telephony gateway flow found |
+| SMS / phone calls through a gateway | ◐ through a gateway such as JMP, from the system Phone app (beta) | ❌ | ✅ | ◐ (via commands) | no dedicated gateway UI found | no dedicated telephony gateway flow found |
 | **Encryption and security** |  |  |  |  |  |  |
 | OMEMO | ✅ | ✅ | ✅ | ✅ (legacy plus custom `urn:monocles:omemo-pq:1`; not interoperable standard OMEMO 2) | ✅ | ✅ moxxmpp / omemo_dart |
 | OpenPGP | ✅ | ✅ | ✅ | ✅ | ✅ legacy OpenKeychain flow | ◐ email encryption; no XMPP OpenPGP flow found |
@@ -115,8 +120,9 @@ client's XMPP mechanisms and extensions; Axichat also supports SMTP/IMAP email.
 | Channel binding required by default | ✅ | ✅ | ❌ default false | ❌ | ❌ default false | ❌ no PLUS/channel-binding mechanism in pinned moxxmpp |
 | DANE / DNSSEC certificate checks | ❌ | ❌ | ❌ | ✅ | ❌ no TLSA certificate verifier found | ❌ no TLSA verifier found |
 | Encrypted local database | ✅ SQLCipher | ❌ SQLite | ❌ platform SQLite | ✅ SQLCipher | ❌ SQLite | ✅ SQLCipher |
-| Encrypted local attachments | ✅ incl. voice, avatars, wallpapers, stickers | ❌ inspected path | ❌ | ❌ | ❌ inspected path | ❌ |
+| Encrypted local attachments ⁵ | ✅ incl. voice, avatars, wallpapers, stickers | ❌ inspected path | ❌ | ✅ incl. voice, avatars, wallpapers, stickers; can be switched off | ❌ inspected path | ❌ |
 | Separate database password | planned | ❌ | ❌ no encrypted DB key | ✅ optional startup entry | ❌ | no user-set DB password flow found; random stored secret |
+| App lock ⁴ | PIN and fingerprint, in development | ❌ | ❔ | ✅ PIN | ❔ | ❔ |
 | Database key protection | random key wrapped by the Android Keystore | no DB key | no DB key | Tink + Keystore; HMAC binding; optional Argon2id | no DB key | secure storage; plugin internals unchecked |
 | Database in Android cloud backup / device transfer | disabled / disabled | ✅ / ✅ inspected rules | ✅ / ✅ inspected rules | disabled / disabled | ✅ / ✅ | disabled / disabled |
 | External service integrations (conditional) | fewer than Conversations | few | server; discovery service and media integrations on use | more (stickers, maps, account service) | prav.app registration; discovery service on use | configured XMPP/email; first-party push; integrations on use |

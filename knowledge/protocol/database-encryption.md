@@ -120,14 +120,17 @@ Code evidence:
 |---|---|---|---|---|---|---|---|
 | 1 | Molly, passphrase | SQLCipher | Argon2id + Keystore HMAC | ✅ | ✅ | ✅ | ✅ |
 | 2 | SimpleX, passphrase not stored | SQLCipher | user passphrase | ✅ | ✅ | ⚠️ offline | ✅ per-file keys |
-| 3 | monocles, password on startup | SQLCipher | Argon2id + Keystore HMAC | ✅ | ✅ | ✅ | ❌ decrypted files |
+| 3 | monocles, password on startup | SQLCipher | Argon2id + Keystore HMAC | ✅ | ✅ | ✅ | ✅ since 2026-11-20 (`e4c5af5`), on by default |
 | 4 | Signal | SQLCipher | Keystore AES-GCM | ✅ | ❌ | – | ✅ |
 | 5 | Element X | SQLCipher (module) | Tink + Keystore | ✅ | ❌ | – | ◐ plaintext preparation/export |
 | 6 | Axichat | SQLCipher | secure storage | ✅ | ❌ | – | ❌ |
 | 7 | **Tatrak before phase 1 (2026-11-02)** | plain SQLite | – | ◐ out of cloud backup, still in device transfer | ❌ | – | ❌ |
 | 8 | Conversations, Cheogram, Prav | plain SQLite | – | ❌ | ❌ | – | ❌ |
 
-The order is a judgement, not an audit result: it weighs attachments high. SimpleX is above
+The order is of 2026-11-02 and was not judged again after monocles began to encrypt attachments, avatars, wallpapers and stickers
+with a key kept in its database (read at `f2bfba88d`, 2026-12-31).
+
+The order is a judgement, not an audit result: it weighs attachments high. SimpleX was above
 monocles only because of attachments; for the database alone, monocles is stronger thanks to
 the hardware binding. Molly is first also because it locks and wipes memory, not only because
 of its KDF. Element X is judged on its Android SQLCipher module only, so Signal > Element X >

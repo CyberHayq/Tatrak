@@ -4,8 +4,8 @@ title: Tatrak roadmap
 description: Current implementation status, validation priorities and exploratory ideas for Tatrak.
 tags: [roadmap, planning]
 status: stable
-generated: { by: claude, at: 2026-12-25 }
-x-tatrak-previous-generated: { by: claude, at: 2026-12-24 }
+generated: { by: claude, at: 2026-12-31 }
+x-tatrak-previous-generated: { by: claude, at: 2026-12-25 }
 sources:
   - id: plan
     resource: ~/.claude/plans/ticklish-weaving-boole.md
@@ -55,6 +55,10 @@ Implementation is largely complete; successful builds and Roborazzi checks do no
 
 Current priorities:
 
+- Release 0.10.0-beta.1, then the stable 0.10.0 once the update from 0.9.0 was tried on a phone and the audit's
+  points 7 and 9 are fixed (backlog).
+- App lock with a PIN and fingerprint: steps 1 to 3 of the plan are built and only debug
+  builds show it; recovery, the action after wrong PINs and the guarded actions are left.
 - Finish remaining UI and gesture polish, including scoped gaps in risks.
 - Complete end-to-end checks on both available emulators, including XMPP flows and two-client cases.
 - Measure performance on real hardware with the benchmark build.
@@ -143,7 +147,7 @@ on both Prosody and ejabberd.
 
 Exploratory ideas, not accepted implementation commitments:
 
-- Next encryption step: the password mode (phase 2). A PIN and fingerprint lock and a separate random key for backups come before it (owner, 2026-12-27; not built).
+- Next encryption step: the password mode (phase 2). The PIN and fingerprint lock (in development, above) and a separate random key for backups (not built) come before it (owner, 2026-12-27).
 - Standard OMEMO 2 is planned (owner, 2026-11-13: listed as "Planned" in the README); a post-quantum OMEMO profile (such as monocles' custom PQ profile) remains under assessment; no post-quantum session implementation is included. See backlog and [OMEMO 2 feasibility](../protocol/omemo2-feasibility.md).
 
 # Compose coverage: 34/54 screens
