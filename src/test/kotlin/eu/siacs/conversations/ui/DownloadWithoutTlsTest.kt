@@ -82,6 +82,10 @@ class DownloadWithoutTlsTest {
     /** Whether something connects to the file's server. */
     private fun fetched() = try { server.accept().close(); true } catch (e: java.net.SocketTimeoutException) { false }
 
+    private fun message() = checkNotNull(ReviewFlowsTest.Host.service).chats.single().findMessageWithFileAndUuid(uuid)
+
+    private lateinit var uuid: String
+
     private fun question() = ShadowDialog.getLatestDialog() as AlertDialog?
 
     /** Opens the chat with one received file at [url] and taps it. */
@@ -90,6 +94,7 @@ class DownloadWithoutTlsTest {
         val chat = service.chat(service.a, Jid.of("friend@example.com"))
         val message = Message(chat, url, Message.ENCRYPTION_NONE, Message.STATUS_RECEIVED).apply { setOob(true) }
         chat.add(message)
+        uuid = message.uuid
         controller.get().switchToConversation(chat)
         val fragments = controller.get().supportFragmentManager
         fragments.executePendingTransactions()
@@ -104,11 +109,12 @@ class DownloadWithoutTlsTest {
         assertNotNull("no question", question())
         question()!!.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         idle()
+        assertNull("a download after a no", message().transferable)
         assertEquals("fetched after a no", false, fetched())
         download()
         question()!!.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         idle()
-        assertEquals("fetched after a yes", true, fetched())
+        assertEquals("asked for after a yes", "HEAD /photo.jpg HTTP/1.1", server.accept().use { it.getInputStream().bufferedReader().readLine() })
     }
 
     /** As the parser starts it. The offer comes from the message itself, so it is there after a restart too. */

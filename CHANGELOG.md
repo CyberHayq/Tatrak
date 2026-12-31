@@ -12,7 +12,7 @@
 - The question about a server certificate that has expired or is not valid yet says that it cannot be remembered, and offers
   only "Once".
 - A received file whose link is `http://` (no TLS) is no longer downloaded by itself: a tap asks first. A download that starts over
-  HTTPS does not follow a redirect to plain HTTP. `.onion` links are not asked about.
+  HTTPS does not follow a redirect to plain HTTP. `.onion` links download as before, through Tor.
 - The TLS library, Conscrypt, is updated to 2.10.0.
 
 ### Interface

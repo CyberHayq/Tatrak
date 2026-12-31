@@ -191,7 +191,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   body is such a link renders as a pack card (`MessageKind.STICKER_PACK`, "View and add").
 - Files without TLS: a received `http://` file is never downloaded by itself, the chat offers it and a tap asks first
   (`DownloadQuestion`, both chat views; the gate is `HttpConnectionManager.createNewDownloadConnection`, whatever stanza named the
-  link). `.onion` hosts are exempt, Tor protects the way. A download that starts over HTTPS fails on a redirect to plain HTTP.
+  link). `.onion` hosts are exempt from both, Tor protects the way. A download that starts over HTTPS fails on a redirect to plain HTTP; so
+  does the check whether an uploaded file can be sent again by its link, and the file is then uploaded anew.
 - Emoji panel: the composer's emoji button swaps the keyboard for `emoji2`'s
   `EmojiPickerView`, sized to the last keyboard height; picks insert at the cursor.
 - Left to the classic view: PGP sending, choosing the encryption, calls, block/report,
