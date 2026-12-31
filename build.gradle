@@ -102,7 +102,7 @@ dependencies {
     //noinspection NewerVersionAvailable
     implementation 'net.fellbaum:jemoji:1.7.6' //1.7.6 is the latest with Java 8 support
     implementation 'org.bouncycastle:bcmail-jdk18on:1.87'
-    implementation 'org.conscrypt:conscrypt-android:2.9.0'
+    implementation 'org.conscrypt:conscrypt-android:2.10.0'
     implementation 'org.hsluv:hsluv:1.0.2'
     implementation 'org.jxmpp:jxmpp-jid:1.1.0'
     implementation 'org.jxmpp:jxmpp-stringprep-libidn:1.1.0'

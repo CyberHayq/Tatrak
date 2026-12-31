@@ -10,6 +10,7 @@
   only "Once".
 - A received file whose link is `http://` (no TLS) is no longer downloaded by itself: a tap asks first. A download that starts over
   HTTPS does not follow a redirect to plain HTTP. `.onion` links are not asked about.
+- The TLS library, Conscrypt, is updated to 2.10.0.
 
 ### Interface
 - The new chat button is lighter, closer to the accent colour, in the light and the dark theme.
