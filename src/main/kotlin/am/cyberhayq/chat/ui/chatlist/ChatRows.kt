@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import androidx.compose.ui.unit.TextUnit
 import am.cyberhayq.chat.ui.accounts.AccountMark
 import am.cyberhayq.chat.ui.accounts.LocalAccountMark
 import am.cyberhayq.chat.ui.common.BAR_FADE_MS
@@ -407,19 +408,21 @@ private fun OutgoingStatusIcon(status: OutgoingStatus) {
 }
 
 @Composable
-fun UnreadBadge(count: Int, color: Color, modifier: Modifier = Modifier.padding(start = 8.dp)) {
+fun UnreadBadge(count: Int, color: Color, modifier: Modifier = Modifier.padding(start = 8.dp), size: Dp = 22.dp, fontSize: TextUnit = 13.sp) {
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             modifier
-                .sizeIn(minWidth = 22.dp, minHeight = 22.dp)
+                .sizeIn(minWidth = size, minHeight = size)
                 .background(color, CircleShape)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = if (size < 22.dp) 5.dp else 6.dp),
     ) {
         Text(
             if (count > 999) "999+" else count.toString(),
             color = contentOn(color),
-            fontSize = 13.sp,
+            fontSize = fontSize,
+            // the default line is taller than the small badge
+            lineHeight = if (size < 22.dp) fontSize else TextUnit.Unspecified,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -497,7 +500,7 @@ private enum class AvatarMark { CHECK, ONLINE }
 
 private fun presenceLabel(inApp: Boolean) = if (inApp) R.string.tatrak_presence_in_app else R.string.presence_online
 
-/** Filled: the contact is in the app now; a ring: only online. [background] is what the avatar lies on. */
+/** Filled: the contact is in the app now; a muted dot: only online. [background] is what the avatar lies on. */
 @Composable
 fun PresenceDot(inApp: Boolean, color: Color, background: Color, modifier: Modifier = Modifier) {
     val dot = LocalAvatarDotOffset.current
@@ -508,6 +511,6 @@ fun PresenceDot(inApp: Boolean, color: Color, background: Color, modifier: Modif
             .semantics { contentDescription = description }
             .border(2.dp, background, CircleShape)
             .padding(2.dp)
-            .then(if (inApp) Modifier.background(color, CircleShape) else Modifier.background(background, CircleShape).border(2.5.dp, color, CircleShape))
+            .background(if (inApp) color else lerp(background, color, 0.5f), CircleShape)
     )
 }

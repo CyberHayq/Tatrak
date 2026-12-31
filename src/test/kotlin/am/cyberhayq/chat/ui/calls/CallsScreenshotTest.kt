@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.calls
 
+import am.cyberhayq.chat.ui.common.assertTabsFillTheRow
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -61,6 +62,7 @@ class CallsScreenshotTest {
     @Test
     fun calls() {
         compose.setContent { TatrakTheme(darkTheme = false) { CallsScreen(state, NoActions) } }
+        compose.assertTabsFillTheRow("All", "Missed")
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/calls.png")
     }
 

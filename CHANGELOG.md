@@ -45,6 +45,9 @@
 - Bottom bar and folder editors: a row that is only held at the edge no longer scrolls the list or changes its place.
 - Bottom bar editor: an item dragged to the edge of the screen scrolls the list, so it reaches a hidden place in one move.
 - Under "All accounts" the call history shows which account each call belongs to.
+- The tabs of Blogs, Calls and Activity fill the row when they fit, instead of leaving it empty on the right.
+- Chat folders are more compact, with smaller counts, so more of them fit without being cut off at the edge.
+- A contact who is online but not in the app has a pale dot instead of a ring.
 
 ### Blogs
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;

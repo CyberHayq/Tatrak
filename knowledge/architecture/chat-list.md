@@ -221,7 +221,8 @@ keep their initials without requesting a photo.
   while chats are selected. Archive and unarchive are also in the selection bar, with an Undo
   snackbar.[^rows]
 - **Folder tabs.** "All", then the built-ins Personal / Groups / Unread and the user's own
-  folders in the stored order, in a `PrimaryScrollableTabRow` driving a `HorizontalPager`; each
+  folders in the stored order, in a `FillingTabRow` (`ui/common/FillingTabs.kt`: tabs that fit share the leftover
+  width, others scroll; `PagerTabRow` is the same for Blogs, Calls and Activity) driving a `HorizontalPager`; each
   tab shows the number of unread, unmuted chats, counted directly with the page’s `ChatFolder.matches`
   rule. Only custom folders include archived chats. The badge skips sorting. With only "All", the tab row stays hidden. The
   indicator and the active title follow the pager's position while the finger moves (Telegram's
@@ -368,7 +369,8 @@ bar), both with the user's list of items (below, by default Chats, Contacts, Cal
 the classic bar shows as Settings); Telegram's style
 without floating bars has no dock and stays on Chats.[^tabs] Sizes in the floating style follow Telegram 13
 (`21f7d10`): the folder tab pill is 36 dp (`DialogsActivity.FILTER_TABS_HEIGHT`) with 14 sp titles
-(since 2026-12-08 about 6 dp taller, so the 22 dp unread badge clears the 3 dp indicator; owner),
+and, since 2026-12-31 (owner), Telegram's count: 17.33 dp high, 11 sp digits, 5 dp after a title without letter
+spacing, so the four built-in folders with counts fit a 380 dp screen,
 the tab bar 56 dp (`MAIN_TABS_HEIGHT`: a 48 dp tab, its 12 sp label from 28 dp down as in
 `GlassTabView`), the header pieces 46 dp (`ActionBar`'s glass buttons); Slate and Sea keep their
 own.

@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.TAB_INDICATOR_TAG
 import org.junit.Assert.assertNotEquals
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
@@ -2220,6 +2221,27 @@ class ChatListScreenshotTest {
 
     @Test fun fewFolderTabsFloating() = fewFolderTabs(TatrakStyle.GLASS, "chat_folders_tabs_few_floating")
 
+    /** The built-in folders with three counts fit a 380 dp screen (owner's phone, 2026-12-31: "All" was cut off at the edge). */
+    @Test
+    @Config(qualifiers = "w380dp-h800dp-xxhdpi")
+    fun theBuiltInFoldersWithCountsFit() {
+        val sample = sampleState()
+        val group = sample.chats.first { it.isGroup }.uuid
+        val state = sample.copy(chats = sample.chats.map { it.copy(unreadCount = if (it.uuid == group) 30 else 0) })
+        compose.setContent {
+            TatrakTheme(darkTheme = false, style = TatrakStyle.GLASS) {
+                ChatListScreen(state, NoListActions, folders = FolderSetup(order = listOf(ChatFolder.GROUPS, ChatFolder.UNREAD, ChatFolder.PERSONAL)))
+            }
+        }
+        compose.onNodeWithText("Unread").performClick()
+        compose.waitForIdle()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val left = compose.onNodeWithText("All").fetchSemanticsNode().boundsInRoot.left - root.left
+        val right = root.right - compose.onNodeWithText("Personal").fetchSemanticsNode().boundsInRoot.right
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/chat_folders_tabs_counts_fit.png")
+        assertTrue("left $left px, right $right px", kotlin.math.abs(left - right) <= 4)
+    }
+
     @Test fun folderTabsLight() = folderTabs(false, "chat_folders_tabs_light")
 
     @Test
@@ -2305,7 +2327,7 @@ class ChatListScreenshotTest {
         fun check(tab: String) {
             compose.waitForIdle()
             val under = compose.onNodeWithText(tab).getUnclippedBoundsInRoot()
-            val line = compose.onNodeWithTag(FOLDER_TAB_INDICATOR_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val line = compose.onNodeWithTag(TAB_INDICATOR_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertEquals(under.left.value, line.left.value, 1f)
             assertEquals(under.right.value, line.right.value, 1f)
         }

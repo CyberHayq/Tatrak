@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.FillingTabRow
 import am.cyberhayq.chat.microblog.Blogs
 import am.cyberhayq.chat.ui.common.CheckMark
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -31,9 +32,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -111,7 +109,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -126,7 +123,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -166,7 +162,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -602,8 +597,8 @@ fun ChatListScreen(
                                 onHide = { folder -> actions.saveFolders { it.hide(folder.id) } },
                                 onDelete = { folderDelete = it.id },
                                 onSettings = { actions.editFolders() },
-                                // floating: clear of the tab pill's round ends
-                                edgePadding = if (floating) 16.dp else 8.dp,
+                                // floating: clear of the tab pill's round ends, Telegram's listViewPaddingH
+                                edgePadding = if (floating) 11.5.dp else 8.dp,
                                 floating = floating,
                                 scrollState = tabScroll,
                                 touched = onTabs,
@@ -1176,9 +1171,6 @@ internal fun NewChatButton(onClick: () -> Unit, modifier: Modifier, shape: Shape
     }
 }
 
-/** The folder tab row's indicator line, for tests. */
-internal const val FOLDER_TAB_INDICATOR_TAG = "tatrak_folder_tab_indicator"
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderTabs(
@@ -1212,7 +1204,7 @@ private fun FolderTabs(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             // Telegram's 24 dp per tab (TAB_PADDING_WIDTH); floating: a pill near its 36 dp (FILTER_TABS_HEIGHT) with 14 sp
-            // titles, the 22 dp badge setting the height and 3 dp clear of the 3 dp indicator (owner, 2026-12-08: they touched)
+            // titles, the badge clear of the 3 dp indicator (owner, 2026-12-08: they touched)
             modifier = modifier.padding(horizontal = 12.dp, vertical = if (floating) 6.dp else 12.dp),
         ) {
             Text(
@@ -1220,6 +1212,7 @@ private fun FolderTabs(
                 color = animateColorAsState(if (active) accent else chatColors.onTopBarMuted, tween(BAR_FADE_MS), label = "title").value,
                 fontSize = if (floating) 14.sp else 15.sp,
                 fontWeight = FontWeight.Medium,
+                letterSpacing = 0.sp,
                 maxLines = 1,
             )
             // kept while the badge leaves
@@ -1232,100 +1225,56 @@ private fun FolderTabs(
                 enter = fadeIn(tween(BAR_FADE_MS)) + expandHorizontally(tween(BAR_FADE_MS)),
                 exit = fadeOut(tween(BAR_FADE_MS)) + shrinkHorizontally(tween(BAR_FADE_MS)),
             ) {
-                UnreadBadge(shownCount, badge, Modifier.padding(start = 6.dp))
+                // Telegram's TAB_COUNTER_HEIGHT, its 11 dp digits and 5 dp gap
+                UnreadBadge(shownCount, badge, Modifier.padding(start = 5.dp), size = 17.33.dp, fontSize = 11.sp)
             }
         }
 
-    /** The row, each tab widened by [extra] px around its label. */
-    @Composable
-    fun Tabs(extra: Int) =
-        PrimaryScrollableTabRow(
-            selectedTabIndex = selectedIndex,
-            scrollState = scrollState,
-            containerColor = chatColors.topBar,
-            contentColor = accent,
-            edgePadding = edgePadding,
-            minTabWidth = 0.dp,
-            divider = {},
-            indicator = {
-                Box(
-                    Modifier.tabIndicatorLayout { measurable, constraints, positions ->
-                        if (positions.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
-                        val at = position().coerceAtMost((positions.size - 1).toFloat())
-                        val from = positions[at.toInt()]
-                        val to = positions.getOrElse(at.toInt() + 1) { from }
-                        val fraction = at - at.toInt()
-                        // under the label, not the extra width, like Telegram's
-                        val width = lerp(from.width, to.width, fraction).roundToPx() - extra
-                        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                        // Material3 1.4 sizes this box to the selected tab's content and places it at
-                        // max(0, (that tab's width - box width) / 2): take that offset back out
-                        val selected = positions[selectedIndex.coerceIn(positions.indices)]
-                        val rowX = maxOf(0, (selected.width.roundToPx() - constraints.maxWidth) / 2)
-                        layout(constraints.maxWidth, placeable.height) {
-                            placeable.placeRelative(lerp(from.left, to.left, fraction).roundToPx() + extra / 2 - rowX, 0)
-                        }
-                    }
-                        .testTag(FOLDER_TAB_INDICATOR_TAG)
-                        .height(3.dp)
-                        .background(accent, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                )
-            },
-        ) {
-            tabs.forEachIndexed { index, folder ->
-                // material's Tab has no long press: the same column, selectable, with one
-                Box(propagateMinConstraints = true) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .semantics { this.selected = index == selectedIndex }
-                                .combinedClickable(
-                                    role = Role.Tab,
-                                    onLongClickLabel = optionsLabel,
-                                    onClick = { onSelect(index) },
-                                    onLongClick = { if (folder.id == ChatFolder.ALL) onSettings() else menuFor = folder.id },
-                                ),
-                    ) {
-                        Label(
-                            index,
-                            active = index == activeIndex,
-                            Modifier.layout { measurable, c ->
-                                val p = measurable.measure(c)
-                                layout(p.width + extra, p.height) { p.place(extra / 2, 0) }
-                            },
-                        )
-                    }
-                    DropdownMenu(expanded = menuFor == folder.id, onDismissRequest = { menuFor = null }) {
-                        fun close(action: () -> Unit): () -> Unit = {
-                            menuFor = null
-                            action()
-                        }
-                        if (folder.builtIn) {
-                            MenuItem(R.string.tatrak_folder_hide, R.drawable.ic_visibility_off, onClick = close { onHide(folder) })
-                        } else {
-                            MenuItem(R.string.edit, R.drawable.ic_edit_24dp, onClick = close { onEdit(folder) })
-                        }
-                        MenuItem(R.string.tatrak_folder_reorder, R.drawable.tatrak_ic_drag_handle_24dp, onClick = close(onSettings))
-                        if (!folder.builtIn) {
-                            MenuItem(R.string.tatrak_delete, R.drawable.ic_delete_24dp, danger = true, onClick = close { onDelete(folder) })
-                        }
-                    }
+    FillingTabRow(
+        count = tabs.size,
+        selectedIndex = selectedIndex,
+        position = position,
+        scrollState = scrollState,
+        touched = touched,
+        containerColor = chatColors.topBar,
+        edgePadding = edgePadding,
+        indicatorInset = 0.dp,
+        natural = { if (it in tabs.indices) Label(it, active = false) },
+    ) { index, widen ->
+        val folder = tabs.getOrNull(index) ?: return@FillingTabRow
+        // material's Tab has no long press: the same column, selectable, with one
+        Box(propagateMinConstraints = true) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .semantics { this.selected = index == selectedIndex }
+                        .combinedClickable(
+                            role = Role.Tab,
+                            onLongClickLabel = optionsLabel,
+                            onClick = { onSelect(index) },
+                            onLongClick = { if (folder.id == ChatFolder.ALL) onSettings() else menuFor = folder.id },
+                        ),
+            ) {
+                Label(index, active = index == activeIndex, widen)
+            }
+            DropdownMenu(expanded = menuFor == folder.id, onDismissRequest = { menuFor = null }) {
+                fun close(action: () -> Unit): () -> Unit = {
+                    menuFor = null
+                    action()
+                }
+                if (folder.builtIn) {
+                    MenuItem(R.string.tatrak_folder_hide, R.drawable.ic_visibility_off, onClick = close { onHide(folder) })
+                } else {
+                    MenuItem(R.string.edit, R.drawable.ic_edit_24dp, onClick = close { onEdit(folder) })
+                }
+                MenuItem(R.string.tatrak_folder_reorder, R.drawable.tatrak_ic_drag_handle_24dp, onClick = close(onSettings))
+                if (!folder.builtIn) {
+                    MenuItem(R.string.tatrak_delete, R.drawable.ic_delete_24dp, danger = true, onClick = close { onDelete(folder) })
                 }
             }
         }
-
-    // Telegram's FilterTabsView: tabs that fit share the leftover width equally, so few folders fill the row; too many scroll
-    SubcomposeLayout(
-        // before the menu's and the main tabs' drags decide (they read [touched])
-        Modifier.trackTouch(touched)
-    ) { constraints ->
-        val natural = subcompose("natural") { tabs.indices.forEach { Label(it, active = false, Modifier.clearAndSetSemantics {}) } }.sumOf { it.maxIntrinsicWidth(constraints.maxHeight) }
-        val free = if (constraints.hasBoundedWidth) constraints.maxWidth - 2 * edgePadding.roundToPx() - natural else 0
-        val extra = (free / tabs.size).coerceAtLeast(0)
-        val row = subcompose("row") { Tabs(extra) }.map { it.measure(constraints) }
-        layout(row.maxOf { it.width }, row.maxOf { it.height }) { row.forEach { it.place(0, 0) } }
     }
 }
 

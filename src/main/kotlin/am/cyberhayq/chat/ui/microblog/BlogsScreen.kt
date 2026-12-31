@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.microblog
 
+import am.cyberhayq.chat.ui.common.PagerTabRow
 import am.cyberhayq.chat.microblog.BlogAlerts
 import am.cyberhayq.chat.microblog.BlogDrafts
 import am.cyberhayq.chat.microblog.BlogMarkdown
@@ -7,7 +8,6 @@ import am.cyberhayq.chat.microblog.BlogFeedCache
 import am.cyberhayq.chat.microblog.BlogOperations
 import am.cyberhayq.chat.ui.chatlist.LocalTabSwitching
 import am.cyberhayq.chat.ui.chatlist.SwipeGate
-import am.cyberhayq.chat.ui.chatlist.trackTouch
 import am.cyberhayq.chat.ui.common.TatrakScaffold
 import am.cyberhayq.chat.ui.common.TatrakTopBar
 import am.cyberhayq.chat.ui.common.changeProgress
@@ -41,8 +41,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +52,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -135,7 +132,6 @@ internal fun BlogsScreen(
         !(if (forward) pager.canScrollForward else pager.canScrollBackward) &&
             !(onStrip[0] && if (forward) strip.canScrollForward else strip.canScrollBackward)
     }
-    val scope = rememberCoroutineScope()
     val tabSwitching = LocalTabSwitching.current
     // Under a pixel's rounding a section still counts as in place.
     val between = remember(pager) { { abs(pager.currentPageOffsetFraction) > 0.01f } }
@@ -172,25 +168,10 @@ internal fun BlogsScreen(
         },
         tabs = {
             // scrollable: "Subscriptions" does not fit a third of a narrow screen
-            PrimaryScrollableTabRow(
-                selectedTabIndex = pager.currentPage,
-                modifier = Modifier.trackTouch(onStrip),
-                scrollState = strip,
-                containerColor = tabColor,
-                edgePadding = 0.dp,
+            PagerTabRow(BlogFeed.entries.map { it.label }, pager, strip, onStrip, tabColor,
                 // no line across the floating pill
                 divider = { if (!floating) HorizontalDivider() },
-            ) {
-                BlogFeed.entries.forEach { option ->
-                    Tab(
-                        selected = option.ordinal == pager.currentPage,
-                        onClick = { scope.launch { pager.animateScrollToPage(option.ordinal) } },
-                        text = { Text(stringResource(option.label), maxLines = 1) },
-                        selectedContentColor = colors.primary,
-                        unselectedContentColor = colors.onSurfaceVariant,
-                    )
-                }
-            }
+            )
         },
         bottomBar = dock,
     ) { top ->

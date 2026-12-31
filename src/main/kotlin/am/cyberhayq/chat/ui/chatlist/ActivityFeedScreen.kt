@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.PagerTabRow
 import am.cyberhayq.chat.activity.ActivityStore
 import am.cyberhayq.chat.ui.chat.SwipeBackLayout
 import am.cyberhayq.chat.ui.common.EmptyText
@@ -37,15 +38,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.siacs.conversations.R
-import kotlinx.coroutines.launch
 
 data class ActivityItem(
     val entry: ActivityStore.Entry,
@@ -103,7 +100,6 @@ internal fun ActivityFeedScreen(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current.density
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
     val sideInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     val tabFill = if (LocalFloatingBars.current || LocalGlassBars.current) Color.Transparent else MaterialTheme.colorScheme.surface
     TatrakScaffold(
@@ -121,24 +117,7 @@ internal fun ActivityFeedScreen(
             onCancel = {},
         ),
         tabs = {
-            PrimaryScrollableTabRow(
-                selectedTabIndex = pager.currentPage,
-                modifier = Modifier.windowInsetsPadding(sideInsets).trackTouch(onStrip),
-                scrollState = strip,
-                containerColor = tabFill,
-                edgePadding = 0.dp,
-                divider = {},
-            ) {
-                ActivityFilter.entries.forEach { tab ->
-                    Tab(
-                        selected = tab.ordinal == pager.currentPage,
-                        onClick = { scope.launch { pager.animateScrollToPage(tab.ordinal) } },
-                        text = { Text(stringResource(tab.title), maxLines = 1) },
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            PagerTabRow(ActivityFilter.entries.map { it.title }, pager, strip, onStrip, tabFill, Modifier.windowInsetsPadding(sideInsets))
         },
     ) { top ->
         HorizontalPager(

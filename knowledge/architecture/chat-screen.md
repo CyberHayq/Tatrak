@@ -53,7 +53,7 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   hiding most of the chat and making it jump into view on API 37.
 - The header uses the same Telegram-style colours as the chat list.
 - A private chat's avatar shows the same presence dot as the chat list and the new-chat list
-  (`PresenceDot`): filled when the contact has their app open now, a ring when they are only
+  (`PresenceDot`): filled when the contact has their app open now, a solid dot at half strength when they are only
   online. Groups have no dot. The rules, and what "in the app" is based on, are on the
   [last seen page](../protocol/last-seen.md#in-the-app-online-offline).
   The UI also displays typing from XEP-0085 `composing` when the other client sends it. Do not
@@ -300,7 +300,8 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   dropped and its draft deleted. With compression off, for a picture longer
   or wider than 21:9 and for one with transparency, the draft itself becomes the message's file,
   EXIF included.
-- Header: call buttons for one-to-one chats (`RtpCallStarter`) and a menu with search, mute, pin,
+- Header: call buttons for one-to-one chats (`RtpCallStarter`; it asks first unless Interface, "Ask before calling",
+  `tatrak_confirm_calls`, is off) and a menu with search, mute, pin,
   wallpaper, archive, clear history, block / unblock and the classic view. Long-press menu extras
   (edit history, error text, open with, delete file, copy link / URL, Forward) copy the classic
   `populateContextMenu` rules into `ChatSnapshot.actions`. Hardware keyboard: Enter sends when

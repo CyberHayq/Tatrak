@@ -34,7 +34,7 @@ sent; the states are read from presence the contacts already send.
 | State | Condition | Dot | Chat header subtitle |
 |---|---|---|---|
 | In the app | some device lists `urn:xmpp:idle:1` in its capabilities and its presence has no `<idle/>` | filled | "In the app" |
-| Online | connected with any device, also Away or Do Not Disturb | ring | "Online", or "Online · <idle time>" |
+| Online | connected with any device, also Away or Do Not Disturb | muted (until 2026-12-31 a ring, whose dark middle the owner disliked) | "Online", or "Online · <idle time>" |
 | Offline | no presence, or our own account is disconnected | none | the XEP-0012 answer, if any |
 
 - Conversations, monocles and Tatrak list the idle feature only while their user shares activity, and
@@ -100,7 +100,7 @@ Tatrak keeps Conversations' rule: with "Show last seen" off you see no one's tim
 XEP-0319 idle time nor the XEP-0012 answer (the query is not even sent). Other options weighed:
 Telegram's approximate "recently / within a week" without sharing (its `CustomHelp` string), and
 no reciprocity at all (rejected: you would see the time of those who share while hiding yours).
-The online ring in the list and chat header is independent of this setting; the filled dot is not. The current chat
+The muted online dot in the list and chat header is independent of this setting; the filled dot is not. The current chat
 and profile subtitles hide the online text as well as the last-seen time with the setting off.
 The open chat rereads the setting when its snapshot refreshes after returning from Settings.
 

@@ -42,5 +42,5 @@ validation still open. Broad testing on physical devices is still pending. Plann
 | Media of all chats in one place (Profile → Media), each file with its chat | 🧪 In testing |
 | Albums of up to ten photos and videos in one-to-one OMEMO chats | 🧪 In testing |
 | Activity feed for contact requests, group invitations and account problems | 🧪 In testing |
-| Who has the app open (a filled dot) and who is only online (a ring) in the chat list, the new chat screen and the chat header; "Show last seen" on by default for new installs | 🧪 In testing |
+| Who has the app open (a filled dot) and who is only online (a pale dot) in the chat list, the new chat screen and the chat header; "Show last seen" on by default for new installs | 🧪 In testing |
 | Personal XMPP blogs (XEP-0277): following, Subscriptions, Contacts and My blog feeds, unread counts, new post notifications, an author's older posts; writing, editing and deleting posts with formatted text and long articles (from 0.9.0) | 🧪 In testing |

@@ -1,7 +1,7 @@
 package am.cyberhayq.chat.ui.calls
 
+import am.cyberhayq.chat.ui.common.PagerTabRow
 import androidx.compose.foundation.rememberScrollState
-import am.cyberhayq.chat.ui.chatlist.trackTouch
 import am.cyberhayq.chat.ui.chatlist.SwipeGate
 import am.cyberhayq.chat.ui.chat.LetterAvatar
 import am.cyberhayq.chat.ui.common.AVATAR_SIZE
@@ -49,8 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,7 +56,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +76,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /** One row of the call list, ready to draw. */
 @Immutable
@@ -142,7 +138,6 @@ fun CallsScreen(
         !(if (forward) pager.canScrollForward else pager.canScrollBackward) &&
             !(onStrip[0] && if (forward) strip.canScrollForward else strip.canScrollBackward)
     }
-    val scope = rememberCoroutineScope()
     val time = rememberCallTimeFormatter()
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         // floating: the tabs sit in their own pill, which draws the fill; glass bars: on the bars' glass
@@ -154,24 +149,7 @@ fun CallsScreen(
             modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
             tabs = {
                 // scrollable: four Russian labels do not fit equal widths
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = pager.currentPage,
-                    modifier = Modifier.trackTouch(onStrip),
-                    scrollState = strip,
-                    containerColor = tabFill,
-                    edgePadding = 0.dp,
-                    divider = {},
-                ) {
-                    CallsTab.entries.forEach { t ->
-                        Tab(
-                            selected = t.ordinal == pager.currentPage,
-                            onClick = { scope.launch { pager.animateScrollToPage(t.ordinal) } },
-                            text = { Text(stringResource(t.label), maxLines = 1) },
-                            selectedContentColor = MaterialTheme.colorScheme.primary,
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                PagerTabRow(CallsTab.entries.map { it.label }, pager, strip, onStrip, tabFill)
             },
         ) { top ->
             // swipes between the tabs as the chat list's folder pager; each tab keeps its own scroll

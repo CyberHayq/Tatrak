@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.chatlist
 
+import am.cyberhayq.chat.ui.common.assertTabsFillTheRow
 import am.cyberhayq.chat.ui.calls.CallEntry
 import am.cyberhayq.chat.ui.calls.CallsActions
 import am.cyberhayq.chat.ui.calls.CallsScreen
@@ -672,6 +673,7 @@ class MainTabsTest {
         dockItem("Blogs").performClick()
         compose.onNodeWithText("Subscriptions").assertIsSelected()
         compose.onNodeWithText("No posts from the authors you follow.").assertIsDisplayed()
+        compose.assertTabsFillTheRow("Subscriptions", "My blog")
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/blogs_docked.png")
         compose.onNodeWithText("My blog").performClick()
         compose.onNodeWithText("My blog").assertIsSelected()
