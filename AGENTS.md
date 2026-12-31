@@ -25,6 +25,10 @@ pointer here. When every rule earns its place, the owner raises the limit.
   launched two Codex reviews and spent the owner's limit). For commits see "Commits".
 - Decisions go to the owner one at a time: one question, an example, every difference, a
   recommendation. The `knowledge/` page that records one keeps the rejected options and why.
+- Before a recommendation, or a decision of your own that changes what the user sees, stored data or
+  an earlier choice, search `knowledge/decisions/`, the backlog and memory for earlier decisions on
+  the topic (owner, 2026-12-31). Follow the ones found and name them in the report; to go against
+  one, ask the owner first. The report lists such decisions you made yourself.
 - Tatrak has some users (owner, 2026-12-05): a schema or storage change needs an upgrade path that
   keeps their data (a new `onUpgrade` step, never a change to an existing version).
 
