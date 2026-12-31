@@ -140,6 +140,49 @@ class MediaMetadataTest {
         assertArrayEquals("m4a", music, copy(music))
     }
 
+    /** A second view is a photo of its own, which must not go missing without a word; a gain map or a preview may. */
+    @Test
+    fun aPhotoOfSeveralViewsIsRefusedNotCut() {
+        assertThrows(MediaMetadata.DamagedMediaException::class.java) { copy(SampleMedia.twoPictures(0x020002)) }
+        for (type in listOf(0, 0x010001)) assertSamePicture(SampleMedia.jpeg(), copy(SampleMedia.twoPictures(type)))
+    }
+
+    /** Broken off between two boxes, before the list of its tracks: nobody knows what is in it. */
+    @Test
+    fun aVideoWithoutItsHeaderIsRefused() {
+        val video = SampleMedia.mp4()
+        assertThrows(MediaMetadata.DamagedMediaException::class.java) { copy(video.copyOf(video.text().indexOf("moov") - 4)) }
+    }
+
+    @Test
+    fun aTextWithTheNameOfABoxIsNoVideo() {
+        for (text in listOf("The moov atom contains movie information.", "The mdat atom contains sample data.", "The ftyp box comes first.", "The wide atom")) {
+            assertArrayEquals(text, text.toByteArray(), copy(text.toByteArray()))
+        }
+        val old = SampleMedia.mp4().let { it.copyOfRange(it.text().indexOf("mdat") - 4, it.size) }
+        assertThrows("an old video without a brand is still one", AssertionError::class.java) { assertArrayEquals(old, copy(old)) }
+    }
+
+    /** Some apps that share a file give one stream at a time, and a cloud may load the file again for each. */
+    @Test
+    fun aFileIsOpenedOnceOrTwiceAndNeverTwiceAtATime() {
+        val opened = listOf("%PDF-1.7 text".toByteArray(), SampleMedia.jpeg(), SampleMedia.png(), SampleMedia.webp(), SampleMedia.mp4(), SampleMedia.webm()).map { file ->
+            var times = 0
+            var open = false
+            MediaMetadata.copy({
+                if (open) throw IOException("one at a time")
+                open = true
+                times++
+                object : java.io.ByteArrayInputStream(file) {
+                    override fun close() { open = false }
+                }
+            }, ByteArrayOutputStream())
+            assertFalse("left open", open)
+            times
+        }
+        assertEquals(listOf(1, 1, 1, 1, 2, 2), opened)
+    }
+
     @Test
     fun aDamagedPhotoOrVideoIsRefused() {
         for (file in listOf(SampleMedia.jpeg(), SampleMedia.png(), SampleMedia.webp(), SampleMedia.heic(), SampleMedia.mp4(headerFirst = true))) {

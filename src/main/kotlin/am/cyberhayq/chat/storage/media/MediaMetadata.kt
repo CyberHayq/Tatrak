@@ -1,12 +1,15 @@
 package am.cyberhayq.chat.storage.media
 
 import androidx.exifinterface.media.ExifInterface
+import com.google.common.io.ByteStreams
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.PushbackInputStream
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.zip.CRC32
 
 /**
@@ -16,7 +19,7 @@ import java.util.zip.CRC32
  * from the content; every other file, music in an MP4 or WebM too, is copied byte for byte.
  */
 object MediaMetadata {
-    /** Opened twice for the formats whose parts are found first and overwritten during the copy. */
+    /** Opened a second time for the formats whose parts are found first and overwritten during the copy. */
     fun interface Source {
         @Throws(IOException::class) fun open(): InputStream
     }
@@ -39,17 +42,27 @@ object MediaMetadata {
     @Throws(IOException::class)
     fun copy(source: Source, target: OutputStream) {
         val out = target.buffered()
-        val head = source.open().use { Reader(it).upTo(HEAD) }
-        val start = head.latin()
         try {
-            when {
-                start.startsWith("\u00FF\u00D8\u00FF") -> source.open().use { jpeg(Reader(it), out) }
-                head.size >= PNG.size && head.copyOf(PNG.size).contentEquals(PNG) -> source.open().use { png(Reader(it), out) }
-                start.startsWith("RIFF") && start.endsWith("WEBP") -> source.open().use { webp(Reader(it), out) }
-                start.startsWith("\u001A\u0045\u00DF\u00A3") -> patched(source, out, source.open().use { webm(Reader(it)) })
-                isBoxed(start) -> patched(source, out, source.open().use { boxes(Reader(it)) })
-                else -> source.open().use { it.copyTo(out) }
-            }
+            val found =
+                PushbackInputStream(source.open(), HEAD).use { input ->
+                    val head = ByteArray(HEAD).let { it.copyOf(ByteStreams.read(input, it, 0, HEAD)) }
+                    input.unread(head)
+                    val start = head.latin()
+                    when {
+                        start.startsWith("\u001A\u0045\u00DF\u00A3") -> webm(Reader(input))
+                        isBoxed(start) -> boxes(Reader(input))
+                        else -> {
+                            when {
+                                start.startsWith("\u00FF\u00D8\u00FF") -> jpeg(Reader(input), out)
+                                head.size >= PNG.size && head.copyOf(PNG.size).contentEquals(PNG) -> png(Reader(input), out)
+                                start.startsWith("RIFF") && start.endsWith("WEBP") -> webp(Reader(input), out)
+                                else -> input.copyTo(out)
+                            }
+                            null
+                        }
+                    }
+                }
+            if (found != null) patched(source, out, found) // after the first stream is closed: some apps give one at a time
             out.flush()
         } catch (e: EOFException) {
             throw DamagedMediaException(e)
@@ -64,10 +77,9 @@ object MediaMetadata {
     private fun isBoxed(start: String) =
         when (start.drop(4).take(4)) {
             "ftyp" -> start.drop(8) !in setOf("M4A ", "M4B ", "M4P ")
-            "moov", "mdat" -> true
-            "wide" -> start.startsWith("\u0000\u0000\u0000\u0008") // not a text with this word
+            "moov", "mdat", "wide" -> true
             else -> false
-        }
+        } && !start.all { it in ' '..'~' || it in "\t\r\n" } // not a text with this word: a box has a binary length
 
     private fun damaged(): Nothing = throw DamagedMediaException(null)
 
@@ -115,6 +127,7 @@ object MediaMetadata {
             val length = input.byte() shl 8 or input.byte()
             if (length < 2) damaged()
             val payload = input.exactly(length - 2)
+            if (marker == 0xE2 && hasViews(payload)) damaged()
             if (keeps(marker, payload)) {
                 segment(out, marker, payload)
             } else if (marker == 0xE1 && payload.startsWith("Exif\u0000\u0000")) {
@@ -123,6 +136,21 @@ object MediaMetadata {
             }
             // a picture that breaks off here can still be shown, and all that told something is behind
             marker = if (marker == 0xDA) input.copyToMarker(out).also { if (it < 0) return } else -1
+        }
+    }
+
+    /** Whether a multi-picture file (CIPA DC-007) holds several views, not only previews or a gain map: they would be lost. */
+    private fun hasViews(payload: ByteArray): Boolean {
+        if (!payload.startsWith("MPF\u0000")) return false
+        return try {
+            val list = ByteBuffer.wrap(payload, 4, payload.size - 4).slice()
+            if (payload[4] == 'I'.code.toByte()) list.order(ByteOrder.LITTLE_ENDIAN)
+            val tags = list.getInt(4)
+            val entries = (0 until list.getShort(tags)).map { tags + 2 + 12 * it }.find { list.getShort(it) == 0xB002.toShort() } ?: return false
+            val from = list.getInt(entries + 8)
+            (0 until list.getInt(entries + 4) / 16).any { list.getInt(from + 16 * it) and 0xFF0000 == 0x020000 }
+        } catch (e: IndexOutOfBoundsException) {
+            false
         }
     }
 
@@ -239,6 +267,7 @@ object MediaMetadata {
         var picture = false
         var movie = false
         var fragments = false
+        var samples = false
         var erasedTrack = false
         while (true) {
             val at = input.position
@@ -256,6 +285,7 @@ object MediaMetadata {
             val toEnd = size < body - at || size >= Long.MAX_VALUE - at
             if (toEnd) size = Long.MAX_VALUE - at
             fragments = fragments || type == "moof"
+            samples = samples || type == "mdat"
             if (type == "moov" || type == "meta") {
                 val content = if (toEnd) input.upTo(MAX_HEADER.toInt()) else if (size - (body - at) > MAX_HEADER) damaged() else input.exactly((size - (body - at)).toInt())
                 val boxes = Boxes(content, body)
@@ -284,6 +314,7 @@ object MediaMetadata {
                 }
             }
         }
+        if (samples && !movie && !picture) damaged() // broken off before the list of its tracks
         if (!picture) return emptyList() // music, or nothing that is known
         if (fragments && erasedTrack) damaged() // the parts of a track in fragments are not looked up
         return patches

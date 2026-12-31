@@ -83,7 +83,17 @@ class SentMetadataTest {
         val conversation = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Conversational::class.java)) { _, _, _ -> null }
         val message = Message(conversation as Conversational, "", Message.ENCRYPTION_NONE, Message.STATUS_UNSEND)
         val uri = Uri.parse("content://gallery/${file.name}")
-        shadowOf(service.contentResolver).registerInputStreamSupplier(uri) { file.inputStream() } // opened anew every time
+        var open = false
+        shadowOf(service.contentResolver).registerInputStreamSupplier(uri) { // opened anew every time, but one at a time as some apps do
+            if (open) throw java.io.IOException("one at a time")
+            open = true
+            object : java.io.FileInputStream(file) {
+                override fun close() {
+                    open = false
+                    super.close()
+                }
+            }
+        }
         service.fileBackend.copyFileToPrivateStorage(message, uri, mime, chosenAsFile)
         return store.inputStream(service.fileBackend.getFile(message)).use { it.readBytes() }
     }

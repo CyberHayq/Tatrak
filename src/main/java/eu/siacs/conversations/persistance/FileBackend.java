@@ -679,13 +679,22 @@ public class FileBackend {
             }
             try {
                 if (removeMetadata) {
+                    // the open stream first: some apps give one at a time
+                    final var first = new java.util.concurrent.atomic.AtomicReference<>(is);
                     am.cyberhayq.chat.storage.media.MediaMetadata.copy(
-                            () -> openDecrypted(mXmppConnectionService, uri),
+                            () -> {
+                                final var open = first.getAndSet(null);
+                                if (open != null) return open;
+                                final var again = openDecrypted(mXmppConnectionService, uri);
+                                if (again == null) throw new FileNotFoundException();
+                                return again;
+                            },
                             writer.getOutputStream());
                 } else {
                     ByteStreams.copy(is, writer.getOutputStream());
                 }
-            } catch (final am.cyberhayq.chat.storage.media.MediaMetadata.DamagedMediaException e) {
+            } catch (final am.cyberhayq.chat.storage.media.MediaMetadata.DamagedMediaException
+                    | FileNotFoundException e) {
                 throw e;
             } catch (final IOException e) {
                 throw new FileWriterException(file);

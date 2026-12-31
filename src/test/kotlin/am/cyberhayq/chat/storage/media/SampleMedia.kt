@@ -56,6 +56,14 @@ internal object SampleMedia {
     /** A motion photo: a video with its own place after the end of the picture. */
     fun motionPhoto() = join(jpeg(), mp4())
 
+    /** Two pictures in one file, as [type] of the second says (CIPA DC-007): 0x020002 is a stereo pair, 0 a phone's HDR gain map. */
+    fun twoPictures(type: Int): ByteArray {
+        fun entry(kind: Int) = join(int(kind), int(100), int(0), int(0))
+        val list = join(ascii("MPF\u0000MM\u0000*"), int(8), short(1), short(0xB002), short(7), int(32), int(26), int(0), entry(0x030000), entry(type))
+        val first = jpeg()
+        return join(first.copyOf(2), segment(0xE2, list), first.copyOfRange(2, first.size), jpeg())
+    }
+
     private fun segment(marker: Int, payload: ByteArray) = join(bytes(0xFF, marker), short(payload.size + 2), payload)
 
     /** The TIFF block of [jpeg]'s EXIF. */
