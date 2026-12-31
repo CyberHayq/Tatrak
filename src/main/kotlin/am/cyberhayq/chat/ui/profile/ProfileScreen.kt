@@ -1,5 +1,6 @@
 package am.cyberhayq.chat.ui.profile
 
+import am.cyberhayq.chat.ui.participants.ContactMark
 import am.cyberhayq.chat.ui.theme.groupedBackground
 import am.cyberhayq.chat.ui.theme.barShape
 import am.cyberhayq.chat.ui.chatlist.inErrorColor
@@ -81,7 +82,7 @@ import eu.siacs.conversations.R
 import eu.siacs.conversations.utils.UIHelper
 
 @Immutable
-data class ProfileMember(val key: String, val name: String, val role: String?, val avatar: Bitmap?)
+data class ProfileMember(val key: String, val name: String, val role: String?, val avatar: Bitmap?, val isContact: Boolean = false)
 
 /** One recent photo or video of the chat, for the strip above "Media". */
 @Immutable
@@ -461,8 +462,12 @@ private fun MemberRow(member: ProfileMember) {
             17.sp,
         )
         Spacer(Modifier.width(16.dp))
-        Text(member.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(member.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (member.isContact) ContactMark(16.dp)
+        }
         if (member.role != null) {
+            Spacer(Modifier.width(8.dp))
             Text(member.role, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

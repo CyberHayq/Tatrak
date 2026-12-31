@@ -10,6 +10,7 @@ import am.cyberhayq.chat.ui.chat.scheduledFor
 import am.cyberhayq.chat.scheduled.ScheduledDispatcher
 import am.cyberhayq.chat.ui.common.deleteChatText
 import am.cyberhayq.chat.ui.common.deleteChatTitle
+import am.cyberhayq.chat.ui.participants.isKnownContact
 import am.cyberhayq.chat.ui.profile.MEDIA_THUMBNAIL_DP
 import am.cyberhayq.chat.ui.profile.ProfileActions
 import am.cyberhayq.chat.ui.profile.ProfileMedia
@@ -180,6 +181,7 @@ class ProfileActivity :
                                 else -> null
                             },
                         avatar = service.avatarService.get(it, size, false),
+                        isContact = it.isKnownContact,
                     )
                 }
             } else {

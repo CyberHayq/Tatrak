@@ -2,13 +2,18 @@ package am.cyberhayq.chat.ui.profile
 
 import am.cyberhayq.chat.ui.chat.ChatHeader
 import am.cyberhayq.chat.ui.theme.TatrakTheme
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.performTouchInput
-import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.BarBlur
+import am.cyberhayq.chat.ui.theme.TatrakStyle
 import android.app.Application
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import am.cyberhayq.chat.ui.verifyKeyScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.text.AnnotatedString
@@ -98,7 +103,7 @@ class ProfileScreenshotTest {
                         members =
                             listOf(
                                 ProfileMember("a", "Ani", "Owner", null),
-                                ProfileMember("b", "Bob", "Admin", null),
+                                ProfileMember("b", "Bob ".repeat(20).trim(), "Admin", null, isContact = true),
                                 ProfileMember("c", "Davit", null, null),
                             ),
                         memberCount = 4,
@@ -108,6 +113,10 @@ class ProfileScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/profile_group_dark.png")
+        // Bob only, and his long name leaves room for the mark and the role
+        compose.onAllNodesWithContentDescription("In your contacts").assertCountEquals(1)
+        compose.onNodeWithContentDescription("In your contacts").assertIsDisplayed()
+        compose.onNodeWithText("Admin").assertIsDisplayed()
     }
 
     private val group =
