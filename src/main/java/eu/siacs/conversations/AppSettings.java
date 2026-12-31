@@ -56,6 +56,7 @@ public class AppSettings {
     public static final String OMEMO = "omemo";
     public static final String ALLOW_SCREENSHOTS = "allow_screenshots";
     public static final String HISTORY_NOTICES = "tatrak_history_notices";
+    public static final String CONFIRM_CALLS = "tatrak_confirm_calls";
     // Tatrak: the switch NOTIFICATION_CONTENT replaced; it counts until there is a choice
     public static final String HIDE_NOTIFICATION_TEXT = "tatrak_hide_notification_text";
     public static final String NOTIFICATION_CONTENT = "tatrak_notification_content";
@@ -175,6 +176,10 @@ public class AppSettings {
 
     public boolean isHistoryNotices() {
         return getBooleanPreference(HISTORY_NOTICES, R.bool.tatrak_history_notices);
+    }
+
+    public boolean isConfirmCalls() {
+        return getBooleanPreference(CONFIRM_CALLS, R.bool.tatrak_confirm_calls);
     }
 
     // Tatrak: what a notification may show: name and message, only the name, or neither

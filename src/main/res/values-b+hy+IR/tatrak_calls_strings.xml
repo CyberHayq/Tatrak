@@ -9,6 +9,14 @@
     <string name="tatrak_calls_outgoing">Ելքային</string>
     <string name="tatrak_calls_no_outgoing">Ելքային զանգեր չկան</string>
     <string name="tatrak_calls_open_chat">Բացել զրոյցը</string>
+    <string name="tatrak_call_speaker">Բարձրախոս</string>
+    <string name="tatrak_call_headset">Ականջակալ</string>
+    <string name="tatrak_call_bluetooth">Bluetooth</string>
+    <string name="tatrak_call_flip">Շրջել</string>
+    <string name="tatrak_call_video">Տեսանիւթ</string>
+    <string name="tatrak_call_microphone">Խոսափող</string>
+    <string name="tatrak_confirm_calls">Հարցնել զանգելուց առաջ</string>
+    <string name="tatrak_confirm_calls_summary">Զանգի կոճակը սեղմելիս նախ ցուցադրել հարցում, որպէսզի պատահական սեղմումը զանգ չսկսի։</string>
     <string name="tatrak_call_confirm_audio">Զանգահարե՞լ %1$s-ին։</string>
     <string name="tatrak_call_confirm_video">Տեսազանգ կատարե՞լ %1$s-ի հետ։</string>
     <string name="tatrak_call_confirm_yes">Զանգահարել</string>

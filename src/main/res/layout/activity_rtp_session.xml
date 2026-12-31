@@ -8,7 +8,7 @@
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/tatrak_call_background"
+        android:background="@color/tatrak_call_background"
         android:fitsSystemWindows="true"
         android:theme="@style/ThemeOverlay.Tatrak.Call">
 
@@ -196,7 +196,8 @@
             app:tint="@android:color/white" />
 
         <!-- Tatrak: Telegram's call buttons (VoIPFragment, VoIPButtonsLayout, VoIpSwitchLayout,
-             AcceptDeclineView). In a call one row of equal 52dp buttons, in Telegram's order and
+             AcceptDeclineView). In a call one row of equal buttons, 64dp and not its 52dp
+             (owner, 2026-12-31), each with its name under it, in Telegram's order and
              centred as a group whatever subset the activity shows (hidden ones are GONE). While
              ringing the two 69dp buttons (60dp x 1.15) sit higher up, as in Telegram. -->
         <FrameLayout
@@ -240,7 +241,8 @@
                     tools:visibility="visible" />
             </LinearLayout>
 
-            <LinearLayout
+            <am.cyberhayq.chat.ui.call.CallButtonRow
+                android:id="@+id/call_buttons"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
@@ -251,6 +253,7 @@
                 <!-- speaker, or flip camera in a video call -->
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/in_call_action_right"
+                    android:tag="@string/tatrak_call_speaker"
                     style="@style/Widget.Tatrak.CallAction"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -260,6 +263,7 @@
                 <!-- switch to video, or the video toggle -->
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/in_call_action_far_left"
+                    android:tag="@string/tatrak_call_video"
                     style="@style/Widget.Tatrak.CallAction"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -270,6 +274,7 @@
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/in_call_action_left"
+                    android:tag="@string/tatrak_call_microphone"
                     style="@style/Widget.Tatrak.CallAction"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -278,6 +283,7 @@
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/end_call"
+                    android:tag="@string/hang_up"
                     style="@style/Widget.Tatrak.CallAction"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -293,7 +299,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="@dimen/tatrak_call_button_margin"
                     android:visibility="gone" />
-            </LinearLayout>
+            </am.cyberhayq.chat.ui.call.CallButtonRow>
         </FrameLayout>
 
         <TextView

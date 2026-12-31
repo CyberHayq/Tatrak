@@ -40,12 +40,12 @@ sources:
 - XML screens: `BaseActivity.onCreate` applies the overlays before `super` unless dynamic
   colours are on, and recreates in `onStart` when the accent, style or night background changed
   (like night mode).
-- Call screen (owner, 2026-12-08): `CallScreenStyle.gradient` builds `RtpSessionActivity`'s
-  background from the activity theme's `colorPrimary` (the accent overlay, or dynamic colours):
-  the accent's hue with 35 degrees either side, as the former fixed teal-blue-violet sweep around
-  blue, at fixed lightness (0.28 / 0.31 / 0.33) and capped saturation, the same in light and dark.
-  A test keeps white text at 4.5:1 or more on every stop of every accent.
-  `drawable/tatrak_call_background.xml` (the old sweep) is only what the layout shows before that.
+- Call screen (owner, 2026-12-31): one colour, `tatrak_call_background` `#191F26`, Telegram's plain call background
+  (`VoIpGradientLayout`), in light and dark and with every accent. The buttons of a running call are 64 dp (Telegram: 52)
+  with 32 dp icons and a name under each: `ui/call/CallButtonRow.kt` draws the button's `android:tag`, 12 sp and 6 dp below
+  it, so the name comes, goes and hides with its button and TalkBack reads only the content description. Side margins of
+  7, 12 and 17 dp (from 320, 360 and 400 dp of width) keep four buttons on the screen. Rejected: the accent gradient of
+  2026-12-08, which the owner disliked, and the contact's blurred picture.
 - Wallpapers (`ui/chat/ChatWallpaper.kt`, `Wallpapers`): spec `default`, `preset:<id>` (nine
   presets, solid or two-colour gradient, each with a hand-picked night variant) or
   `photo:<file>` (picked picture scaled to ≤ 1920 px JPEG in `files/wallpapers`, dimmed at

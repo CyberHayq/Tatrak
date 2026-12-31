@@ -34,6 +34,12 @@
             android:key="tatrak_history_notices"
             android:summary="@string/tatrak_history_notices_summary"
             android:title="@string/tatrak_history_notices" />
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/tatrak_confirm_calls"
+            android:icon="@drawable/ic_call_24dp"
+            android:key="tatrak_confirm_calls"
+            android:summary="@string/tatrak_confirm_calls_summary"
+            android:title="@string/tatrak_confirm_calls" />
         <ListPreference
             android:defaultValue="signal"
             android:entries="@array/tatrak_swipe_method_entries"

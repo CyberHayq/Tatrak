@@ -182,7 +182,7 @@ public class RtpSessionActivity extends XmppActivity
         this.binding.remoteVideo.setOnClickListener(this::onVideoScreenClick);
         this.binding.localVideo.setOnClickListener(this::onVideoScreenClick);
         setSupportActionBar(binding.toolbar);
-        // Tatrak: gradient behind transparent bars, state shown under the name
+        // Tatrak: one dark colour behind transparent bars, state shown under the name
         CallScreenStyle.apply(this, binding.getRoot());
     }
 
@@ -1204,6 +1204,8 @@ public class RtpSessionActivity extends XmppActivity
         switch (selectedAudioDevice) {
             case EARPIECE -> {
                 this.binding.inCallActionRight.setImageResource(R.drawable.ic_volume_off_24dp);
+                this.binding.callButtons.setLabel(
+                        this.binding.inCallActionRight, R.string.tatrak_call_speaker); // Tatrak
                 if (numberOfChoices >= 2) {
                     this.binding.inCallActionRight.setContentDescription(
                             getString(R.string.call_is_using_earpiece_tap_to_switch_to_speaker));
@@ -1219,11 +1221,15 @@ public class RtpSessionActivity extends XmppActivity
                 this.binding.inCallActionRight.setContentDescription(
                         getString(R.string.call_is_using_wired_headset));
                 this.binding.inCallActionRight.setImageResource(R.drawable.ic_headset_mic_24dp);
+                this.binding.callButtons.setLabel(
+                        this.binding.inCallActionRight, R.string.tatrak_call_headset); // Tatrak
                 this.binding.inCallActionRight.setOnClickListener(null);
                 this.binding.inCallActionRight.setClickable(false);
             }
             case SPEAKER_PHONE -> {
                 this.binding.inCallActionRight.setImageResource(R.drawable.ic_volume_up_24dp);
+                this.binding.callButtons.setLabel(
+                        this.binding.inCallActionRight, R.string.tatrak_call_speaker); // Tatrak
                 if (numberOfChoices >= 2) {
                     this.binding.inCallActionRight.setContentDescription(
                             getString(R.string.call_is_using_speaker_tap_to_switch_to_earpiece));
@@ -1239,6 +1245,8 @@ public class RtpSessionActivity extends XmppActivity
                 this.binding.inCallActionRight.setContentDescription(
                         getString(R.string.call_is_using_bluetooth));
                 this.binding.inCallActionRight.setImageResource(R.drawable.ic_bluetooth_audio_24dp);
+                this.binding.callButtons.setLabel(
+                        this.binding.inCallActionRight, R.string.tatrak_call_bluetooth); // Tatrak
                 this.binding.inCallActionRight.setOnClickListener(null);
                 this.binding.inCallActionRight.setClickable(false);
             }
@@ -1256,6 +1264,8 @@ public class RtpSessionActivity extends XmppActivity
         if (isCameraSwitchable) {
             this.binding.inCallActionRight.setImageResource(
                     R.drawable.ic_flip_camera_android_24dp);
+            this.binding.callButtons.setLabel(
+                    this.binding.inCallActionRight, R.string.tatrak_call_flip); // Tatrak
             setVisibleAndShow(this.binding.inCallActionRight);
             this.binding.inCallActionRight.setOnClickListener(this::switchCamera);
             this.binding.inCallActionRight.setContentDescription(

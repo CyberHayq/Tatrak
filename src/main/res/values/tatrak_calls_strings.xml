@@ -9,6 +9,15 @@
     <string name="tatrak_calls_outgoing">Outgoing</string>
     <string name="tatrak_calls_no_outgoing">No outgoing calls</string>
     <string name="tatrak_calls_open_chat">Open chat</string>
+    <bool name="tatrak_confirm_calls">true</bool>
+    <string name="tatrak_call_speaker">Speaker</string>
+    <string name="tatrak_call_headset">Headset</string>
+    <string name="tatrak_call_bluetooth">Bluetooth</string>
+    <string name="tatrak_call_flip">Flip</string>
+    <string name="tatrak_call_video">Video</string>
+    <string name="tatrak_call_microphone">Microphone</string>
+    <string name="tatrak_confirm_calls">Ask before calling</string>
+    <string name="tatrak_confirm_calls_summary">A tap on a call button asks first, so a wrong tap calls nobody.</string>
     <string name="tatrak_call_confirm_audio">Call %1$s?</string>
     <string name="tatrak_call_confirm_video">Video call with %1$s?</string>
     <string name="tatrak_call_confirm_yes">Call</string>

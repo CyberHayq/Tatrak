@@ -48,6 +48,8 @@
 - The tabs of Blogs, Calls and Activity fill the row when they fit, instead of leaving it empty on the right.
 - Chat folders are more compact, with smaller counts, so more of them fit without being cut off at the edge.
 - A contact who is online but not in the app has a pale dot instead of a ring.
+- The call screen has a plain dark background, and the buttons of a running call are larger with their names under them.
+- "Ask before calling" in Interface settings: switch it off to call with one tap.
 
 ### Blogs
 - Blogs: editing or deleting a post of yours that is far too large no longer makes the app work through all of it;

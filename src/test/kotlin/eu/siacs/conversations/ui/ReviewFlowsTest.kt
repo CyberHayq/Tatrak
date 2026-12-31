@@ -620,6 +620,22 @@ class ReviewFlowsTest {
         assertSame(confirmation, ShadowDialog.getLatestDialog())
     }
 
+    /** The question is a setting (Interface): off, the tap goes on to the call's own checks, here the disabled account's. */
+    @Test
+    fun aCallAsksFirstUnlessTheSettingIsOff() {
+        val chat = service.chat(service.a, peer)
+        service.a.setOption(Account.OPTION_DISABLED, true)
+        val calls = ReflectionHelpers.getField<CallList>(main as ChatListFragment, "callList")
+        fun question(): String {
+            calls.call(chat.uuid, video = false)
+            val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+            return dialog.findViewById<android.widget.TextView>(android.R.id.message)!!.text.toString().also { dialog.dismiss() }
+        }
+        assertEquals(activity.getString(R.string.tatrak_call_confirm_audio, chat.name), question())
+        PreferenceManager.getDefaultSharedPreferences(activity).edit().putBoolean("tatrak_confirm_calls", false).commit()
+        assertEquals(activity.getString(R.string.this_account_is_disabled), question())
+    }
+
     @Test
     fun callsClearThePreviousAccountsCachedSnapshotImmediately() {
         val list = main as ChatListFragment

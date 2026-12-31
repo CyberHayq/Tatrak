@@ -2,12 +2,8 @@ package am.cyberhayq.chat.ui.call
 
 import android.app.Activity
 import android.app.Application
-import android.graphics.drawable.GradientDrawable
 import android.view.View
-import am.cyberhayq.chat.ui.theme.Accent
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.ColorUtils
-import eu.siacs.conversations.ui.CallScreenStyle
+import androidx.core.view.drawToBitmap
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.R
 import eu.siacs.conversations.databinding.ActivityRtpSessionBinding
@@ -39,24 +35,6 @@ class CallScreenScreenshotTest {
         binding.verified.visibility = View.GONE
         binding.usingAccount.visibility = View.GONE
         return binding
-    }
-
-    /** Every accent's gradient keeps white text at WCAG AA contrast, its dark and its light end alike. */
-    @Test
-    fun theAccentGradientKeepsWhiteTextReadable() {
-        for (accent in Accent.entries) for (color in CallScreenStyle.gradient(accent.swatch.toArgb())) {
-            val contrast = ColorUtils.calculateContrast(android.graphics.Color.WHITE, color)
-            assertTrue("$accent ${Integer.toHexString(color)}: $contrast", contrast >= 4.5)
-        }
-    }
-
-    /** The gradient CallScreenStyle sets in the activity, here from the pink accent. */
-    @Test
-    fun accentGradient() {
-        val b = screen()
-        b.root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, CallScreenStyle.gradient(Accent.PINK.swatch.toArgb()))
-        b.duration.text = "00:42"
-        b.root.captureRoboImage("build/outputs/roborazzi/call_accent_pink.png")
     }
 
     @Test
@@ -136,6 +114,20 @@ class CallScreenScreenshotTest {
         assertSameSize(b)
     }
 
+    /** The smallest phone, in Russian: the names under the 64 dp buttons keep to their own button. */
+    @Test
+    @Config(qualifiers = "ru-w320dp-h640dp-xhdpi")
+    fun connectedSmallest() {
+        val b = screen()
+        b.tatrakCallState.setText(R.string.rtp_state_connected)
+        b.withJid.visibility = View.GONE
+        listOf(b.inCallActionRight to R.drawable.ic_headset_mic_24dp, b.inCallActionFarLeft to R.drawable.ic_videocam_off_24dp, b.inCallActionLeft to R.drawable.ic_mic_24dp)
+            .forEach { (button, icon) -> button.setImageResource(icon); button.visibility = View.VISIBLE }
+        b.callButtons.setLabel(b.inCallActionRight, R.string.tatrak_call_headset)
+        b.root.captureRoboImage("build/outputs/roborazzi/call_connected_smallest.png")
+        assertSameSize(b)
+    }
+
     /** Hung-up alone (outgoing before the media is known): a single centred button. */
     @Test
     fun hangUpOnly() {
@@ -153,6 +145,12 @@ class CallScreenScreenshotTest {
             assertEquals(b.endCall.top, it.top)
         }
         assertEquals(b.endCall.height, b.endCall.width)
+        assertEquals(64 * b.root.resources.displayMetrics.density, b.endCall.width.toFloat(), 1f)
         assertTrue(row.first().left >= 0 && row.last().right <= b.root.width)
+        // each button's name is drawn under it
+        val picture = b.callButtons.drawToBitmap()
+        row.forEach { button ->
+            assertTrue("${button.tag}", (button.left until button.right).any { x -> (button.bottom until picture.height).any { y -> picture.getPixel(x, y) != 0 } })
+        }
     }
 }

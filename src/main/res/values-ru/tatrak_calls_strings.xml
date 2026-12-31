@@ -9,6 +9,14 @@
     <string name="tatrak_calls_outgoing">Исходящие</string>
     <string name="tatrak_calls_no_outgoing">Исходящих звонков нет</string>
     <string name="tatrak_calls_open_chat">Открыть чат</string>
+    <string name="tatrak_call_speaker">Динамик</string>
+    <string name="tatrak_call_headset">Гарнитура</string>
+    <string name="tatrak_call_bluetooth">Bluetooth</string>
+    <string name="tatrak_call_flip">Камера</string>
+    <string name="tatrak_call_video">Видео</string>
+    <string name="tatrak_call_microphone">Микрофон</string>
+    <string name="tatrak_confirm_calls">Спрашивать перед звонком</string>
+    <string name="tatrak_confirm_calls_summary">Нажатие на кнопку звонка сначала показывает вопрос, чтобы случайное нажатие никому не позвонило.</string>
     <string name="tatrak_call_confirm_audio">Позвонить %1$s?</string>
     <string name="tatrak_call_confirm_video">Видеозвонок с %1$s?</string>
     <string name="tatrak_call_confirm_yes">Позвонить</string>

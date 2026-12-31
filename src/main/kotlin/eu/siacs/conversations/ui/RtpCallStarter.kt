@@ -72,8 +72,12 @@ internal class RtpCallStarter(
         }
     }
 
-    /** Asks for confirmation first, so a mis-tap never rings the contact. */
+    /** Asks for confirmation first, so a mis-tap never rings the contact, unless the setting is off. */
     fun call(conversation: Conversation, video: Boolean, eligible: () -> Boolean = { true }) {
+        if (!AppSettings(activity).isConfirmCalls) {
+            if (eligible()) start(Call(conversation, video, eligible))
+            return
+        }
         MaterialAlertDialogBuilder(activity)
             .setMessage(
                 activity.getString(

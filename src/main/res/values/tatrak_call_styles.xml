@@ -9,12 +9,12 @@
     </style>
 
     <!-- Round in-call buttons: speaker, microphone, video, camera switch, hang up. Telegram's call
-         row: 52dp circles (VoIpButtonView.ITEM_SIZE, VoIPToggleButton). -->
+         row has 52dp circles (VoIpButtonView.ITEM_SIZE); the owner found them small (2026-12-31). -->
     <style name="Widget.Tatrak.CallAction" parent="Widget.Material3.FloatingActionButton.Primary">
         <item name="backgroundTint">#33FFFFFF</item>
         <item name="tint">@android:color/white</item>
-        <item name="fabCustomSize">52dp</item>
-        <item name="maxImageSize">26dp</item>
+        <item name="fabCustomSize">64dp</item>
+        <item name="maxImageSize">32dp</item>
         <item name="elevation">0dp</item>
         <!-- the M3 animator raises the FAB to 6dp; its shadow shows through the translucent fill -->
         <item name="android:stateListAnimator">@null</item>
@@ -38,6 +38,8 @@
         <item name="rippleColor">#33FFFFFF</item>
     </style>
 
+    <!-- Telegram's plain call background (VoIpGradientLayout) -->
+    <color name="tatrak_call_background">#FF191F26</color>
     <color name="tatrak_call_red">#FFF0484E</color>
     <color name="tatrak_call_green">#FF3FBF5A</color>
 </resources>
