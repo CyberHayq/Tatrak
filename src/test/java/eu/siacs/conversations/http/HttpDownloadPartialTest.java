@@ -452,6 +452,55 @@ public class HttpDownloadPartialTest {
     }
 
     @Test
+    public void aRedirectFromHttpsDoesNotLeaveTls() throws Exception {
+        final byte[] plain = pattern(5000, 1);
+        reply = object(plain, null, Integer.MAX_VALUE);
+        final var tlsRequests = new java.util.concurrent.atomic.AtomicInteger();
+        final var keys = java.security.KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        final var name = new org.bouncycastle.asn1.x500.X500Name("CN=localhost");
+        final long now = System.currentTimeMillis();
+        final var certificate = new org.bouncycastle.cert.jcajce.JcaX509CertificateConverter().getCertificate(
+                new org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(name, java.math.BigInteger.ONE,
+                        new java.util.Date(now - 86400000L), new java.util.Date(now + 86400000L), name, keys.getPublic())
+                        .addExtension(org.bouncycastle.asn1.x509.Extension.subjectAlternativeName, false,
+                                new org.bouncycastle.asn1.x509.GeneralNames(new org.bouncycastle.asn1.x509.GeneralName(
+                                        org.bouncycastle.asn1.x509.GeneralName.iPAddress, "127.0.0.1")))
+                        .build(new org.bouncycastle.operator.jcajce.JcaContentSignerBuilder("SHA256withRSA").build(keys.getPrivate())));
+        final var store = java.security.KeyStore.getInstance("PKCS12");
+        store.load(null, null);
+        store.setKeyEntry("server", keys.getPrivate(), new char[0], new java.security.cert.Certificate[] {certificate});
+        final var keyManagers = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm());
+        keyManagers.init(store, new char[0]);
+        final var trusted = java.security.KeyStore.getInstance("PKCS12");
+        trusted.load(null, null);
+        trusted.setCertificateEntry("server", certificate);
+        final var trust = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+        trust.init(trusted);
+        service.setMemorizingTrustManager(new MemorizingTrustManager(service, (javax.net.ssl.X509TrustManager) trust.getTrustManagers()[0]));
+        final var context = javax.net.ssl.SSLContext.getInstance("TLS");
+        context.init(keyManagers.getKeyManagers(), null, null);
+        try (final var tls = context.getServerSocketFactory().createServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+            serverThreads.execute(() -> {
+                while (!tls.isClosed()) {
+                    try (final Socket socket = tls.accept()) {
+                        final var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1));
+                        for (String line = reader.readLine(); line != null && !line.isEmpty(); line = reader.readLine());
+                        tlsRequests.incrementAndGet();
+                        head(socket.getOutputStream(), "302 Found", "Location: " + url(false), "Content-Length: 0");
+                    } catch (final IOException e) {
+                        // a refused handshake, or closed
+                    }
+                }
+            });
+            final var message = message(Message.ENCRYPTION_NONE, null);
+            attempt(message, "https://127.0.0.1:" + tls.getLocalPort() + "/file.bin", plain.length);
+            assertEquals(1, tlsRequests.get());
+            assertTrue(requests.isEmpty());
+            assertFalse(service.getFileBackend().getFile(message).exists());
+        }
+    }
+
+    @Test
     public void aBadUrlLeavesNoDownloadBehind() throws Exception {
         final var message = message(Message.ENCRYPTION_NONE, null);
         message.setBody("not a url");

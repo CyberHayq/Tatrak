@@ -2150,10 +2150,13 @@ public class ConversationFragment extends XmppFragment
     }
 
     private void createNewConnection(final Message message) {
-        requireXmppActivity()
-                .xmppConnectionService
-                .getHttpConnectionManager()
-                .createNewDownloadConnection(message, true);
+        final var manager =
+                requireXmppActivity().xmppConnectionService.getHttpConnectionManager();
+        // Tatrak: asks first when the file comes without TLS
+        am.cyberhayq.chat.ui.chat.DownloadQuestion.ask(
+                requireActivity(),
+                message,
+                () -> manager.createNewDownloadConnection(message, true));
     }
 
     @SuppressLint("InflateParams")

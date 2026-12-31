@@ -146,4 +146,7 @@
     <string name="tatrak_camera_system">Համակարգի տեսախցիկ</string>
     <string name="tatrak_show_contact_local_time_at_night">Գիշերային յուշում</string>
     <string name="tatrak_show_contact_local_time_at_night_summary">Յուշում ցուցադրել լուռ զրոյցում, երբ այլ ժամային գօտում գտնուող կապի անձի մօտ գիշեր է։</string>
+    <string name="tatrak_download_without_tls">Ներբեռնե՞լ առանց պաշտպանութեան</string>
+    <string name="tatrak_download_without_tls_explained">Սպասարկիչն այս նիշը փոխանցում է անպաշտպան կապով (HTTP, առանց TLS)։ Ցանցում ուրիշները կարող են տեսնել կամ փոխարինել այն։</string>
+    <string name="tatrak_download_without_tls_confirm">Ներբեռնել</string>
 </resources>

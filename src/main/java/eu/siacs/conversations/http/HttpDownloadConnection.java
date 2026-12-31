@@ -76,6 +76,18 @@ public class HttpDownloadConnection implements Transferable {
         return true;
     }
 
+    /** Tatrak: taken out of init, as {@link HttpConnectionManager#withoutTls} asks for it too. */
+    static HttpUrl urlOf(final Message message) {
+        final Message.FileParams fileParams = message.getFileParams();
+        if (message.hasFileOnRemoteHost()) {
+            return AesGcmURL.of(fileParams.url);
+        } else if (message.isOOb() && fileParams.url != null && fileParams.size != null) {
+            return AesGcmURL.of(fileParams.url);
+        } else {
+            return AesGcmURL.of(message.getBody().split("\n")[0]);
+        }
+    }
+
     public void init(boolean interactive) {
         if (message.isDeleted()) {
             if (message.getType() == Message.TYPE_PRIVATE_FILE) {
@@ -89,14 +101,7 @@ public class HttpDownloadConnection implements Transferable {
         }
         this.message.setTransferable(this);
         try {
-            final Message.FileParams fileParams = message.getFileParams();
-            if (message.hasFileOnRemoteHost()) {
-                mUrl = AesGcmURL.of(fileParams.url);
-            } else if (message.isOOb() && fileParams.url != null && fileParams.size != null) {
-                mUrl = AesGcmURL.of(fileParams.url);
-            } else {
-                mUrl = AesGcmURL.of(message.getBody().split("\n")[0]);
-            }
+            mUrl = urlOf(message);
             final AbstractConnectionManager.Extension extension =
                     AbstractConnectionManager.Extension.of(mUrl.encodedPath());
             final String ext = extension.getExtension();

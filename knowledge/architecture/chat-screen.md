@@ -189,6 +189,9 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   stickers of 1 MiB, HTTPS only (the pack link and every image; no redirect down to HTTP; a plain
   `http:` link stays an ordinary link), each image downloaded and re-encoded before the next. A message whose whole
   body is such a link renders as a pack card (`MessageKind.STICKER_PACK`, "View and add").
+- Files without TLS: a received `http://` file is never downloaded by itself, the chat offers it and a tap asks first
+  (`DownloadQuestion`, both chat views; the gate is `HttpConnectionManager.createNewDownloadConnection`, whatever stanza named the
+  link). `.onion` hosts are exempt, Tor protects the way. A download that starts over HTTPS fails on a redirect to plain HTTP.
 - Emoji panel: the composer's emoji button swaps the keyboard for `emoji2`'s
   `EmojiPickerView`, sized to the last keyboard height; picks insert at the cursor.
 - Left to the classic view: PGP sending, choosing the encryption, calls, block/report,

@@ -161,4 +161,7 @@
     <string name="tatrak_camera_system">System camera</string>
     <string name="tatrak_show_contact_local_time_at_night">Night-time hint</string>
     <string name="tatrak_show_contact_local_time_at_night_summary">Show a hint in a quiet chat when it is night for the contact in another time zone.</string>
+    <string name="tatrak_download_without_tls">Download without protection?</string>
+    <string name="tatrak_download_without_tls_explained">The server sends this file over an unprotected connection (HTTP, no TLS). Others on the network can see or replace it.</string>
+    <string name="tatrak_download_without_tls_confirm">Download</string>
 </resources>

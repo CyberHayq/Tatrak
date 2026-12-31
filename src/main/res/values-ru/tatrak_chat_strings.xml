@@ -166,4 +166,7 @@
     <string name="tatrak_camera_system">Системная камера</string>
     <string name="tatrak_show_contact_local_time_at_night">Ночная подсказка о местном времени</string>
     <string name="tatrak_show_contact_local_time_at_night_summary">Показывать подсказку, если собеседник давно не писал, находится в другом часовом поясе и у него сейчас ночь.</string>
+    <string name="tatrak_download_without_tls">Скачать без защиты?</string>
+    <string name="tatrak_download_without_tls_explained">Сервер отдаёт файл без защищённого соединения (HTTP, без TLS). В сети могут увидеть или подменить его.</string>
+    <string name="tatrak_download_without_tls_confirm">Скачать</string>
 </resources>

@@ -22,6 +22,7 @@ import am.cyberhayq.chat.ui.common.deleteFilesText
 import am.cyberhayq.chat.ui.chat.ChatActions
 import am.cyberhayq.chat.ui.chat.ChatBanner
 import am.cyberhayq.chat.ui.chat.ChatScreen
+import am.cyberhayq.chat.ui.chat.DownloadQuestion
 import am.cyberhayq.chat.ui.chat.PhotoDrawing
 import am.cyberhayq.chat.ui.chat.PhotoDrawingScreen
 import am.cyberhayq.chat.ui.chat.ChatViewModel
@@ -2573,10 +2574,14 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
     private fun startDownloadable(message: Message) {
         withPermissions(listOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
             val service = xmppConnectionService ?: return@withPermissions
+            fun download() = DownloadQuestion.ask(requireContext(), message) {
+                // the message may be deleted while the question shows
+                if (message(message.uuid) != null) service.httpConnectionManager.createNewDownloadConnection(message, true)
+            }
             val transferable = message.transferable
             if (transferable != null) {
                 if (transferable is TransferablePlaceholder && message.hasFileOnRemoteHost()) {
-                    service.httpConnectionManager.createNewDownloadConnection(message, true)
+                    download()
                     return@withPermissions
                 }
                 if (!transferable.start()) {
@@ -2588,7 +2593,7 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
                     message.hasFileOnRemoteHost() ||
                     MessageUtils.unInitiatedButKnownSize(message)
             ) {
-                service.httpConnectionManager.createNewDownloadConnection(message, true)
+                download()
             }
         }
     }

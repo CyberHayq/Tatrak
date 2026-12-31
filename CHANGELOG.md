@@ -8,6 +8,8 @@
 - With an always-on VPN and no Wi-Fi or mobile data, an account says "No internet" and no connection error notification comes.
 - The question about a server certificate that has expired or is not valid yet says that it cannot be remembered, and offers
   only "Once".
+- A received file whose link is `http://` (no TLS) is no longer downloaded by itself: a tap asks first. A download that starts over
+  HTTPS does not follow a redirect to plain HTTP. `.onion` links are not asked about.
 
 ### Interface
 - The new chat button is lighter, closer to the accent colour, in the light and the dark theme.

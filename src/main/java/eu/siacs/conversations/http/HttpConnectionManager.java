@@ -97,7 +97,22 @@ public class HttpConnectionManager extends AbstractConnectionManager {
         this.createNewDownloadConnection(message, false);
     }
 
+    /** Tatrak: whether the message's file would come without TLS; Tor protects the way to an .onion host. */
+    public static boolean withoutTls(final Message message) {
+        try {
+            final HttpUrl url = HttpDownloadConnection.urlOf(message);
+            return !url.isHttps() && !url.host().endsWith(".onion");
+        } catch (final IllegalArgumentException e) {
+            return false; // init refuses it
+        }
+    }
+
     public void createNewDownloadConnection(final Message message, boolean interactive) {
+        // Tatrak: without TLS only the user starts it; the chat offers the file and asks
+        if (!interactive && withoutTls(message)) {
+            mXmppConnectionService.getNotificationService().push(message);
+            return;
+        }
         synchronized (this.downloadConnections) {
             for (HttpDownloadConnection connection : this.downloadConnections) {
                 if (connection.getMessage() == message) {
@@ -178,7 +193,11 @@ public class HttpConnectionManager extends AbstractConnectionManager {
     }
 
     OkHttpClient buildHttpClient(final HttpUrl url, final Account account, boolean interactive) {
-        return buildHttpClient(url, account, 30, interactive);
+        // Tatrak: for downloads; a redirect never leaves TLS
+        return buildHttpClient(url, account, 30, interactive)
+                .newBuilder()
+                .followSslRedirects(!url.isHttps())
+                .build();
     }
 
     public OkHttpClient buildHttpClient(
