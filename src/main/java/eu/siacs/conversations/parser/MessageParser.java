@@ -966,10 +966,12 @@ public class MessageParser extends AbstractParser
             final var autoAcceptFileSize =
                     new AppSettings(mXmppConnectionService).getAutoAcceptFileSize();
             // Tatrak: with an announced size the body is url|size (XEP-0447)
+            // a file without TLS waits for the user, so it is announced as any other message
             if (message.trusted()
                     && (message.treatAsDownloadable()
                             || MessageUtils.unInitiatedButKnownSize(message))
-                    && autoAcceptFileSize.isPresent()) {
+                    && autoAcceptFileSize.isPresent()
+                    && !HttpConnectionManager.withoutTls(message)) {
                 manager.createNewDownloadConnection(message);
             } else if (notify) {
                 if (query != null && query.isCatchup()) {

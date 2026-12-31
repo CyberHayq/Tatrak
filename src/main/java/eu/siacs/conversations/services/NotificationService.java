@@ -74,6 +74,7 @@ import eu.siacs.conversations.utils.AccountUtils;
 import eu.siacs.conversations.utils.Compatibility;
 import eu.siacs.conversations.utils.GeoHelper;
 import eu.siacs.conversations.utils.TorServiceUtils;
+import eu.siacs.conversations.utils.MessageUtils;
 import eu.siacs.conversations.utils.UIHelper;
 import eu.siacs.conversations.xmpp.XmppConnection;
 import eu.siacs.conversations.xmpp.jingle.AbstractJingleConnection;
@@ -2031,7 +2032,8 @@ public class NotificationService {
     private Message getFirstDownloadableMessage(final Iterable<Message> messages) {
         for (final Message message : messages) {
             if (message.getTransferable() != null
-                    || (message.getType() == Message.TYPE_TEXT && message.treatAsDownloadable())) {
+                    || (message.getType() == Message.TYPE_TEXT && message.treatAsDownloadable())
+                    || MessageUtils.unInitiatedButKnownSize(message)) { // Tatrak: url|size
                 return message;
             }
         }

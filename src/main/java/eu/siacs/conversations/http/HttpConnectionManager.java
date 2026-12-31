@@ -109,10 +109,7 @@ public class HttpConnectionManager extends AbstractConnectionManager {
 
     public void createNewDownloadConnection(final Message message, boolean interactive) {
         // Tatrak: without TLS only the user starts it; the chat offers the file and asks
-        if (!interactive && withoutTls(message)) {
-            mXmppConnectionService.getNotificationService().push(message);
-            return;
-        }
+        if (!interactive && withoutTls(message)) return;
         synchronized (this.downloadConnections) {
             for (HttpDownloadConnection connection : this.downloadConnections) {
                 if (connection.getMessage() == message) {
