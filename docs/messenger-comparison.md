@@ -1,6 +1,6 @@
 # Tatrak messenger comparison
 
-This document retains the source-based feature comparison and its evidence limits, split out from the [product README](../README.md). The tables are snapshots of inspected Android source and project documentation, not a hands-on audit. Tatrak column last updated 2026-12-31 (Tatrak 0.10.0-beta.1); other columns date from the earlier inspections, except the rows marked ⁴, read that day in Conversations `edb9f06b6` and monocles chat `f2bfba88d`; for ⁵ only monocles chat was read again.
+This document retains the source-based feature comparison and its evidence limits, split out from the [product README](../README.md). The tables are snapshots of inspected Android source and project documentation, not a hands-on audit. Tatrak column last updated 2026-12-31 (Tatrak 0.10.0-beta.2); other columns date from the earlier inspections, except the rows marked ⁴, read that day in Conversations `edb9f06b6` and monocles chat `f2bfba88d`; for ⁵ only monocles chat was read again.
 
 ## How it compares
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0-beta.2
+
+### Interface
+- The tour: another style chosen there comes with its own bars, so the styles look different also when "Floating bars" was set
+  before. "Floating bars" in Appearance changes them afterwards.
+- Changing the style, the accent colour or light and dark in Settings no longer jerks: the old look stays until it fades into
+  the new one, without a flash of the new look first or of black.
+- With a message's menu open, a tap on the message itself closes the menu too, as in Telegram.
+- Tabs have one size everywhere: Activity, Calls, Blogs, Media, the search and the emoji panel use the chat list's.
+
 ## 0.10.0-beta.1
 
 ### Notifications
