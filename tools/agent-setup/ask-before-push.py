@@ -10,6 +10,8 @@ import json, os, re, subprocess, sys
 PRIVATE = re.compile(r"[:/](CyberHayq/Tatrak-dev|TMelik/tatrak-private-findings)(\.git)?$", re.I)
 # wider than PLAIN, so that a miss there asks; the named subcommands only carry the word
 PUSH = re.compile(r"\bgit\b(?!\s+(?:commit|log|grep|show|diff|add|stash)\b)[^;&|\n]*?\bpush\b")
+# an option of git with quotes or $(...), which may hold a separator PUSH stops at
+QUOTED = re.compile(r"\bgit\s+-[^;&|\n]*[\"'`$].*\bpush\b", re.S)
 PLAIN = re.compile(r"(?:^|[;&|\n])\s*(?:timeout[ ]+\d+[ ]+)?git(?:[ ]+-C[ ]+([\w./~-]+))?[ ]+push(?:[ ]+(?:-u|--set-upstream|--tags|-q|--quiet|-v|--dry-run))*"
                    r"[ ]+origin(?:[ ]+[\w.][\w./:-]*)*(?:[ ]+2>(?:&1|/dev/null))?[ ]*(?=$|\n|;|&&|\|)")
 START = re.compile(r"\s*cd[ ]+([\w./~-]+)[ ]*(?:;|&&|\n)")
@@ -25,6 +27,8 @@ def origin(folder):
 
 def asks(command, folder, urls=origin):
     command = command.replace("\\\n", " ")
+    if QUOTED.search(command):
+        return True
     pushes = PUSH.findall(command)
     if not pushes:
         return False
@@ -53,7 +57,7 @@ def test():
            "git push 2>&1 https://x main", "git push >/dev/null upstream", "git push origin main 2>&1 --repo=x", 'git "push" upstream',
            "git -c remote.origin.pushurl=x push origin main", "git --git-dir /w/pub/.git push origin main",
            "git remote set-url origin x; git push origin main", "GIT_DIR=/w/pub/.git git push origin main", "git push origin $X",
-           "git \\\npush upstream main", "git --work-tree \"a b\" push upstream", "env -C ../pub git push origin main",
+           "git \\\npush upstream main", "git --work-tree \"a b\" push upstream", "env -C ../pub git push origin main", 'git -C "$(cd ../pub && pwd)" push origin main', "git -C 'a;b' push origin main",
            "env --chdir=../pub git push origin main", "git submodule foreach git push origin main", "git commit -m x $(git push upstream)"]
     for command in silent:
         assert not asks(command, "/w/dev", urls), command
