@@ -152,6 +152,8 @@
     <string name="tatrak_call_buttons_both">Both</string>
     <!-- an announced album file (XEP-0447) whose source message has not come yet -->
     <string name="tatrak_file_waiting_for_sender">Waiting for the sender</string>
+    <!-- in place of the time under a video that is compressed before it is sent -->
+    <string name="tatrak_compressing_video">Compressing %1$d%%</string>
     <string name="tatrak_file_waiting_for_sender_named">%1$s: waiting for the sender</string>
     <string name="tatrak_show_contact_local_time">Show contact local time all day</string>
     <string name="tatrak_show_contact_local_time_summary">Show the time above the message field when available. Uses Share local time in Privacy.</string>

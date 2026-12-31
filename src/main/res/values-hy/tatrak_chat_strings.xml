@@ -130,6 +130,7 @@
     <string name="tatrak_chat_trust_busy">Չուղարկվեց․ բանալիների նախորդ ստուգումը դեռ չի ավարտվել</string>
     <string name="tatrak_chat_who_reacted">Ովքեր են արձագանքել</string>
     <string name="tatrak_file_waiting_for_sender">Սպասում ենք ուղարկողին</string>
+    <string name="tatrak_compressing_video">Սեղմում՝ %1$d%%</string>
     <string name="tatrak_file_waiting_for_sender_named">%1$s՝ սպասում ենք ուղարկողին</string>
     <string name="tatrak_reactors_all">Բոլորը՝ %1$d</string>
     <string name="tatrak_read_marks">Կարդացված լինելու նշումներ խմբերում</string>

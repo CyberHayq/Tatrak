@@ -2682,6 +2682,39 @@ class ChatScreenshotTest {
         return groupChat(s).copy(items = (older + newer).reversed(), unreadCount = 25, mentions = listOf("x1"))
     }
 
+    /** Videos before they are sent: one is compressed, one waits, one is uploaded. */
+    private fun compressingChat(s: Samples): ChatState {
+        fun video(key: String, status: String, progress: Int) =
+            s.base(key, true, GroupPosition.SINGLE, "11:02", DeliveryStatus.SENDING)
+                .copy(kind = MessageKind.IMAGE, media = MediaInfo(1280, 720, true, progress), statusText = status)
+        return mediaChat(s).copy(
+            items = listOf(
+                video("waits", "waiting…", 0).copy(compressing = true),
+                video("runs", "Compressing 40%", 40).copy(compressing = true),
+                video("uploads", "sending (70% completed)", 70).copy(actions = MessageActions(canCancel = true)),
+                s.date("Today"),
+            ),
+        )
+    }
+
+    private fun compressing(name: String, dark: Boolean) {
+        val cancelled = mutableListOf<String>()
+        val actions = object : NoChatActions() {
+            override fun cancelTransfer(uuid: String) { cancelled += uuid }
+            override suspend fun loadThumbnail(uuid: String, sizePx: Int) = FakeActions.loadThumbnail(uuid, sizePx)
+        }
+        capture(name, darkTheme = dark, actions = actions) { compressingChat(it) }
+        val crosses = compose.onAllNodesWithContentDescription("Cancel transmission", useUnmergedTree = true)
+        for (i in 0..2) crosses[i].performTouchInput { click() }
+        assertEquals(setOf("waits", "runs", "uploads"), cancelled.toSet())
+    }
+
+    @Test fun chatCompressingVideoLight() = compressing("chat_compressing_video_light", dark = false)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun chatCompressingVideoDark() = compressing("chat_compressing_video_dark", dark = true)
+
     private fun mediaChat(s: Samples): ChatState {
         val items =
             listOf(

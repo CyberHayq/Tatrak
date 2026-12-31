@@ -1179,10 +1179,50 @@ public class FileBackend {
         }
     }
 
-    private Bitmap getVideoPreview(final File file, final int size) {
-        Bitmap frame;
+    /** Tatrak: the picture of a video that is not in the store yet; kept as the picture of its message. */
+    public Bitmap getVideoThumbnail(final Message message, final Uri uri, final int size) {
+        synchronized (THUMBNAIL_LOCK) {
+            final var cache = mXmppConnectionService.getBitmapCache();
+            Bitmap thumbnail = cache.get(message.getUuid());
+            if (thumbnail != null) return thumbnail;
+            Bitmap frame = null;
+            final var retriever = new MediaMetadataRetriever();
+            try {
+                retriever.setDataSource(mXmppConnectionService, uri);
+                frame = firstVisibleFrame(retriever);
+            } catch (final RuntimeException e) {
+                Log.d(Config.LOGTAG, "no frame of the video", e);
+            } finally {
+                releaseQuietly(retriever);
+            }
+            thumbnail = videoPreview(frame, size);
+            cache.put(message.getUuid(), thumbnail);
+            return thumbnail;
+        }
+    }
+
+    /** Tatrak: the body {@link #updateFileParams} would write for the video behind the uri. */
+    public static String getVideoFileParams(final Context context, final Uri uri, final long size) {
         try {
-            frame = getFirstVideoFrame(file);
+            final var dimensions = getVideoDimensions(context, uri);
+            if (dimensions.valid()) return "|" + size + "|" + dimensions.width + "|" + dimensions.height;
+        } catch (final IOException | NotAVideoFile e) {
+            Log.d(Config.LOGTAG, "no dimensions of the video", e);
+        }
+        return "|" + size;
+    }
+
+    private Bitmap getVideoPreview(final File file, final int size) {
+        try {
+            return videoPreview(getFirstVideoFrame(file), size);
+        } catch (IOException | RuntimeException e) {
+            return videoPreview(null, size);
+        }
+    }
+
+    private Bitmap videoPreview(final Bitmap first, final int size) {
+        Bitmap frame = first;
+        try {
             if (frame != null) {
                 frame = resize(frame, size);
                 if (!frame.isMutable()) {

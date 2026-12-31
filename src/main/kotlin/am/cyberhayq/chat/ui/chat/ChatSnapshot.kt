@@ -55,6 +55,7 @@ import de.gultsch.common.Linkify
 import com.google.common.collect.Iterables
 import com.google.common.collect.ImmutableList
 import androidx.annotation.StringRes
+import eu.siacs.conversations.services.AttachFileToConversationRunnable
 import eu.siacs.conversations.services.NotificationService
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.xmpp.Jid
@@ -252,6 +253,8 @@ data class MessageItem(
     val call: CallInfo? = null,
     val audioDurationMs: Int = 0,
     val actions: MessageActions = MessageActions.NONE,
+    /** Tatrak: a video that is compressed before it is a message (XmppConnectionService.compressingVideos). */
+    val compressing: Boolean = false,
     /** XEP-0461: the answered message above the content. */
     val reply: ReplyHeader? = null,
     /** Tatrak: text under the attachment (Message.CAPTION), whatever state the attachment is in. */
@@ -571,12 +574,16 @@ object ChatSnapshot {
         params: SnapshotParams,
         textCache: FormattedTextCache,
     ): ChatState {
+        val compressing = service.compressingVideos.map { it.message }.filter { it.conversation === conversation } // before the messages: it is in one of them
         val messages = ArrayList<Message>()
         conversation.populateWithMessages(messages)
+        val sent = if (compressing.isEmpty()) emptySet() else messages.flatMapTo(HashSet()) { m -> m.children.map { it.uuid } + m.uuid }
+        val rows = compressing.filter { it.uuid !in sent }
+        for (video in rows) messages.add(messages.indexOfLast { it.timeSent <= video.timeSent } + 1, video)
         val carried = carriedMarkers(messages)
         messages.removeAll { it.type == Message.TYPE_HIDDEN }
         textCache.prepare(messages.size)
-        val builder = Builder(context, service, conversation, params, textCache)
+        val builder = Builder(context, service, conversation, params, textCache, rows)
         val banner = banner(conversation)
         val contactZone = if (!params.preview && ContactLocalTime.always(context)) ContactLocalTime.zone(service, conversation) else null
         val showNight = !params.preview && contactZone == null && ContactLocalTime.night(context)
@@ -866,6 +873,8 @@ object ChatSnapshot {
         private val conversation: Conversation,
         private val params: SnapshotParams,
         private val textCache: FormattedTextCache,
+        /** Videos shown before they are messages; there is nothing to do with one but to cancel it. */
+        private val compressing: List<Message> = emptyList(),
     ) {
         private val isGroup = conversation.mode == Conversational.MODE_MULTI
         private val zone = ZoneId.systemDefault()
@@ -1141,7 +1150,8 @@ object ChatSnapshot {
                     retractUnverified = parts.any { it.retractAttempt != 0L },
                     reactions = reactions(message, reactionList, reactors),
                     reactors = reactors,
-                    actions = actions(message),
+                    actions = if (message in compressing) MessageActions.NONE else actions(message),
+                    compressing = message.transferable is AttachFileToConversationRunnable,
                     reply = replyHeader(message),
                     receivedAt = receivedAt,
                     sentAt = if (receivedAt != null) message.timeSent else 0L,
@@ -1482,7 +1492,11 @@ object ChatSnapshot {
                 }
                 Message.STATUS_UNSEND ->
                     message.transferable?.let {
-                        context.getString(R.string.sending_file, it.progress)
+                        when {
+                            it !is AttachFileToConversationRunnable -> context.getString(R.string.sending_file, it.progress)
+                            it.isWaiting -> context.getString(R.string.waiting)
+                            else -> context.getString(R.string.tatrak_compressing_video, it.progress)
+                        }
                     }
                 else -> null
             }

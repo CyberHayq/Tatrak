@@ -417,12 +417,45 @@ public class XmppConnectionService extends Service {
         return Futures.transform(future, v -> message, MoreExecutors.directExecutor());
     }
 
+    /** Tatrak: videos on their way into a chat, compressed or waiting for it, until they are messages of it. */
+    public final List<AttachFileToConversationRunnable> compressingVideos = new CopyOnWriteArrayList<>();
+
+    /** Tatrak: the X of a video that is being compressed: nothing is sent. */
+    public void cancelVideoCompression(final String messageUuid) {
+        for (final var video : compressingVideos) {
+            if (video.getMessage().getUuid().equals(messageUuid)) video.cancel();
+        }
+    }
+
+    /** Tatrak: a compressed video is now a message of its chat; it stays where its row was. */
+    private void replaceCompressingRow(final Conversation conversation, final Message message) {
+        final var files = MessageGenerator.albumFiles(message);
+        if (compressingVideos.stream().noneMatch(video -> files.contains(video.getMessage()))) return;
+        final var messages = new ArrayList<Message>();
+        conversation.populateWithMessages(messages);
+        messages.remove(message);
+        int place = messages.size();
+        while (place > 0 && messages.get(place - 1).getTimeSent() > message.getTimeSent()) place--;
+        conversation.moveAbove(message, messages.subList(place, messages.size()));
+        compressingVideos.removeIf(video -> files.contains(video.getMessage()));
+    }
+
     private ListenableFuture<Void> submitAttachToConversation(
             final Uri uri, final String type, final Message message) {
         final AttachFileToConversationRunnable runnable =
                 new AttachFileToConversationRunnable(this, uri, type, message);
         if (runnable.isVideoMessage()) {
-            return Futures.submit(runnable, VIDEO_COMPRESSION_EXECUTOR);
+            // Tatrak: the chat shows it first; OpenPGP chats have only the classic screen
+            if (message.getEncryption() == Message.ENCRYPTION_DECRYPTED) {
+                return Futures.submit(runnable, VIDEO_COMPRESSION_EXECUTOR);
+            }
+            return Futures.transform(
+                    Futures.submit(runnable::show, FILE_ATTACHMENT_EXECUTOR),
+                    v -> {
+                        runnable.run();
+                        return null;
+                    },
+                    VIDEO_COMPRESSION_EXECUTOR);
         } else {
             return Futures.submit(runnable, FILE_ATTACHMENT_EXECUTOR);
         }
@@ -2090,6 +2123,7 @@ public class XmppConnectionService extends Service {
         } else {
             if (addToConversation) {
                 conversation.add(message);
+                replaceCompressingRow(conversation, message); // Tatrak
             }
             if (saveInDb) {
                 databaseBackend.createMessage(message);

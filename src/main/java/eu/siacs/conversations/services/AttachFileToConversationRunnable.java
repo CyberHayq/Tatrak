@@ -15,16 +15,18 @@ import eu.siacs.conversations.AppSettings;
 import eu.siacs.conversations.Config;
 import eu.siacs.conversations.R;
 import eu.siacs.conversations.entities.Message;
+import eu.siacs.conversations.entities.Transferable;
 import eu.siacs.conversations.persistance.DatabaseBackend;
 import eu.siacs.conversations.persistance.FileBackend;
 import eu.siacs.conversations.utils.MimeUtils;
 import eu.siacs.conversations.utils.TranscoderStrategies;
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
-public class AttachFileToConversationRunnable implements Runnable, TranscoderListener {
+public class AttachFileToConversationRunnable implements Runnable, TranscoderListener, Transferable {
 
     private final XmppConnectionService mXmppConnectionService;
     private final AppSettings appSettings;
@@ -34,7 +36,11 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
     private final SettableFuture<Void> callbackHandler = SettableFuture.create();
     private final boolean isVideoMessage;
     private final long originalFileSize;
-    private int currentProgress = -1;
+    private volatile int currentProgress = -1;
+    // Tatrak: what the chat shows of a video before it is a message, and its cancel
+    private volatile boolean started;
+    private volatile boolean cancelled;
+    private volatile Future<Void> transcoding;
     // Tatrak: the transcoder needs a seekable file, so it writes a plain temporary one here; the
     // result is encrypted into the media store and this file deleted on every outcome
     private File transcodeFile;
@@ -62,6 +68,79 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
 
     boolean isVideoMessage() {
         return this.isVideoMessage;
+    }
+
+    /** Tatrak: the video joins its chat's temporary rows, with its size and shape. */
+    void show() {
+        try {
+            mXmppConnectionService
+                    .getFileBackend()
+                    .setupRelativeFilePath(message, String.format("%s.%s", message.getUuid(), "mp4"));
+            message.setBody(
+                    FileBackend.getVideoFileParams(mXmppConnectionService, uri, originalFileSize));
+        } catch (final RuntimeException e) {
+            Log.d(Config.LOGTAG, "could not read the video before its compression", e);
+        }
+        message.setTransferable(this);
+        mXmppConnectionService.compressingVideos.add(this);
+        mXmppConnectionService.updateConversationUi();
+    }
+
+    public Message getMessage() {
+        return message;
+    }
+
+    public Uri getUri() {
+        return uri;
+    }
+
+    /** Tatrak: other videos are compressed before this one. */
+    public boolean isWaiting() {
+        return !started;
+    }
+
+    @Override
+    public boolean start() {
+        return false;
+    }
+
+    @Override
+    public int getStatus() {
+        return STATUS_UPLOADING;
+    }
+
+    @Override
+    public Long getFileSize() {
+        return originalFileSize;
+    }
+
+    @Override
+    public int getProgress() {
+        return Math.max(0, currentProgress);
+    }
+
+    /** Tatrak: nothing is sent; without effect once the file is ready. */
+    @Override
+    public synchronized void cancel() {
+        if (message.getTransferable() != this) return;
+        cancelled = true;
+        final var running = transcoding;
+        if (running != null) running.cancel(true);
+        hide();
+    }
+
+    private void hide() {
+        if (mXmppConnectionService.compressingVideos.remove(this)) {
+            mXmppConnectionService.updateConversationUi();
+        }
+    }
+
+    /** Tatrak: true when the user cancelled: the result is dropped instead of sent. */
+    private boolean dropIfCancelled() {
+        if (!cancelled) return false;
+        deleteTranscodeFile();
+        callbackHandler.cancel(false);
+        return true;
     }
 
     private void processAsFile() {
@@ -100,6 +179,8 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
 
     private void processAsVideo() throws FileNotFoundException {
         Log.d(Config.LOGTAG, "processing file as video");
+        started = true;
+        new DebouncedInterfaceUpdater(mXmppConnectionService).run();
         mXmppConnectionService.startOngoingVideoTranscodingForegroundNotification();
         mXmppConnectionService
                 .getFileBackend()
@@ -148,8 +229,12 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
             this.callbackHandler.setFuture(fallbackToProcessAsFile());
             return;
         }
+        transcoding = transcoderFuture;
+        if (cancelled) transcoderFuture.cancel(true); // Tatrak: cancelled while it was set up
         try {
             transcoderFuture.get();
+        } catch (final CancellationException e) {
+            dropIfCancelled();
         } catch (final InterruptedException e) {
             throw new AssertionError(e);
         } catch (final ExecutionException e) {
@@ -164,17 +249,20 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
 
     @Override
     public void onTranscodeProgress(double progress) {
+        if (cancelled) return; // Tatrak: no notification after the end
         final int p = (int) Math.round(progress * 100);
         if (p > currentProgress) {
             currentProgress = p;
             mXmppConnectionService
                     .getNotificationService()
                     .updateFileAddingNotification(p, message);
+            new DebouncedInterfaceUpdater(mXmppConnectionService).run(); // Tatrak: the row's percent
         }
     }
 
     @Override
     public void onTranscodeCompleted(int successCode) {
+        if (dropIfCancelled()) return;
         mXmppConnectionService.stopOngoingVideoTranscodingForegroundNotification();
         // Tatrak: off the transcoder's callback thread: the copy into the store reads the whole file
         this.callbackHandler.setFuture(
@@ -215,12 +303,14 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
 
     @Override
     public void onTranscodeCanceled() {
+        if (dropIfCancelled()) return;
         mXmppConnectionService.stopOngoingVideoTranscodingForegroundNotification();
         this.callbackHandler.setFuture(fallbackToProcessAsFile());
     }
 
     @Override
     public void onTranscodeFailed(@NonNull final Throwable exception) {
+        if (dropIfCancelled()) return;
         mXmppConnectionService.stopOngoingVideoTranscodingForegroundNotification();
         Log.d(Config.LOGTAG, "video transcoding failed", exception);
         this.callbackHandler.setFuture(fallbackToProcessAsFile());
@@ -228,6 +318,25 @@ public class AttachFileToConversationRunnable implements Runnable, TranscoderLis
 
     @Override
     public void run() {
+        try {
+            if (cancelled) throw new CancellationException();
+            attach();
+            synchronized (this) {
+                message.setTransferable(null); // Tatrak: too late for a cancel
+            }
+            if (cancelled) {
+                mXmppConnectionService.getFileBackend().deleteFile(message);
+                throw new CancellationException();
+            }
+        } catch (final RuntimeException | Error e) {
+            hide();
+            throw e;
+        } finally {
+            if (started) mXmppConnectionService.stopOngoingVideoTranscodingForegroundNotification();
+        }
+    }
+
+    private void attach() {
         final var messageUuid = FileBackend.getMessageUuid(mXmppConnectionService, uri);
         if (messageUuid.isPresent()) {
             final var m =

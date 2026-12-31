@@ -5,6 +5,8 @@
 ### Chats
 - Quote a part of a message: select the message, hold its text, pick the words and tap "Quote". The reply still leads to the message.
 - A video that starts black shows a later picture as its preview.
+- A video is in the chat at once, with "Compressing 40%" while it is made smaller. The X on it cancels that, and nothing is sent.
+- The X on a photo or video that is being sent cancels the sending; before, only the message's menu did.
 
 ### Backups and connection
 - A backup is written to its file piece by piece, so its size, media included, no longer depends on the phone's memory.

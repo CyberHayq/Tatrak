@@ -17,7 +17,9 @@ internal suspend fun loadMessageThumbnail(service: XmppConnectionService, conver
     // the shared bounded pool: a fling must not queue dozens of decodes ahead of the visible ones
     withContext(mediaDecodeDispatcher) {
         currentCoroutineContext().ensureActive()
-        val message = conversation.findMessageOrChild(uuid) ?: return@withContext null
+        val message = conversation.findMessageOrChild(uuid)
+            ?: return@withContext service.compressingVideos.firstOrNull { it.message.uuid == uuid }
+                ?.let { service.fileBackend.getVideoThumbnail(it.message, it.uri, sizePx) }
         try {
             service.fileBackend.getThumbnail(message, sizePx, false)
         } catch (e: IOException) {

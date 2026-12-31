@@ -2563,7 +2563,11 @@ class ChatFragment : XmppFragment(), ConversationHost, ChatActions {
 
     /** ConversationFragment.cancelTransmission. */
     override fun cancelTransfer(uuid: String) {
-        val message = message(uuid) ?: return
+        val message = message(uuid)
+        if (message == null) {
+            xmppConnectionService?.cancelVideoCompression(uuid)
+            return
+        }
         val transferable = message.transferable
         if (transferable != null) {
             transferable.cancel()

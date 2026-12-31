@@ -126,9 +126,16 @@ Stage 3 of the [roadmap](../project/roadmap.md): implemented and wired into
   source even on setup failure. Square previews also release their URI retriever on
   failure. A missing frame yields a black preview with a play icon or no viewer image.
   The thumbnail copies a read-only bitmap before drawing the icon.
+- A video that is compressed before sending is not a message yet, neither in the conversation nor in the database.
+  `XmppConnectionService.compressingVideos` holds it, and `ChatSnapshot.build` puts it among the messages by its time
+  (`MessageItem.compressing`), so it survives leaving the chat and a rotation. Its `Transferable` is the
+  `AttachFileToConversationRunnable`: the ring and "Compressing 40%", "waiting…" while another video is compressed, and the
+  X, which stops the transcoder and deletes its file. When the file is ready `sendMessage` adds the message at the
+  place of its row, above what was written meanwhile, under the same UUID, so the list does not jump. OpenPGP chats have
+  no such row. If Android ends the app during the compression, the video is not sent.
 - File actions follow `ConversationFragment`: "Save" (`saveInternalToExternal`) for local
-  files outside shared storage, under the sender's file name when known, "Cancel transmission" in the menu and on the file bubble's
-  close icon while a transfer is cancelable.
+  files outside shared storage, under the sender's file name when known, "Cancel transmission" in the menu, on the file bubble's
+  close icon and on the X in a photo's or video's ring while a transfer is cancelable.
 - Voice: `VoicePlayer` opens and prepares a file on `Dispatchers.IO`; the tap shows "playing" at once,
   and a pause, another message or a close meanwhile wins over the file that is still loading. It holds
   transient audio focus while playing (pauses on loss); the

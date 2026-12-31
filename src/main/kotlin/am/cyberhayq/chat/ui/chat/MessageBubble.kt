@@ -495,7 +495,7 @@ private fun primaryAction(item: MessageItem, actions: ChatActions): (() -> Unit)
                 FileState.CHECK_SIZE -> { { actions.download(item.key) } }
                 FileState.LOCAL -> { { actions.openMedia(item.key) } }
                 FileState.DOWNLOADING,
-                FileState.UPLOADING -> if (item.actions.canCancel) { { actions.cancelTransfer(item.key) } } else null
+                FileState.UPLOADING -> if (item.actions.canCancel || item.compressing) { { actions.cancelTransfer(item.key) } } else null
                 null -> null
             }
         else -> null
@@ -801,7 +801,7 @@ private fun BubbleContent(
             )
         }
         MessageKind.IMAGE,
-        MessageKind.STICKER -> MediaContent(item, actions, showMetaHere)
+        MessageKind.STICKER -> MediaContent(item, actions, showMetaHere, selecting)
         MessageKind.AUDIO -> AudioContent(item, actions, voice, showMetaHere)
         MessageKind.FILE -> FileContent(item, textColor, secondary, showMetaHere)
         MessageKind.LOCATION -> LocationContent(item, textColor, showMetaHere)
@@ -1074,7 +1074,7 @@ private fun AlbumContent(
                         }
                     val last = rows.isEmpty() && i == pairs.lastIndex && j == pair.lastIndex
                     // a file's own state (its thumbnail) stays with it when a download changes the order
-                    key(part.key) { Box(Modifier.open(part)) { MediaContent(part, actions, showMeta && last, size) } }
+                    key(part.key) { Box(Modifier.open(part)) { MediaContent(part, actions, showMeta && last, selecting, size) } }
                 }
             }
         }
@@ -1088,7 +1088,7 @@ private fun AlbumContent(
 }
 
 @Composable
-private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Boolean, size: Pair<Dp, Dp>? = null) {
+private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Boolean, selecting: Boolean, size: Pair<Dp, Dp>? = null) {
     val media = item.media ?: return
     val (width, height) = size ?: remember(media.width, media.height) { mediaSize(media.width, media.height) }
     val sizePx = with(LocalDensity.current) { MediaMaxWidth.roundToPx() }
@@ -1112,16 +1112,27 @@ private fun MediaContent(item: MessageItem, actions: ChatActions, showMeta: Bool
             )
         }
         val progress = lastProgress(media.progress)
+        val cancel: (() -> Unit)? =
+            if (media.progress >= 0 && !selecting && (item.actions.canCancel || item.compressing)) { { actions.cancelTransfer(item.key) } } else null
         val mark = if (media.progress >= 0) MediaMark.TRANSFER else if (media.isVideo) MediaMark.PLAY else MediaMark.NONE
         Box(Modifier.align(Alignment.Center)) {
             ChangeFade(mark, 200) { shown ->
                 if (shown != MediaMark.NONE) {
                     Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(ChatScreenTheme.colors.mediaMetaBackground),
+                        Modifier.size(48.dp).clip(CircleShape).background(ChatScreenTheme.colors.mediaMetaBackground)
+                            .then(if (cancel != null) Modifier.clickable(onClick = cancel) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (shown == MediaMark.TRANSFER) {
                             TransferRing(progress, 38.dp)
+                            if (cancel != null) {
+                                Icon(
+                                    painterResource(R.drawable.ic_close_24dp),
+                                    contentDescription = stringResource(R.string.cancel_transmission),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         } else {
                             Icon(
                                 painterResource(R.drawable.ic_play_arrow_24dp),

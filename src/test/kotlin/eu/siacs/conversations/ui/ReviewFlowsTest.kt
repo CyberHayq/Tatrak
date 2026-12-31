@@ -34,8 +34,10 @@ import im.conversations.android.xmpp.model.muc.Role
 import eu.siacs.conversations.entities.Roster
 import eu.siacs.conversations.entities.Transferable
 import eu.siacs.conversations.entities.TransferablePlaceholder
+import eu.siacs.conversations.services.AttachFileToConversationRunnable
 import eu.siacs.conversations.services.MessageSearchTask
 import eu.siacs.conversations.services.UnifiedPushBroker
+import eu.siacs.conversations.services.VideoCompressionTest
 import eu.siacs.conversations.services.XmppConnectionService
 import eu.siacs.conversations.ui.interfaces.OnSearchResultsAvailable
 import eu.siacs.conversations.xmpp.Jid
@@ -1385,6 +1387,30 @@ class ReviewFlowsTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(emptyList<Message>(), service.sent)
         assertEquals("two", model(chat).input.text)
+    }
+
+    @Test
+    @Config(qualifiers = "w1100dp-h760dp", shadows = [VideoCompressionTest.OnlyVideos::class])
+    fun aCompressingVideoOutlivesARotationAndItsCrossCancelsIt() {
+        val c = service.chat(service.a, peer)
+        activity.switchToConversation(c)
+        fm.executePendingTransactions()
+        val message = Message(c, "", Message.ENCRYPTION_NONE).apply { type = Message.TYPE_FILE }
+        val video = ReflectionHelpers.callConstructor(
+            AttachFileToConversationRunnable::class.java,
+            ClassParameter.from(XmppConnectionService::class.java, service),
+            ClassParameter.from(android.net.Uri::class.java, android.net.Uri.parse("content://gallery/a.mp4")),
+            ClassParameter.from(String::class.java, "video/mp4"),
+            ClassParameter.from(Message::class.java, message),
+        )
+        ReflectionHelpers.callInstanceMethod<Unit>(video, "show")
+        controller.recreate()
+        fm.executePendingTransactions()
+        ReflectionHelpers.callInstanceMethod<Unit>(activity, "onBackendConnected")
+        assertEquals(message.uuid, snapshot(c).items.filterIsInstance<am.cyberhayq.chat.ui.chat.MessageItem>().single().key)
+        (secondary as ChatFragment).cancelTransfer(message.uuid)
+        assertTrue(snapshot(c).items.filterIsInstance<am.cyberhayq.chat.ui.chat.MessageItem>().isEmpty())
+        assertTrue(service.sent.isEmpty())
     }
 
     private fun trustScreenAfterSend(chat: ChatFragment): Intent {
