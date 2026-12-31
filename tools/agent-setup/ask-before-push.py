@@ -11,18 +11,26 @@ PUSH = re.compile(r"\bgit\b(?!\s+(?:commit|log|grep|show|diff|add|stash)\b).*?\b
 CD = re.compile(r"\s*(?:cd|pushd)\s+[\"']?([^\"'\s]+)")
 DIR = re.compile(r"\s-C\s+[\"']?([^\"'\s]+)")
 # another destination than origin: an address, the public clone, another remote, or origin itself changed
-ELSEWHERE = re.compile(r"://|\w@[\w.]+:|tatrak-public|\bupstream\b|--git-dir|--repo\b|GIT_DIR=|pushurl", re.I)
+ELSEWHERE = re.compile(r"://|\w@[\w.]+:|tatrak-public|\bupstream\b|--git-dir|--repo\b|GIT_DIR=|pushurl|--chdir|\bsubmodule\b"
+                       r"|\bpush(?:\s+-\S+)*\s+[\"']?[$`]", re.I)
+# a folder or option worked out by the shell, which the split below would cut in two
+COMPUTED = re.compile(r"\bgit\s+-[^;|\n]*(?:\$\(|`)[^\n]*\bpush\b")
 
 
 def origin(folder):
     run = subprocess.run(["git", "-C", folder, "remote", "get-url", "--push", "--all", "origin"],
                          capture_output=True, text=True, timeout=5)
-    return run.stdout.split()
+    # where a push without a remote goes when the branch follows another one; reads the settings, no network
+    default = subprocess.run(["git", "-C", folder, "ls-remote", "--get-url"], capture_output=True, text=True, timeout=5)
+    return run.stdout.split() and run.stdout.split() + default.stdout.split()
 
 
 def asks(command, folder, urls=origin):
+    command = command.replace("\\\n", " ")
+    if COMPUTED.search(command):
+        return True
     changed = re.search(r"\bremote\s+set-url\b", command)
-    for part in re.split(r"[;&|\n()]+", command.replace("\\\n", " ")):
+    for part in re.split(r"[;&|\n()]+", command):
         cd = CD.search(part)
         if cd:
             folder = os.path.join(folder, os.path.expanduser(cd.group(1)))
@@ -49,7 +57,9 @@ def test():
            "(cd /w/pub; git push origin main)", "git push upstream main", "git push https://github.com/CyberHayq/Tatrak.git main",
            "git push git@github.com:CyberHayq/Tatrak.git", "git -c remote.origin.pushurl=x push origin main",
            "git --git-dir /w/pub/.git push origin main", "git remote set-url origin x; git push origin main",
-           "GIT_DIR=/w/pub/.git git push", "git \\\npush upstream main", "env -C ../pub git push origin main"]
+           "GIT_DIR=/w/pub/.git git push", "git \\\npush upstream main", "env -C ../pub git push origin main",
+           "env --chdir=../pub git push origin main", "git submodule foreach git push origin main", "git push $R main", "git push -q \"$R\"",
+           "git -C \"$(cd ../pub && pwd)\" push origin main", "git commit -m x $(git push upstream)"]
     for command in silent:
         assert not asks(command, "/w/dev", urls), command
     for command in ask:
