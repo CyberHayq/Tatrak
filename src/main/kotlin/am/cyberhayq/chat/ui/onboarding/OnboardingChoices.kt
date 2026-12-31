@@ -1,6 +1,5 @@
 package am.cyberhayq.chat.ui.onboarding
 
-import android.app.Application
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
@@ -12,6 +11,7 @@ import am.cyberhayq.chat.ui.chatlist.ChatSwipe
 import am.cyberhayq.chat.ui.settings.RadioRow
 import am.cyberhayq.chat.ui.settings.StyleCards
 import am.cyberhayq.chat.ui.settings.ThemeFade
+import am.cyberhayq.chat.ui.theme.FloatingBars
 import am.cyberhayq.chat.ui.theme.NightBackground
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.rememberAccent
@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
-import eu.siacs.conversations.ui.util.SettingsUtils
+import androidx.appcompat.app.AppCompatDelegate
 
 /** A tap writes the setting at once, under the key and in the words of the settings. */
 @Composable
@@ -68,8 +68,13 @@ internal fun LooksChoice(onPlay: () -> Unit) {
     val style = TatrakStyle.remember()
     val night = if (rememberDynamicColors()) NightBackground.BLUE_GREY else NightBackground.remember()
     StyleCards(style, rememberAccent(style), ChatScreenTheme.colors.isDark, night) {
-        if (it != style) activity?.let(ThemeFade::keep)
-        TatrakStyle.set(context, it)
+        if (it != style) {
+            activity?.let(ThemeFade::keep)
+            // another style comes with its own bars: a stored "Floating bars" would make them all look alike
+            PreferenceManager.getDefaultSharedPreferences(context).edit().putString(TatrakStyle.KEY, it.key).remove(FloatingBars.KEY).apply()
+        } else {
+            TatrakStyle.set(context, it)
+        }
         activity?.let(ThemeFade::show)
         onPlay()
     }
@@ -82,7 +87,7 @@ internal fun LooksChoice(onPlay: () -> Unit) {
                 selected = values[index] == theme,
                 onClick = {
                     AppSettings(context).setTheme(values[index])
-                    SettingsUtils.setNightMode(context.applicationContext as Application, AppSettings.getDesiredNightMode(values[index])) // the activity is built anew if this changes the look
+                    AppCompatDelegate.setDefaultNightMode(AppSettings.getDesiredNightMode(values[index])) // the activity is built anew if this changes the look
                     onPlay()
                 },
                 label = { Text(label) },

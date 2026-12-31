@@ -1,6 +1,7 @@
 package am.cyberhayq.chat.ui
 
 import android.app.UiModeManager
+import android.content.ComponentCallbacks2
 import android.os.Looper
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ApplicationProvider
@@ -39,14 +40,18 @@ class StartScreenThemeTest {
         }
     }
 
-    @Test fun androidIsToldTheThemeAsItIsChanged() {
+    /** Told on screen, Android 12+ builds the activity a second time: a black flash and no fade (owner, 2026-12-31). */
+    @Test fun androidIsToldAChangedThemeOnceTatrakIsOffTheScreen() {
         AppSettings(app).setTheme("light")
         SettingsUtils.applyThemeSettings(app)
         for ((theme, mode) in Modes) {
+            val before = told
             AppSettings(app).setTheme(theme)
             Robolectric.buildActivity(SettingsActivity::class.java).setup().use {
                 it.get().setDesiredNightMode(AppSettings(app).desiredNightMode) // what the theme rows call
                 shadowOf(Looper.getMainLooper()).idle() // the recreate, before the screen is closed
+                assertEquals(theme, before, told)
+                app.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
                 assertEquals(theme, mode, told)
             }
         }

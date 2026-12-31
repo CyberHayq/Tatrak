@@ -3,6 +3,8 @@ package am.cyberhayq.chat.ui.onboarding
 import androidx.compose.runtime.mutableStateOf
 import am.cyberhayq.chat.ui.chat.SwipeMethod
 import am.cyberhayq.chat.ui.chatlist.ChatSwipe
+import am.cyberhayq.chat.ui.theme.FloatingBars
+import am.cyberhayq.chat.ui.theme.LocalFloatingBars
 import am.cyberhayq.chat.ui.theme.TatrakStyle
 import am.cyberhayq.chat.ui.theme.TatrakTheme
 import android.app.Application
@@ -36,6 +38,7 @@ import androidx.preference.PreferenceManager
 import com.github.takahirom.roborazzi.captureRoboImage
 import eu.siacs.conversations.AppSettings
 import eu.siacs.conversations.R
+import eu.siacs.conversations.ui.util.SettingsUtils
 import eu.siacs.conversations.utils.UIHelper
 import kotlin.math.abs
 import org.junit.After
@@ -160,7 +163,9 @@ class OnboardingChoicesTest {
         choose(theme("light"), AppSettings.THEME, "light")
         choose(theme("dark"), AppSettings.THEME, "dark")
         assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppCompatDelegate.getDefaultNightMode())
-        val android = shadowOf(ApplicationProvider.getApplicationContext<Application>().getSystemService(UiModeManager::class.java))
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        SettingsUtils.tellNightMode(app) // called once Tatrak is off the screen (StartScreenThemeTest)
+        val android = shadowOf(app.getSystemService(UiModeManager::class.java))
         assertEquals("Android's start screen", UiModeManager.MODE_NIGHT_YES, android.applicationNightMode)
         choose(theme("automatic"), AppSettings.THEME, "automatic")
     }
@@ -168,10 +173,30 @@ class OnboardingChoicesTest {
     @Test
     fun aGlassTintStays() {
         set(TatrakStyle.KEY, "warm")
+        // the style in force, tapped again, keeps the user's own bars
+        preferences.edit().putBoolean(FloatingBars.KEY, false).commit()
         show(OnboardingPage.LOOKS)
         val glass = string(R.string.tatrak_style_glass)
         compose.onNodeWithText(glass).performScrollTo().assertIsSelected()
         choose(glass, TatrakStyle.KEY, "warm")
+    }
+
+    /** "Floating bars" stored before the tour made every style look like Glass. */
+    @Test
+    fun aChosenStyleBringsItsOwnBars() {
+        preferences.edit().putBoolean(FloatingBars.KEY, true).commit()
+        var floating = false
+        compose.setContent {
+            TatrakTheme(darkTheme = false) {
+                floating = LocalFloatingBars.current
+                OnboardingScreen(OnboardingTour.CHOICES) {}
+            }
+        }
+        for ((label, bars) in listOf(R.string.tatrak_style_telegram to false, R.string.tatrak_style_slate_sea to false, R.string.tatrak_style_glass to true)) {
+            compose.onNodeWithText(string(label)).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(string(label), bars, floating)
+        }
     }
 
     @Test

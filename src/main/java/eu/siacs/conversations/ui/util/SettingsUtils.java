@@ -24,13 +24,15 @@ public class SettingsUtils {
         }
     }
 
-    // Tatrak: Android draws the start screen before the app runs, so it is told the theme too
-    public static void setNightMode(final Application application, final int nightMode) {
-        AppCompatDelegate.setDefaultNightMode(nightMode);
+    /**
+     * Tatrak: Android draws the start screen before the app runs, in this theme. Not told while a screen is shown: Android then
+     * builds it a second time, with a black flash and without the fade.
+     */
+    public static void tellNightMode(final Application application) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         application.getSystemService(UiModeManager.class)
                 .setApplicationNightMode(
-                        switch (nightMode) {
+                        switch (new AppSettings(application).getDesiredNightMode()) {
                             case AppCompatDelegate.MODE_NIGHT_YES -> UiModeManager.MODE_NIGHT_YES;
                             case AppCompatDelegate.MODE_NIGHT_NO -> UiModeManager.MODE_NIGHT_NO;
                             default -> UiModeManager.MODE_NIGHT_AUTO; // for an app: as the phone
@@ -38,7 +40,8 @@ public class SettingsUtils {
     }
 
     public static void applyThemeSettings(final Application application) {
-        setNightMode(application, new AppSettings(application).getDesiredNightMode());
+        AppCompatDelegate.setDefaultNightMode(new AppSettings(application).getDesiredNightMode());
+        tellNightMode(application);
         var dynamicColorsOptions =
                 new DynamicColorsOptions.Builder()
                         .setPrecondition(

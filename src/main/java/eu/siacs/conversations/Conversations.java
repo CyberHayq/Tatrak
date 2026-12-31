@@ -112,6 +112,13 @@ public class Conversations extends Application {
         am.cyberhayq.chat.lock.AppLock.start(this);
     }
 
+    // Tatrak: a theme changed meanwhile, now that no screen of ours is shown
+    @Override
+    public void onTrimMemory(final int level) {
+        super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_UI_HIDDEN) SettingsUtils.tellNightMode(this);
+    }
+
     private static void installSecurityProvider() {
         try {
             Security.insertProviderAt(Conscrypt.newProvider(), 1);

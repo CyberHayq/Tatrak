@@ -16,7 +16,7 @@ import androidx.lifecycle.LifecycleOwner
  * As long as Telegram's theme switch (`LaunchActivity`, 450 ms).
  */
 object ThemeFade {
-    private var picture: Bitmap? = null
+    private var picture: BitmapDrawable? = null
 
     /** Whose [picture] it is: a new night mode builds the screens below anew as well. */
     private var owner: Class<*>? = null
@@ -31,7 +31,12 @@ object ThemeFade {
         owner = activity.javaClass
         val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
         // a software canvas refuses hardware bitmaps: then the theme changes without the fade
-        picture = try { bitmap.also { decor.draw(Canvas(it)) } } catch (e: IllegalArgumentException) { null }
+        picture = try { BitmapDrawable(activity.resources, bitmap.also { decor.draw(Canvas(it)) }) } catch (e: IllegalArgumentException) { null }
+        // the setting is written already and redraws this screen before the new one is there: it would flash new, old, new
+        picture?.let {
+            it.setBounds(0, 0, bitmap.width, bitmap.height)
+            decor.overlay.add(it)
+        }
     }
 
     /** In the new activity, once it has its content. */
@@ -39,10 +44,9 @@ object ThemeFade {
     fun show(activity: Activity) {
         if (owner != activity.javaClass) return
         val decor = activity.window.decorView
-        val old = BitmapDrawable(activity.resources, picture ?: return)
+        val old = picture ?: return
         picture = null
-        old.setBounds(0, 0, old.bitmap.width, old.bitmap.height)
-        decor.overlay.add(old)
+        decor.overlay.add(old) // no second one when the activity stays, as in the tour
         decor.doOnPreDraw {
             ValueAnimator.ofInt(255, 0).apply {
                 duration = 450

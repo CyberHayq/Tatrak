@@ -66,6 +66,9 @@ sources:
   `theme` setting and arrays), dynamic colours, accent, app-wide wallpaper with a live preview.
 - Multiline descriptions in `PreferenceList` and Appearance use 1.3 em line height (issue #27).
 - A theme change crossfades: `ThemeFade` keeps a picture of the old screen and fades it out over the recreated one in 450 ms.
+  The picture also covers the old screen until it goes: the preference is written before the recreate and redraws it, so it flashed new,
+  old, new (2026-12-31). Android is told the night mode (`SettingsUtils.tellNightMode`, for the start screen) at every start and when no
+  screen of Tatrak is shown (`TRIM_MEMORY_UI_HIDDEN`): told on screen, Android 12+ builds the activity a second time, black and without the fade.
   Telegram reveals the new theme in a growing circle instead.
 - Swipe back in Settings (issue #28) has two layers. Each page wraps its view in its own
   `SwipeBackLayout` (`settingsPage`, `settingsPageAnimator` in `SettingsContent.kt`): the drag pops

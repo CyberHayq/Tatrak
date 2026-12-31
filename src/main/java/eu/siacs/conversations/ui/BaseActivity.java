@@ -106,7 +106,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         if (desiredNightMode == AppCompatDelegate.getDefaultNightMode()) {
             return false;
         }
-        SettingsUtils.setNightMode(getApplication(), desiredNightMode); // Tatrak: tells Android too
+        AppCompatDelegate.setDefaultNightMode(desiredNightMode);
         Log.i("Recreating {} because desired night mode has changed", getClass().getSimpleName());
         recreate();
         return true;
