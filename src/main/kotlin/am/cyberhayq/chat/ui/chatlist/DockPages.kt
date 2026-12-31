@@ -65,7 +65,6 @@ fun SettingsPage(
         onPauseOrDispose {}
     }
     val list = rememberLazyListState()
-    ScrollToTopOn(scrollToTop, list)
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val closeSearch = { query = null }
     BackHandler(enabled = query != null, onBack = closeSearch)
@@ -86,7 +85,8 @@ fun SettingsPage(
         bottomBar = dock,
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground),
     ) { top ->
-        SettingsSearchable(query, rows, searchIndex, top) {
+        SettingsSearchable(query, rows, searchIndex, top, scrollToTop) {
+            ScrollToTopOn(scrollToTop, list)
             SettingsHomeScreen(account?.headerRow(), onAccount, menu + rows, top = top, list = list, footer = if (menu.isEmpty()) null else appVersion())
         }
     }

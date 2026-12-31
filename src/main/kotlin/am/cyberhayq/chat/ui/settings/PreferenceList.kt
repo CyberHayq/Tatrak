@@ -135,8 +135,14 @@ fun PreferenceList(
     var searched by remember { mutableStateOf(target) }
     val targetTop = with(LocalDensity.current) { SearchTargetTop.roundToPx() }
     LaunchedEffect(Unit) {
-        val index = searched?.let { itemIndex(sections, it) } ?: return@LaunchedEffect
-        list.scrollToItem(index, -targetTop)
+        val index = itemIndex(sections, searched ?: return@LaunchedEffect)
+        if (index != null) {
+            list.scrollToItem(index, -targetTop)
+        } else {
+            // a row hidden since: it must not light up when it is shown later
+            searched = null
+            onTargetShown()
+        }
     }
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {

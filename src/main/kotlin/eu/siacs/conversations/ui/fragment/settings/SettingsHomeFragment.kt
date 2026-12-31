@@ -39,6 +39,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +91,9 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
     /** What the bar's search field holds; null: no search. Change it with [search]. */
     private var query by mutableStateOf<String?>(null)
 
+    /** Counts the openings: each one focuses the field again. */
+    private var searches by mutableIntStateOf(0)
+
     private val closeSearch =
         object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() = search(null)
@@ -104,7 +108,7 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
                     val focus = LocalFocusManager.current
                     BarSearchField(
                         // text the keyboard still commits after the search was closed does not open it again
-                        TopBarSearch(query.orEmpty(), stringResource(R.string.search), { if (query != null) query = it }, onDone = focus::clearFocus),
+                        TopBarSearch(query.orEmpty(), stringResource(R.string.search), { if (query != null) query = it }, onDone = focus::clearFocus, focusRequest = searches),
                         onBar = MaterialTheme.colorScheme.onSurface,
                         muted = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -142,7 +146,7 @@ class SettingsHomeFragment : Fragment(), OnBackendConnected {
         object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
                 if (query != null) return
-                menu.add(R.string.search).setIcon(R.drawable.ic_search_24dp).setOnMenuItemClickListener { search(""); true }
+                menu.add(R.string.search).setIcon(R.drawable.ic_search_24dp).setOnMenuItemClickListener { searches++; search(""); true }
                     .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             }
 
@@ -326,6 +330,8 @@ internal fun settingsSearchIndex(
     val home = sections.flatten()
     val entries = home.mapTo(mutableListOf()) { SettingsSearchEntry(it.title, it.summary, null, it.icon, it.tint, it.onClick) }
     val hidden = hiddenRows(context, appLock)
+    val settings = AppSettings(context)
+    val stored = PreferenceManager.getDefaultSharedPreferences(context)
     // UnifiedPush without a push server has no row on the home, and so no page
     fun tile(page: Int) = home.firstOrNull { it.title == context.getString(page) }
 
@@ -339,12 +345,22 @@ internal fun settingsSearchIndex(
                     add(preference)
                     continue
                 }
-                val title = preference.title?.toString()?.takeIf { it.isNotBlank() } ?: continue
-                // no description: a list's value (it would be the default, not the user's), one the page fills in ("%s"),
-                // and OMEMO's, which the page replaces by the chosen value's
-                val summary = preference.summary?.toString()?.takeIf {
-                    it.isNotBlank() && preference.summaryProvider == null && "%" !in it && preference.key != AppSettings.OMEMO
+                // the choice in force, for the descriptions that name it
+                if (preference is ListPreference) {
+                    if (preference.key == AppSettings.NOTIFICATION_CONTENT) preference.value = settings.notificationContent
+                    else stored.getString(preference.key, null)?.let { preference.value = it }
                 }
+                val title = preference.title?.toString()?.takeIf { it.isNotBlank() } ?: continue
+                val summary =
+                    when (preference.key) {
+                        // the pages write these in code
+                        AppSettings.SHOW_AVATARS_11 -> context.getString(if (settings.isAlignStart) R.string.pref_show_11_chats_summary else R.string.pref_show_11_sender_chats_summary)
+                        AppSettings.BACKUP_LOCATION -> context.getString(R.string.pref_create_backup_summary, settings.backupLocationAsPath)
+                        "tatrak_update_check_now" -> context.getString(R.string.tatrak_update_current_version, BuildConfig.VERSION_NAME)
+                        // only the chosen value, no description; so are the lists' (summaryProvider)
+                        AppSettings.OMEMO, AppSettings.AUTOMATIC_MESSAGE_DELETION -> null
+                        else -> preference.summary?.toString()?.takeIf { it.isNotBlank() && preference.summaryProvider == null }
+                    }
                 entries += SettingsSearchEntry(title, summary, path, tile.icon, tile.tint) { open(page, preference.key ?: title) }
             }
         }
@@ -353,7 +369,7 @@ internal fun settingsSearchIndex(
 
     tile(R.string.tatrak_appearance)?.let { tile ->
         val style = TatrakStyle.read(context)
-        val rows = appearanceRows(style, FloatingBars.read(context, style), DynamicColors.isDynamicColorAvailable(), AppSettings(context).isDynamicColorsDesired)
+        val rows = appearanceRows(style, FloatingBars.read(context, style), DynamicColors.isDynamicColorAvailable(), settings.isDynamicColorsDesired)
         for ((title, summary) in rows) {
             entries += SettingsSearchEntry(context.getString(title), summary?.let(context::getString), tile.title, tile.icon, tile.tint) {
                 open(R.string.tatrak_appearance, title.toString())

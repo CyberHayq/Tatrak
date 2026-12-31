@@ -12,6 +12,8 @@ import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isHeading
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.preference.PreferenceCategory
@@ -28,6 +31,8 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import eu.siacs.conversations.AppSettings
+import eu.siacs.conversations.BuildConfig
 import eu.siacs.conversations.R
 import eu.siacs.conversations.ui.ReviewFlowsTest
 import eu.siacs.conversations.ui.activity.SettingsActivity
@@ -81,7 +86,7 @@ class SettingsSearchPagesTest {
 
     private var opened: Opened? = null
 
-    private fun index(appLock: Boolean = true): List<SettingsSearchEntry> =
+    private fun index(appLock: Boolean = BuildConfig.DEBUG): List<SettingsSearchEntry> =
         settingsSearchIndex(context, settingsSections(context) { opened = Opened(it, null) }, appLock) { page, target -> opened = Opened(page, target) }
 
     private fun intent(page: Int, target: String? = null) =
@@ -98,7 +103,7 @@ class SettingsSearchPagesTest {
     private fun SettingsActivity.page() = supportFragmentManager.findFragmentById(R.id.fragment_container)
 
     private val pages =
-        listOf(
+        listOfNotNull(
             R.string.pref_title_interface,
             R.string.pref_chat_bubbles,
             R.string.notifications,
@@ -108,14 +113,26 @@ class SettingsSearchPagesTest {
             R.string.pref_attachments,
             R.string.pref_connection_options,
             R.string.backup_and_restore,
-            R.string.tatrak_updates,
+            R.string.tatrak_updates.takeIf { BuildConfig.IN_APP_UPDATES },
         )
 
-    /** The titles a page shows; its rows without one (explanations) are no settings. */
-    private fun rows(group: PreferenceGroup): List<String> =
+    /** A row's title, its description (none for a chosen value) and what a result opens the page with. */
+    private data class Row(val title: String, val summary: String?, val target: String?)
+
+    /** The rows a page shows; those without a title (explanations) are no settings. */
+    private fun rows(group: PreferenceGroup): List<Row> =
         (0 until group.preferenceCount).map(group::getPreference).filter { it.isVisible }.flatMap { preference ->
-            if (preference is PreferenceCategory) rows(preference) else listOfNotNull(preference.title?.toString()?.takeIf { it.isNotBlank() })
+            if (preference is PreferenceCategory) return@flatMap rows(preference)
+            val title = preference.title?.toString()?.takeIf { it.isNotBlank() } ?: return@flatMap emptyList()
+            val summary = preference.summary?.toString()?.takeIf { it.isNotBlank() && preference.summaryProvider == null }
+            listOf(Row(title, summary, preference.key ?: title))
         }
+
+    private fun row(entry: SettingsSearchEntry): Row {
+        opened = null
+        entry.open()
+        return Row(entry.title, entry.summary, opened?.target)
+    }
 
     private fun assertThePagesRowsAreKnown() {
         val index = index()
@@ -124,12 +141,23 @@ class SettingsSearchPagesTest {
             val controller = launch(intent(page))
             val fragment = controller.get().page()
             assertTrue("$name opens", fragment is XmppPreferenceFragment)
-            assertEquals(name, rows((fragment as XmppPreferenceFragment).preferenceScreen), index.filter { it.path?.substringAfterLast(" › ") == name }.map { it.title })
+            assertEquals(name, rows((fragment as XmppPreferenceFragment).preferenceScreen), index.filter { it.path?.substringAfterLast(" › ") == name }.map(::row))
             controller.pause().stop().destroy()
         }
     }
 
     @Test fun everyRowOfEveryPageIsKnown() = assertThePagesRowsAreKnown()
+
+    /** The descriptions a page changes with what is chosen. */
+    @Test
+    fun everyRowIsKnownWithOtherChoices() {
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putString("tatrak_voice_microphone", "headset")
+            .putString(AppSettings.NOTIFICATION_CONTENT, "name")
+            .putBoolean(AppSettings.ALIGN_START, true)
+            .commit()
+        assertThePagesRowsAreKnown()
+    }
 
     @Test
     fun everyRowIsKnownWithoutBlogs() {
@@ -186,7 +214,8 @@ class SettingsSearchPagesTest {
             opened = null
             result.open()
             assertTrue(result.title, SettingsHomeFragment.page(opened!!.page) != null)
-            assertTrue(result.title, opened!!.target != null)
+            val target = opened!!.target!!
+            if (opened!!.page == R.string.tatrak_appearance) assertEquals(result.title, context.getString(target.toInt()))
         }
     }
 
@@ -232,13 +261,42 @@ class SettingsSearchPagesTest {
     @Test
     fun anAppearanceSwitchIsLitOnce() = assertLitOnce(R.string.tatrak_show_contact_local_time, R.string.tatrak_appearance)
 
+    /** Search at the top is not there without floating bars; turned on later, it must not light up. */
+    @Test
+    fun aRowThatIsNotThereIsForgotten() {
+        FloatingBars.set(context, false)
+        val targets = listOf(R.string.tatrak_appearance to R.string.tatrak_search_on_top.toString(), R.string.pref_privacy to "missing")
+        for ((page, target) in targets) {
+            val controller = launch(intent(page, target))
+            assertNull(controller.get().page()!!.arguments?.getString(SettingsSearchTarget))
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test
+    fun theFieldIsFocusedEachTimeTheSearchOpens() {
+        val controller = launch()
+        controller.get().openSearch("wallp")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        settle()
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+        controller.get().onBackPressedDispatcher.onBackPressed()
+        settle()
+        controller.get().openSearchField()
+        compose.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
     private fun SettingsActivity.toolbar() = findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.material_toolbar)
 
-    private fun SettingsActivity.openSearch(query: String) {
+    private fun SettingsActivity.openSearchField() {
         val menu = toolbar().menu
         val search = (0 until menu.size()).map(menu::getItem).single { it.title == getString(R.string.search) }
         menu.performIdentifierAction(search.itemId, 0)
         settle()
+    }
+
+    private fun SettingsActivity.openSearch(query: String) {
+        openSearchField()
         compose.onNode(hasSetTextAction()).performTextInput(query)
         settle()
     }

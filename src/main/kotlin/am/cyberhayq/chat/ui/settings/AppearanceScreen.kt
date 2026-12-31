@@ -52,6 +52,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import am.cyberhayq.chat.ui.chatlist.DockEditorSheet
 import am.cyberhayq.chat.ui.common.ChangeVisibility
 import androidx.compose.runtime.remember
@@ -83,7 +84,7 @@ import eu.siacs.conversations.R
 internal fun appearanceRows(style: TatrakStyle, floatingBars: Boolean, dynamicColorsAvailable: Boolean, dynamicColors: Boolean): Map<Int, Int?> {
     val dynamic = dynamicColorsAvailable && dynamicColors
     return buildMap {
-        put(R.string.tatrak_appearance_style, null)
+        put(R.string.tatrak_appearance_style, if (dynamic) R.string.tatrak_style_dynamic_note else null)
         put(R.string.tatrak_corners, R.string.tatrak_corners_summary)
         // dynamic colours drop the style's surfaces, so the tint would change nothing
         if (style.isGlass && !dynamic) put(R.string.tatrak_glass_tint, null)
@@ -167,6 +168,8 @@ fun AppearanceScreen(
                 onSearchTargetShown()
             },
         )
+    // a row hidden since: it must not light up when a switch shows it later
+    LaunchedEffect(Unit) { if (searchTarget != null && searchTarget !in shown) target.shown() }
     // Text without a colour would fall back to black outside a Surface (unreadable in the dark theme)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, LocalSearchTarget provides target) {
         Column(

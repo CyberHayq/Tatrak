@@ -6,8 +6,14 @@ import android.app.Application
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,6 +32,7 @@ import eu.siacs.conversations.ui.fragment.settings.settingsSearchIndex
 import eu.siacs.conversations.ui.fragment.settings.settingsSections
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,8 +82,33 @@ class SettingsSearchTest {
         assertEquals(emptyList<String>(), found(" ", vibration))
     }
 
+    /** Armenian և is ԵՒ in capitals, and ắ may be written as one character or as two. */
+    @Test
+    fun lettersWrittenInAnotherWayAreFound() {
+        for (query in listOf("ներքև", "ՆԵՐՔԵՒ", "ներքեւ")) assertEquals(query, listOf("Ոլորել ներքև"), found(query, entry("Ոլորել ներքև")))
+        val hit = settingsSearch(listOf(entry("և ներքև է")), "ՆԵՐՔԵՒ").single()
+        assertEquals("ներքև", hit.entry.title.substring(hit.inTitle.single()))
+        val split = java.text.Normalizer.normalize("Tin nhắn", java.text.Normalizer.Form.NFD)
+        assertEquals("nhắn", settingsSearch(listOf(entry(split)), "nhắn").single().let { it.entry.title.substring(it.inTitle.single()) })
+    }
+
+    /** A tap on the open Settings tab goes to the top of the results. */
+    @Test
+    fun theTabScrollsTheResultsToTheTop() {
+        var taps by mutableIntStateOf(0)
+        compose.setContent { Page(dark = false, taps) }
+        type("a")
+        val list = compose.onNode(hasScrollToIndexAction())
+        fun scrolled() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        list.performScrollToIndex(15)
+        assertTrue(scrolled() > 0)
+        compose.runOnIdle { taps++ }
+        compose.waitForIdle()
+        assertEquals(0f, scrolled())
+    }
+
     @Composable
-    private fun Page(dark: Boolean) {
+    private fun Page(dark: Boolean, scrollToTop: Int = 0) {
         TatrakTheme(darkTheme = dark) {
             back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             SettingsPage(
@@ -84,6 +116,7 @@ class SettingsSearchTest {
                 {},
                 { settingsSections(context) {} },
                 {},
+                scrollToTop = scrollToTop,
                 searchIndex = { settingsSearchIndex(context, it) { _, _ -> } },
             )
         }

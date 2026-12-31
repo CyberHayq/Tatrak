@@ -2,6 +2,7 @@ package am.cyberhayq.chat.ui.settings
 
 import am.cyberhayq.chat.ui.common.EmptyText
 import am.cyberhayq.chat.ui.common.listBottom
+import am.cyberhayq.chat.ui.common.ScrollToTopOn
 import am.cyberhayq.chat.ui.common.listPadding
 import am.cyberhayq.chat.ui.theme.groupedBackground
 import androidx.compose.animation.core.Animatable
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.siacs.conversations.R
 import java.lang.Character.UnicodeScript
+import java.text.Normalizer
 import kotlinx.coroutines.delay
 
 /**
@@ -74,13 +76,16 @@ internal val SearchTargetTop = 60.dp
  */
 @Immutable
 class SettingsSearchEntry(
-    val title: String,
-    val summary: String?,
+    title: String,
+    summary: String?,
     val path: String?,
     val icon: Int,
     val tint: Color,
     val open: () -> Unit,
-)
+) {
+    val title = nfc(title)
+    val summary = summary?.let(::nfc)
+}
 
 /** Where the query's words stand in the title and, those not found there, in the description. */
 @Immutable class SettingsSearchHit(val entry: SettingsSearchEntry, val inTitle: List<IntRange>, val inSummary: List<IntRange>)
@@ -114,16 +119,28 @@ private fun hit(entry: SettingsSearchEntry, words: List<String>): SettingsSearch
 /** Where [word] starts a word of [text]; in a script written without spaces (Chinese, Thai, …) it may stand anywhere. */
 private fun wordStart(text: String, word: String): IntRange? {
     val anywhere = UnicodeScript.of(word.codePointAt(0)) in Unspaced
-    val start =
-        text.indices.firstOrNull { i ->
-            (anywhere || i == 0 || !text[i - 1].isLetterOrDigit()) && i + word.length <= text.length && word.indices.all { same(text[i + it], word[it]) }
-        }
-    return start?.let { it until it + word.length }
+    val (letters, places) = letters(text)
+    val (sought) = letters(nfc(word))
+    val start = letters.indices.firstOrNull { i -> (anywhere || i == 0 || !letters[i - 1].isLetterOrDigit()) && letters.startsWith(sought, i) }
+    return start?.let { places[it]..places[it + sought.length - 1] }
 }
 
-private fun same(a: Char, b: Char) = a.equals(b, ignoreCase = true) || (yo(a) && yo(b))
+/** [text] without case, ё as е and Armenian և as its two letters (ԵՒ in capitals), and where each letter stands in [text]. */
+private fun letters(text: String): Pair<String, List<Int>> {
+    val places = mutableListOf<Int>()
+    val letters = buildString {
+        text.forEachIndexed { i, c ->
+            // both ways, as equals(ignoreCase) compares
+            val letter = when (val small = c.uppercaseChar().lowercaseChar()) { 'ё' -> "е"; 'և' -> "եւ"; else -> small.toString() }
+            append(letter)
+            repeat(letter.length) { places += i }
+        }
+    }
+    return letters to places
+}
 
-private fun yo(c: Char) = c in "её" || c in "ЕЁ"
+/** One character for a letter with its accents, however the translation or the keyboard writes it. */
+private fun nfc(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC)
 
 private val Unspaced =
     setOf(
@@ -146,17 +163,20 @@ internal fun SettingsSearchable(
     sections: List<List<SettingsRow>>,
     index: (List<List<SettingsRow>>) -> List<SettingsSearchEntry>,
     top: Dp = 0.dp,
+    /** As [ScrollToTopOn]'s signal, for the results. */
+    scrollToTop: Int = 0,
     home: @Composable () -> Unit,
 ) {
     val entries = remember(sections, query == null) { if (query == null) emptyList() else index(sections) }
-    if (query.isNullOrBlank()) home() else SettingsSearchResults(entries, query, top)
+    if (query.isNullOrBlank()) home() else SettingsSearchResults(entries, query, top, scrollToTop)
 }
 
 @Composable
-private fun SettingsSearchResults(entries: List<SettingsSearchEntry>, query: String, top: Dp) {
+private fun SettingsSearchResults(entries: List<SettingsSearchEntry>, query: String, top: Dp, scrollToTop: Int) {
     val hits = remember(entries, query) { settingsSearch(entries, query) }
     // from the top for another query, where it was after a page
     val list = rememberSaveable(query, saver = LazyListState.Saver) { LazyListState() }
+    ScrollToTopOn(scrollToTop, list)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         LazyColumn(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.groupedBackground).listBottom().imePadding(),
