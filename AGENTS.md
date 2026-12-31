@@ -39,8 +39,9 @@ pointer here. When every rule earns its place, the owner raises the limit.
   checked and decide whether Tatrak needs a Conversations update, a focused backport, or no code
   change for this release. Review monocles for relevant fixes and interoperability changes.
 - The owner signs commits with a hardware key. When the key does not answer, commit unsigned
-  (`git -c commit.gpgsign=false commit`), but re-sign every unpushed commit before a push (the
-  pre-push hook refuses unsigned ones). Re-sign by recreating the commits with the same trees
+  (`git -c commit.gpgsign=false commit`). The private Tatrak-dev takes unsigned commits as they are;
+  in the public repository every commit is signed (owner, 2026-12-31; its pre-push hook refuses
+  others). Re-sign there before the push by recreating the commits with the same trees
   (`git commit-tree -S`), so a merge is not redone (owner, 2026-11-27).
 - Code copied from another project (see reference clones below) names its source (project,
   file, commit) in the commit message.

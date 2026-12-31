@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Tatrak pre-push: every commit this push publishes carries an SSH signature header
 # (AGENTS.md "Commits": re-sign unsigned commits with `git commit-tree -S` before pushing).
+# The private development repository takes unsigned commits (owner, 2026-12-31).
 # Commits already on any remote (origin, upstream Conversations) are not checked.
 # It checks that a signature is there, not whose it is or whether it verifies.
 set -uo pipefail
+[[ ${2:-} =~ [:/]CyberHayq/Tatrak-dev(\.git)?/?$ ]] && exit 0
 zero=0000000000000000000000000000000000000000
 unsigned=""
 while read -r _lref lsha _rref rsha; do

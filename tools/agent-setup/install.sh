@@ -13,6 +13,12 @@ done
 git config core.hooksPath tools/git-hooks
 echo "git hooks: core.hooksPath = tools/git-hooks"
 
+# the public repository gets a copy of pre-push only: its commits must be signed (AGENTS.md "Commits")
+if [ -d ../tatrak-public/.git ]; then
+  install -m 755 tools/git-hooks/pre-push ../tatrak-public/.git/hooks/pre-push
+  echo "git hooks: pre-push copied to ../tatrak-public"
+fi
+
 # 2. Codex rules: Codex reads them only from its home, one per Codex account under Orca
 declare -A seen=()
 for h in "${CODEX_HOME:-$HOME/.codex}" "$HOME/.codex" "$HOME"/.config/orca/codex-accounts/*/home; do
