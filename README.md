@@ -12,8 +12,9 @@ and OpenPGP end-to-end encryption.
 The name is Armenian: *tatrak* (տատրակ) means "turtle dove".
 
 [![Download for Android](https://img.shields.io/badge/Download_for_Android-146C43?style=for-the-badge&logo=android&logoColor=white)](https://github.com/CyberHayq/Tatrak/releases/latest)
+[![Get it on F-Droid](https://img.shields.io/badge/Get_it_on_F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white)](https://f-droid.org/packages/am.cyberhayq.chat/)
 
-Android 8.0 or newer. Choose the `arm64-v8a` APK for most modern phones.
+Android 8.0 or newer. F-Droid picks the right APK itself; on GitHub choose `arm64-v8a` for most modern phones.
 
 [All releases](https://github.com/CyberHayq/Tatrak/releases) ·
 [Features](#-features) · [Security](#-security) · [Protocol support](#-protocol-support) ·
@@ -39,7 +40,7 @@ anything from advanced users: encryption is on from the start, and any standard 
 apps work with it. Here is how it [compares with Telegram, WhatsApp and
 Signal](docs/messenger-comparison.md#tatrak-and-the-big-messengers).
 
-**To start,** install the APK and sign in with an XMPP address, or create one at a public provider
+**To start,** install Tatrak and sign in with an XMPP address, or create one at a public provider
 ([providers.xmpp.net](https://providers.xmpp.net) rates them); no phone number is needed. Friends can
 use any XMPP app, for example Monal on iPhone and Gajim or Dino on the desktop. If your provider
 supports invitations, "Invite to server" in Profile makes a link that sets up an account for them.
@@ -98,12 +99,17 @@ comparison](docs/messenger-comparison.md#xmpp-client-comparison) also covers Che
 
 ## 📥 Download
 
-Get the [latest stable release](https://github.com/CyberHayq/Tatrak/releases/latest) for **Android 8.0
-or newer**: `arm64-v8a` for most modern phones, `universal` if you are unsure.
-[Pre-releases](https://github.com/CyberHayq/Tatrak/releases) are there for testing. Tatrak is not on
-F-Droid yet.
+For **Android 8.0 or newer**:
 
-**Updates.** Tatrak checks its GitHub releases for a new version once a day and checks the
+- **[F-Droid](https://f-droid.org/packages/am.cyberhayq.chat/)**: stable versions, updated by the F-Droid app. This build has no
+  update check of its own. A new version can appear there some days after GitHub.
+- **[GitHub](https://github.com/CyberHayq/Tatrak/releases/latest)**: `arm64-v8a` for most modern phones, `universal` if you are
+  unsure. [Pre-releases](https://github.com/CyberHayq/Tatrak/releases) are there for testing.
+
+Both are signed with the same key, so you can move from one to the other without losing your data, as long as the version is not
+older than the one you have.
+
+**Updates from GitHub.** The GitHub build checks the GitHub releases for a new version once a day and checks the
 release signature before it installs one. The check is on by default; turn it off, or opt in to
 beta versions, under Settings → Updates. GitHub sees your IP address and the app version; there
 is no check while Tor is on.
